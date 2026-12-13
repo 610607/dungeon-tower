@@ -1,6 +1,6 @@
 # 美术成品包怎么进游戏
 
-美术在 `610607/art-tools` 出图，只往游戏给一样东西：成品包 `court48/dist/`。tower 按提交号取它，不签出美术仓库，美术那边也不读写这里。
+美术在 `610607/art-tools` 出图，只往游戏给一样东西：成品包 `tower/dist/`（2026-12-13 以前的提交在 `court48/dist/`，取包两种都认）。tower 按提交号取它，不签出美术仓库，美术那边也不读写这里。
 
 ## 包里有什么
 
@@ -29,7 +29,7 @@ node playtest/art-party.js && node playtest/art-battle.js   # 进游戏点一遍
 
 ## 层主名单
 
-美术要知道哪些角色是层主。名单由这里导出：`node playtest/art.js leaders`，输出提交进美术仓库的 `court48/party/leaders.json`。这里改了 `content/tower.json` 的层主而名单没跟上，`manifest.js` 会报错：先去美术仓库更新名单、出新包，再回来取。
+美术要知道哪些角色是层主。名单由这里导出：`node playtest/art.js leaders`，输出提交进美术仓库的 `tower/defenders/party/leaders.json`。这里改了 `content/tower.json` 的层主而名单没跟上，`manifest.js` 会报错：先去美术仓库更新名单、出新包，再回来取。
 
 ## 浏览器检查
 

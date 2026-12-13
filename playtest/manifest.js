@@ -28,7 +28,7 @@ if (fs.existsSync(leadersFile)) {
   const have = JSON.parse(fs.readFileSync(leadersFile, 'utf8')).leaders;
   if (JSON.stringify(want) !== JSON.stringify(have))
     problems.push(`美术包里的层主名单过期了：包里 ${JSON.stringify(have)}，content/tower.json 是 ${JSON.stringify(want)}。` +
-      '跑 node playtest/art.js leaders，把结果交给美术仓库（court48/party/leaders.json）出新包再取');
+      '跑 node playtest/art.js leaders，把结果交给美术仓库（tower/defenders/party/leaders.json）出新包再取');
 }
 if (problems.length) {
   console.error('美术成品包对不上：\n  ' + problems.join('\n  '));
