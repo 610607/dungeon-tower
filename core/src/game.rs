@@ -3,6 +3,7 @@
 use crate::balance::Balance;
 use crate::data::{self, Content, Map};
 use crate::fx::{fx, Fx};
+use crate::id::{Id, IdMap, IdMapExt, Key};
 use crate::state::{self, Affix, Boss, Floor, Item, Mob, State, Uid};
 use crate::util::pow;
 use crate::util::{max, or, round};
@@ -12,24 +13,26 @@ use serde_json::{json, Value};
 /// 读进来的内容加上按 id 查的表。
 pub struct Db {
     pub c: Content,
-    pub items: Map<usize>,
-    pub kinds: Map<usize>,
-    pub regions: Map<usize>,
-    pub skills: Map<usize>,
-    pub runes: Map<usize>,
-    pub reactions: Map<usize>,
-    pub tags: Map<usize>,
-    pub bosses: Map<usize>,
+    pub items: IdMap<usize>,
+    pub kinds: IdMap<usize>,
+    pub regions: IdMap<usize>,
+    pub skills: IdMap<usize>,
+    pub runes: IdMap<usize>,
+    pub reactions: IdMap<usize>,
+    pub tags: IdMap<usize>,
+    pub bosses: IdMap<usize>,
     /// 小怪：tower.json 的 mobs，加上能收编的冒险者职业（读同一行角色卡）。
     pub mobs: Vec<data::Mob>,
-    pub mob_ix: Map<usize>,
+    pub mob_ix: IdMap<usize>,
     /// 词条：affixes 加 specials（slot = special）。
     pub affixes: Vec<data::Affix>,
-    pub affix_ix: Map<usize>,
+    pub affix_ix: IdMap<usize>,
     /// 反应按 on 分好（表里的先后）。
-    pub rx_by_on: Map<Vec<usize>>,
+    pub rx_by_on: IdMap<Vec<usize>>,
     /// 天赋加成名 → 节点（表里的先后）。
-    pub stat_nodes: Map<Vec<usize>>,
+    pub stat_nodes: IdMap<Vec<usize>>,
+    /// 同上，直接放（节点 id, 每级加多少），算加成时不用再翻符文表。
+    pub stat_steps: IdMap<Vec<(Id, Fx)>>,
     pub ref_hp: Fx,
     pub ref_sp: Fx,
     /// 档位（内容表里 `hold: band` 的标签）：哪个量、几条线、每档挂哪个标签。
@@ -49,15 +52,15 @@ pub struct BandDef {
     /// 第几档挂哪个标签（袋子里的编号），`None` 是这一档不挂。
     pub tags: Vec<Option<u32>>,
     /// 内容表里的标签 id（报跨档时用）。
-    pub id: String,
+    pub id: Id,
     /// 跨档时发不发事件（内容表 `tell`）。
     pub tell: bool,
 }
 
-fn index<T>(v: &[T], id: impl Fn(&T) -> &str) -> Map<usize> {
-    let mut m = Map::default();
+fn index<T>(v: &[T], id: impl Fn(&T) -> Id) -> IdMap<usize> {
+    let mut m = IdMap::default();
     for (i, x) in v.iter().enumerate() {
-        m.insert(id(x).to_string(), i);
+        m.insert(id(x), i);
     }
     m
 }
@@ -93,7 +96,7 @@ fn band_defs(c: &Content) -> Vec<BandDef> {
                 }],
             },
             tags: vec![Some(crate::state::tag::band(ti)), None],
-            id: t.id.clone(),
+            id: t.id,
             tell: t.tell,
         });
     }
@@ -105,17 +108,17 @@ impl Db {
         let b = &c.balance;
         let side_x = or(b.side_x, Fx::ONE);
         let mut mobs = c.mobs.clone();
-        let mut mob_ix = index(&mobs, |m| &m.id);
+        let mut mob_ix = index(&mobs, |m| m.id);
         // 能收编的职业当部下读同一行（商人、贵族这类只换赎金的不收编）
         for k in &c.kinds {
             if k.ransom_x.is_some_and(|x| x != Fx::ZERO) || mob_ix.contains_key(&k.id) {
                 continue;
             }
-            mob_ix.insert(k.id.clone(), mobs.len());
+            mob_ix.insert(k.id, mobs.len());
             mobs.push(data::Mob {
                 id: k.id.clone(),
                 from: Some(k.id.clone()),
-                elem: k.elem.clone().unwrap_or_else(|| "blade".into()),
+                elem: k.elem.unwrap_or_else(|| id!("blade")),
                 hp: k.hp * side_x,
                 sp: k.sp * side_x,
                 atk: k.atk * side_x,
@@ -141,16 +144,26 @@ impl Db {
             a.slot = "special".into();
             affixes.push(a);
         }
-        let affix_ix = index(&affixes, |a| &a.id);
-        let mut rx_by_on: Map<Vec<usize>> = Map::default();
+        let affix_ix = index(&affixes, |a| a.id);
+        let mut rx_by_on: IdMap<Vec<usize>> = IdMap::default();
         for (i, r) in c.reactions.iter().enumerate() {
-            rx_by_on.entry(r.on.clone()).or_default().push(i);
+            rx_by_on.entry(r.on).or_default().push(i);
         }
-        let mut stat_nodes: Map<Vec<usize>> = Map::default();
+        let mut stat_nodes: IdMap<Vec<usize>> = IdMap::default();
         for (i, r) in c.runes.iter().enumerate() {
-            let stat = r.stat.clone().unwrap_or_else(|| r.id.clone());
+            let stat = r.stat.unwrap_or(r.id);
             stat_nodes.entry(stat).or_default().push(i);
         }
+        let stat_steps = stat_nodes
+            .iter()
+            .map(|(&k, ns)| {
+                let v = ns
+                    .iter()
+                    .map(|&i| (c.runes[i].id, c.runes[i].step.unwrap_or(Fx::ZERO)))
+                    .collect();
+                (k, v)
+            })
+            .collect();
         let n = Fx::from(c.kinds.len());
         let ref_hp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.hp) / n;
         let ref_sp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.sp) / n;
@@ -172,20 +185,21 @@ impl Db {
         };
         let (dead, fled) = (end("dead"), end("fled"));
         Db {
-            items: index(&c.items, |x| &x.id),
-            kinds: index(&c.kinds, |x| &x.id),
-            regions: index(&c.regions, |x| &x.id),
-            skills: index(&c.skills, |x| &x.id),
-            runes: index(&c.runes, |x| &x.id),
-            reactions: index(&c.reactions, |x| &x.id),
-            tags: index(&c.tags, |x| &x.id),
-            bosses: index(&c.bosses, |x| &x.id),
+            items: index(&c.items, |x| x.id),
+            kinds: index(&c.kinds, |x| x.id),
+            regions: index(&c.regions, |x| x.id),
+            skills: index(&c.skills, |x| x.id),
+            runes: index(&c.runes, |x| x.id),
+            reactions: index(&c.reactions, |x| x.id),
+            tags: index(&c.tags, |x| x.id),
+            bosses: index(&c.bosses, |x| x.id),
             mobs,
             mob_ix,
             affixes,
             affix_ix,
             rx_by_on,
             stat_nodes,
+            stat_steps,
             ref_hp,
             ref_sp,
             bands,
@@ -196,26 +210,26 @@ impl Db {
         }
     }
 
-    pub fn item(&self, id: &str) -> &data::Item {
-        &self.c.items[self.items[id]]
+    pub fn item(&self, id: impl Key) -> &data::Item {
+        &self.c.items[*self.items.at(id).expect("没有这个道具")]
     }
-    pub fn kind(&self, id: &str) -> &data::Kind {
-        &self.c.kinds[self.kinds[id]]
+    pub fn kind(&self, id: impl Key) -> &data::Kind {
+        &self.c.kinds[*self.kinds.at(id).expect("没有这个职业")]
     }
-    pub fn region(&self, id: &str) -> &data::Region {
-        &self.c.regions[self.regions[id]]
+    pub fn region(&self, id: impl Key) -> &data::Region {
+        &self.c.regions[*self.regions.at(id).expect("没有这个地区")]
     }
-    pub fn boss(&self, id: &str) -> &data::Boss {
-        &self.c.bosses[self.bosses[id]]
+    pub fn boss(&self, id: impl Key) -> &data::Boss {
+        &self.c.bosses[*self.bosses.at(id).expect("没有这个首领")]
     }
-    pub fn mob(&self, id: &str) -> &data::Mob {
-        &self.mobs[self.mob_ix[id]]
+    pub fn mob(&self, id: impl Key) -> &data::Mob {
+        &self.mobs[*self.mob_ix.at(id).expect("没有这个小怪")]
     }
-    pub fn affix(&self, id: &str) -> &data::Affix {
-        &self.affixes[self.affix_ix[id]]
+    pub fn affix(&self, id: impl Key) -> &data::Affix {
+        &self.affixes[*self.affix_ix.at(id).expect("没有这个词条")]
     }
-    pub fn rune(&self, id: &str) -> Option<&data::Rune> {
-        self.runes.get(id).map(|&i| &self.c.runes[i])
+    pub fn rune(&self, id: impl Key) -> Option<&data::Rune> {
+        self.runes.at(id).map(|&i| &self.c.runes[i])
     }
 }
 
@@ -226,7 +240,7 @@ pub struct Game {
     pub rng: Rng,
     pub(crate) fx: Vec<Value>,
     /// 连锁（emit 进、dispatch 出），引擎的 `bus::Cascade`；办完一串就空，不进存档。
-    pub(crate) cas: engine::rules::bus::Cascade<crate::fight::Ev>,
+    pub(crate) cas: engine::rules::chain::Cascade<crate::fight::Ev>,
     /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
 }
@@ -244,7 +258,7 @@ impl Game {
             s: State::default(),
             rng: Rng::new(1),
             fx: Vec::new(),
-            cas: engine::rules::bus::Cascade::new(0),
+            cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
         };
         g.start_new(seed);
@@ -273,10 +287,15 @@ impl Game {
     // ---------- 效果队列（给界面） ----------
     pub fn push_fx(&mut self, mut ev: Value) {
         if let Value::Object(m) = &mut ev {
-            let mut o = serde_json::Map::new();
-            o.insert("at".into(), json!(self.s.time));
-            o.extend(std::mem::take(m));
-            ev = Value::Object(o);
+            if m.contains_key("at") {
+                let mut o = serde_json::Map::new();
+                o.insert("at".into(), json!(self.s.time));
+                o.extend(std::mem::take(m));
+                ev = Value::Object(o);
+            } else {
+                // 时间放最前面（和原来新建一个再并进去一样）
+                m.shift_insert(0, "at".into(), json!(self.s.time));
+            }
         }
         self.fx.push(ev);
         if self.fx.len() > 400 {
@@ -290,43 +309,44 @@ impl Game {
     /// JS 的 `ST`：统计计数。
     pub fn st(&mut self, k: &str, n: Fx) {
         let o = self.s.stat.get_or_insert_with(Map::default);
-        *o.entry(k.to_string()).or_insert(Fx::ZERO) += n;
+        crate::util::bump(o, k, n);
     }
 
     // ---------- 城主天赋 ----------
-    pub fn node_lv(&self, id: &str) -> Fx {
-        self.s.runes.get(id).copied().unwrap_or(Fx::ZERO)
+    pub fn node_lv(&self, id: impl Key) -> Fx {
+        self.s.runes.at(id).copied().unwrap_or(Fx::ZERO)
     }
-    pub fn rune_lv(&self, stat: &str) -> Fx {
-        match self.db.stat_nodes.get(stat) {
+    pub fn rune_lv(&self, stat: impl Key) -> Fx {
+        let Some(stat) = stat.key() else {
+            return Fx::ZERO;
+        };
+        match self.db.stat_nodes.get(&stat) {
             Some(ns) => ns
                 .iter()
-                .fold(Fx::ZERO, |a, &i| a + self.node_lv(&self.db.c.runes[i].id)),
+                .fold(Fx::ZERO, |a, &i| a + self.node_lv(self.db.c.runes[i].id)),
             None => self.node_lv(stat),
         }
     }
-    pub fn stat_sum(&self, stat: &str) -> Fx {
-        self.db.stat_nodes.get(stat).map_or(Fx::ZERO, |ns| {
-            ns.iter().fold(Fx::ZERO, |a, &i| {
-                let r = &self.db.c.runes[i];
-                a + self.node_lv(&r.id) * r.step.unwrap_or(Fx::ZERO)
-            })
+    pub fn stat_sum(&self, stat: impl Key) -> Fx {
+        self.db.stat_steps.at(stat).map_or(Fx::ZERO, |ns| {
+            ns.iter()
+                .fold(Fx::ZERO, |a, &(id, step)| a + self.node_lv(id) * step)
         })
     }
-    pub fn rune_k(&self, stat: &str) -> Fx {
+    pub fn rune_k(&self, stat: impl Key) -> Fx {
         Fx::ONE + self.stat_sum(stat)
     }
-    pub fn unlocked(&self, stat: &str) -> bool {
+    pub fn unlocked(&self, stat: impl Key) -> bool {
         self.rune_lv(stat) > Fx::ZERO
     }
     pub fn hp_mult(&self) -> Fx {
-        self.rune_k("legion_hp")
+        self.rune_k(id!("legion_hp"))
     }
     pub fn atk_mult(&self) -> Fx {
-        self.rune_k("legion_atk")
+        self.rune_k(id!("legion_atk"))
     }
     pub fn pw(&self) -> Fx {
-        crate::util::r2(self.rune_k("legion_trap"))
+        crate::util::r2(self.rune_k(id!("legion_trap")))
     }
 
     // ---------- 查找 ----------
@@ -407,9 +427,9 @@ impl Game {
             None => m,
         }
     }
-    pub fn bt_lv(b: Option<&Boss>, id: &str) -> Fx {
+    pub fn bt_lv(b: Option<&Boss>, id: impl Key) -> Fx {
         b.and_then(|b| b.tal.as_ref())
-            .and_then(|t| t.get(id).copied())
+            .and_then(|t| t.at(id).copied())
             .unwrap_or(Fx::ZERO)
     }
     /// 首领天赋节点（共用两支 + 自己的专属一支）。
@@ -423,7 +443,7 @@ impl Game {
                     .db
                     .c
                     .boss_own
-                    .get(id)
+                    .at(id)
                     .and_then(|n| n.step)
                     .unwrap_or(Fx::ZERO);
             }
@@ -529,9 +549,7 @@ impl Game {
     /// 层主：开局和每挖开一层送一个 1 级首领放上去。
     pub fn give_lord(&mut self, fi: usize, id: Option<&str>) {
         let Some(id) = id else { return };
-        if !self.db.bosses.contains_key(id)
-            || self.s.floors.get(fi).is_none_or(|f| f.boss.is_some())
-        {
+        if !self.db.bosses.has(id) || self.s.floors.get(fi).is_none_or(|f| f.boss.is_some()) {
             return;
         }
         let mut b = self.new_boss(id);
@@ -608,7 +626,7 @@ impl Game {
         self.s.floors[0].mobs = self.s.mobs.iter().take(nm).map(|x| Some(x.uid)).collect();
         self.give_lord(0, start.boss.as_deref());
         for r in &self.db.c.regions {
-            self.s.pack_cd.insert(r.id.clone(), r.pack_cd);
+            self.s.pack_cd.insert(r.id, r.pack_cd);
         }
         self.fx.clear();
     }

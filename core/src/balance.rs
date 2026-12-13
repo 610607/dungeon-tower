@@ -39,7 +39,7 @@ pub struct Balance {
     pub elite_p: Fx,
     pub elite_rar_w: Option<Vec<Fx>>,
     pub extra_trait_p: Fx,
-    pub extra_traits: Option<Vec<String>>,
+    pub extra_traits: Option<Vec<crate::id::Id>>,
     pub finish_dead_mult: Fx,
     pub finish_dual_mult: Fx,
     pub finish_fled_mult: Fx,

@@ -5,6 +5,7 @@
 
 use crate::fx::{fx, Fx};
 use crate::game::Game;
+use crate::id::IdMapExt;
 use crate::state::{Affix, Boss, Item, Mob, Uid};
 use crate::util::{max, min, or, r2, round};
 use serde_json::{json, Value};
@@ -27,7 +28,7 @@ fn opt(x: Option<Fx>) -> Value {
 
 impl Game {
     pub fn stat_max(&self, stat: &str) -> Fx {
-        self.db.stat_nodes.get(stat).map_or(Fx::ZERO, |ns| {
+        self.db.stat_nodes.at(stat).map_or(Fx::ZERO, |ns| {
             ns.iter().fold(Fx::ZERO, |a, &i| a + self.db.c.runes[i].max)
         })
     }
@@ -300,10 +301,10 @@ impl Game {
         {
             let m = self.mob_ref(u).unwrap();
             (
-                self.own_mob(m).id.clone(),
+                self.own_mob(m).id.to_string(),
                 self.holder_of(crate::fight::Who::Mob(u)),
             )
-        } else if let Some(s) = who.as_str().filter(|s| self.db.mob_ix.contains_key(*s)) {
+        } else if let Some(s) = who.as_str().filter(|s| self.db.mob_ix.has(*s)) {
             let h = self.holder_for_id(s, crate::fight::Holder::Item(0));
             (
                 s.to_string(),

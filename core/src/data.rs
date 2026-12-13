@@ -2,6 +2,7 @@
 //! 读进来以后建按 id 查的表。
 
 use crate::fx::Fx;
+pub use crate::id::{Id, IdMap};
 use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::Value;
@@ -12,7 +13,7 @@ pub type Map<T> = IndexMap<String, T>;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(untagged)]
 pub enum Need {
-    One(String),
+    One(Id),
     All(Vec<Need>),
     Not {
         not: Box<Need>,
@@ -25,10 +26,10 @@ pub enum Need {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Op {
-    pub hit: Option<String>,
+    pub hit: Option<Id>,
     pub n: Option<Fx>,
     pub pct: Option<Fx>,
-    pub tag: Option<String>,
+    pub tag: Option<Id>,
     #[serde(rename = "if")]
     pub if_: Option<Need>,
     pub then: Vec<Op>,
@@ -37,12 +38,12 @@ pub struct Op {
     pub base_x: Option<Fx>,
     pub base: Option<Fx>,
     pub mult: Option<Fx>,
-    pub bonus: Option<String>,
+    pub bonus: Option<Id>,
     pub mult_per_burn: Option<Fx>,
     pub fear_per_burn: Option<Fx>,
     pub double_poison: Option<Fx>,
-    pub emit: Option<String>,
-    pub heal: Option<String>,
+    pub emit: Option<Id>,
+    pub heal: Option<Id>,
     pub raise: Option<Fx>,
     pub items_again: Option<Fx>,
     // 只在角色技能（act）里用
@@ -57,8 +58,8 @@ pub struct Op {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Say {
-    pub at: String,
-    pub who: Option<String>,
+    pub at: Id,
+    pub who: Option<Id>,
     #[serde(rename = "do")]
     pub do_: Vec<Op>,
     #[serde(rename = "if")]
@@ -66,8 +67,8 @@ pub struct Say {
     #[serde(rename = "self")]
     pub self_: bool,
     pub other: bool,
-    pub tag: Option<String>,
-    pub elem: Option<String>,
+    pub tag: Option<Id>,
+    pub elem: Option<Id>,
     pub nth: Option<Fx>,
     pub fx: Option<Value>,
 }
@@ -76,9 +77,9 @@ pub struct Say {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Act {
-    pub id: Option<String>,
-    pub at: String,
-    pub who: String,
+    pub id: Option<Id>,
+    pub at: Id,
+    pub who: Id,
     pub s: Option<Fx>,
     #[serde(rename = "do")]
     pub do_: Vec<Op>,
@@ -87,40 +88,40 @@ pub struct Act {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Rune {
-    pub id: String,
-    pub stat: Option<String>,
-    pub branch: String,
+    pub id: Id,
+    pub stat: Option<Id>,
+    pub branch: Id,
     pub max: Fx,
     pub costs: Option<Vec<Fx>>,
     pub base: Option<Fx>,
     pub mult: Option<Fx>,
     pub step: Option<Fx>,
-    pub req: Option<Map<Fx>>,
-    pub open: Option<String>,
+    pub req: Option<IdMap<Fx>>,
+    pub open: Option<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Tag {
-    pub id: String,
-    pub key: Option<String>,
-    pub hold: Option<String>,
+    pub id: Id,
+    pub key: Option<Id>,
+    pub hold: Option<Id>,
     pub max: Option<Fx>,
-    pub of: Option<String>,
+    pub of: Option<Id>,
     pub below: Option<Fx>,
     /// 档位：不超过这个数算这一档（`below` 是上限的几成，这个是绝对数）。
     pub at_most: Option<Fx>,
     /// 这一档就是走人：dead（倒下）、fled（溃逃）。
-    pub ends: Option<String>,
+    pub ends: Option<Id>,
     /// 档位：跨档时发一件 band 事（`tag` 是这个标签，`elem` 是 on 进这档、off 出这档），
     /// 句子写 `"at": "band", "tag": …` 来听。不写的不发（不花时间）。
     pub tell: bool,
     /// 层数：加满时引出的反应键（满毒 → poison_full）。
-    pub full: Option<String>,
+    pub full: Option<Id>,
     /// 层数：满了还在加时，多出来的怎么办。
     pub over: Option<Over>,
     /// 翻页（离层）时把哪个标签的层数抄过来（上一层受过伤 ← 受伤）。
-    pub prev_of: Option<String>,
+    pub prev_of: Option<Id>,
 }
 
 /// 层数加过上限时多出来的层数变成惊吓（烈焰惊魂）。
@@ -128,9 +129,9 @@ pub struct Tag {
 #[serde(default)]
 pub struct Over {
     /// 记战绩用的名字（rx:名字）。
-    pub id: String,
+    pub id: Id,
     /// 要点了哪个天赋才有。
-    pub gate: Option<String>,
+    pub gate: Option<Id>,
     /// 每多一层吓多少（乘这层的强度）。
     pub fear: Fx,
 }
@@ -138,48 +139,48 @@ pub struct Over {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Reaction {
-    pub id: String,
-    pub on: String,
+    pub id: Id,
+    pub on: Id,
     pub need: Option<Need>,
     pub harm: Option<Fx>,
     pub base: Option<Fx>,
     pub mult: Option<Fx>,
     pub fear: Option<Fx>,
-    pub consume: Option<String>,
+    pub consume: Option<Id>,
     pub burn: Option<Fx>,
     pub all: Option<Fx>,
     pub harm_per: Option<Fx>,
     pub mult_per: Option<Fx>,
     pub harm_burn: Option<Fx>,
     pub burn_all: Option<Fx>,
-    pub gate: Option<String>,
+    pub gate: Option<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Kind {
-    pub id: String,
+    pub id: Id,
     pub hp: Fx,
     pub sp: Fx,
     pub atk: Fx,
     pub aspd: Fx,
-    pub elem: Option<String>,
+    pub elem: Option<Id>,
     pub act: Vec<Act>,
     pub innate: Vec<Vec<Act>>,
     pub armor: Option<Fx>,
-    pub traits: Vec<String>,
+    pub traits: Vec<Id>,
     pub bounty_x: Option<Fx>,
     pub laden: bool,
     pub ransom_x: Option<Fx>,
     pub taunt: bool,
-    pub aim: Option<String>,
+    pub aim: Option<Id>,
     pub say: Vec<Say>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct RaidMember {
-    pub kind: String,
+    pub kind: Id,
     pub x: Option<Fx>,
     pub leader: bool,
 }
@@ -187,41 +188,41 @@ pub struct RaidMember {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Region {
-    pub id: String,
+    pub id: Id,
     pub scale: Fx,
     pub bounty: Fx,
     pub party: Vec<Fx>,
-    pub kinds: Vec<String>,
+    pub kinds: Vec<Id>,
     pub pack_cd: Fx,
     pub pack_p: Option<Fx>,
     /// 掉落池：[种类, id, 权重]
-    pub pool: Vec<(String, Option<String>, Fx)>,
+    pub pool: Vec<(Id, Option<Id>, Fx)>,
     pub raid: Vec<RaidMember>,
-    pub raid_boss: Vec<String>,
-    pub unique: Option<String>,
-    pub affix_w: Map<Fx>,
+    pub raid_boss: Vec<Id>,
+    pub unique: Option<Id>,
+    pub affix_w: IdMap<Fx>,
     pub flow_cap: Option<Fx>,
     pub raid_stops: Option<Fx>,
     pub no_traits: bool,
-    pub unlock: Option<String>,
+    pub unlock: Option<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Grow {
-    pub on: String,
+    pub on: Id,
     pub v: Fx,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Item {
-    pub id: String,
-    pub tag: Option<String>,
+    pub id: Id,
+    pub tag: Option<Id>,
     pub fx: Option<Vec<Op>>,
     pub say: Vec<Say>,
-    pub unique: Option<String>,
-    pub innate: Vec<String>,
+    pub unique: Option<Id>,
+    pub innate: Vec<Id>,
     pub cd: Option<Fx>,
     pub grow: Option<Grow>,
 }
@@ -229,22 +230,22 @@ pub struct Item {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Affix {
-    pub id: String,
+    pub id: Id,
     /// do / if / when / who / pair / special
-    pub slot: String,
+    pub slot: Id,
     pub op: Option<Op>,
     pub range: Vec<Fx>,
     pub lv: Option<Fx>,
     pub cond: Option<Need>,
-    pub only: Option<String>,
-    pub at: Option<String>,
-    pub gate: Option<String>,
+    pub only: Option<Id>,
+    pub at: Option<Id>,
+    pub gate: Option<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Skill {
-    pub id: String,
+    pub id: Id,
     pub cd: Fx,
     pub fx: Vec<Op>,
 }
@@ -252,7 +253,7 @@ pub struct Skill {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct MobSkill {
-    pub id: String,
+    pub id: Id,
     pub cd: Option<Fx>,
     pub x: Option<Fx>,
     pub every: Option<Fx>,
@@ -262,14 +263,14 @@ pub struct MobSkill {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct FormNeed {
-    pub key: String,
+    pub key: Id,
     pub n: Fx,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Form {
-    pub id: String,
+    pub id: Id,
     pub need: Option<FormNeed>,
     pub revive: Option<Fx>,
     pub say: Option<Vec<Say>>,
@@ -278,16 +279,16 @@ pub struct Form {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Mob {
-    pub id: String,
+    pub id: Id,
     /// 收编来的冒险者职业（读同一行角色卡）。
-    pub from: Option<String>,
-    pub elem: String,
+    pub from: Option<Id>,
+    pub elem: Id,
     pub hp: Fx,
     pub sp: Fx,
     pub atk: Fx,
     pub aspd: Fx,
     pub armor: Option<Fx>,
-    pub traits: Vec<String>,
+    pub traits: Vec<Id>,
     pub skill: MobSkill,
     pub revive: Option<Fx>,
     pub say: Vec<Say>,
@@ -298,7 +299,7 @@ pub struct Mob {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Skill2 {
-    pub id: String,
+    pub id: Id,
     pub say: Vec<Say>,
     pub revive_x: Option<Fx>,
     pub aspd_x: Option<Fx>,
@@ -307,7 +308,7 @@ pub struct Skill2 {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct RxBonus {
-    pub on: Option<String>,
+    pub on: Option<Id>,
     pub fear: bool,
     pub mult: Fx,
 }
@@ -323,39 +324,39 @@ pub struct Awaken {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Boss {
-    pub id: String,
+    pub id: Id,
     pub hp: Fx,
     pub atk: Fx,
     pub aspd: Fx,
-    pub elem: String,
+    pub elem: Id,
     pub skill: MobSkill,
     pub enter_sp: Option<Fx>,
     pub skill2: Skill2,
-    pub own: Vec<String>,
+    pub own: Vec<Id>,
     pub rx_bonus: Vec<RxBonus>,
     pub say: Vec<Say>,
     pub aw: Vec<Awaken>,
     pub armor: Option<Fx>,
-    pub traits: Vec<String>,
-    pub from: Option<String>,
+    pub traits: Vec<Id>,
+    pub from: Option<Id>,
     pub act: Vec<Act>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Word {
-    pub id: String,
-    pub need: Vec<String>,
+    pub id: Id,
+    pub need: Vec<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct TalentNode {
-    pub id: String,
-    pub branch: String,
+    pub id: Id,
+    pub branch: Id,
     pub max: Fx,
     pub step: Option<Fx>,
-    pub req: Option<Map<Fx>>,
+    pub req: Option<IdMap<Fx>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -372,21 +373,21 @@ pub struct FeatCond {
     pub time: Option<Fx>,
     pub packs: Option<Fx>,
     pub gold: Option<Fx>,
-    pub region: Option<String>,
-    pub heat: Option<(String, Fx)>,
-    pub rune: Option<String>,
+    pub region: Option<Id>,
+    pub heat: Option<(Id, Fx)>,
+    pub rune: Option<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Start {
-    pub region: String,
-    pub items: Vec<(String, Fx, Vec<String>)>,
-    pub mobs: Vec<String>,
-    pub skills: Vec<String>,
-    pub boss: Option<String>,
-    pub dig_bosses: Vec<String>,
-    pub glyphs: Vec<String>,
+    pub region: Id,
+    pub items: Vec<(Id, Fx, Vec<Id>)>,
+    pub mobs: Vec<Id>,
+    pub skills: Vec<Id>,
+    pub boss: Option<Id>,
+    pub dig_bosses: Vec<Id>,
+    pub glyphs: Vec<Id>,
 }
 
 /// 整份内容（原样读）。
@@ -409,6 +410,6 @@ pub struct Content {
     pub start: Start,
     pub words: Vec<Word>,
     pub boss_tree: Vec<TalentNode>,
-    pub boss_own: Map<OwnNode>,
-    pub feats: Map<FeatCond>,
+    pub boss_own: IdMap<OwnNode>,
+    pub feats: IdMap<FeatCond>,
 }

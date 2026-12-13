@@ -5,6 +5,7 @@ use crate::fight::{Holder, Who};
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::grow::{jcmp, Gear};
+use crate::id::{Id, IdMapExt};
 use crate::state::{Affix, State, Uid};
 use crate::tower::AUTO_FEATS;
 use crate::util::pow;
@@ -459,7 +460,7 @@ impl Game {
             "when" | "who" => "mod",
             _ => "",
         };
-        let has: Vec<String> = self.gear_affixes(g).iter().map(|y| y.id.clone()).collect();
+        let has: Vec<Id> = self.gear_affixes(g).iter().map(|y| y.id).collect();
         let all: Vec<&crate::data::Affix> =
             db.c.affixes
                 .iter()
@@ -648,13 +649,13 @@ impl Game {
             .boss_tree
             .iter()
             .map(|n| TalNode {
-                id: n.id.clone(),
+                id: n.id.to_string(),
                 max: n.max,
                 req: n
                     .req
                     .iter()
                     .flatten()
-                    .map(|(k, v)| (k.clone(), *v))
+                    .map(|(k, v)| (k.to_string(), *v))
                     .collect(),
             })
             .collect();
@@ -663,10 +664,10 @@ impl Game {
             for (i, id) in own.iter().enumerate() {
                 let n = self.db.c.boss_own.get(id);
                 out.push(TalNode {
-                    id: id.clone(),
+                    id: id.to_string(),
                     max: n.map_or(Fx::NAN, |n| n.max),
                     req: if i > 0 {
-                        vec![(own[i - 1].clone(), Fx::ONE)]
+                        vec![(own[i - 1].to_string(), Fx::ONE)]
                     } else {
                         vec![]
                     },
@@ -766,8 +767,8 @@ impl Game {
         {
             let m = self.mob_ref(u).unwrap();
             let o = self.own_mob(m);
-            (o.id.clone(), self.holder_of(Who::Mob(u)))
-        } else if let Some(s) = who.as_str().filter(|s| self.db.mob_ix.contains_key(*s)) {
+            (o.id.to_string(), self.holder_of(Who::Mob(u)))
+        } else if let Some(s) = who.as_str().filter(|s| self.db.mob_ix.has(*s)) {
             let h = self.holder_for_id(s, Holder::Item(0));
             (
                 s.to_string(),
@@ -930,11 +931,11 @@ impl Game {
 
     // ---------- 读档和离线收益 ----------
     pub fn offline_rate(&self) -> Fx {
-        self.b().offline_rate + self.stat_sum("greed_offline")
+        self.b().offline_rate + self.stat_sum(id!("greed_offline"))
     }
     pub fn offline_cap_s(&self) -> Fx {
         self.b().offline_cap_s
-            + self.rune_lv("pack_stash") * nn(self.b().offline_stash_s, fx(1800.0))
+            + self.rune_lv(id!("pack_stash")) * nn(self.b().offline_stash_s, fx(1800.0))
     }
     /// 读 JS 或 Rust 存的档（`{ S }`），按离开的时间补离线收益。`now` 是毫秒。
     pub fn load_save(&mut self, raw: &str, now: Fx) -> bool {
@@ -1034,7 +1035,7 @@ impl Game {
                 .s
                 .hunt_targets
                 .as_ref()
-                .and_then(|h| h.get(&rid))
+                .and_then(|h| h.get(&*rid))
                 .is_some_and(|k| !k.is_empty());
             self.s.offline = Some(
                 json!({ "secs": round(away / ts), "gain": gain, "mobXp": mob_xp, "packs": n, "huntRegion": if n > Fx::ZERO && hunt { json!(rid) } else { Value::Null } }),
@@ -1046,7 +1047,7 @@ impl Game {
     }
     /// 旧存档打退过的地区后面新加了地区时，补开。
     pub fn reopen_regions(&mut self) {
-        let add: Vec<String> = self
+        let add: Vec<Id> = self
             .db
             .c
             .regions
@@ -1057,7 +1058,7 @@ impl Game {
                     .is_some_and(|u| !u.is_empty() && self.s.cleared.contains(u))
                     && !self.s.open.contains(&r.id)
             })
-            .map(|r| r.id.clone())
+            .map(|r| r.id)
             .collect();
         self.s.open.extend(add);
     }

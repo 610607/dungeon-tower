@@ -6,6 +6,7 @@
 use crate::data::{self, Need, Op, Say};
 use crate::fx::{fx, Fx};
 use crate::game::Game;
+use crate::id::{Id, IdMapExt, Key};
 use crate::state::{tag, Purse, Status, TagRule, Uid};
 use crate::util::pow;
 use crate::util::{max, min, nn, or, r2, round};
@@ -88,15 +89,15 @@ impl Ctx {
 /// 一件事。
 #[derive(Clone, Debug, Default)]
 pub struct Ev {
-    pub ev: String,
+    pub ev: Id,
     pub fi: usize,
     pub v: Option<usize>,
     pub mob: Option<Uid>,
     pub boss: Option<Uid>,
     pub item: Option<Uid>,
     pub by: Option<usize>,
-    pub elem: Option<String>,
-    pub tag: Option<String>,
+    pub elem: Option<Id>,
+    pub tag: Option<Id>,
     pub ctx: Option<Rc<Ctx>>,
 }
 
@@ -160,7 +161,7 @@ impl Src {
 /// 战绩记在哪：部下记在种类上，道具、首领记在自己身上。
 #[derive(Clone, PartialEq)]
 pub(crate) enum Holder {
-    Kind(String),
+    Kind(Id),
     Item(Uid),
     Boss(Uid),
 }
@@ -174,14 +175,14 @@ impl Game {
         self.s
             .heat
             .as_ref()
-            .and_then(|h| h.get(rid).copied())
+            .and_then(|h| h.at(rid).copied())
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
     pub fn heat_max_of(&self, rid: &str) -> Fx {
         self.s
             .heat_max
             .as_ref()
-            .and_then(|h| h.get(rid).copied())
+            .and_then(|h| h.at(rid).copied())
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
     /// 悬赏过了 heat_soft 级换一套倍数。
@@ -203,10 +204,10 @@ impl Game {
             * self.ilvl_mul(it.ilvl.unwrap_or(Fx::ZERO))
     }
     pub fn magic_mult(&self) -> Fx {
-        self.rune_k("greed_magic")
+        self.rune_k(id!("greed_magic"))
     }
     pub fn bounty_bonus(&self) -> Fx {
-        self.rune_k("greed_bounty") - Fx::ONE
+        self.rune_k(id!("greed_bounty")) - Fx::ONE
     }
     pub fn region_idx(&self, rid: &str) -> Fx {
         self.db
@@ -226,14 +227,14 @@ impl Game {
             } else {
                 Fx::ZERO
             }
-            + round(self.stat_sum("legion_xp"))
+            + round(self.stat_sum(id!("legion_xp")))
             + Fx::ONE
     }
     /// 这个层数标签加满了、内容表又写了满了引出什么，返回那个键。
-    fn full_key(&self, vi: usize, id: &str) -> Option<String> {
-        let t = &self.db.c.tags[*self.db.tags.get(id)?];
+    fn full_key(&self, vi: usize, id: &str) -> Option<Id> {
+        let t = &self.db.c.tags[*self.db.tags.at(id)?];
         let k = t.full.as_ref()?;
-        (self.s.visitors[vi].st.num(id) >= self.stack_max(id)).then(|| k.clone())
+        (self.s.visitors[vi].st.num(id) >= self.stack_max(id)).then_some(*k)
     }
     /// 倒下、溃逃：看档位标签（内容表没写这两档时直接看数）。
     pub fn is_dead(&self, vi: usize) -> bool {
@@ -246,21 +247,21 @@ impl Game {
     }
     fn stack_max(&self, id: &str) -> Fx {
         or(
-            self.db.tags.get(id).and_then(|&i| self.db.c.tags[i].max),
+            self.db.tags.at(id).and_then(|&i| self.db.c.tags[i].max),
             fx(10.0),
         )
     }
     fn resisted(&self, vi: usize, tr: &str) -> bool {
         self.s.visitors[vi].traits.iter().any(|t| t == tr)
     }
-    pub fn has_sp(it_affixes: &[crate::state::Affix], word: &Option<String>, id: &str) -> bool {
-        word.as_deref() == Some(id) || it_affixes.iter().any(|a| a.id == id)
+    pub fn has_sp(it_affixes: &[crate::state::Affix], word: &Option<Id>, id: Id) -> bool {
+        word.is_some_and(|w| w == id) || it_affixes.iter().any(|a| a.id == id)
     }
-    fn item_has_sp(&self, uid: Uid, id: &str) -> bool {
+    fn item_has_sp(&self, uid: Uid, id: Id) -> bool {
         self.item_ref(uid)
             .is_some_and(|it| Self::has_sp(&it.affixes, &it.word, id))
     }
-    pub fn floor_has(&self, fi: usize, special: &str) -> bool {
+    pub fn floor_has(&self, fi: usize, special: Id) -> bool {
         self.s.floors[fi]
             .items
             .iter()
@@ -320,10 +321,10 @@ impl Game {
             return;
         }
         let db = self.db.clone();
-        let Some(o) = db.tags.get(id).and_then(|&i| db.c.tags[i].over.as_ref()) else {
+        let Some(o) = db.tags.at(id).and_then(|&i| db.c.tags[i].over.as_ref()) else {
             return;
         };
-        if o.gate.as_deref().is_none_or(|g| self.unlocked(g)) {
+        if o.gate.is_none_or(|g| self.unlocked(g)) {
             let n = self.scare(vi, over * p * o.fear);
             self.st("dmg:rx:sp", n);
             self.st(&format!("rx:{}", o.id), Fx::ONE);
@@ -396,11 +397,11 @@ impl Game {
             };
             let fi = self.s.visitors[vi].fi;
             self.emit(
-                "band",
+                id!("band"),
                 Ev {
                     v: Some(vi),
                     tag: Some(id),
-                    elem: Some(if on { "on" } else { "off" }.into()),
+                    elem: Some(if on { id!("on") } else { id!("off") }),
                     ..Ev::at(fi)
                 },
             );
@@ -443,10 +444,10 @@ impl Game {
         let t = self
             .db
             .tags
-            .get(id)
+            .at(id)
             .map(|&i| self.db.c.tags[i].clone())
             .unwrap_or_default();
-        let key = t.key.clone().unwrap_or_else(|| id.to_string());
+        let key = t.key.map_or_else(|| id.to_string(), String::from);
         if t.hold.as_deref() == Some("stack") {
             let p = self.pow_of(ctx);
             self.add_stack(vi, &key, n, p);
@@ -455,7 +456,7 @@ impl Game {
         }
         self.credit_to(vi, &ctx.src);
         self.emit(
-            "apply",
+            id!("apply"),
             Ev {
                 v: Some(vi),
                 tag: Some(id.into()),
@@ -481,7 +482,7 @@ impl Game {
             k += Fx::ONE;
             self.push_fx(json!({ "type": "revive", "fi": fi, "uid": uid }));
             self.emit(
-                "rise",
+                id!("rise"),
                 Ev {
                     mob: Some(uid),
                     ..Ev::at(fi)
@@ -511,7 +512,7 @@ impl Game {
         true
     }
 
-    pub fn hit(&mut self, ctx: &Ctx, elem: &str, n: Fx) {
+    pub fn hit(&mut self, ctx: &Ctx, elem: Id, n: Fx) {
         let vi = ctx.vi();
         if self.s.visitors[vi].done {
             return;
@@ -523,7 +524,7 @@ impl Game {
         }
         let mut dealt = Fx::ZERO;
         let mut full = None;
-        match elem {
+        match &*elem {
             "blade" => dealt = self.harm(vi, n, Some("blade")),
             "dark" => {
                 dealt = self.scare(vi, n);
@@ -581,21 +582,21 @@ impl Game {
         self.push_fx(json!({ "type": "hit", "fi": ctx.fi, "vid": vid, "elem": elem, "n": dealt, "src": ctx.src.kind, "uid": ctx.src.uid, "si": ctx.src.si }));
         self.react(ctx, elem);
         if ctx.gilded && elem == "gold" {
-            self.react(ctx, "blade");
+            self.react(ctx, id!("blade"));
         }
         if let Some(k) = full {
-            self.react(ctx, &k);
+            self.react(ctx, k);
         }
     }
 
     // ---------- 事件 ----------
     pub fn chain_cap(&self) -> Fx {
-        nn(self.b().chain_cap, fx(3.0)) + self.rune_lv("chain")
+        nn(self.b().chain_cap, fx(3.0)) + self.rune_lv(id!("chain"))
     }
     /// 一件事进连锁（引擎 `bus::Cascade`）；没在办就从头办完。一件事引出的事深一层，
     /// 超过连锁上限不再引出，记一笔截断。
-    pub fn emit(&mut self, ev: &str, mut e: Ev) {
-        e.ev = ev.into();
+    pub fn emit(&mut self, ev: Id, mut e: Ev) {
+        e.ev = ev;
         let cap = (self.chain_cap().floor().max(Fx::ZERO)).to_i64() as u32;
         self.cas.set_cap(cap);
         if self.cas.emit(e).is_none() {
@@ -606,7 +607,7 @@ impl Game {
             .s
             .ev_n
             .get_or_insert_with(Default::default)
-            .entry(ev.to_string())
+            .entry(ev)
             .or_insert(Fx::ZERO) += Fx::ONE;
         if self.cas.busy() {
             return;
@@ -618,14 +619,18 @@ impl Game {
         }
         self.cas.done();
     }
-    fn react(&mut self, ctx: &Ctx, on: &str) {
+    fn react(&mut self, ctx: &Ctx, on: Id) {
         let vi = ctx.vi();
-        let name = if on == "enter" { "enter" } else { "hit" };
+        let name = if on == id!("enter") {
+            id!("enter")
+        } else {
+            id!("hit")
+        };
         self.emit(
             name,
             Ev {
                 v: Some(vi),
-                elem: Some(on.into()),
+                elem: Some(on),
                 ctx: Some(Rc::new(ctx.clone())),
                 ..Ev::at(ctx.fi)
             },
@@ -635,34 +640,31 @@ impl Game {
     fn dispatch(&mut self, e: Ev) {
         let db = self.db.clone();
         let fl_ok = e.fi < self.s.floors.len();
-        let key: &str = if e.ev == "hit" {
-            e.elem.as_deref().unwrap_or("undefined")
+        let key: Id = if e.ev == id!("hit") {
+            e.elem.unwrap_or_else(|| id!("undefined"))
         } else {
-            &e.ev
+            e.ev
         };
         if let (Some(vi), Some(ctx)) = (e.v, e.ctx.as_ref()) {
             let cap = Fx::ONE
-                + if fl_ok && self.floor_has(e.fi, "aftershock") {
+                + if fl_ok && self.floor_has(e.fi, id!("aftershock")) {
                     Fx::ONE
                 } else {
                     Fx::ZERO
                 }
-                + self.rune_lv("rx_echo");
-            if let Some(list) = db.rx_by_on.get(key) {
+                + self.rune_lv(id!("rx_echo"));
+            if let Some(list) = db.rx_by_on.at(key) {
                 for &ri in list {
                     let r = &db.c.reactions[ri];
                     let v = &self.s.visitors[vi];
                     if v.done
-                        || r.gate.as_deref().is_some_and(|g| !self.unlocked(g))
+                        || r.gate.is_some_and(|g| !self.unlocked(g))
                         || or(v.rx.get(&r.id).copied(), Fx::ZERO) >= cap
                         || !self.has(vi, r.need.as_ref())
                     {
                         continue;
                     }
-                    *self.s.visitors[vi]
-                        .rx
-                        .entry(r.id.clone())
-                        .or_insert(Fx::ZERO) += Fx::ONE;
+                    *self.s.visitors[vi].rx.entry(r.id).or_insert(Fx::ZERO) += Fx::ONE;
                     self.fire_rx(ctx, r);
                 }
             }
@@ -1072,7 +1074,7 @@ impl Game {
             for (si, u) in items.iter().enumerate() {
                 let Some(u) = *u else { continue };
                 if self.item_ref(u).is_none()
-                    || !self.item_has_sp(u, "resonance")
+                    || !self.item_has_sp(u, id!("resonance"))
                     || self.s.visitors[vi].res_n >= fx(3.0)
                     || self.s.visitors[vi].done
                 {
@@ -1105,7 +1107,7 @@ impl Game {
             let Some(vi) = vi else {
                 // 说话的首领、小怪、道具自己：只会招魂、引出事件
                 if let (Some(ev), Some(e)) = (&op.emit, &ctx.e) {
-                    self.emit(ev, (**e).clone());
+                    self.emit(*ev, (**e).clone());
                 }
                 if let Some(n) = op.raise.filter(|&x| x != Fx::ZERO) {
                     self.raise_mob(ctx.fi, n);
@@ -1119,14 +1121,14 @@ impl Game {
                     } else {
                         self.db.ref_hp
                     } * self.pw();
-                    self.hit(ctx, h, rf * pct / ctx.sc);
+                    self.hit(ctx, *h, rf * pct / ctx.sc);
                 } else {
                     let k = if is_money(h) {
                         Fx::ONE
                     } else {
                         or(ctx.unit, Fx::ONE)
                     };
-                    self.hit(ctx, h, nn(op.n, Fx::NAN) * k);
+                    self.hit(ctx, *h, nn(op.n, Fx::NAN) * k);
                 }
                 continue;
             }
@@ -1175,7 +1177,7 @@ impl Game {
             if let Some(f) = op.fear_per_burn.filter(|&x| x != Fx::ZERO) {
                 let n = self.s.visitors[vi].st.n(tag::BURN) * f * ctx.sc * self.pw();
                 self.scare(vi, n);
-                self.react(ctx, "dark");
+                self.react(ctx, id!("dark"));
             }
             if let Some(d) = op.double_poison.filter(|&x| x != Fx::ZERO) {
                 let n = min(d, self.s.visitors[vi].st.n(tag::POISON));
@@ -1187,7 +1189,7 @@ impl Game {
                 self.add_tag(ctx, t, n);
             }
             if let (Some(ev), Some(e)) = (&op.emit, &ctx.e) {
-                self.emit(ev, (**e).clone());
+                self.emit(*ev, (**e).clone());
             }
             if let Some(h) = &op.heal {
                 let n = or(op.n, fx(0.1));
@@ -1200,7 +1202,7 @@ impl Game {
                     self.put(vi, Pool::Hp, now);
                 }
                 self.emit(
-                    "heal",
+                    id!("heal"),
                     Ev {
                         v: Some(vi),
                         ..Ev::at(ctx.fi)
@@ -1224,7 +1226,7 @@ impl Game {
             Who::Mob(u) => {
                 let m = self.mob_ref(u)?;
                 let o = self.own_mob(m);
-                Some(self.holder_for_id(&o.id, Holder::Kind(o.id.clone())))
+                Some(self.holder_for_id(o.id, Holder::Kind(o.id)))
             }
             Who::Item(u) => {
                 let it = self.item_ref(u)?;
@@ -1238,12 +1240,9 @@ impl Game {
         }
     }
     /// JS 的 isMobObj：id 是小怪、又不是道具和首领的，记在种类上。
-    pub(crate) fn holder_for_id(&self, id: &str, own: Holder) -> Holder {
-        if self.db.mob_ix.contains_key(id)
-            && !self.db.items.contains_key(id)
-            && !self.db.bosses.contains_key(id)
-        {
-            Holder::Kind(id.into())
+    pub(crate) fn holder_for_id(&self, id: impl Key + Copy, own: Holder) -> Holder {
+        if self.db.mob_ix.has(id) && !self.db.items.has(id) && !self.db.bosses.has(id) {
+            Holder::Kind(id.key().unwrap())
         } else {
             own
         }
@@ -1254,7 +1253,7 @@ impl Game {
                 .s
                 .mrec
                 .get_or_insert_with(Default::default)
-                .entry(id.clone())
+                .entry(*id)
                 .or_default(),
             Holder::Item(u) => match self.s.items.iter_mut().find(|x| x.uid == *u) {
                 Some(it) => it.rec.get_or_insert_with(Default::default),
@@ -1265,7 +1264,7 @@ impl Game {
                 None => return,
             },
         };
-        *rec.entry(k.into()).or_insert(Fx::ZERO) += n;
+        crate::util::bump(rec, k, n);
     }
     pub fn rec_add(&mut self, w: Who, k: &str, n: Fx) {
         if let Some(h) = self.holder_of(w) {
@@ -1273,12 +1272,12 @@ impl Game {
         }
     }
     fn record(&mut self, e: &Ev) {
-        if e.ev == "hit" {
+        if e.ev == id!("hit") {
             return;
         }
         let key = e.ev.as_str();
         let fi = e.fi;
-        let mut seen: Vec<String> = vec![];
+        let mut seen: Vec<Id> = vec![];
         for uid in self.s.floors[fi].mobs.clone().into_iter().flatten() {
             let Some(m) = self.mob_ref(uid) else { continue };
             let o = self.own_mob(m);
@@ -1443,7 +1442,7 @@ impl Game {
                 n += 1;
             }
         }
-        if n >= 2 && self.unlocked("syn_and") {
+        if n >= 2 && self.unlocked(id!("syn_and")) {
             sc *= nn(self.b().syn_and_x, fx(1.5));
             self.st("syn:and", Fx::ONE);
         }
@@ -1485,7 +1484,7 @@ impl Game {
                 uid,
                 si: Some(si),
             },
-            gilded: Self::has_sp(&it.affixes, &it.word, "gilded"),
+            gilded: Self::has_sp(&it.affixes, &it.word, id!("gilded")),
             e: None,
         };
         self.item_mut(uid).unwrap().trig += Fx::ONE;
@@ -1504,7 +1503,7 @@ impl Game {
                     .and_then(|o| o.hit.clone())
                     .unwrap_or_default();
                 let k = if is_money(&h) { Fx::ONE } else { self.pw() };
-                self.hit(&ctx, &h, a.v * k);
+                self.hit(&ctx, h, a.v * k);
             }
         }
         if let Some(sp) = it.affixes.iter().find(|a| a.id == "splash") {
@@ -1546,7 +1545,8 @@ impl Game {
             if self.item_ref(u).is_none() || self.s.visitors[vi].done {
                 continue;
             }
-            if !again && !skipped && self.resisted(vi, "wary") && !self.item_has_sp(u, "decoy") {
+            if !again && !skipped && self.resisted(vi, "wary") && !self.item_has_sp(u, id!("decoy"))
+            {
                 skipped = true;
                 let vid = self.s.visitors[vi].id;
                 self.push_fx(json!({ "type": "skip", "fi": fi, "si": si, "vid": vid }));
@@ -1577,7 +1577,7 @@ impl Game {
                 let cd = self.item_cd(&id);
                 self.item_mut(u).unwrap().cd_t = Some(cd);
                 self.emit(
-                    "pulse",
+                    id!("pulse"),
                     Ev {
                         item: Some(u),
                         ..Ev::at(fi)
@@ -1596,7 +1596,7 @@ impl Game {
                         continue;
                     }
                     if self.resisted(vi, "wary")
-                        && !self.item_has_sp(u, "decoy")
+                        && !self.item_has_sp(u, id!("decoy"))
                         && self.s.visitors[vi].wary_used != Some(true)
                     {
                         self.s.visitors[vi].wary_used = Some(true);
@@ -1653,7 +1653,7 @@ impl Game {
         }
         let ctx = Ctx::new(vi, fi, Fx::ONE, Src::new("enter", 0));
         self.emit(
-            "enter",
+            id!("enter"),
             Ev {
                 v: Some(vi),
                 ctx: Some(Rc::new(ctx)),
@@ -1676,8 +1676,8 @@ impl Game {
         let n = self
             .s
             .goals
-            .get(rid)
-            .and_then(|g| g.get(kind).copied())
+            .at(rid)
+            .and_then(|g| g.at(kind).copied())
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO));
         self.b().goal_tiers.as_ref().map_or(Fx::ZERO, |t| {
             Fx::from(t.iter().filter(|&&x| n >= x).count())
@@ -1685,7 +1685,7 @@ impl Game {
     }
     pub fn goal_bonus(&self, rid: &str) -> Fx {
         let mut t = Fx::ZERO;
-        if let Some(g) = self.s.goals.get(rid) {
+        if let Some(g) = self.s.goals.at(rid) {
             for n in g.values() {
                 t += self.b().goal_tiers.as_ref().map_or(Fx::ZERO, |ts| {
                     Fx::from(ts.iter().filter(|&&x| *n >= x).count())
@@ -1733,7 +1733,7 @@ impl Game {
             let gk = self.b().gold_k;
             for &ri in db
                 .rx_by_on
-                .get("finish")
+                .get(&id!("finish"))
                 .map(|v| v.as_slice())
                 .unwrap_or(&[])
             {
@@ -1793,7 +1793,7 @@ impl Game {
             self.s.total_magic += gained;
             self.s.recent.push(crate::state::Recent { t, m: gained });
             let credit = self.s.visitors[vi].credit.clone();
-            let mut sp: Vec<String> = vec![];
+            let mut sp: Vec<Id> = vec![];
             for c in &credit {
                 let (k, u) = c.split_once(':').unwrap();
                 if k == "mob" {
@@ -1826,10 +1826,7 @@ impl Game {
                     *e = round(or(Some(*e), Fx::ZERO) + share);
                 }
             }
-            let (rid, kind) = (
-                self.s.visitors[vi].region.clone(),
-                self.s.visitors[vi].kind.clone(),
-            );
+            let (rid, kind) = (self.s.visitors[vi].region, self.s.visitors[vi].kind);
             let before = self.goal_tier(&rid, &kind);
             *self
                 .s
@@ -1849,7 +1846,7 @@ impl Game {
                 self.s.kills += Fx::ONE;
             }
             if fi < self.s.floors.len() {
-                if dead && self.floor_has(fi, "remains") {
+                if dead && self.floor_has(fi, id!("remains")) {
                     let f = &mut self.s.floors[fi];
                     f.remains = min(fx(3.0), f.remains + Fx::ONE);
                 }
@@ -1874,7 +1871,7 @@ impl Game {
         self.push_fx(o);
         if end != "escaped" {
             self.emit(
-                if dead { "down" } else { "flee" },
+                if dead { id!("down") } else { id!("flee") },
                 Ev {
                     v: Some(vi),
                     ..Ev::at(fi)
@@ -1889,17 +1886,17 @@ impl Game {
         self.b()
             .capture_unlock
             .as_ref()
-            .is_some_and(|r| !r.is_empty() && self.s.open.contains(r))
+            .is_some_and(|r| !r.is_empty() && self.s.open.iter().any(|o| o == r))
     }
     pub fn leader_open(&self) -> bool {
         self.b()
             .leader_unlock
             .as_ref()
-            .is_some_and(|r| !r.is_empty() && self.s.open.contains(r))
+            .is_some_and(|r| !r.is_empty() && self.s.open.iter().any(|o| o == r))
     }
     pub fn jail_cap(&self) -> Fx {
         if self.capture_open() {
-            or(self.b().jail_cap, Fx::ONE) + self.rune_lv("jail")
+            or(self.b().jail_cap, Fx::ONE) + self.rune_lv(id!("jail"))
         } else {
             Fx::ZERO
         }
@@ -1968,7 +1965,7 @@ impl Game {
             && fi > 0
             && v.backed != Some(true)
             && fi < self.s.floors.len()
-            && self.floor_has(fi, "backtrack")
+            && self.floor_has(fi, id!("backtrack"))
         {
             self.raid_snapshot(vi, fi, "stop");
             let v = &mut self.s.visitors[vi];
@@ -2055,10 +2052,10 @@ impl Game {
             .find(|&i| self.taunt_on(Unit::V(i)))
             .or(fs.first().copied())
     }
-    fn unit_id(&self, u: Unit) -> String {
+    fn unit_id(&self, u: Unit) -> Id {
         match u {
-            Unit::V(i) => self.s.visitors[i].kind.clone(),
-            Unit::Mob(m) => self.mob_ref(m).map(|m| m.id.clone()).unwrap_or_default(),
+            Unit::V(i) => self.s.visitors[i].kind,
+            Unit::Mob(m) => self.mob_ref(m).map(|m| m.id).unwrap_or_default(),
             Unit::Boss(b) => self.boss_ref(b).map(|b| b.id.clone()).unwrap_or_default(),
         }
     }
@@ -2095,18 +2092,17 @@ impl Game {
         out.extend(k.innate.iter().take((r.max(Fx::ZERO)).to_usize()).flatten());
         out
     }
-    fn unit_elem(&self, u: Unit) -> String {
+    fn unit_elem(&self, u: Unit) -> Id {
         match u {
             Unit::V(i) => self
                 .db
                 .kind(&self.s.visitors[i].kind)
                 .elem
-                .clone()
-                .unwrap_or_else(|| "blade".into()),
-            _ if self.is_boss_unit(u) => self.db.boss(&self.unit_id(u)).elem.clone(),
+                .unwrap_or_else(|| id!("blade")),
+            _ if self.is_boss_unit(u) => self.db.boss(self.unit_id(u)).elem,
             Unit::Mob(m) => {
                 let o = self.own_mob(self.mob_ref(m).unwrap());
-                self.db.mob(&o.id).elem.clone()
+                self.db.mob(o.id).elem
             }
             Unit::Boss(_) => unreachable!(),
         }
@@ -2246,11 +2242,7 @@ impl Game {
                 }
                 for op in &a.do_ {
                     if let Some(h) = &op.hit {
-                        let elem = if h == "own" {
-                            self.unit_elem(o)
-                        } else {
-                            h.clone()
-                        };
+                        let elem = if h == "own" { self.unit_elem(o) } else { *h };
                         let n = atk * or(op.x, Fx::ONE);
                         if tg == o {
                             continue;
@@ -2267,7 +2259,7 @@ impl Game {
                                 };
                                 let mut ctx = Ctx::new(ti, fi, Fx::ONE, Src::new(kind, uid));
                                 ctx.unit = Some(atk);
-                                self.hit(&ctx, &elem, n);
+                                self.hit(&ctx, elem, n);
                                 self.check_end(ti, fi);
                             }
                         }
@@ -2296,7 +2288,7 @@ impl Game {
                                 let now = self.s.visitors[ti].hp + amt;
                                 self.put(ti, Pool::Hp, now);
                                 self.emit(
-                                    "heal",
+                                    id!("heal"),
                                     Ev {
                                         v: Some(ti),
                                         ..Ev::at(fi)
@@ -2416,7 +2408,7 @@ impl Game {
             return;
         }
         let db = self.db.clone();
-        let (armor, traits): (Option<Fx>, &Vec<String>) = if is_boss {
+        let (armor, traits): (Option<Fx>, &Vec<Id>) = if is_boss {
             let d = db.boss(&self.unit_id(tgt));
             (d.armor, &d.traits)
         } else {
@@ -2454,7 +2446,7 @@ impl Game {
         if hp > Fx::ZERO {
             return;
         }
-        let rm = pow(self.b().revive_lord_step, self.rune_lv("legion_hp"));
+        let rm = pow(self.b().revive_lord_step, self.rune_lv(id!("legion_hp")));
         let (uid, revive) = match tgt {
             Unit::Boss(b) => {
                 let bb = self.boss_ref(b).unwrap();
@@ -2504,7 +2496,7 @@ impl Game {
         );
         if !is_boss {
             self.emit(
-                "mdown",
+                id!("mdown"),
                 Ev {
                     mob: Some(uid),
                     by: Some(by),
@@ -2547,7 +2539,7 @@ impl Game {
         sc *= self.cond_sc(vi, fi, &own_affixes);
         let mut ctx = Ctx::new(vi, fi, sc, src.clone());
         ctx.unit = Some(n);
-        self.hit(&ctx, &d.elem, n);
+        self.hit(&ctx, d.elem, n);
         if self.is_dead(vi) && self.s.visitors[vi].kill_by.is_none_or(|k| k == 0) {
             self.s.visitors[vi].kill_by = Some(mu);
             self.rec_add(Who::Mob(own_uid), "kill", Fx::ONE);
@@ -2565,7 +2557,7 @@ impl Game {
                 c.unit = Some(n * gk);
                 c.gsc = Some(sc);
                 let k = if is_money(&h) { Fx::ONE } else { n * gk };
-                self.hit(&c, &h, a.v * k);
+                self.hit(&c, h, a.v * k);
             }
         }
         if let Some(sp) = own_affixes.iter().find(|a| a.id == "splash") {
@@ -2573,7 +2565,7 @@ impl Game {
                 if oi != vi && !self.s.visitors[oi].done {
                     let mut c = Ctx::new(oi, fi, sc * sp.v, src.clone());
                     c.unit = Some(n);
-                    self.hit(&c, &d.elem, n);
+                    self.hit(&c, d.elem, n);
                 }
             }
         }
@@ -2584,7 +2576,7 @@ impl Game {
         let vid = self.s.visitors[vi].id;
         self.push_fx(json!({ "type": "mob_atk", "fi": fi, "uid": mu, "vid": vid, "skill": if nth { Some(d.skill.id.clone()) } else { None } }));
         self.emit(
-            "strike",
+            id!("strike"),
             Ev {
                 v: Some(vi),
                 mob: Some(mu),
@@ -2593,7 +2585,7 @@ impl Game {
         );
         self.run_acts(Unit::Mob(mu), fi, "strike", None);
         let nth_k = nn(self.b().syn_ally_nth, fx(3.0));
-        if self.unlocked("syn_ally")
+        if self.unlocked(id!("syn_ally"))
             && !echo
             && own_affixes.iter().any(|a| self.is_socket(a))
             && hits % nth_k == Fx::ZERO
@@ -2624,11 +2616,11 @@ impl Game {
         let atk = self.boss_max(b).atk;
         let mut ctx = Ctx::new(vi, fi, Fx::ONE, Src::new("boss", bu));
         ctx.unit = Some(atk);
-        self.hit(&ctx, &elem, atk);
+        self.hit(&ctx, elem, atk);
         let vid = self.s.visitors[vi].id;
         self.push_fx(json!({ "type": "boss_atk", "fi": fi, "uid": bu, "vid": vid }));
         self.emit(
-            "strike",
+            id!("strike"),
             Ev {
                 v: Some(vi),
                 boss: Some(bu),
@@ -2642,7 +2634,7 @@ impl Game {
             return false;
         }
         self.emit(
-            "cast",
+            id!("cast"),
             Ev {
                 boss: Some(bu),
                 ..Ev::at(fi)
@@ -2693,7 +2685,7 @@ impl Game {
     fn move_on(&mut self, vi: usize) {
         let fi = self.s.visitors[vi].fi;
         self.emit(
-            "leave",
+            id!("leave"),
             Ev {
                 v: Some(vi),
                 ..Ev::at(fi)
@@ -2701,7 +2693,7 @@ impl Game {
         );
         let selfburn = fi < self.s.floors.len()
             && self.s.visitors[vi].st.n(tag::BURN) > Fx::ZERO
-            && self.floor_has(fi, "selfburn");
+            && self.floor_has(fi, id!("selfburn"));
         let purify = self.resisted(vi, "purify");
         let v = &mut self.s.visitors[vi];
         let st = &mut v.st;
@@ -2759,7 +2751,7 @@ impl Game {
                     self.mob_mut(u).unwrap().hp = hp;
                     self.push_fx(json!({ "type": "revive", "fi": fi, "uid": u }));
                     self.emit(
-                        "rise",
+                        id!("rise"),
                         Ev {
                             mob: Some(u),
                             ..Ev::at(fi)
@@ -2844,7 +2836,7 @@ impl Game {
                 }
                 self.push_fx(json!({ "type": "boss_enter", "fi": fi, "uid": bu }));
                 self.emit(
-                    "boss",
+                    id!("boss"),
                     Ev {
                         boss: Some(bu),
                         ..Ev::at(fi)
@@ -2993,7 +2985,7 @@ impl Game {
             self.s.skill_cd[i] = d.cd;
             self.push_fx(json!({ "type": "cast", "fi": best, "id": id, "slot": i }));
             for fi in 0..self.s.floors.len() {
-                if fi == best || !self.floor_has(fi, "mirror") {
+                if fi == best || !self.floor_has(fi, id!("mirror")) {
                     continue;
                 }
                 let here = self.here(fi);

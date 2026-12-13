@@ -4,6 +4,7 @@
 use crate::fight::at;
 use crate::fx::{fx, Fx};
 use crate::game::Game;
+use crate::id::{Id, IdMapExt};
 use crate::state::{Affix, Glyph, Item, Mob, Pack, Raid, Uid};
 use crate::util::pow;
 use crate::util::{max, min, nn, or, round};
@@ -108,7 +109,7 @@ impl Game {
     pub fn tier_for(&mut self, rid: Option<&str>, rar: Fx, raid: bool) -> Fx {
         let rid = rid
             .map(str::to_string)
-            .unwrap_or_else(|| self.s.region.clone());
+            .unwrap_or_else(|| self.s.region.to_string());
         let mut t = self.region_idx(&rid) + Fx::ONE;
         if rar >= fx(2.0) && self.rand() < fx(0.5) {
             t += Fx::ONE;
@@ -167,20 +168,20 @@ impl Game {
                 .count(),
         )
     }
-    fn word_of(&self, g: Gear) -> Option<String> {
+    fn word_of(&self, g: Gear) -> Option<Id> {
         let Gear::Item(_) = g else { return None };
-        let ids: Vec<&str> = self
+        let ids: Vec<Id> = self
             .gear_affixes(g)
             .iter()
             .filter(|a| self.is_socket(a))
-            .map(|a| a.id.as_str())
+            .map(|a| a.id)
             .collect();
         self.db
             .c
             .words
             .iter()
-            .find(|w| w.need.iter().all(|id| ids.contains(&id.as_str())))
-            .map(|w| w.id.clone())
+            .find(|w| w.need.iter().all(|id| ids.contains(id)))
+            .map(|w| w.id)
     }
     pub(crate) fn refresh_word(&mut self, g: Gear) {
         let w = self.word_of(g);
@@ -189,7 +190,7 @@ impl Game {
             Gear::Mob(u) => (&mut self.mob_mut(u).unwrap().word, u),
         };
         if w != *cur {
-            *cur = w.clone();
+            *cur = w;
             if let Some(w) = w {
                 self.push_fx(json!({ "type": "word", "uid": uid, "id": w }));
             }
@@ -336,9 +337,9 @@ impl Game {
         Some(uid)
     }
     /// 配合符文：点名本区掉落池里的一只小怪或一件道具。
-    fn pair_ref(&mut self, rid: &str) -> (String, Option<String>) {
+    fn pair_ref(&mut self, rid: &str) -> (Id, Option<Id>) {
         let db = self.db.clone();
-        let opts: Vec<&(String, Option<String>, Fx)> = db
+        let opts: Vec<&(Id, Option<Id>, Fx)> = db
             .region(rid)
             .pool
             .iter()
@@ -353,10 +354,10 @@ impl Game {
             .collect();
         if !opts.is_empty() {
             let e = opts[self.below(opts.len())];
-            (e.0.clone(), e.1.clone())
+            (e.0, e.1)
         } else {
             let m = &db.c.mobs[self.below(db.c.mobs.len())];
-            ("mob".into(), Some(m.id.clone()))
+            (id!("mob"), Some(m.id))
         }
     }
 
@@ -418,7 +419,7 @@ impl Game {
         uid
     }
     pub fn alch_mult(&self) -> Fx {
-        self.rune_k("greed_alch")
+        self.rune_k(id!("greed_alch"))
     }
     pub fn scrap_value(&self, it: &Item) -> Fx {
         let b = self.b();
@@ -454,7 +455,7 @@ impl Game {
         Some((d, mg))
     }
     pub fn auto_scrap_cap(&self) -> Fx {
-        self.rune_lv("auto_scrap") - Fx::ONE
+        self.rune_lv(id!("auto_scrap")) - Fx::ONE
     }
     pub fn auto_scrap_max(&self) -> Fx {
         let cap = self.auto_scrap_cap();
@@ -496,14 +497,14 @@ impl Game {
         self.s
             .finds
             .get_or_insert_with(Default::default)
-            .entry(pk.region.clone())
+            .entry(pk.region.to_string())
             .or_default();
         let mut found = false;
         let misses = self
             .s
             .hunt_misses
             .as_ref()
-            .and_then(|m| m.get(&pk.region))
+            .and_then(|m| m.get(&*pk.region))
             .and_then(|m| m.get(&hunt))
             .copied()
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO));
@@ -641,7 +642,7 @@ impl Game {
             }
             if kind == "mob" || kind == "item" {
                 let key = format!("{kind}:{id}");
-                let finds = self.s.finds.as_mut().unwrap().get_mut(&pk.region).unwrap();
+                let finds = self.s.finds.as_mut().unwrap().get_mut(&*pk.region).unwrap();
                 let n = finds
                     .get(&key)
                     .copied()
@@ -662,7 +663,7 @@ impl Game {
                 .s
                 .hunt_misses
                 .get_or_insert_with(Default::default)
-                .entry(pk.region.clone())
+                .entry(pk.region.to_string())
                 .or_default();
             tr.insert(
                 hunt.clone(),
@@ -966,7 +967,7 @@ impl Game {
             .s
             .hunt_targets
             .as_ref()
-            .and_then(|h| h.get(&self.s.region).cloned())
+            .and_then(|h| h.get(&*self.s.region).cloned())
             .unwrap_or_default();
         let mut by: crate::data::Map<Fx> = Default::default();
         for e in &r.pool {
@@ -983,7 +984,7 @@ impl Game {
                 } else {
                     Fx::ONE
                 };
-            *by.entry(id).or_insert(Fx::ZERO) += w;
+            *by.entry(id.to_string()).or_insert(Fx::ZERO) += w;
         }
         let tot = or(Some(by.values().fold(Fx::ZERO, |a, w| a + w)), Fx::ONE);
         let mut odds: Vec<(String, Fx)> = by.into_iter().map(|(id, w)| (id, w / tot)).collect();
@@ -1126,17 +1127,17 @@ impl Game {
         if i >= self.s.slots.len() || id.is_some_and(|x| !self.s.skills.iter().any(|s| s == x)) {
             return false;
         }
-        let cd_of = |g: &Game, s: &str| g.db.c.skills[g.db.skills[s]].cd;
+        let cd_of = |g: &Game, s: &str| g.db.c.skills[*g.db.skills.at(s).unwrap()].cd;
         if let Some(id) = id {
-            if let Some(j) = self.s.slots.iter().position(|s| s.as_deref() == Some(id)) {
-                self.s.slots[j] = self.s.slots[i].clone();
-                self.s.skill_cd[j] = match self.s.slots[j].clone() {
+            if let Some(j) = self.s.slots.iter().position(|s| s.is_some_and(|s| s == id)) {
+                self.s.slots[j] = self.s.slots[i];
+                self.s.skill_cd[j] = match self.s.slots[j] {
                     Some(s) => cd_of(self, &s) * fx(0.5),
                     None => Fx::ZERO,
                 };
             }
         }
-        self.s.slots[i] = id.map(str::to_string);
+        self.s.slots[i] = id.map(Id::of);
         self.s.skill_cd[i] = id.map_or(Fx::ZERO, |s| cd_of(self, s) * fx(0.5));
         true
     }
@@ -1145,8 +1146,8 @@ impl Game {
     pub fn stat_of(&self, id: &str) -> String {
         self.db
             .rune(id)
-            .and_then(|r| r.stat.clone())
-            .unwrap_or_else(|| id.to_string())
+            .and_then(|r| r.stat)
+            .map_or_else(|| id.to_string(), String::from)
     }
     pub fn rune_req_ok(&self, id: &str) -> bool {
         let Some(r) = self.db.rune(id) else {
@@ -1154,7 +1155,7 @@ impl Game {
         };
         r.req
             .as_ref()
-            .is_none_or(|req| req.iter().all(|(k, &need)| self.node_lv(k) >= need))
+            .is_none_or(|req| req.iter().all(|(&k, &need)| self.node_lv(k) >= need))
     }
     pub fn rune_open(&self, id: &str) -> bool {
         self.db.rune(id).is_none_or(|r| {
@@ -1165,16 +1166,16 @@ impl Game {
     }
     /// 按加成名点：取这种加成里第一个能点的节点。
     pub fn node_of(&self, id: &str) -> Option<String> {
-        if self.db.runes.contains_key(id) {
+        if self.db.runes.has(id) {
             return Some(id.into());
         }
-        let ns = self.db.stat_nodes.get(id)?;
+        let ns = self.db.stat_nodes.at(id)?;
         let nodes: Vec<&crate::data::Rune> = ns.iter().map(|&i| &self.db.c.runes[i]).collect();
         nodes
             .iter()
-            .find(|r| self.node_lv(&r.id) < r.max && self.rune_req_ok(&r.id))
-            .or_else(|| nodes.iter().find(|r| self.node_lv(&r.id) < r.max))
-            .map(|r| r.id.clone())
+            .find(|r| self.node_lv(r.id) < r.max && self.rune_req_ok(&r.id))
+            .or_else(|| nodes.iter().find(|r| self.node_lv(r.id) < r.max))
+            .map(|r| r.id.to_string())
     }
     pub fn rune_cost(&self, id: &str) -> Option<Fx> {
         let id = self.node_of(id)?;
@@ -1208,7 +1209,7 @@ impl Game {
         let old_hp = self.hp_mult();
         self.s.magic -= cost;
         let lv = self.node_lv(&id) + Fx::ONE;
-        self.s.runes.insert(id.clone(), lv);
+        self.s.runes.insert(Id::of(&id), lv);
         let b = self.db.c.balance.clone();
         match stat.as_str() {
             "slot_cap" => {
@@ -1226,11 +1227,14 @@ impl Game {
                 let target = if stat == "dig_b2" { 2 } else { 3 };
                 let ni = (min(
                     b.item_slot_cap,
-                    b.first_item_slots + self.rune_lv("slot_cap"),
+                    b.first_item_slots + self.rune_lv(id!("slot_cap")),
                 ))
                 .to_usize();
-                let nm =
-                    (min(b.mob_slot_cap, b.first_mob_slots + self.rune_lv("slot_cap"))).to_usize();
+                let nm = (min(
+                    b.mob_slot_cap,
+                    b.first_mob_slots + self.rune_lv(id!("slot_cap")),
+                ))
+                .to_usize();
                 while self.s.floors.len() < target {
                     let d = Fx::from(self.s.floors.len()) + Fx::ONE;
                     self.s.floors.push(Self::new_floor(d, ni, nm));
@@ -1246,7 +1250,7 @@ impl Game {
                     .skill_slot_costs
                     .as_ref()
                     .map_or(Fx::ZERO, |c| Fx::from(c.len()));
-                let target = (min(n, Fx::ONE + self.rune_lv("skill_slot"))).to_usize();
+                let target = (min(n, Fx::ONE + self.rune_lv(id!("skill_slot")))).to_usize();
                 while self.s.slots.len() < target {
                     self.s.slots.push(None);
                     self.s.skill_cd.push(Fx::ONE);
@@ -1365,12 +1369,12 @@ impl Game {
                     retry: Default::default(),
                 })
                 .clone();
-            let order: Vec<String> = self
+            let order: Vec<Id> = self
                 .db
                 .c
                 .regions
                 .iter()
-                .map(|r| r.id.clone())
+                .map(|r| r.id)
                 .filter(|id| self.s.open.contains(id))
                 .collect();
             let i = order.iter().position(|x| *x == self.s.region);
@@ -1378,7 +1382,7 @@ impl Game {
             let mut to = None;
             if let Some(i) = i {
                 if t - a.t > nn(b.auto_region_back_s, fx(180.0)) && rate < fx(50.0) && i > 0 {
-                    let r = self.s.region.clone();
+                    let r = self.s.region;
                     self.s
                         .auto_reg
                         .as_mut()

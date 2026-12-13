@@ -20,7 +20,7 @@ fn game(tell: bool) -> tower::Game {
 fn bands(g: &tower::Game) -> tower::fx::Fx {
     g.s.ev_n
         .as_ref()
-        .and_then(|m| m.get("band").copied())
+        .and_then(|m| m.get(&tower::id::Id::of("band")).copied())
         .unwrap_or(tower::fx::Fx::ZERO)
 }
 
