@@ -152,7 +152,7 @@ impl Src {
 
 /// 战绩记在哪：部下记在种类上，道具、首领记在自己身上。
 #[derive(Clone, PartialEq)]
-enum Holder {
+pub(crate) enum Holder {
     Kind(String),
     Item(Uid),
     Boss(Uid),
@@ -1105,7 +1105,7 @@ impl Game {
 
 impl Game {
     // ---------- 战绩 ----------
-    fn holder_of(&self, w: Who) -> Option<Holder> {
+    pub(crate) fn holder_of(&self, w: Who) -> Option<Holder> {
         match w {
             Who::Mob(u) => {
                 let m = self.mob_ref(u)?;
@@ -1124,7 +1124,7 @@ impl Game {
         }
     }
     /// JS 的 isMobObj：id 是小怪、又不是道具和首领的，记在种类上。
-    fn holder_for_id(&self, id: &str, own: Holder) -> Holder {
+    pub(crate) fn holder_for_id(&self, id: &str, own: Holder) -> Holder {
         if self.db.mob_ix.contains_key(id)
             && !self.db.items.contains_key(id)
             && !self.db.bosses.contains_key(id)

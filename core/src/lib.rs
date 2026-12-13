@@ -3,6 +3,7 @@
 //! 先照抄 JS 的算法（数用 f64），让同种子、同操作的参考轨迹两边逐项一致；对上以后再换成
 //! 规则层的定点倍率。函数名和 JS 一一对应（驼峰换成下划线），方便对照。
 
+pub mod act;
 pub mod balance;
 pub mod bot;
 pub mod data;

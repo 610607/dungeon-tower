@@ -2,6 +2,9 @@
 //! 只挂机一组，机器人操作（playtest/policy.js 和它的写回 `tower::bot`）一组。
 //! 要本机有 node；没有就跳过。
 
+mod common;
+
+use common::{diff, root};
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
@@ -16,47 +19,6 @@ const steps=+process.argv[3], every=+process.argv[4];
 const act=process.argv[5]==="1"?require(path.join(root,"playtest/policy.js"))(g,DATA):null;
 for(let t=1;t<=steps;t++){g.step(0.1);g.drainFx();if(act&&(t-1)%150===0)act();if(t%every===0){const s=g.state;const l=s.lastSeen;delete s.lastSeen;process.stdout.write(JSON.stringify(s)+"\n");s.lastSeen=l;}}
 "#;
-
-fn root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf()
-}
-
-/// 找第一处不同，报路径。键两边都看；值为 null 和没有这个键算一样。
-pub fn diff(a: &Value, b: &Value, at: &str) -> Option<String> {
-    match (a, b) {
-        (Value::Object(x), Value::Object(y)) => {
-            for k in x.keys().chain(y.keys()) {
-                let p = format!("{at}.{k}");
-                match (x.get(k), y.get(k)) {
-                    (Some(u), Some(v)) => {
-                        if let Some(d) = diff(u, v, &p) {
-                            return Some(d);
-                        }
-                    }
-                    (None, Some(Value::Null)) | (Some(Value::Null), None) => {}
-                    (u, v) => return Some(format!("{p}: rust {u:?} / js {v:?}")),
-                }
-            }
-            None
-        }
-        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => x
-            .iter()
-            .zip(y)
-            .enumerate()
-            .find_map(|(i, (u, v))| diff(u, v, &format!("{at}[{i}]"))),
-        (Value::Number(x), Value::Number(y))
-            if x.as_f64().map(f64::to_bits) == y.as_f64().map(f64::to_bits) =>
-        {
-            None
-        }
-        (Value::Number(x), Value::Number(y)) if x.as_f64() == y.as_f64() => None,
-        _ if a == b => None,
-        _ => Some(format!("{at}: rust {a} / js {b}")),
-    }
-}
 
 /// 走 `steps` 步（每步 0.1 局内秒），每 `every` 步比一次。
 fn run(seed: u32, steps: usize, every: usize, bot: bool) {
