@@ -1,4 +1,4 @@
-// tower 的十分钟回归：node --test prototypes/dungeon-tower/playtest/ten-minute.test.js
+// tower 的十分钟回归：node --test playtest/ten-minute.test.js
 // 12-12 按现在的玩法重写（层主、宝箱冷却、符文镶嵌、城主天赋树），只测会长期留着的几条规矩。
 const test = require("node:test");
 const assert = require("node:assert/strict");
