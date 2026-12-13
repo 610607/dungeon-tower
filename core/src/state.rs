@@ -196,6 +196,10 @@ pub mod tag {
     pub fn of(key: &str) -> Option<u32> {
         NAMES.iter().position(|&n| n == key).map(|i| i as u32)
     }
+    /// 档位标签（内容表第 `ti` 个标签）的编号。由血量、体力算出来，不进存档。
+    pub fn band(ti: usize) -> u32 {
+        16 + ti as u32
+    }
 }
 
 /// 标签的规矩：层数上限在 `add_stack` 里按内容表压（超出的要转成别的事），这里不压；

@@ -952,6 +952,7 @@ impl Game {
             m.ilvl = or(Some(m.ilvl), 1.0);
         }
         self.s = s;
+        self.reband_all();
         if self.s.feats.is_none() {
             self.check_feats(true);
         }

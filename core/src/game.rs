@@ -31,6 +31,19 @@ pub struct Db {
     pub stat_nodes: Map<Vec<usize>>,
     pub ref_hp: f64,
     pub ref_sp: f64,
+    /// 档位（内容表里 `hold: band` 的标签）：哪个量、几条线、每档挂哪个标签。
+    pub bands: Vec<BandDef>,
+}
+
+/// 一个量上的档位（引擎 `rules::band`）：写这个量时判档、换标签，查档点报跨档。
+#[derive(Clone, Debug)]
+pub struct BandDef {
+    pub pool: crate::fight::Pool,
+    pub scale: engine::rules::band::Scale,
+    /// 第几档挂哪个标签（袋子里的编号），`None` 是这一档不挂。
+    pub tags: Vec<Option<u32>>,
+    /// 内容表里的标签 id（报跨档时用）。
+    pub id: String,
 }
 
 fn index<T>(v: &[T], id: impl Fn(&T) -> &str) -> Map<usize> {
@@ -39,6 +52,40 @@ fn index<T>(v: &[T], id: impl Fn(&T) -> &str) -> Map<usize> {
         m.insert(id(x).to_string(), i);
     }
     m
+}
+
+/// 内容表里 `hold: band` 的标签读成档位：`below` 是上限的几成，不超过它算这一档（挂标签），
+/// 以上不挂。没写 `below` 的不算档位（原来读的时候和 NaN 比，总是不成立）。
+fn band_defs(c: &Content) -> Vec<BandDef> {
+    use engine::rules::band::{At, Line, Scale};
+    use engine::rules::ratio::Ratio;
+    let mut out = Vec::new();
+    for (ti, t) in c.tags.iter().enumerate() {
+        if t.hold.as_deref() != Some("band") {
+            continue;
+        }
+        let Some(below) = t.below.filter(|x| x.is_finite()) else {
+            continue;
+        };
+        let pool = match t.of.as_deref() {
+            Some("hp") => crate::fight::Pool::Hp,
+            Some("sp") => crate::fight::Pool::Sp,
+            _ => continue,
+        };
+        out.push(BandDef {
+            pool,
+            scale: Scale {
+                lines: vec![Line {
+                    at: At::Part(Ratio((below * 10000.0).round() as i64)),
+                    incl: false,
+                    back: None,
+                }],
+            },
+            tags: vec![Some(crate::state::tag::band(ti)), None],
+            id: t.id.clone(),
+        });
+    }
+    out
 }
 
 impl Db {
@@ -95,6 +142,7 @@ impl Db {
         let n = c.kinds.len() as f64;
         let ref_hp = c.kinds.iter().fold(0.0, |a, k| a + k.hp) / n;
         let ref_sp = c.kinds.iter().fold(0.0, |a, k| a + k.sp) / n;
+        let bands = band_defs(&c);
         Db {
             items: index(&c.items, |x| &x.id),
             kinds: index(&c.kinds, |x| &x.id),
@@ -112,6 +160,7 @@ impl Db {
             stat_nodes,
             ref_hp,
             ref_sp,
+            bands,
             c,
         }
     }
@@ -147,6 +196,8 @@ pub struct Game {
     pub(crate) fx: Vec<Value>,
     /// 连锁（emit 进、dispatch 出），引擎的 `bus::Cascade`；办完一串就空，不进存档。
     pub(crate) cas: engine::rules::bus::Cascade<crate::fight::Ev>,
+    /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
+    pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
 }
 
 /// 和 JS 的 `rng()` 一样：取高 53 位当 [0,1) 的小数。
@@ -163,6 +214,7 @@ impl Game {
             rng: Rng::new(1),
             fx: Vec::new(),
             cas: engine::rules::bus::Cascade::new(0),
+            bands: Default::default(),
         };
         g.start_new(seed);
         g
