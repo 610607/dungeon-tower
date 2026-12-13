@@ -42,7 +42,7 @@ node --check web/engine.js
 python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/bot.js 5 7
-(cd core && cargo fmt --check && cargo test --profile fast)   # Rust 核心，对照测试要 node
+(cd core && cargo fmt --check && cargo test --profile fast)   # Rust 核心；对照测试要 node，玩法线改了 engine.js 时对照会红，不拦合并
 ```
 
 机器人只用来看曲线（多久开下一区、钱涨多快）。难不难、好不好懂以模型和设计者的试玩为准。

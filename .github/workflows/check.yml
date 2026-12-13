@@ -24,7 +24,7 @@ jobs:
       - run: python3 web/build.py
       - run: node --test playtest/ten-minute.test.js
       - run: node playtest/bot.js 5 7
-  # tower 核心（写回 Rust，issue 5）：格式、测试；对照测试要 node 跑 engine.js。
+  # tower 核心（写回 Rust，issue 5）：格式、单元测试，所有测试要编得过。
   core:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -43,4 +43,24 @@ jobs:
         with:
           workspaces: core
       - run: cargo fmt --check
-      - run: cargo test --profile fast
+      - run: cargo test --profile fast --lib
+      - run: cargo test --profile fast --no-run
+  # 和 engine.js 逐项对照（要 node）。换芯前 engine.js 说了算：玩法线改了 engine.js 这里会红，
+  # 按方案不拦合并（continue-on-error），写回线程当天在 core/ 跟上。
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - run: cargo test --profile fast --tests
