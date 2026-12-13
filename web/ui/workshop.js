@@ -256,7 +256,8 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const n = fit.filter(x => x.id === gl.id && (x.t || 1) === (gl.t || 1)).length;
-      out.push(glyphCell(gl, { star: !!wordIfAdd(o, gl.id), count: n }).replace('class="cell gl', 'class="cell gl qs-c').replace('data-k="glyph"', `data-k="glyph" data-lsock="${o.uid}:${gl.uid}"`));
+      // 符文面上写词和数（#50）：阶 + 效果一句，不再只有阶和名字的最后一个字
+      out.push(`<button class="qs-r${wordIfAdd(o, gl.id) ? " star" : ""}" data-lsock="${o.uid}:${gl.uid}"><i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="qs-tx">${affixText(gl)}</span>${n > 1 ? `<span class="qs-n">×${n}</span>` : ""}${wordIfAdd(o, gl.id) ? "★" : ""}</button>`);
     }
     const star = fit.some(gl => wordIfAdd(o, gl.id));
     return out.length ? `<div class="qs-h">${t(star ? "qs_h_star" : "qs_h")}</div><div class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
@@ -269,10 +270,10 @@
       const nS = G.socketsOf(o), sockRows = [];
       for (let n = 0; n < Math.max(nS, socks.length); n++) {
         if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${btns(ai)}${ro ? `<button class="sm pull" data-pull="${o.uid}:${ai}">${t("gl_pull")}</button>` : ""}</div>`); }
-        else sockRows.push(`<div class="af empty">${t("sock_empty")}</div>`);
+        else if (!(ro && placed)) sockRows.push(`<div class="af empty">${t("sock_empty")}</div>`);   // 层主页下面直接列可镶嵌的符文，空孔不再一行行写
       }
       return (o.word ? `<div class="af sp">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</div>` : "") + fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
-        (sockRows.length ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
-        (ro && socks.length < nS ? quickSock(o) : "") +
+        (nS ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
+        (ro && placed && socks.length < nS ? quickSock(o) : "") +
         pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("");
   }

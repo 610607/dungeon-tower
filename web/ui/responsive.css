@@ -53,7 +53,7 @@
   .cb-table .cell .c-art { transform:scale(.8); transform-origin:0 0; }
   .has-peek .wk-body { padding-bottom:150px; }
   .wk-peek { left:0; right:0; width:auto; border-width:2px 0 0; box-shadow:0 -8px 20px #000a; }
-  .wk-detail { position:absolute; left:0; right:0; top:300px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #000a; }
+  .wk-detail { grid-area:auto; position:absolute; left:0; right:0; top:300px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #000a; }
   .wk-detail.none { display:none; }
   .wk-card { border-width:2px 0 0; border-color:var(--gold); background:#1b1620; }
   .wk-head .x { display:block; }

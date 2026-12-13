@@ -677,7 +677,9 @@
     "ch_open": "查看本层",
     "ch_tip": "从上往下是冒险者走的顺序。只列已发现的反应。",
     "ch_strip_none": "连锁：最近一分钟没有反应",
-    "ch_glyph": "符文 {name} ×{n}"
+    "ch_glyph": "符文 {name} ×{n}",
+    "where_on": "B{n} 上阵中",
+    "where_bag": "仓库"
   },
   "btal_branch": {
     "act": "技能",
