@@ -17,7 +17,7 @@
   const slotLab = a => { const sl = G.AFFIX[a.id].slot, k = sl === "pair" ? "pair" : sl === "do" ? "do" : sl === "if" ? "if" : "mod"; return `<span class="sk sk-${k}">${k === "pair" ? t("wk_pair") : t("sock." + k)}</span>`; };
   function glyphCell(gl, op) {
     op = op || {};
-    return `<button class="cell gl t${gl.t || 1}${op.sel ? " sel" : ""}" data-uid="${gl.uid}" data-k="glyph" ${op.gi != null ? `data-gi="${op.gi}"` : ""}><span class="g-rune">${t("affix_name." + gl.id).slice(-1)}</span><span class="c-lv">${tierLab(gl.t)}</span>${op.star ? `<span class="c-star">★</span>` : ""}${op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${t("affix_name." + gl.id)}</span></button>`;
+    return `<button class="cell gl t${gl.t || 1}${op.sel ? " sel" : ""}" data-uid="${gl.uid}" data-k="glyph" ${op.gi != null ? `data-gi="${op.gi}"` : ""}><span class="g-rune">${t("affix_name." + gl.id).slice(-1)}</span><span class="c-lv">${tierLab(gl.t)}</span>${op.star ? `<span class="c-star">★</span>` : ""}${op.count > 1 ? `<span class="c-br">×${op.count}</span>` : ""}<span class="c-nm">${affixFace(gl)}</span></button>`;
   }
   // 插上这块能不能凑成符文之语（只有道具能凑）
   function wordIfAdd(o, gid) {

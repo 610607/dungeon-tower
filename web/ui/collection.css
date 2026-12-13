@@ -47,3 +47,14 @@
 .jail-bar.has { border-color:#a68459; }
 .jail-faces { display:flex; gap:4px; flex:1 1 auto; min-width:0; overflow:hidden; align-items:center; }
 .jail-bar > .small { flex:none; color:#c9b9d8; }
+/* 图鉴·词条（#50 P2） */
+.cx-seg { grid-column:1/-1; justify-self:start; }
+.team.cx-wrap { display:block; }
+.cx-wrap .cx-seg { margin-bottom:8px; }
+.cx .team-h { margin-top:10px; }
+.cx-g { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:6px; margin:6px 0 4px; }
+.cx-c { background:#211b30; border:1px solid var(--line); border-radius:6px; padding:6px 8px; line-height:1.55; font-size:12.5px; }
+.cx-c.off { background:#1a1726; border-style:dashed; }
+.cx-t { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.cx-f { margin:2px 0; }
+.kw-sock.empty { opacity:.55; border-style:dashed; }

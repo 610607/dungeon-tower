@@ -28,7 +28,11 @@
       const m = G.metrics();
       if (m.avgClearS > 0 && m.avgClearS < (B.fast_clear_s || 3) && m.stopsPerMin >= 3) { lastHeatTip = now; toast(t("heat_low_tip")); bump($("heat-chip"), "pulse"); }
     }
-    for (const fx of G.drainFx()) {
+    const fxs = G.drainFx(), stat = S().stat || {}, rxN = {};
+    for (const fx of fxs) if (fx.type === "react") rxN[fx.rid] = (rxN[fx.rid] || 0) + 1;
+    // 第一次触发的反应提示一句（#50 P2）：本批次里的次数就是累计次数 = 刚发现
+    for (const id in rxN) if ((stat["rx:" + id] || 0) <= rxN[id] && !rxTold["new:" + id]) { rxTold["new:" + id] = 1; toast(t("kw_new_rx", { name: t("reaction." + id), a: G.REACTIONS[id] ? rxPlainNeed(G.REACTIONS[id]) : "" })); }
+    for (const fx of fxs) {
       if (fx.type === "raid_snapshot") { recordCrossing(fx); continue; }
       if (fx.type === "feat") { toast(t("feat." + fx.id)); for (const w in TAB_FEAT) if (TAB_FEAT[w] === fx.id) newTabs.add(w); dirty = true; continue; }
       if (fx.type === "hit") {

@@ -193,6 +193,8 @@ impl Game {
             *cur = w;
             if let Some(w) = w {
                 self.push_fx(json!({ "type": "word", "uid": uid, "id": w }));
+                // 图鉴“词条”页按它认已发现的符文组合（#50 P2）
+                self.st(&format!("word:{w}"), Fx::ONE);
             }
         }
     }
