@@ -3,42 +3,43 @@
 //! 参数照 JS：东西（道具、部下、首领）给整个对象，界面传什么就按什么算；要在局面里认的按 uid 认。
 //! 结果里的无穷大、NaN 写成字符串 "Infinity"、"NaN"，垫片读回成数。
 
+use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::state::{Affix, Boss, Item, Mob, Uid};
 use crate::util::{max, min, or, r2, round};
 use serde_json::{json, Value};
 
 /// 数：有限的照写，无穷大和 NaN 写成字符串。
-pub fn num(x: f64) -> Value {
+pub fn num(x: Fx) -> Value {
     if x.is_finite() {
         json!(x)
     } else if x.is_nan() {
         json!("NaN")
-    } else if x > 0.0 {
+    } else if x > Fx::ZERO {
         json!("Infinity")
     } else {
         json!("-Infinity")
     }
 }
-fn opt(x: Option<f64>) -> Value {
+fn opt(x: Option<Fx>) -> Value {
     x.map_or(Value::Null, num)
 }
 
 impl Game {
-    pub fn stat_max(&self, stat: &str) -> f64 {
-        self.db.stat_nodes.get(stat).map_or(0.0, |ns| {
-            ns.iter().fold(0.0, |a, &i| a + self.db.c.runes[i].max)
+    pub fn stat_max(&self, stat: &str) -> Fx {
+        self.db.stat_nodes.get(stat).map_or(Fx::ZERO, |ns| {
+            ns.iter().fold(Fx::ZERO, |a, &i| a + self.db.c.runes[i].max)
         })
     }
-    pub fn boss_souls_need(&self, b: &Boss) -> f64 {
+    pub fn boss_souls_need(&self, b: &Boss) -> Fx {
         if b.lv >= self.b().boss_lv_max {
-            f64::INFINITY
+            Fx::MAX
         } else {
             b.lv
         }
     }
-    pub fn boss_xp_need(&self, b: &Boss) -> f64 {
-        or(self.b().boss_xp_lv, 25.0) * b.lv
+    pub fn boss_xp_need(&self, b: &Boss) -> Fx {
+        or(self.b().boss_xp_lv, fx(25.0)) * b.lv
     }
     pub fn deploy_count(&self) -> usize {
         ["item", "mob", "boss"].iter().fold(0, |n, &k| {
@@ -51,7 +52,7 @@ impl Game {
                 }
         })
     }
-    pub fn dig_cost(&self) -> Option<f64> {
+    pub fn dig_cost(&self) -> Option<Fx> {
         let id = self.next_dig_rune()?;
         if self.rune_req_ok(id) && self.rune_open(id) {
             self.rune_cost(id)
@@ -59,75 +60,75 @@ impl Game {
             None
         }
     }
-    pub fn next_ladder(&self, rid: &str) -> Option<(f64, String)> {
+    pub fn next_ladder(&self, rid: &str) -> Option<(Fx, String)> {
         let hm = self.heat_max_of(rid);
-        let end = min(self.heat_cap_of(rid), hm + 40.0);
-        let mut lv = hm + 1.0;
+        let end = min(self.heat_cap_of(rid), hm + fx(40.0));
+        let mut lv = hm + Fx::ONE;
         while lv <= end {
             if let Some(k) = self.ladder_at(rid, lv) {
                 return Some((lv, k));
             }
-            lv += 1.0;
+            lv += Fx::ONE;
         }
         None
     }
     pub fn metrics(&self) -> Value {
         let rp = &self.s.recent_parties;
-        let win = max(10.0, min(60.0, self.s.time));
-        let total = rp.len() as f64;
+        let win = max(fx(10.0), min(fx(60.0), self.s.time));
+        let total = Fx::from(rp.len());
         let stopped: Vec<_> = rp.iter().filter(|x| x.ok).collect();
-        let packs = rp.iter().fold(0.0, |a, x| a + x.packs);
-        let n = stopped.len() as f64;
-        let avg = if n > 0.0 {
-            r2(stopped.iter().fold(0.0, |a, x| a + x.clear_s) / n)
+        let packs = rp.iter().fold(Fx::ZERO, |a, x| a + x.packs);
+        let n = Fx::from(stopped.len());
+        let avg = if n > Fx::ZERO {
+            r2(stopped.iter().fold(Fx::ZERO, |a, x| a + x.clear_s) / n)
         } else {
-            0.0
+            Fx::ZERO
         };
         let rid = &self.s.region;
         let pack_in = max(
-            0.0,
+            Fx::ZERO,
             self.s
                 .pack_t
                 .as_ref()
                 .and_then(|p| p.get(rid))
                 .copied()
-                .unwrap_or(0.0)
+                .unwrap_or(Fx::ZERO)
                 .ceil(),
         );
         json!({
-            "magicPerMin": num(round(self.magic_per_sec() * 60.0)),
-            "packsPerMin": num(r2(packs * 60.0 / win)),
-            "stopsPerMin": num(r2(n * 60.0 / win)),
-            "stopRate": num(if total > 0.0 { round(n / total * 100.0) } else { 100.0 }),
+            "magicPerMin": num(round(self.magic_per_sec() * fx(60.0))),
+            "packsPerMin": num(r2(packs * fx(60.0) / win)),
+            "stopsPerMin": num(r2(n * fx(60.0) / win)),
+            "stopRate": num(if total > Fx::ZERO { round(n / total * fx(100.0)) } else { fx(100.0) }),
             "avgClearS": num(avg),
             "packIn": num(pack_in),
             "packCd": num(self.pack_cd_of(rid)),
             "packCap": num(self.pack_cap()),
         })
     }
-    pub fn cube_odds_view(&self, rar: f64, kind: &str) -> Value {
+    pub fn cube_odds_view(&self, rar: Fx, kind: &str) -> Value {
         let need = self.cube_need(kind);
         let list = self.cube_mergeable(rar, kind);
-        let eat: Vec<Uid> = list.iter().take(need as usize).copied().collect();
+        let eat: Vec<Uid> = list.iter().take((need).to_usize()).copied().collect();
         let ilvl = if eat.is_empty() {
-            0.0
+            Fx::ZERO
         } else {
             eat.iter()
                 .map(|&u| {
                     if kind == "mob" {
-                        or(Some(self.mob_ref(u).unwrap().ilvl), 1.0)
+                        or(Some(self.mob_ref(u).unwrap().ilvl), Fx::ONE)
                     } else {
-                        or(self.item_ref(u).unwrap().ilvl, 1.0)
+                        or(self.item_ref(u).unwrap().ilvl, Fx::ONE)
                     }
                 })
-                .fold(f64::NEG_INFINITY, max)
+                .fold(Fx::NEG_INFINITY, max)
         };
         let odds: Vec<Value> = self
             .cube_odds(kind)
             .into_iter()
             .map(|(id, p)| json!({ "id": id, "p": num(p) }))
             .collect();
-        json!({ "need": num(need), "have": list.len(), "rar": num(rar + 1.0), "ilvl": num(ilvl), "odds": odds })
+        json!({ "need": num(need), "have": list.len(), "rar": num(rar + Fx::ONE), "ilvl": num(ilvl), "odds": odds })
     }
 
     /// 界面的查询入口：名字和参数照 JS 版 `G.xxx(...)`。
@@ -139,7 +140,12 @@ impl Game {
                 .unwrap_or("")
                 .to_string()
         };
-        let f = |i: usize| args.get(i).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let f = |i: usize| {
+            args.get(i)
+                .and_then(Value::as_f64)
+                .map(Fx::from_f64)
+                .unwrap_or(Fx::NAN)
+        };
         let uid_of = |v: &Value| {
             v.as_u64()
                 .or_else(|| v.get("uid").and_then(Value::as_u64))
@@ -172,7 +178,7 @@ impl Game {
                     "mob" => self.mob_ref(uid).is_some(),
                     _ => self.boss_ref(uid).is_some(),
                 };
-                num(if have { self.power(&k, uid) } else { 0.0 })
+                num(if have { self.power(&k, uid) } else { Fx::ZERO })
             }
             "socketsOf" => gear(self, 0).map_or(Value::Null, |g| num(self.sockets_of(g))),
             "usedSockets" => gear(self, 0).map_or(json!(0), |g| num(self.used_sockets(g))),
@@ -194,7 +200,7 @@ impl Game {
             "tierMax" => num(self.tier_max()),
             "cubeNeed" => num(self.cube_need(&s(0))),
             "pw" => num(self.pw()),
-            "troopSize" => num(1.0 + min(2.0, mob(0).rar)),
+            "troopSize" => num(Fx::ONE + min(fx(2.0), mob(0).rar)),
             "awCost" => opt(self.aw_cost(u(0))),
             "awTier" => json!(self.aw_tier(&boss(0))),
             "bossTalPoints" => num(self.boss_tal_points(u(0))),
@@ -223,8 +229,8 @@ impl Game {
             }
             "deployCount" => json!(self.deploy_count()),
             "digCost" => opt(self.dig_cost()),
-            "itemSlotCost" => opt(self.item_slot_cost(f(0) as usize)),
-            "mobSlotCost" => opt(self.mob_slot_cost(f(0) as usize)),
+            "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
+            "mobSlotCost" => opt(self.mob_slot_cost(f(0).to_usize())),
             "bossFood" => {
                 let uid = u(0);
                 let Some(b) = self.boss_ref(uid) else {
@@ -245,7 +251,7 @@ impl Game {
             "mergeable" => uids(self.mergeable(u(0))),
             "mobMergeable" => uids(self.mob_mergeable(u(0))),
             "glyphMergeable" => uids(self.glyph_mergeable(u(0))),
-            "floorClear" => json!(self.floor_clear(f(0) as usize)),
+            "floorClear" => json!(self.floor_clear(f(0).to_usize())),
             "formOpen" => {
                 // 参数：部下（对象或 uid）或种类 id，形态 id
                 let who = match a(0) {
@@ -266,7 +272,7 @@ impl Game {
             "itemCd" => num(self.item_cd(&item(0).id)),
             "pairOn" => {
                 let x = serde_json::from_value::<Affix>(a(1)).unwrap_or_default();
-                json!(self.pair_on(f(0) as usize, &x))
+                json!(self.pair_on(f(0).to_usize(), &x))
             }
             "ransomOf" => num(self
                 .ransom_of(u(0).max(a(0).get("id").and_then(Value::as_u64).unwrap_or(0) as Uid))),

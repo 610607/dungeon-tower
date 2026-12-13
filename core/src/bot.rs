@@ -1,6 +1,7 @@
 //! 机器人的操作：照 playtest/policy.js 写回，只走玩家能点的接口。
 //! 用法和 trace.js 一样：每走一步（0.1 局内秒），第 0 步起每 150 步调一次 `act`。
 
+use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::grow::jcmp;
 use crate::state::Uid;
@@ -9,8 +10,8 @@ use std::collections::HashMap;
 
 #[derive(Default)]
 pub struct Bot {
-    region_t: f64,
-    retry_t: HashMap<String, f64>,
+    region_t: Fx,
+    retry_t: HashMap<String, Fx>,
 }
 
 impl Bot {
@@ -23,7 +24,7 @@ impl Bot {
         // 天赋树都是无损的：能点的按价格从低到高点
         let prio: Vec<String> = g.db.c.runes.iter().map(|r| r.id.clone()).collect();
         for _ in 0..20 {
-            let mut avail: Vec<(String, f64)> = prio
+            let mut avail: Vec<(String, Fx)> = prio
                 .iter()
                 .filter(|id| g.can_buy_rune(id))
                 .map(|id| (id.clone(), g.rune_cost(id).unwrap()))
@@ -36,7 +37,7 @@ impl Bot {
         }
         g.merge_all();
         for r in 0..3 {
-            while g.cube_merge(r as f64, "item").is_some() {}
+            while g.cube_merge(Fx::from(r), "item").is_some() {}
         }
         g.deploy_all();
         // 符文：同名同档三合一，再按档位从高到低插进上阵装备的空孔
@@ -55,12 +56,12 @@ impl Bot {
                 };
                 let Some(cur) = g.item_ref(cu) else { continue };
                 let (cid, csc) = (cur.id.clone(), g.item_sc(cur));
-                let mut better: Vec<(Uid, f64)> =
+                let mut better: Vec<(Uid, Fx)> =
                     g.s.items
                         .iter()
                         .filter(|x| x.id == cid && g.place_of("item", x.uid).is_none())
                         .map(|x| (x.uid, g.item_sc(x)))
-                        .filter(|x| x.1 > csc * 1.05)
+                        .filter(|x| x.1 > csc * fx(1.05))
                         .collect();
                 better.sort_by(|a, b| jcmp(b.1 - a.1));
                 if let Some(&(u, _)) = better.first() {
@@ -75,12 +76,12 @@ impl Bot {
                 };
                 let Some(cur) = g.mob_ref(cu) else { continue };
                 let catk = g.mob_max(cur).atk;
-                let mut better: Vec<(Uid, f64)> =
+                let mut better: Vec<(Uid, Fx)> =
                     g.s.mobs
                         .iter()
                         .filter(|x| g.place_of("mob", x.uid).is_none())
                         .map(|x| (x.uid, g.mob_max(x).atk))
-                        .filter(|x| x.1 > catk * 1.05)
+                        .filter(|x| x.1 > catk * fx(1.05))
                         .collect();
                 better.sort_by(|a, b| jcmp(b.1 - a.1));
                 if let Some(&(u, _)) = better.first() {
@@ -120,18 +121,18 @@ impl Bot {
             let rate = g.stop_rate();
             let t = g.s.time;
             if let Some(i) = i {
-                if t - self.region_t > 180.0 && rate < 50.0 && i > 0 {
-                    self.retry_t.insert(g.s.region.clone(), t + 300.0);
+                if t - self.region_t > fx(180.0) && rate < fx(50.0) && i > 0 {
+                    self.retry_t.insert(g.s.region.clone(), t + fx(300.0));
                     g.set_region(&order[i - 1]);
                     self.region_t = t;
-                } else if t - self.region_t > 60.0
-                    && rate >= 85.0
+                } else if t - self.region_t > fx(60.0)
+                    && rate >= fx(85.0)
                     && i + 1 < order.len()
                     && t >= self
                         .retry_t
                         .get(&order[i + 1])
                         .copied()
-                        .map_or(0.0, |x| or(Some(x), 0.0))
+                        .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
                 {
                     g.set_region(&order[i + 1]);
                     self.region_t = t;

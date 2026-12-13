@@ -15,6 +15,7 @@
 //! - `{"op":"load","raw":"<存档>","now":毫秒}` → `{"ok":bool}`
 //! - `{"op":"put","S":局面}` → 整份换掉局面（测试和调试用）
 
+use crate::fx::Fx;
 use crate::game::Game;
 use indexmap::IndexMap;
 use serde_json::value::RawValue;
@@ -341,7 +342,7 @@ pub fn call(req: &str) -> String {
         };
         let mut loaded = false;
         if let Some(saved) = r["saved"].as_str() {
-            loaded = g.load_save(saved, r["now"].as_f64().unwrap_or(0.0));
+            loaded = g.load_save(saved, Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)));
             if !loaded {
                 g.start_new(seed);
             }
@@ -370,7 +371,7 @@ pub fn call(req: &str) -> String {
         let name = r["name"].as_str().unwrap_or("");
         match op {
             "step" => {
-                let dt = r["dt"].as_f64().unwrap_or(0.1);
+                let dt = Fx::from_f64(r["dt"].as_f64().unwrap_or(0.1));
                 for _ in 0..r["n"].as_u64().unwrap_or(1) {
                     g.step(dt);
                 }
@@ -382,7 +383,7 @@ pub fn call(req: &str) -> String {
             "cmd" => g.cmd(name, &args).to_string(),
             "q" => g.query(name, &args).to_string(),
             "save" => {
-                g.s.last_seen = r["now"].as_f64().unwrap_or(0.0);
+                g.s.last_seen = Fx::from_f64(r["now"].as_f64().unwrap_or(0.0));
                 g.export_save()
             }
             "put" => match serde_json::from_value(r["S"].clone()) {
@@ -393,7 +394,7 @@ pub fn call(req: &str) -> String {
                 }
                 Err(e) => json!({ "ok": false, "err": e.to_string() }).to_string(),
             },
-            "load" => json!({ "ok": g.load_save(r["raw"].as_str().unwrap_or(""), r["now"].as_f64().unwrap_or(0.0)) }).to_string(),
+            "load" => json!({ "ok": g.load_save(r["raw"].as_str().unwrap_or(""), Fx::from_f64(r["now"].as_f64().unwrap_or(0.0))) }).to_string(),
             _ => json!({ "ok": false, "err": "unknown op" }).to_string(),
         }
     })
