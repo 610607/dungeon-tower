@@ -582,6 +582,8 @@
     "heat_low_tip": "冒险者进门就倒，提高难度收入更多",
     "armor_tag": "{name}，物理伤害 -{p}%",
     "fx_consume_tag": "消耗{tag}",
+    "mark_ice": "冰痕",
+    "mark_step": "冰痕：攻击变慢",
     "camp_h": "营地",
     "camp_tip": "点一处，冒险者从那里来",
     "camp_lock": "难度 {n} 级后能去",
@@ -776,6 +778,7 @@
     "fear_per_burn": "目标每层燃烧，士气伤害 +{n}",
     "double_poison": "中毒翻倍（最多 +{n}）",
     "consume": "消耗[{tag}]，每层伤 {n}",
+    "mark": "在本层留 {n} 道[{tag}]",
     "items_again": "本层道具再触发一次",
     "pct_hp": "{tag} 生命上限的 {n}%",
     "pct_sp": "{tag} 士气上限的 {n}%",
@@ -839,6 +842,7 @@
     "poison": "中毒",
     "burn_ready": "预备燃烧",
     "poison_ready": "预备中毒",
+    "iced": "本层有冰痕",
     "fear_half": "士气低于一半",
     "laden": "携宝",
     "oil": "沾油",
@@ -901,7 +905,8 @@
     "gold": "赏金",
     "fire": "火",
     "oil": "油",
-    "poison": "毒"
+    "poison": "毒",
+    "ice": "冰"
   },
   "item": {
     "spikes": "钉板",
@@ -914,6 +919,7 @@
     "brazier": "火盆",
     "wisp_t": "提灯",
     "ember": "余烬",
+    "frost": "霜石",
     "shroom": "毒菇",
     "web": "蛛网",
     "slime_t": "黏液池",

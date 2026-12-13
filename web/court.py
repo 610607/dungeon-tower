@@ -27,7 +27,8 @@ def build(data):
     sheet = Image.open(os.path.join(libart.HERE, 'treasury.png'))
     frames = {}
     required = {
-        "items": {o["id"] for o in data["items"]},
+        # borrow：美术包里还没有图的件先借别的件的图、换成冰蓝色（12-13 冰痕的霜石，等美术补图）
+        "items": {o["id"] for o in data["items"] if not o.get("borrow")},
         "mobs": {o["id"] for o in data["mobs"]},
         "bosses": {o["id"] for o in data["bosses"] if not o.get("from")},
         "kinds": {o["id"] for o in data["kinds"]},
@@ -51,11 +52,24 @@ def build(data):
             raise ValueError(key)
         frames[key] = [libart._outline(im, border) if border else im]
 
+    def icy(im):
+        r, g, b, a = im.convert("RGBA").split()
+        from PIL import ImageChops
+        lum = Image.merge("RGB", (r, g, b)).convert("L")
+        # 按亮度上冰蓝：暗处深蓝、亮处近白
+        out = Image.merge("RGB", (lum.point(lambda v: int(v * 0.55)), lum.point(lambda v: min(255, int(40 + v * 0.85))), lum.point(lambda v: min(255, int(90 + v * 0.75)))))
+        out.putalpha(a)
+        return out
+
     for item in data["items"]:
         key = "item." + item["id"]
-        tile(key, ITEMS.index(item["id"]))
+        src = item.get("borrow") or item["id"]
+        tile(key, ITEMS.index(src))
         # A legendary relic still has its humanoid manifestation.
-        tile(key + ".leg", 76 + ITEMS.index(item["id"]))
+        tile(key + ".leg", 76 + ITEMS.index(src))
+        if item.get("borrow"):
+            frames[key] = [icy(frames[key][0])]
+            frames[key + ".leg"] = [icy(frames[key + ".leg"][0])]
     for mob in data["mobs"]:
         i = MOBS.index(mob["id"])
         key = "mob." + mob["id"]

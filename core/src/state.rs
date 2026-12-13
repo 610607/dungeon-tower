@@ -178,6 +178,9 @@ pub struct Floor {
     pub item_buys: Fx,
     pub mob_buys: Fx,
     pub remains: Fx,
+    /// 痕：件留在这层的东西，按元素记道数（冰痕，流放之路 2 调研 12-13）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marks: Option<IdMap<Fx>>,
 }
 
 /// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。

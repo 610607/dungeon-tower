@@ -1800,6 +1800,9 @@
   },
   "oil": {
    "color": "#8c6943"
+  },
+  "ice": {
+   "color": "#8fd3ff"
   }
  },
  "tags": [
@@ -1865,6 +1868,14 @@
     2,
     3
    ]
+  },
+  {
+   "id": "iced",
+   "hold": "mark",
+   "of": "ice",
+   "max": 3,
+   "slow": 0.5,
+   "secs": 6
   },
   {
    "id": "fear_half",
@@ -2576,6 +2587,11 @@
       [
        "mob",
        "skeleton",
+       2
+      ],
+      [
+       "item",
+       "frost",
        2
       ]
      ]
@@ -3493,6 +3509,23 @@
      ]
     }
    ]
+  },
+  {
+   "id": "frost",
+   "tag": "ice",
+   "art": "frost",
+   "borrow": "spikes",
+   "fx": [
+    {
+     "hit": "ice",
+     "n": 2
+    },
+    {
+     "mark": "ice",
+     "n": 1
+    }
+   ],
+   "role": "setup"
   }
  ],
  "affixes": [

@@ -215,6 +215,14 @@
     }
 
     // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
+    // 冰痕：层入口地上画几块冰，旁边写道数（流放之路 2 调研 12-13；手机上看不清再改）
+    const ice = (fl.marks && fl.marks.ice) || 0;
+    if (ice > 0) {
+      const ix = X(0.03), iy = Math.min(yFront + 2, y0 + FH - EDGE - 6);
+      for (let j = 0; j < ice; j++) { const x = ix + j * 13; ctx.fillStyle = "#cfefffcc"; ctx.beginPath(); ctx.moveTo(x, iy); ctx.lineTo(x + 6, iy - 4); ctx.lineTo(x + 12, iy); ctx.lineTo(x + 6, iy + 4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = "#5fb8ec"; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.font = "800 10px sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
+      const lab = t("mark_ice") + " " + ice, lx = ix + ice * 13 + 3; ctx.textBaseline = "middle"; ctx.strokeText(lab, lx, iy); ctx.fillStyle = "#bfe8ff"; ctx.fillText(lab, lx, iy); ctx.textBaseline = "alphabetic";
+    }
     const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
     // 手机条窄，2 倍图只放得下 3 个冒险者，其余记在左边 +N
     const mv = W < 420 ? 3 : MAX_VIS, FX = W < 420 ? [0.47, 0.35, 0.23] : FIGHT_X;
