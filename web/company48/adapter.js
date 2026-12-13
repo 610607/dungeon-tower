@@ -32,7 +32,7 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     const cape=l.role==='captive'?0:Math.max(0,capes.indexOf(l.cape))
     return {head:f*6+h,suit:f*6+d,item,cape,mode:'base'}
   }
-  function accessory(p,l,dx,dy,portrait=false){
+  function accessory(p,l,dx,dy,portrait=false,prone=false){
     if(l.hat==='none'||!l.hat)return
     const cap=l.hat==='cap',hat=art.hats[+cap]
     const scale=portrait?1.45:1
@@ -41,20 +41,26 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     const out=new DataView(p.buffer,p.byteOffset,p.byteLength)
     for(const [u,v,c] of hat.pixels)for(let a=Math.round(u*scale);a<Math.round((u+1)*scale);a++)
       for(let b=Math.round(v*scale);b<Math.round((v+1)*scale);b++){
-        if(x+a<0||x+a>=48||y+b<0||y+b>=48)throw Error('Accessory outside sprite')
+        const px=prone?1+y+b:x+a,py=prone?53-x-a:y+b
+        if(px<0||px>=48||py<0||py>=48)throw Error('Accessory outside sprite')
         const key=(y+b-dy)*48+x+a-dx
         if(protectedAreas[l.company][+portrait].has(key))continue
-        out.setUint32(((y+b)*48+x+a)*4,c)
+        out.setUint32((py*48+px)*4,c)
       }
   }
   const outline=new Uint32Array(Uint8Array.from([32,15,35,255]).buffer)[0]
+  function frameKey(l,clip,i,fx=true){
+    const {head,suit,item,cape}=options(l)
+    return [head,suit,item,cape,l.hat||'none',clip,i,+(clip==='attack'&&fx)].join('/')
+  }
   function render(l,clip,i,fx=true){
     if(unknown(l))return native.render(l,clip,i,fx)
     const opt=options(l)
     const pose=solve(library,{...opt,effects:fx},clip,i)
     const {brow,root,farHand}=pose.joints
     const pixels=paint(library,pose)
-    accessory(pixels,l,brow.x-25,brow.y-15)
+    if(pose.pixel.prone)accessory(pixels,l,0,0,false,true)
+    else accessory(pixels,l,brow.x-25,brow.y-15)
     // Restore the outer ink of the 48 px dolls once, after all limbs meet.
     const raw=new Uint32Array(pixels.buffer,pixels.byteOffset,2304)
     // Scan the immutable alpha mask. Writing into a second pass prevents
@@ -65,6 +71,8 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
       if(!mask[j] && (mask[j-48] || mask[j+48] || (j%48 && mask[j-1]) ||
           (j%48!==47 && mask[j+1])))raw[j]=outline
     }
+    const edits=art.overlays?.[frameKey(l,clip,i,fx)]
+    if(edits)for(const [k,r,g,b,a] of edits)pixels.set([r,g,b,a],k)
     return {pixels,brow:[brow.x,brow.y],pivot:[root.x,root.y],hand:[farHand.x,farHand.y],event:pose.event,
       track:art.items[opt.item].track,ms:pose.durationMs,slots:pose.slots}
   }
@@ -75,6 +83,6 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     accessory(p,l,0,0,true)
     return p
   }
-  return {...native,face,identity,render,portrait}
+  return {...native,frameKey,face,identity,render,portrait}
 }
 if(typeof module==='object')module.exports=companyRig

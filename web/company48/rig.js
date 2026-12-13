@@ -5,7 +5,8 @@ function animate48(art,look,clip,frame,inspect){
   return paint48(art,poseSolver48.solve(art,look,clip,frame),inspect)
 }
 function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,pixel,clip,frame,attachments},inspect,layerOnly=false) {
-  const {head,suit,cape,item,angle,wind,aim,legs,nearElbow,farElbow,effects}=pixel
+  const {head,suit,cape,item,angle,wind,aim,legs,prone,effects}=pixel
+  const {nearElbow,farElbow}=j
   const h=heads[head], b=clothes[suit]
   const x=j.chest.x-21,y=j.chest.y-30
   const hx=j.brow.x-25,hy=j.brow.y-15
@@ -39,11 +40,15 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     dot(ex-1,ey,dark)
     dot(ex,ey+1,dark)
   }
-  const hand=(u,v)=>{
-    const pat=[' 000 ','03430','04320','02110',' 000 ']
-    for(let i=0;i<5;i++) for(let j=0;j<5;j++){
-      const z=pat[j][i]
-      if(z!==' ') dot(u+i-2,v+j-2,b.glove[+z])
+  const hand=(u,v,elbow)=>{
+    // 指节、拇指和腕口随前臂转向。
+    const pat=[' 000  ','03440 ','023430','012220',' 0000 ']
+    const dx=u-elbow.x,dy=v-elbow.y
+    const a=Math.abs(dx)>=Math.abs(dy)?Math.sign(dx)||1:0
+    const d=a?0:Math.sign(dy)
+    for(let row=0;row<5;row++)for(let col=0;col<6;col++){
+      const z=pat[row][col]
+      if(z!==' ')dot(u+a*(col-2)-d*(row-2),v+d*(col-2)+a*(row-2),b.glove[+z])
     }
   }
   const attachment=part=>{
@@ -65,9 +70,38 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     return rgba
   }
   show('tail','wing','backHair')
-  if(cape) for(const [u,v,c] of capes[cape].pixels) {
-    const t=Math.max(0,18-u)/16
-    dot(u+x, v+Math.min(2,y-Math.round(t*wind)), c)
+  if(cape)for(const [u,v,c] of capes[cape].pixels){
+    const t=Math.max(0,Math.min(1,(u-14)/12))
+    const mix=k=>Math.round((1-t)*j.nearShoulder[k]+t*j.farShoulder[k])
+    const along=Math.min(0,u-14)+Math.max(0,u-26)
+    if(prone)dot(mix('x')+v-30,Math.min(46,mix('y')-along),c)
+    else dot(mix('x')+along,Math.min(46,mix('y')+v-30-Math.round((1-t)*wind*Math.max(0,14-u)/12)),c)
+  }
+  if(prone){
+    // 头、衣装和靴子各自绕锚点侧转。屈膝，近手落地，远手持物平放。
+    const turn=(part,anchor,cx,cy)=>{
+      for(const [u,v,c] of part)dot(anchor.x+v-cy,anchor.y+cx-u,c)
+    }
+    turn(h.hair,j.brow,25,15)
+    arm(j.farShoulder.x,j.farShoulder.y,farElbow.x,farElbow.y,gx,gy)
+    if(item)turn(gear[item-1][angle].pixels,j.farHand,0,0)
+    hand(gx,gy,farElbow)
+    for(const side of [1,0]){
+      const knee=side?j.leadKnee:j.rearKnee,foot=side?j.leadFoot:j.rearFoot
+      for(const r of [2,1]){
+        line(j.pelvis.x,j.pelvis.y,knee.x,knee.y,r,b.sleeve[2-r])
+        line(knee.x,knee.y,foot.x-3,foot.y,r,b.sleeve[2-r])
+      }
+      turn(side?b.lead:b.rear,foot,b.feet[side],45)
+    }
+    turn(b.torso,j.chest,21,30)
+    turn(b.chest,j.chest,21,30)
+    turn(b.rim,j.neck,21,24)
+    arm(j.nearShoulder.x,j.nearShoulder.y,ex,ey,wx,wy)
+    hand(wx,wy,nearElbow)
+    turn(h.face,j.brow,25,15)
+    turn(h.fringe,j.brow,25,15)
+    return rgba
   }
   if(!attachments?.scalp)for(const [u,v,c] of h.hair) dot(u+hx+sway48(v,wind),v+hy,c)
   // Cast the nape's silhouette behind the collar. Never use an old G hair
@@ -80,7 +114,8 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
   }else if(!attachments?.scalp)stamp(shadows[hx-x][head][suit][wind])
   // Two opposite support phases. The planted sole remains on row 45.
   for(const side of [1,0]) {
-    const {hip,knee,ky,ankle,tilt}=legs[side]
+    const {hip,ankle,tilt}=legs[side]
+    const {x:knee,y:ky}=side?j.leadKnee:j.rearKnee
     const {x:tx,y:sole}=side?j.leadFoot:j.rearFoot
     const base=b.feet[side], boot=side?b.lead:b.rear
     const top=j.pelvis.y
@@ -115,7 +150,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
       line(nock,height-1,46,gy-1,0,0xe8fcdaff)
     }
   }
-  hand(gx,gy)
+  hand(gx,gy,farElbow)
   arm(j.nearShoulder.x,j.nearShoulder.y,ex,ey,wx,wy)
   stamp(b.cuff,ex,ey)
   stamp(b.chest)
@@ -133,7 +168,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     line(ex,ey-1,wx,wy-1,0,b.sleeve[3])
     stamp(b.cuff,ex,ey)
   }
-  hand(wx,wy)
+  hand(wx,wy,nearElbow)
   if(inspect?.afterArm)inspect.afterArm(rgba)
   if(effects && clip==='attack'){
     // Fit the accent between the shifted wrist and the right canvas edge.

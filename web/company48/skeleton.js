@@ -42,6 +42,24 @@ const Skeleton48=(()=>{
     for(const part of parts)slots[part.slot]=part.id
     return {head,suit,cape,item,mode,h,b,profile,slots,parts}
   }
+  // 近手、近肘相对胸口的坐标，双肩高差和远手偏移。沿用原轨迹的接触帧和时长。
+  const keys={
+    rest:[-4,5,-8,4,0,0,0], breathe:[-3,4,-8,3,1,0,-1],
+    reach:[1,2,-4,4,1,-2,1], pass:[-3,5,-8,4,0,0,0],
+    trail:[-12,3,-10,4,-1,2,-2], lift:[-8,6,-11,3,0,1,0],
+    windup:[0,1,-6,4,2,0,0], hit:[-12,2,-10,3,-2,0,0],
+    follow:[-8,5,-10,4,-1,0,0], recoil:[-1,-1,-6,3,2,-2,-3],
+    buckle:[-7,7,-10,4,1,1,1], low:[-8,4,-11,2,1,0,0],
+    high:[-14,-11,-12,-5,-2,3,-9]
+  }
+  const beats={
+    idle:['rest','rest','breathe','breathe','breathe','rest'],
+    walk:['reach','reach','pass','trail','trail','trail','lift','reach'],
+    attack:['rest','windup','windup','hit','hit','follow','follow','rest'],
+    hurt:['recoil','recoil','recoil','rest'],
+    down:['recoil','buckle','buckle','prone'],
+    cheer:['rest','low','high','high','high','low','rest']
+  }
   function solve(art,look,clip,frame) {
     const {poses,gear,clips,items}=art
     const {head,suit,cape,item,mode,h,b,profile,slots,parts}=assemble(art,look)
@@ -49,6 +67,8 @@ const Skeleton48=(()=>{
     const p=poses[item][clip][frame]
     const {wind,stride,lift,angle,event}=p
     const padX=h.padX??0,padY=h.padY??0
+    const key=beats[clip][frame],prone=key==='prone'
+    const [handX,handY,elbowX,elbowY,roll,gripX,gripY]=keys[prone?'rest':key]
     const x=p.x+padX,y=p.y+padY
     const strike=clip==='attack',walking=clip==='walk'
     const aim=strike && item===2 && frame>=1 && frame<=4
@@ -69,36 +89,39 @@ const Skeleton48=(()=>{
       const travel=walking ? Math.round(stride*(b.feet[1]-b.feet[0])/10)
         : dash ? (side ? -3 : -1) : 0
       const plant=motion && dash && side?[0,0,0,1,3,2,0,0][frame]:0
-      const tx=base+padX-sign*travel+stance.feet+plant,up=Math.max(0,-sign*lift)
+      const tx=base+padX-sign*travel+stance.feet+plant,up=Math.max(0,-sign*lift)+(walking && -sign*lift===3?2:0)
       const hip=pelvis.x+sign*3
       const ankle=Math.min(43,b.bootTop+2)-up
-      const knee=Math.round((hip+tx)*.5)+Math.ceil(up/2)
-      const ky=Math.min(41,Math.round((37+y+ankle)/2))
+      const knee=Math.round((hip+tx)*.5)+Math.ceil(up*.85)
+      const ky=Math.min(41,Math.round((37+y+ankle)/2)-Math.floor(up/2))
       return {hip,knee,ky,ankle,tilt:up ? (tx-stance.feet-padX<21 ? 1 : -1) : 0,foot:point(tx,45-up)}
     })
     const tool=item ? gear[item-1][angle] : null
-    const gx=Math.min(45,p.gx+padX+(walking ? Math.round((stride-5)/4) : 0),47-(tool?.right||0))
-    const settle=clip==='idle'?[0,0,1,0,-1,0][frame]:0
-    const gy=Math.min(p.gy+padY+settle-(!item && !strike ? 1 : 0),45-(tool?.bottom||0))
-    const farElbow=point(Math.round((26+x+gx)/2)-1,Math.round((31+y+gy)/2)+1)
-    const swing=walking?Math.round((stride-5)*.55):0
-    let wx=17+x-swing,wy=35+Math.min(y,8)-settle-Math.floor(Math.abs(swing)*.7)
-    if(strike){
-      wx+=item===2?[0,7,10,7,4,1,0,0][frame]:[0,2,4,2,-2,-2,0,0][frame]
-      wy-=item===2?[0,3,5,5,6,3,1,0][frame]:[0,1,3,2,1,0,0,0][frame]
+    const gx=Math.min(45,p.gx+padX+gripX,47-(tool?.right||0))
+    const gy=Math.min(p.gy+padY+gripY-(!item && !strike ? 1 : 0),45-(tool?.bottom||0))
+    const nearHand=point(chest.x+handX,chest.y+handY)
+    // 拉弦时近手需要贴弦，其他手持动作沿用各自的远手轨迹。
+    if(aim){
+      nearHand.x=17+x+[0,7,10,7,4][frame]
+      nearHand.y=35+y-[0,3,5,5,6][frame]
     }
-    if(clip==='cheer' && frame>=2 && frame<=4){wx-=6;wy-=8}
-    if(motion && strike && !aim) {
-      const casting=['cast','bless','toss','fan'].includes(track)
-      wx+=(casting?[0,0,1,2,3,2,1,0]:[0,0,0,-1,-2,-1,0,0])[frame]
-      wy-=(casting?[0,1,2,3,4,3,1,0]:[0,1,1,0,0,0,0,0])[frame]
-    }
-    if(motion && clip==='idle' && profile==='upright' && frame>1 && frame<5)wx-=1
-    const nearElbow=point(Math.round((14+x+wx)/2)-2,Math.min(43,Math.round((30+y+wy)/2)+1))
-    const joints={root:point(rest.root[0]+padX,rest.root[1]),pelvis,chest,neck,brow,nearShoulder:point(rest.nearShoulder[0]+x,rest.nearShoulder[1]+y),
-      farShoulder:point(rest.farShoulder[0]+x,rest.farShoulder[1]+y),nearHand:point(wx,wy),farHand:point(gx,gy),
+    const joints={root:point(rest.root[0]+padX,rest.root[1]),pelvis,chest,neck,brow,
+      nearShoulder:point(rest.nearShoulder[0]+x,chest.y+roll),
+      farShoulder:point(rest.farShoulder[0]+x,chest.y-roll),
+      nearElbow:point(chest.x+elbowX,chest.y+elbowY),
+      farElbow:point(Math.round((26+x+gx)/2)-1,Math.round((30+y-roll+gy)/2)+2),
+      nearHand,farHand:point(gx,gy),
+      rearKnee:point(legs[0].knee,legs[0].ky),leadKnee:point(legs[1].knee,legs[1].ky),
       rearFoot:legs[0].foot,leadFoot:legs[1].foot}
-    for(const leg of legs) delete leg.foot
+    if(prone)Object.assign(joints,{
+      brow:point(16,28),neck:point(25,32),chest:point(31,35),pelvis:point(37,36),
+      nearShoulder:point(30,41),farShoulder:point(30,29),
+      nearElbow:point(34,44),nearHand:point(40,44),
+      farElbow:point(34,28),farHand:point(36,31),
+      rearKnee:point(40,40),leadKnee:point(39,30),
+      rearFoot:point(46,41),leadFoot:point(45,34)
+    })
+    for(const leg of legs){delete leg.foot;delete leg.knee;delete leg.ky}
     const attachments={}
     for(const accessory of parts){
       const {joint,offset,id,slot,h:height}=accessory
@@ -106,8 +129,8 @@ const Skeleton48=(()=>{
       // A planted tail cannot pass through the floor when the wearer falls.
       attachments[slot]={id,x:anchor.x+offset[0],y:Math.min(46-height,anchor.y+offset[1])}
     }
-    return {version:1,mode,profile,clip,frame,durationMs:clips[clip][frame],event,joints,slots,attachments,
-      pixel:{head,suit,cape,item,angle,wind,aim,legs,nearElbow,farElbow,effects:!!look.effects}}
+    return {version:2,key,mode,profile,clip,frame,durationMs:clips[clip][frame],event,joints,slots,attachments,
+      pixel:{head,suit,cape,item,angle,wind,aim,legs,prone,effects:!!look.effects}}
   }
   return {layers,assemble,solve,parents,stances,modes}
 })()
