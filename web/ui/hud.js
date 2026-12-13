@@ -106,19 +106,19 @@
     ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || tab === "region"],
   ];
   function renderCoach() {
-    const st = S(), done = st.coach || (st.coach = {});
+    const st = S(), done = st.coach || {}, mark = k => { if (!done[k]) G.setCoach(k); };
     let cur = null;
     for (const [k, show, fin] of COACH) {
       if (done[k]) continue;
-      if ((done["s_" + k] || k !== "deploy") && fin(st)) { done[k] = 1; continue; }
+      if ((done["s_" + k] || k !== "deploy") && fin(st)) { mark(k); continue; }
       if (k === "deploy" && (tab !== "here" || slotSel || pick || $("offer").classList.contains("on"))) continue;
-      if (show(st)) { done["s_" + k] = 1; cur = k; break; }
+      if (show(st)) { mark("s_" + k); cur = k; break; }
     }
     const h = cur ? `<span>${t("coach." + cur)}</span><button class="sm" data-coach="${cur}">✕</button>` : "";
     const el = $("coach");
     if (el.innerHTML !== h) { el.innerHTML = h; el.classList.toggle("on", !!cur); }
   }
-  $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { (S().coach || (S().coach = {}))[b.dataset.coach] = 1; save(); renderCoach(); } });
+  $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { G.setCoach(b.dataset.coach); save(); renderCoach(); } });
   const lastHeat = { rid: null, h: 0, t: -1e9 };
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();

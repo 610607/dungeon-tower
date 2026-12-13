@@ -1,5 +1,5 @@
-# tower 的检查：Rust 核心（core/）的格式和测试；发布清单核对（美术发布件和清单对得上）、JS 语法、打包、十分钟回归、机器人跑 5 分钟不报错。
-# 原来是 idle-prototype 的 proto.yml 里 tower 那一段。
+# tower 的检查：发布清单核对（美术发布件和清单对得上）、JS 语法、编 Rust 核心的 WebAssembly 并打包、十分钟回归、
+# 机器人跑 5 分钟不报错、定型对照；Rust 核心（core/）的格式和测试。
 name: check
 on:
   pull_request:
@@ -12,19 +12,26 @@ concurrency:
 jobs:
   tower:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
       - run: pip install pillow
       - run: node playtest/manifest.js
-      - run: node --check web/engine.js
+      - run: node --check web/core.js
       - run: python3 web/build.py
-      - run: node --test playtest/ten-minute.test.js
-      - run: node playtest/bot.js 5 7
-  # tower 核心（写回 Rust，issue 5）：格式、单元测试，所有测试要编得过。
+      - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
+      - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
+      - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
+  # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -33,9 +40,6 @@ jobs:
         working-directory: core
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -43,24 +47,4 @@ jobs:
         with:
           workspaces: core
       - run: cargo fmt --check
-      - run: cargo test --profile fast --lib
-      - run: cargo test --profile fast --no-run
-  # 和 engine.js 逐项对照（要 node）。换芯前 engine.js 说了算：玩法线改了 engine.js 这里会红，
-  # 按方案不拦合并（continue-on-error），写回线程当天在 core/ 跟上。
-  parity:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    continue-on-error: true
-    defaults:
-      run:
-        working-directory: core
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: core
-      - run: cargo test --profile fast --tests
+      - run: cargo test --profile fast

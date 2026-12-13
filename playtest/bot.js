@@ -2,7 +2,7 @@
 // node playtest/bot.js [分钟=10] [种子=7] [idle]
 const fs = require("fs"), path = require("path");
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "../content/tower.json"), "utf8"));
-const { createGame } = require("../web/engine.js");
+const { createGame } = require("./core.js");
 const MIN = +(process.argv[2] || 10), SEED = +(process.argv[3] || 7), IDLE = process.argv[4] === "idle";
 const g = createGame(DATA, null, { seed: SEED });
 const S = () => g.state;

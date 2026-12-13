@@ -136,8 +136,7 @@
         const saved = {...o.costumes};
         if (categories.every(c=>draft[c]===base[c])) delete saved[key];
         else saved[key] = Object.fromEntries(categories.map(c=>[c,draft[c]]));
-        if (Object.keys(saved).length) o.costumes = saved;
-        else delete o.costumes;
+        G.setCostumes(kind, o.uid, Object.keys(saved).length ? saved : null);
         dressed.delete(o);
         save(); dirty=true;
         wardrobe.close();

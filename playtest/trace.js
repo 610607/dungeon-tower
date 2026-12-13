@@ -4,7 +4,7 @@
 // 时间都是局内秒（tower.json 的 time_scale 换算成真实时间）。
 const fs = require("fs"), path = require("path");
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "../content/tower.json"), "utf8"));
-const { createGame } = require("../web/engine.js");
+const { createGame } = require("./core.js");
 const MIN = +(process.argv[2] || 120), SEED = +(process.argv[3] || 7), EVERY = +(process.argv[4] || 10);
 const g = createGame(DATA, null, { seed: SEED });
 const act = require("./policy.js")(g, DATA);

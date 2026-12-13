@@ -134,8 +134,8 @@ impl Game {
         Some((d, mg))
     }
     /// kind：空 = 道具和部下都分；锁定、上阵、独特的不动。
-    pub fn scrap_all(&mut self, max_rar: f64, kind: &str) -> usize {
-        let mut n = 0;
+    pub fn scrap_all(&mut self, max_rar: f64, kind: &str) -> (usize, f64, f64) {
+        let (mut n, mut dust, mut magic) = (0, 0.0, 0.0);
         if kind != "mob" {
             let l: Vec<Uid> = self.s.items.iter().map(|x| x.uid).collect();
             for u in l {
@@ -146,13 +146,12 @@ impl Game {
                     .unique
                     .as_ref()
                     .is_some_and(|s| !s.is_empty());
-                if !it.lock
-                    && it.rar <= max_rar
-                    && !uniq
-                    && self.place_of("item", u).is_none()
-                    && self.scrap(u).is_some()
-                {
-                    n += 1;
+                if !it.lock && it.rar <= max_rar && !uniq && self.place_of("item", u).is_none() {
+                    if let Some((d, mg)) = self.scrap(u) {
+                        n += 1;
+                        dust += d;
+                        magic += mg;
+                    }
                 }
             }
         }
@@ -160,29 +159,28 @@ impl Game {
             let l: Vec<Uid> = self.s.mobs.iter().map(|x| x.uid).collect();
             for u in l {
                 let Some(m) = self.mob_ref(u) else { continue };
-                if m.lock != Some(true)
-                    && m.rar <= max_rar
-                    && self.place_of("mob", u).is_none()
-                    && self.scrap_mob(u).is_some()
-                {
-                    n += 1;
+                if m.lock != Some(true) && m.rar <= max_rar && self.place_of("mob", u).is_none() {
+                    if let Some((d, mg)) = self.scrap_mob(u) {
+                        n += 1;
+                        dust += d;
+                        magic += mg;
+                    }
                 }
             }
         }
-        n
+        (n, dust, magic)
     }
-    pub fn scrap_glyph(&mut self, uid: Uid) -> bool {
-        let Some(gi) = self.find_glyph(uid) else {
-            return false;
-        };
+    /// 分解一块符文，返回得到的魔尘。
+    pub fn scrap_glyph(&mut self, uid: Uid) -> Option<f64> {
+        let gi = self.find_glyph(uid)?;
         if self.s.glyphs[gi].lock == Some(true) {
-            return false;
+            return None;
         }
         let t = self.s.glyphs[gi].t;
         self.s.glyphs.remove(gi);
         let d = round(or(self.b().glyph_dust, 5.0) * t * (1.0 + self.region_idx(&self.s.region)));
         self.s.dust += d;
-        true
+        Some(d)
     }
     pub fn unsocket_glyph(&mut self, gear_uid: Uid, ai: usize) -> bool {
         let Some(g) = self.find_gear(gear_uid) else {
@@ -735,7 +733,7 @@ impl Game {
     }
 
     // ---------- 形态、觉醒 ----------
-    fn form_open(&mut self, holder: Option<Holder>, mob_id: &str, fi: usize) -> bool {
+    pub(crate) fn form_open(&mut self, holder: Option<Holder>, mob_id: &str, fi: usize) -> bool {
         let db = self.db.clone();
         let fs = &db.mob(mob_id).forms;
         let f = &fs[fi];
@@ -1069,11 +1067,26 @@ impl Game {
         };
         let ok = |b: bool| json!({ "ok": b });
         match name {
-            "openPack" => ok(self.open_pack()),
-            "buyRune" => ok(self.buy_rune(&s(0))),
+            "openPack" => self.open_pack().unwrap_or_else(|| ok(false)),
+            "buyRune" | "dig" | "buySkillSlot" => {
+                let id = match name {
+                    "buyRune" => s(0),
+                    "dig" => match self.next_dig_rune() {
+                        Some(x) => x.to_string(),
+                        None => return ok(false),
+                    },
+                    _ => "skill_slot".to_string(),
+                };
+                let node = self.node_of(&id);
+                if !self.buy_rune(&id) {
+                    return ok(false);
+                }
+                let node = node.unwrap();
+                json!({ "ok": true, "id": node, "stat": self.stat_of(&node), "lv": self.node_lv(&node) })
+            }
             "mergeAll" => {
-                let k = self.merge_all();
-                json!({ "ok": k > 0, "n": k })
+                let made = self.merge_all();
+                json!({ "ok": !made.is_empty(), "n": made.len(), "filled": 0, "made": made })
             }
             "cubeMerge" => {
                 let kind = if s(1).is_empty() {
@@ -1081,12 +1094,9 @@ impl Game {
                 } else {
                     s(1)
                 };
-                ok(self.cube_merge(n(0), &kind))
+                self.cube_merge(n(0), &kind).unwrap_or_else(|| ok(false))
             }
-            "deployAll" => {
-                let k = self.deploy_all();
-                json!({ "ok": k > 0, "n": k })
-            }
+            "deployAll" => self.deploy_all(),
             "autoFill" => {
                 let kind = match s(0).as_str() {
                     "item" => "item",
@@ -1095,36 +1105,81 @@ impl Game {
                 };
                 let plan = self.fill_plan(kind);
                 let k = self.apply_fill(&plan);
-                json!({ "ok": k > 0, "n": k })
+                json!({ "ok": k > 0, "n": k, "floors": Self::plan_floors(&[&plan]) })
             }
             "install" => {
-                let si = args
-                    .get(3)
-                    .and_then(Value::as_f64)
-                    .filter(|x| *x >= 0.0)
-                    .map(|x| x as usize);
+                let si = match args.get(3) {
+                    Some(Value::Number(x)) if x.as_f64().unwrap_or(-1.0) >= 0.0 => {
+                        Some(x.as_f64().unwrap() as usize)
+                    }
+                    _ => None,
+                };
                 let fi = n(2);
-                ok(fi >= 0.0 && self.install(&s(0), u(1), fi as usize, si))
+                if fi.is_nan() || fi < 0.0 || fi.fract() != 0.0 {
+                    return ok(false);
+                }
+                self.install(&s(0), u(1), fi as usize, si)
             }
             "uninstall" => ok(self.uninstall(&s(0), u(1))),
             "mergeGlyph" => ok(self.merge_glyph(u(0))),
-            "socketGlyph" => ok(self.socket_glyph(u(0), u(1))),
-            "unsocketGlyph" => ok(self.unsocket_glyph(u(0), ix(1))),
-            "scrapGlyph" => ok(self.scrap_glyph(u(0))),
-            "scrap" => ok(self.scrap(u(0)).is_some()),
-            "scrapMob" => ok(self.scrap_mob(u(0)).is_some()),
+            "socketGlyph" => {
+                if !self.socket_glyph(u(0), u(1)) {
+                    return ok(false);
+                }
+                let w = match self.find_gear(u(0)) {
+                    Some(Gear::Item(x)) => self.item_ref(x).unwrap().word.clone(),
+                    Some(Gear::Mob(x)) => self.mob_ref(x).unwrap().word.clone(),
+                    None => None,
+                };
+                json!({ "ok": true, "word": w })
+            }
+            "unsocketGlyph" => {
+                if !self.unsocket_glyph(u(0), ix(1)) {
+                    return ok(false);
+                }
+                json!({ "ok": true, "glyph": self.s.glyphs.last() })
+            }
+            "scrapGlyph" => match self.scrap_glyph(u(0)) {
+                Some(d) => json!({ "ok": true, "dust": d }),
+                None => ok(false),
+            },
+            "scrap" | "scrapMob" => {
+                let r = if name == "scrap" {
+                    self.scrap(u(0))
+                } else {
+                    self.scrap_mob(u(0))
+                };
+                match r {
+                    Some((d, m)) => json!({ "ok": true, "dust": d, "magic": m }),
+                    None => ok(false),
+                }
+            }
             "scrapAll" => {
-                let k = self.scrap_all(n(0), &s(1));
-                json!({ "ok": k > 0, "n": k })
+                let (k, d, m) = self.scrap_all(n(0), &s(1));
+                json!({ "ok": k > 0, "n": k, "dust": d, "magic": m })
             }
             "merge" => ok(self.merge(u(0))),
             "mergeMob" => ok(self.merge_mob(u(0))),
             "reroll" => ok(self.reroll(u(0), ix(1))),
             "reforge" => ok(self.reforge(u(0), ix(1))),
-            "raiseIlvl" => ok(self.raise_ilvl(u(0))),
+            "raiseIlvl" => {
+                let uid = u(0);
+                let g = if self.item_ref(uid).is_some() {
+                    Some(Gear::Item(uid))
+                } else if self.mob_ref(uid).is_some() {
+                    Some(Gear::Mob(uid))
+                } else {
+                    None
+                };
+                let Some(g) = g else { return ok(false) };
+                let c = self.ilvl_up_cost(g);
+                if self.raise_ilvl(uid) {
+                    ok(true)
+                } else {
+                    json!({ "ok": false, "need": c })
+                }
+            }
             "buySlot" => ok(self.buy_slot(ix(0), &s(1))),
-            "dig" => ok(self.dig()),
-            "buySkillSlot" => ok(self.buy_skill_slot()),
             "setSkill" => {
                 let id = args
                     .get(1)
@@ -1142,7 +1197,14 @@ impl Game {
             }
             "awaken" => ok(self.awaken(u(0))),
             "recruit" => self.recruit(u(0)),
-            "release" => ok(self.release(u(0))),
+            "release" => {
+                let g = self.ransom_of(u(0));
+                if self.release(u(0)) {
+                    json!({ "ok": true, "magic": g })
+                } else {
+                    ok(false)
+                }
+            }
             "setHeat" => ok(self.set_heat(n(0), false)),
             "setAutoHeat" => ok(self.set_auto_heat(on(0))),
             "setAutoOpen" => ok(self.set_auto_open(on(0))),
@@ -1158,6 +1220,42 @@ impl Game {
             "markAllSeen" => ok(self.mark_all_seen(&s(0))),
             "setRegion" => ok(self.set_region(&s(0))),
             "startRaid" => ok(self.start_raid()),
+            // 界面自己的记号
+            "setCoach" => {
+                let v = args
+                    .get(1)
+                    .cloned()
+                    .filter(|v| !v.is_null())
+                    .unwrap_or(json!(1));
+                self.s
+                    .coach
+                    .get_or_insert_with(Default::default)
+                    .insert(s(0), v);
+                ok(true)
+            }
+            "clearOffline" => {
+                self.s.offline = None;
+                ok(true)
+            }
+            "setCostumes" => {
+                let v = args
+                    .get(2)
+                    .cloned()
+                    .filter(|v| v.as_object().is_some_and(|o| !o.is_empty()));
+                let uid = u(1);
+                let slot = match s(0).as_str() {
+                    "item" => self.item_mut(uid).map(|x| &mut x.costumes),
+                    "mob" => self.mob_mut(uid).map(|x| &mut x.costumes),
+                    _ => self.boss_mut(uid).map(|x| &mut x.costumes),
+                };
+                match slot {
+                    Some(c) => {
+                        *c = v;
+                        ok(true)
+                    }
+                    None => ok(false),
+                }
+            }
             _ => json!({ "ok": false, "err": "unknown" }),
         }
     }

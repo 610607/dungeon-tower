@@ -90,7 +90,7 @@
       // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
       const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);
       r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
-      if (r.ok) (S().coach || (S().coach = {})).rerolled = 1;
+      if (r.ok && !(S().coach && S().coach.rerolled)) G.setCoach("rerolled");
       if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `${tierLab(t0)} → ${tierLab(t1)}` : "" }; }
     }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
