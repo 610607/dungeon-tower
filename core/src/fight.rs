@@ -289,7 +289,7 @@ impl Game {
                     // 预备：底下那个状态的层数到了这人档次的门槛
                     Some("ready") => {
                         let of = t.of.as_deref().unwrap_or(key);
-                        let r = or(v.rank, Fx::ONE).to_usize();
+                        let r = v.rank.unwrap_or(Fx::ONE).to_usize();
                         t.prime
                             .as_ref()
                             .and_then(|p| p.get(r.min(p.len().saturating_sub(1))))

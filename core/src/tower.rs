@@ -171,7 +171,7 @@ impl Game {
             rank: Some(if elite || leader || is_raid {
                 fx(2.0)
             } else {
-                or(k.rank, Fx::ONE)
+                k.rank.unwrap_or(Fx::ONE)
             }),
             ..Default::default()
         }
