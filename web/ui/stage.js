@@ -2,7 +2,7 @@
   const cv = $("cv"), ctx = cv.getContext("2d");
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
   let hitList = [], FH = 124, CW = 600, ZK = 1;
-  const vpos = {}, ipos = {};
+  const vpos = {}, ipos = {}, readySeen = {};
   const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, banners = [], popGate = {}, ghosts = [], chains = {};
   const mobDeadAt = {}, riseAt = {};
   const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#f4a626"];
@@ -215,13 +215,19 @@
     }
 
     // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
-    // 冰痕：层入口地上画几块冰，旁边写道数（流放之路 2 调研 12-13；手机上看不清再改）
+    // 冰痕：冒险者进门的路上画几片冰，冰上写道数（流放之路 2 调研 12-13；手机试玩看不清，改画在地上）
     const ice = (fl.marks && fl.marks.ice) || 0;
     if (ice > 0) {
-      const ix = X(0.03), iy = Math.min(yFront + 2, y0 + FH - EDGE - 6);
-      for (let j = 0; j < ice; j++) { const x = ix + j * 13; ctx.fillStyle = "#cfefffcc"; ctx.beginPath(); ctx.moveTo(x, iy); ctx.lineTo(x + 6, iy - 4); ctx.lineTo(x + 12, iy); ctx.lineTo(x + 6, iy + 4); ctx.closePath(); ctx.fill(); ctx.strokeStyle = "#5fb8ec"; ctx.lineWidth = 1; ctx.stroke(); }
-      ctx.font = "800 10px sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
-      const lab = t("mark_ice") + " " + ice, lx = ix + ice * 13 + 3; ctx.textBaseline = "middle"; ctx.strokeText(lab, lx, iy); ctx.fillStyle = "#bfe8ff"; ctx.fillText(lab, lx, iy); ctx.textBaseline = "alphabetic";
+      const iy = Math.min(yFront - 3, y0 + FH - EDGE - 6), tw = Math.sin(now / 420) * 0.12;
+      for (let j = 0; j < ice; j++) {
+        const x = X(0.08) + j * 32;
+        ctx.fillStyle = `rgba(190,232,255,${0.55 + tw})`; ctx.beginPath(); ctx.ellipse(x, iy, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#6cc4f5"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = "#ffffffd0"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 7, iy - 1); ctx.lineTo(x - 2, iy - 1); ctx.moveTo(x + 3, iy + 1); ctx.lineTo(x + 8, iy + 1); ctx.stroke();
+      }
+      ctx.font = "800 10px sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; ctx.textBaseline = "middle";
+      const lab = t("mark_ice") + " " + ice, lx = X(0.08) - 15, ly = iy - 12;
+      ctx.strokeText(lab, lx, ly); ctx.fillStyle = "#bfe8ff"; ctx.fillText(lab, lx, ly); ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
     }
     const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
     // 手机条窄，2 倍图只放得下 3 个冒险者，其余记在左边 +N
@@ -242,6 +248,8 @@
       shadow(sx, ty - 2, 13);
       ctx.strokeStyle = v.isRaid ? "#ff5b49" : v.elite ? "#ffd35a" : "#ff6a5a90"; ctx.lineWidth = v.isRaid || v.elite ? 2 : 1.2;
       ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      // 踩了冰痕变慢：脚下多一圈冰
+      if (v.hasteT > 0 && v.hasteX < 1) { ctx.fillStyle = "#bfe8ff70"; ctx.beginPath(); ctx.ellipse(sx, ty - 3, 15, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
       const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
       if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, speed * TS, RM, acc)) {
         withFlash(hk, () => drawLib(ctx, guyKey(v.kind), 0, sx + Math.round(lk * 6) - Math.round(hk * 3), ty, 1, false));
@@ -254,14 +262,28 @@
       if (v.rar) { const nm = advName(v); ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; const ny = by - (v.traits && v.traits.length ? 12 : 2); ctx.strokeText(nm, sx, ny); ctx.fillStyle = RAR_COL[v.rar]; ctx.fillText(nm, sx, ny); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
       if (v.armorPct > 0) { const a = Math.round(v.armorPct * 10); ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 9, by - 2, 8, 9); ctx.fillStyle = a >= 5 ? "#e8e4dc" : a >= 3 ? "#b8b2a6" : "#8a8478"; ctx.beginPath(); ctx.moveTo(bx - 8, by - 1); ctx.lineTo(bx - 2, by - 1); ctx.lineTo(bx - 2, by + 3); ctx.lineTo(bx - 5, by + 6); ctx.lineTo(bx - 8, by + 3); ctx.closePath(); ctx.fill(); }
       if (v.traits && v.traits.length) { ctx.font = "bold 8px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top"; let tx2 = bx; for (const tr of v.traits) { const c = LOC.trait_short[tr]; if (!c) continue; ctx.fillStyle = "#09070ce8"; ctx.fillRect(tx2 - 1, by - 11, 10, 10); ctx.fillStyle = "#ffd98a"; ctx.fillText(c, tx2, by - 10); tx2 += 11; } ctx.textBaseline = "alphabetic"; }
-      const dots = [];
-      // 预备（层数到这人档次的门槛）：点画高一倍、描白边（流放之路 2 调研，12-13）
-      const ready = id => { const p = (G.TAGS[id + "_ready"] || {}).prime; return p && (v.st[id] || 0) >= p[Math.min(p.length - 1, v.rank ?? 1)]; };
-      if (v.st.burn > 0) dots.push(["#ff8338", ready("burn")]);
-      if (v.st.poison > 0) dots.push(["#7fd44a", ready("poison")]);
-      if (v.st.oil) dots.push(["#c8a070"]);
-      if (v.st.laden) dots.push(["#ebb946"]);
-      dots.forEach(([col, hi], di) => { const x = bx + di * 5; if (hi) { ctx.fillStyle = "#fff"; ctx.fillRect(x - 1, by - 8, 6, 7); } ctx.fillStyle = col; ctx.fillRect(x, hi ? by - 7 : by - 4, 4, hi ? 5 : 2); });
+      // 状态层数：带数字的小牌，放在血条和头之间；层数到这人档次的门槛（预备）描白边、闪，跳一次“预备燃烧！”（流放之路 2 调研，12-13）
+      const ready = id => { const p = (G.TAGS[id + "_ready"] || {}).prime; return !!p && (v.st[id] || 0) >= p[Math.min(p.length - 1, v.rank ?? 1)]; };
+      const chips = [];
+      for (const [id, col] of [["burn", "#ff8338"], ["poison", "#7fd44a"]]) {
+        const n = Math.round(v.st[id] || 0); if (n <= 0) { delete readySeen[v.id + id]; continue; }
+        const hi = ready(id);
+        if (hi && !readySeen[v.id + id] && fi === activeFi && tags.length < 8) tags.push({ vid: v.id, txt: t("ready_tag", { tag: t("cond." + id + "_ready") }), col, t: now, dur: 1100 });
+        readySeen[v.id + id] = hi; chips.push([col, String(n), hi]);
+      }
+      if (v.st.oil) chips.push(["#c8a070", ""]);
+      if (v.st.laden) chips.push(["#ebb946", ""]);
+      ctx.font = "800 8px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      let cx = bx;
+      for (const [col, txt, hi] of chips) {
+        const w = txt ? Math.max(9, ctx.measureText(txt).width + 4) : 5, cy = by + 8;
+        if (hi) { ctx.globalAlpha = RM ? 1 : 0.65 + 0.35 * Math.sin(now / 120); ctx.fillStyle = "#fff"; ctx.fillRect(cx - 2, cy - 2, w + 4, 13); ctx.globalAlpha = 1; }
+        ctx.fillStyle = "#09070c"; ctx.fillRect(cx - 1, cy - 1, w + 2, 11);
+        ctx.fillStyle = col; ctx.fillRect(cx, cy, w, 9);
+        if (txt) { ctx.fillStyle = "#140c08"; ctx.fillText(txt, cx + w / 2, cy + 5); }
+        cx += w + (hi ? 5 : 3);
+      }
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     }
     if (hidden > 0) {
       const tx = X(0.035), ty = yFront - 22;
@@ -311,16 +333,20 @@
       } else drawCue(ctx, e.key, e.x, e.y, k, e.sc / SC, e.flip);
     }
     ctx.textAlign = "center";
+    const rows = [];
     for (let i = tags.length - 1; i >= 0; i--) {
-      const g = tags[i], k = (now - g.t) / 650, vp = vpos[g.vid];
+      const g = tags[i], k = (now - g.t) / (g.dur || 650), vp = vpos[g.vid];
       if (k < 0) continue;
       if (k >= 1 || !vp) { tags.splice(i, 1); continue; }
       const sc = !RM && k < 0.15 ? 1.25 - k * 1.6 : 1;
       ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      const x = vp[0], y = Math.max(activeFi * FH + 12, vp[1] - 78);
-
       ctx.font = `800 ${Math.round(10 * sc)}px sans-serif`;
       const w = ctx.measureText(g.txt).width + 8;
+      // 挨得近的几条字往上排开，不压在一起
+      let row = 0; while (rows.some(r => r[1] === row && Math.abs(r[0] - vp[0]) < (r[2] + w) / 2)) row++;
+      rows.push([vp[0], row, w]);
+      const x = vp[0], y = Math.max(activeFi * FH + 12 + row * 15, vp[1] - 78 - row * 15);
+
       ctx.fillStyle = "#0b0a12e0"; ctx.fillRect(Math.round(x - w / 2), y - 10, w, 14);
       ctx.fillStyle = g.col; ctx.fillRect(Math.round(x - w / 2), y + 3, w, 1);
       ctx.fillText(g.txt, x, y + 1);

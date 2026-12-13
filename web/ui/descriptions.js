@@ -17,6 +17,9 @@
       if (op.hit) {
         if (op.pct) parts.push(t(op.hit === "dark" ? "fx.pct_sp" : "fx.pct_hp", { tag: t("tag." + op.hit), n: Math.round(op.pct * 100) }));
         else parts.push(t("fx.hit", { tag: t("tag." + op.hit), n: opNum(op, sc) }));
+        // 火、毒打中会叠层（垫场看这句知道在叠什么）
+        const sk = { fire: "burn", poison: "poison" }[op.hit];
+        if (sk && !op.pct) parts.push(t("fx.stack", { tag: t("cond." + sk) }));
       }
       if (op.base_x) parts.push(t("fx.base_x", { n: op.base_x }));
       if (op.mult) parts.push(t("fx.mult", { n: r2(op.mult * Math.sqrt(sc)) }));
@@ -75,6 +78,9 @@
     const w = G.whenOf(it);
     let s = role + (w ? t("say.at_" + w.at) + t("say.who_all") : t("fx.when_every", { s: rt(G.itemCd(it)) })) + fxText(d.fx, G.itemSc(it), it);
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
+    // 收尾件写预备要几层（按冒险者档次）
+    const cm = JSON.stringify(d.fx).match(/"consume":"(\w+)"/), rp = cm && G.TAGS[cm[1] + "_ready"];
+    if (rp && rp.prime) s += "。" + t("fx.ready_need", { tag: t("cond." + cm[1]), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] });
     return s;
   }
   function affixText(a) {
