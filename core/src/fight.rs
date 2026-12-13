@@ -416,6 +416,55 @@ impl Game {
             );
         }
     }
+    /// 消耗（流放之路 2 调研，12-13）：这人这个状态预备了才吃。吃一次按吃前层数 × per 伤害，
+    /// 记一次；吃满档次给的次数，层数清零。发一件 consume 事给别的件听。
+    fn consume(&mut self, ctx: &Ctx, vi: usize, st: Id, per: Fx) -> bool {
+        let db = self.db.clone();
+        let Some(rt) =
+            db.c.tags
+                .iter()
+                .find(|t| t.hold.as_deref() == Some("ready") && t.of.as_ref() == Some(&st))
+        else {
+            return false;
+        };
+        if !self.has(vi, Some(&data::Need::One(rt.id))) {
+            return false;
+        }
+        let rank = self.s.visitors[vi].rank.unwrap_or(Fx::ONE).to_usize();
+        let cap = rt
+            .eat
+            .as_ref()
+            .and_then(|e| e.get(rank.min(e.len().saturating_sub(1))).copied())
+            .unwrap_or(Fx::ONE);
+        let layers = self.s.visitors[vi].st.num(&st);
+        let key = format!("eat:{}", st);
+        let eaten = self.s.visitors[vi].st.num(&key) + Fx::ONE;
+        let dealt = if per > Fx::ZERO {
+            self.harm(vi, layers * per * or(ctx.unit, Fx::ONE) * ctx.sc, None)
+        } else {
+            Fx::ZERO
+        };
+        let v = &mut self.s.visitors[vi];
+        if eaten >= cap {
+            v.st.set_num(&st, Fx::ZERO);
+            v.st.set_num(&key, Fx::ZERO);
+        } else {
+            v.st.set_num(&key, eaten);
+        }
+        self.st("dmg:rx:hp", dealt);
+        self.st(&format!("rx:consume_{}", st), Fx::ONE);
+        let vid = self.s.visitors[vi].id;
+        self.push_fx(json!({ "type": "consume", "fi": ctx.fi, "vid": vid, "tag": st, "n": dealt, "left": cap - min(cap, eaten) }));
+        self.emit(
+            id!("consume"),
+            Ev {
+                v: Some(vi),
+                tag: Some(st),
+                ..Ev::at(ctx.fi)
+            },
+        );
+        true
+    }
     pub fn harm(&mut self, vi: usize, n: Fx, elem: Option<&str>) -> Fx {
         let v = &self.s.visitors[vi];
         if n <= Fx::ZERO || v.done {
@@ -1123,6 +1172,12 @@ impl Game {
                 }
                 continue;
             };
+            if let Some(c) = op.consume {
+                if self.consume(ctx, vi, c, or(op.n, Fx::ZERO)) {
+                    self.run_fx(ctx, &op.then);
+                }
+                continue;
+            }
             if let Some(h) = &op.hit {
                 if let Some(pct) = op.pct.filter(|&x| x != Fx::ZERO) {
                     let rf = if h == "dark" {

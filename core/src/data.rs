@@ -42,6 +42,9 @@ pub struct Op {
     pub mult_per_burn: Option<Fx>,
     pub fear_per_burn: Option<Fx>,
     pub double_poison: Option<Fx>,
+    /// 消耗：对预备的人吃掉一次这个状态（burn、poison），按吃前层数 × n 伤害，再做 then，
+    /// 并发一件 consume 事（tag 是这个状态）。不预备就什么都不做。
+    pub consume: Option<Id>,
     pub emit: Option<Id>,
     pub heal: Option<Id>,
     pub raise: Option<Fx>,
@@ -124,6 +127,8 @@ pub struct Tag {
     pub prev_of: Option<Id>,
     /// 预备（hold = ready）：`of` 的层数到这个数就算预备，按档次（新人、老手、精英）。
     pub prime: Option<Vec<Fx>>,
+    /// 预备：按档次能被消耗几次，吃够了层数清零。
+    pub eat: Option<Vec<Fx>>,
 }
 
 /// 层数加过上限时多出来的层数变成惊吓（烈焰惊魂）。

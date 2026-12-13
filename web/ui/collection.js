@@ -73,7 +73,7 @@
     const unit = representative("mob",id);
     const curArt = unit ? artOf("mob",unit,true) : mobKey({id});
     const nxArt = nextF && LIBM[`mob.${id}.${nextF.id}`] ? `mob.${id}.${nextF.id}` : null;
-    const mid = `<div class="team-pic"><div class="big"><div class="art-icon" style="${artStyle(curArt, PHONE() ? 96 : 144, 3)}"></div></div><b>${cur ? t("form." + id + "_" + cur) : t("mob." + id)}</b>${unitCloset("mob",unit)}${nxArt ? `<div class="small">${t("team_next")}</div><div class="art-icon next" style="${artStyle(nxArt, 48)}"></div>` : ""}</div>`;
+    const mid = `<div class="team-pic"><div class="big"><div class="art-icon" style="${artStyle(curArt, PHONE() ? 96 : 144, 3)}"></div></div><b>${cur ? t("form." + id + "_" + cur) : t("mob." + id)}</b>${d.role ? `<span class="chip" title="${t("role." + d.role + "_tip")}">${t("role." + d.role)}</span>` : ""}${unitCloset("mob",unit)}${nxArt ? `<div class="small">${t("team_next")}</div><div class="art-icon next" style="${artStyle(nxArt, 48)}"></div>` : ""}</div>`;
     const rows = [{ id: null }].concat(fs).map(f => {
       const open = !f.id || G.formOpen(o, f), on = (cur || null) === (f.id || null);
       const nm = f.id ? t("form." + id + "_" + f.id) : t("form_base");

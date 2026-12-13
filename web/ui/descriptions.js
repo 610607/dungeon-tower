@@ -23,6 +23,7 @@
       if (op.bonus) parts.push(t("fx.bonus_" + op.bonus, { n: r2(it ? it.bonus || 0 : 0) }));
       if (op.mult_per_burn) parts.push(t("fx.mult_per_burn", { n: r2(op.mult_per_burn * Math.sqrt(sc)) }));
       if (op.fear_per_burn) parts.push(t("fx.fear_per_burn", { n: r2(op.fear_per_burn * sc * G.pw()) }));
+      if (op.consume) parts.push(t("fx.consume", { tag: t("cond." + op.consume + "_ready"), n: Math.round((op.n || 0) * sc * G.pw()) }));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
       if (op.tag) parts.push(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: t("cond." + op.tag) }));
@@ -68,10 +69,10 @@
     return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   };
   function itemText(it) {
-    const d = G.ITEMS[it.id];
-    if (!d.fx) return sayText(d.say, G.itemSc(it));
+    const d = G.ITEMS[it.id], role = d.role ? t("role." + d.role) + " · " : "";
+    if (!d.fx) return role + sayText(d.say, G.itemSc(it));
     const w = G.whenOf(it);
-    let s = (w ? t("say.at_" + w.at) + t("say.who_all") : t("fx.when_every", { s: rt(G.itemCd(it)) })) + fxText(d.fx, G.itemSc(it), it);
+    let s = role + (w ? t("say.at_" + w.at) + t("say.who_all") : t("fx.when_every", { s: rt(G.itemCd(it)) })) + fxText(d.fx, G.itemSc(it), it);
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
     return s;
   }
@@ -88,7 +89,7 @@
     const d = G.MOBS[m.id], mx = G.mobMax(m);
     if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + t("tag." + d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
     const o = G.ownMob(m), f = G.formOf(o);
-    const nm = f ? t("form." + m.id + "_" + f.id) + " · " : "";
+    const nm = (f ? t("form." + m.id + "_" + f.id) + " · " : "") + (d.role ? t("role." + d.role) + " · " : "");
     const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
     return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + (base.length ? sayText(base) : t("mob_plain", { r: LOC.rar[1], d: sayText(d.say || []) })), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
   }

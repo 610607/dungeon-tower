@@ -581,6 +581,7 @@
     "form_on": "使用中",
     "heat_low_tip": "冒险者进门就倒，提高难度收入更多",
     "armor_tag": "{name}，物理伤害 -{p}%",
+    "fx_consume_tag": "消耗{tag}",
     "camp_h": "营地",
     "camp_tip": "点一处，冒险者从那里来",
     "camp_lock": "难度 {n} 级后能去",
@@ -752,6 +753,12 @@
     "稀有",
     "传说"
   ],
+  "role": {
+    "setup": "垫场",
+    "payoff": "收尾",
+    "setup_tip": "往上叠燃烧、中毒",
+    "payoff_tip": "吃掉预备的状态出伤害"
+  },
   "fx": {
     "hit": "造成 {n} {tag}伤害",
     "if": "若{cond}：",
@@ -768,6 +775,7 @@
     "grow_ignite": "本层每次点燃，成长 +{n}",
     "fear_per_burn": "目标每层燃烧，士气伤害 +{n}",
     "double_poison": "中毒翻倍（最多 +{n}）",
+    "consume": "消耗[{tag}]，每层伤 {n}",
     "items_again": "本层道具再触发一次",
     "pct_hp": "{tag} 生命上限的 {n}%",
     "pct_sp": "{tag} 士气上限的 {n}%",
@@ -1061,6 +1069,7 @@
     "at_mdown": "部下倒下时，",
     "at_mdown_self": "倒下时，",
     "at_rise": "部下登场时，",
+    "at_consume": "本层有人被消耗时，",
     "at_rise_self": "登场时，",
     "at_strike": "部下攻击时，",
     "at_strike_self": "攻击时，",
