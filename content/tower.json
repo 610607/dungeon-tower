@@ -2467,7 +2467,87 @@
    },
    "flow_cap": 20,
    "raid_stops": 630,
-   "no_traits": true
+   "no_traits": true,
+   "camps": [
+    {
+     "id": "graveyard",
+     "pos": [
+      50,
+      76
+     ]
+    },
+    {
+     "id": "woods",
+     "pos": [
+      22,
+      40
+     ],
+     "open": 3,
+     "kinds": [
+      "hunter",
+      "hunter",
+      "novice",
+      "novice"
+     ],
+     "pool": [
+      [
+       "item",
+       "brazier",
+       3
+      ],
+      [
+       "mob",
+       "wisp",
+       3
+      ],
+      [
+       "item",
+       "spikes",
+       2
+      ],
+      [
+       "mob",
+       "zombie",
+       2
+      ]
+     ]
+    },
+    {
+     "id": "barracks",
+     "pos": [
+      78,
+      36
+     ],
+     "open": 6,
+     "kinds": [
+      "knight",
+      "novice",
+      "novice"
+     ],
+     "pool": [
+      [
+       "item",
+       "torch",
+       3
+      ],
+      [
+       "mob",
+       "bat",
+       3
+      ],
+      [
+       "item",
+       "skeleton_t",
+       2
+      ],
+      [
+       "mob",
+       "skeleton",
+       2
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "border",
@@ -2563,7 +2643,86 @@
     "vs_hurt": 2
    },
    "flow_cap": 30,
-   "raid_stops": 350
+   "raid_stops": 350,
+   "camps": [
+    {
+     "id": "outpost_gate",
+     "pos": [
+      50,
+      76
+     ]
+    },
+    {
+     "id": "torch_camp",
+     "pos": [
+      22,
+      40
+     ],
+     "open": 3,
+     "kinds": [
+      "torchbearer",
+      "torchbearer",
+      "novice"
+     ],
+     "pool": [
+      [
+       "mob",
+       "rat",
+       3
+      ],
+      [
+       "mob",
+       "ghoul",
+       3
+      ],
+      [
+       "item",
+       "spikes",
+       2
+      ],
+      [
+       "mob",
+       "zombie",
+       2
+      ]
+     ]
+    },
+    {
+     "id": "order",
+     "pos": [
+      78,
+      36
+     ],
+     "open": 6,
+     "kinds": [
+      "knight",
+      "knight",
+      "hunter"
+     ],
+     "pool": [
+      [
+       "item",
+       "brazier",
+       3
+      ],
+      [
+       "mob",
+       "wisp",
+       2
+      ],
+      [
+       "mob",
+       "fox",
+       2
+      ],
+      [
+       "soul",
+       null,
+       2
+      ]
+     ]
+    }
+   ]
   },
   {
    "id": "trade",
@@ -6690,7 +6849,7 @@
   "tab_region": {
    "heat": [
     "village",
-    8
+    3
    ]
   },
   "merge": {

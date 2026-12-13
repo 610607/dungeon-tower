@@ -477,6 +477,7 @@ impl Game {
         let db = self.db.clone();
         let b = &db.c.balance;
         let r = db.region(&pk.region);
+        let pool = self.pool_in(&pk.region, pk.camp);
         let raid = pk.raid == Some(true);
         let mut got: Vec<Value> = vec![];
         let tier = or(Some(pk.tier), Fx::ZERO);
@@ -487,8 +488,7 @@ impl Game {
         let picks = at(&b.pack_tier_picks, tier);
         let hunt = pk.hunt.clone().unwrap_or_default();
         let target = if !raid && !hunt.is_empty() {
-            r.pool
-                .iter()
+            pool.iter()
                 .find(|e| format!("{}:{}", e.0, e.1.as_deref().unwrap_or("undefined")) == hunt)
                 .cloned()
         } else {
@@ -527,8 +527,8 @@ impl Game {
                 i += Fx::ONE;
                 continue;
             }
-            let ws: Vec<Fx> = r.pool.iter().map(|e| e.2).collect();
-            let mut e = r.pool[self.wpick(&ws)].clone();
+            let ws: Vec<Fx> = pool.iter().map(|e| e.2).collect();
+            let mut e = pool[self.wpick(&ws)].clone();
             if let Some(t) = &target {
                 if !found && last && (misses >= fx(2.0) || self.rand() < fx(0.35)) {
                     e = t.clone();
@@ -962,7 +962,7 @@ impl Game {
     }
     pub fn cube_odds(&self, kind: &str) -> Vec<(String, Fx)> {
         let db = &self.db;
-        let r = db.region(&self.s.region);
+        let pool = self.pool_in(&self.s.region, self.camp_of(&self.s.region));
         let hunt = self
             .s
             .hunt_targets
@@ -970,7 +970,7 @@ impl Game {
             .and_then(|h| h.get(&*self.s.region).cloned())
             .unwrap_or_default();
         let mut by: crate::data::Map<Fx> = Default::default();
-        for e in &r.pool {
+        for e in &pool {
             if e.0 != kind {
                 continue;
             }

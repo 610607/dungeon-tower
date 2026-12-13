@@ -423,6 +423,9 @@ pub struct Party {
 #[serde(default)]
 pub struct Pack {
     pub region: Id,
+    /// 掉这个宝箱时所在的营地，开箱按它的掉落池
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camp: Option<Id>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raid: Option<bool>,
     pub tier: Fx,
@@ -539,6 +542,9 @@ pub struct State {
     pub heat: Option<IdMap<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat_max: Option<IdMap<Fx>>,
+    /// 每区选的营地
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camp: Option<IdMap<Id>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat_run: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]

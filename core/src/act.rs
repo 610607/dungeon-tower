@@ -52,9 +52,7 @@ impl Game {
         }
         if !key.is_empty() {
             let ok = self
-                .db
-                .region(rid)
-                .pool
+                .pool_in(rid, self.camp_of(rid))
                 .iter()
                 .filter(|e| e.0 == "item" || e.0 == "mob")
                 .any(|e| format!("{}:{}", e.0, e.1.as_deref().unwrap_or("undefined")) == key);
@@ -1240,6 +1238,7 @@ impl Game {
             "markSeen" => ok(self.mark_seen(u(0))),
             "markAllSeen" => ok(self.mark_all_seen(&s(0))),
             "setRegion" => ok(self.set_region(&s(0))),
+            "setCamp" => ok(self.set_camp(&s(0))),
             "startRaid" => ok(self.start_raid()),
             // 界面自己的记号
             "setCoach" => {

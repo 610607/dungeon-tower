@@ -140,6 +140,12 @@
     const heatOf = rid => (st().heat && st().heat[rid]) || 0;
     const heatMaxOf = rid => (st().heatMax && st().heatMax[rid]) || 0;
     const stopsIn = rid => (st().stopsIn && st().stopsIn[rid]) || 0;
+    // 营地：每区选一处，来的职业和掉落用它的（空的用地区自己的）
+    const campDef = (rid, c) => (REGIONS[rid]?.camps || []).find(x => x.id === c);
+    const campOf = rid => { const c = st().camp && st().camp[rid]; return campDef(rid, c) ? c : null; };
+    const campOpen = (rid, c) => { const d = campDef(rid, c); return !!d && (d.open == null || heatMaxOf(rid) >= d.open); };
+    const kindsIn = rid => { const d = campDef(rid, campOf(rid)); return d && d.kinds && d.kinds.length ? d.kinds : REGIONS[rid].kinds; };
+    const poolIn = rid => { const d = campDef(rid, campOf(rid)); return d && d.pool && d.pool.length ? d.pool : REGIONS[rid].pool; };
     const nodeLv = id => (st().runes && st().runes[id]) || 0;
     const raidNeed = rid => REGIONS[rid].raid_stops || 0;
     const rosterNeed = r => Math.pow(3, r + 1);
@@ -168,14 +174,14 @@
       return sk.concat(s2);
     }
     function huntInfo(rid) {
-      const s = st(), options = (REGIONS[rid]?.pool || []).filter(([kind]) => kind === "item" || kind === "mob").map(([kind, id]) => kind + ":" + id);
+      const s = st(), options = (REGIONS[rid] ? poolIn(rid) : []).filter(([kind]) => kind === "item" || kind === "mob").map(([kind, id]) => kind + ":" + id);
       const key = s.huntTargets?.[rid] || "";
       return { options, key, count: s.finds?.[rid]?.[key] || 0, misses: s.huntMisses?.[rid]?.[key] || 0 };
     }
     function regionInfo(id) {
       const R = REGIONS[id], s = st();
-      const kinds = [...new Set(R.kinds)].map(k => KINDS[k]);
-      return { id, scale: R.scale, bounty: R.bounty, packCd: R.pack_cd, packP: R.pack_p ?? B.pack_base_p, party: R.party, unlock: R.unlock, kinds: kinds.map(k => k.id), traits: [...new Set(kinds.flatMap(k => k.traits || []))], skills: [...new Set(kinds.flatMap(k => (k.act || []).map(a => a.id).filter(Boolean)))], open: s.open.includes(id), cleared: s.cleared.includes(id), raid: R.raid, raidBoss: R.raid_boss, pool: R.pool };
+      const kinds = [...new Set(kindsIn(id))].map(k => KINDS[k]);
+      return { id, scale: R.scale, bounty: R.bounty, packCd: R.pack_cd, packP: R.pack_p ?? B.pack_base_p, party: R.party, unlock: R.unlock, kinds: kinds.map(k => k.id), traits: [...new Set(kinds.flatMap(k => k.traits || []))], skills: [...new Set(kinds.flatMap(k => (k.act || []).map(a => a.id).filter(Boolean)))], open: s.open.includes(id), cleared: s.cleared.includes(id), raid: R.raid, raidBoss: R.raid_boss, pool: poolIn(id) };
     }
     const floorIx = fl => { const i = st().floors.indexOf(fl); return i >= 0 ? i : fl && fl.depth ? fl.depth - 1 : -1; };
     const objs = (find, l) => l.map(find).filter(Boolean);
@@ -186,7 +192,7 @@
       get state() { return state(); },
       step, drainFx, exportSave, loadSave, edit, free,
       // 查找
-      region, findItem, findMob, findGear, gearKind, findBoss, findGlyph, findJail, placeOf, ownMob, heatOf, heatMaxOf, stopsIn, nodeLv, raidNeed, rosterNeed, heroOf,
+      region, findItem, findMob, findGear, gearKind, findBoss, findGlyph, findJail, placeOf, ownMob, heatOf, heatMaxOf, stopsIn, campOf, campOpen, kindsIn, poolIn, nodeLv, raidNeed, rosterNeed, heroOf,
       btLv, bossTree, btNode, formIdOf, formOf, recOf, sayW, whenOf, awTier, awOf, mobInnate, mobSays, bossSays, huntInfo, regionInfo,
       troopSize: m => 1 + Math.min(2, mobRar(m)),
       // 查询（Rust 算）
@@ -213,7 +219,7 @@
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"), setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
       recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
-      setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), startRaid: cmd("startRaid"),
+      setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), setCamp: cmd("setCamp"), startRaid: cmd("startRaid"),
       // 界面自己的记号（教学提示、离线弹窗、换装），存在局面里跟存档走
       setCoach: cmd("setCoach"), clearOffline: cmd("clearOffline"), setCostumes: cmd("setCostumes"),
     };

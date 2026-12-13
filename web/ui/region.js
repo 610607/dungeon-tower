@@ -4,7 +4,21 @@
     const st = S(), rid = st.region, R = G.region(), hn = G.heatOf(rid), hm = G.heatMaxOf(rid), cap = G.heatCapOf(rid);
     const m = G.metrics(), top = Math.max(B.raid_gate, cap === Infinity ? hm + 3 : cap);
     const next = DATA.regions.find(r => r.unlock === rid), need = G.raidNeed(rid), got = G.stopsIn(rid), rcd = st.raidCd[rid] || 0;
-    const left = `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
+    // 营地地图（设计者 12-13）：地图上几处营地随便选，来的冒险者和掉落各不同
+    const camps = R.camps || [], curCamp = G.campOf(rid) || (camps[0] && camps[0].id);
+    const kindTags = k => { const K = G.KINDS[k] || {}, a = K.armor || 0;
+      return [a ? t("armor_tag", { name: LOC.armor_name[a], p: Math.round((B.armor_pct[a] || 0) * 100) }) : "", ...(K.traits || []).map(x => t("trait." + x))].filter(Boolean).join("、"); };
+    const campKinds = c => [...new Set(c.kinds && c.kinds.length ? c.kinds : R.kinds)];
+    const campPool = c => (c.pool && c.pool.length ? c.pool : R.pool).filter(p => p[0] === "item" || p[0] === "mob");
+    const cc = camps.find(c => c.id === curCamp);
+    const map = camps.length ? `<div class="box-card"><div class="lsec-h">${t("camp_h")}<span class="dim">${t("camp_tip")}</span></div>
+      <div class="camp-map">${camps.map(c => { const open = G.campOpen(rid, c.id);
+        return `<div class="camp-pin" style="left:${c.pos[0]}%;top:${c.pos[1]}%"><button class="camp${c.id === curCamp ? " cur" : ""}${open ? "" : " locked"}" data-camp="${c.id}"${open ? "" : " disabled"}><b>${t("camp." + c.id)}</b><small>${open ? campKinds(c).map(k => t("kind." + k)).join("、") : t("camp_lock", { n: c.open })}</small></button></div>`; }).join("")}</div>
+      ${cc ? `<div class="camp-card"><b>${t("camp." + cc.id)}</b>
+        <div class="small">${t("camp_foes")}：${campKinds(cc).map(k => { const tg = kindTags(k); return t("kind." + k) + (tg ? `（${tg}）` : ""); }).join("、")}</div>
+        ${[...new Set(campKinds(cc).flatMap(k => (G.KINDS[k] || {}).traits || []))].map(x => `<div class="small dim">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</div>`).join("")}
+        <div class="camp-drops">${campPool(cc).map(([k, id]) => `<span><i class="art-icon" style="${artStyle(k + "." + id, 32)}"></i><small>${t(k + "." + id)}</small></span>`).join("")}</div></div>` : ""}</div>` : "";
+    const left = map + `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
         <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
@@ -38,7 +52,7 @@
         return `<div class="rgrow ${cur ? "cur" : ""} ${open ? "" : "locked"}"><b>${regionName(r.id)}</b><span class="small">${open ? t("heat_short", { n: G.heatOf(r.id), m: G.heatMaxOf(r.id) }) + (st.cleared.includes(r.id) ? " · " + t("cleared") : "") : t("region_locked", { prev: regionName(r.unlock) })}<br>${loot}</span>${cur ? `<span class="chip">${t("region_cur")}</span>` : open ? `<button class="sm gold" data-go="${r.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>` : ""}</div>`;
       }).join("") + `</div>
       <div class="box-card"><div class="lsec-h">${t("goals_t")}<span class="dim">${t("goal_bonus", { n: Math.round(G.goalBonus(rid) * 100) })}</span></div>` +
-      [...new Set(R.kinds)].map(k => {
+      [...new Set([R.kinds, ...camps.map(c => c.kinds || [])].flat())].map(k => {
         const n = (st.goals[rid] || {})[k] || 0, tier = G.goalTier(rid, k), nx = B.goal_tiers[tier];
         return `<div class="small">${t("goal_row", { region: regionName(rid), kind: t("kind." + k), n, next: nx ?? "—" })}<div class="bar2"><span style="width:${nx ? Math.min(100, n / nx * 100) : 100}%"></span></div></div>`;
       }).join("") + `</div>`;
