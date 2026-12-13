@@ -5,7 +5,7 @@
 
 use crate::fx::{fx, Fx};
 use crate::game::Game;
-use crate::id::{Id, IdMap, IdMapExt, Key};
+use crate::id::IdMapExt;
 use crate::state::{Affix, Boss, Item, Mob, Uid};
 use crate::util::{max, min, or, r2, round};
 use serde_json::{json, Value};

@@ -63,3 +63,14 @@ mod tests {
         assert_eq!(r2(fx(1.005)), fx(1.01));
     }
 }
+
+/// 计数表加一笔：键已经在表里就不另拼一份字符串。
+#[inline]
+pub fn bump(m: &mut crate::data::Map<crate::fx::Fx>, k: &str, n: crate::fx::Fx) {
+    match m.get_mut(k) {
+        Some(x) => *x += n,
+        None => {
+            m.insert(k.to_string(), crate::fx::Fx::ZERO + n);
+        }
+    }
+}

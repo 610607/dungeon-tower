@@ -419,7 +419,7 @@ impl Game {
         uid
     }
     pub fn alch_mult(&self) -> Fx {
-        self.rune_k("greed_alch")
+        self.rune_k(id!("greed_alch"))
     }
     pub fn scrap_value(&self, it: &Item) -> Fx {
         let b = self.b();
@@ -455,7 +455,7 @@ impl Game {
         Some((d, mg))
     }
     pub fn auto_scrap_cap(&self) -> Fx {
-        self.rune_lv("auto_scrap") - Fx::ONE
+        self.rune_lv(id!("auto_scrap")) - Fx::ONE
     }
     pub fn auto_scrap_max(&self) -> Fx {
         let cap = self.auto_scrap_cap();
@@ -1227,11 +1227,14 @@ impl Game {
                 let target = if stat == "dig_b2" { 2 } else { 3 };
                 let ni = (min(
                     b.item_slot_cap,
-                    b.first_item_slots + self.rune_lv("slot_cap"),
+                    b.first_item_slots + self.rune_lv(id!("slot_cap")),
                 ))
                 .to_usize();
-                let nm =
-                    (min(b.mob_slot_cap, b.first_mob_slots + self.rune_lv("slot_cap"))).to_usize();
+                let nm = (min(
+                    b.mob_slot_cap,
+                    b.first_mob_slots + self.rune_lv(id!("slot_cap")),
+                ))
+                .to_usize();
                 while self.s.floors.len() < target {
                     let d = Fx::from(self.s.floors.len()) + Fx::ONE;
                     self.s.floors.push(Self::new_floor(d, ni, nm));
@@ -1247,7 +1250,7 @@ impl Game {
                     .skill_slot_costs
                     .as_ref()
                     .map_or(Fx::ZERO, |c| Fx::from(c.len()));
-                let target = (min(n, Fx::ONE + self.rune_lv("skill_slot"))).to_usize();
+                let target = (min(n, Fx::ONE + self.rune_lv(id!("skill_slot")))).to_usize();
                 while self.s.slots.len() < target {
                     self.s.slots.push(None);
                     self.s.skill_cd.push(Fx::ONE);

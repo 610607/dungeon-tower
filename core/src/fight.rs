@@ -204,10 +204,10 @@ impl Game {
             * self.ilvl_mul(it.ilvl.unwrap_or(Fx::ZERO))
     }
     pub fn magic_mult(&self) -> Fx {
-        self.rune_k("greed_magic")
+        self.rune_k(id!("greed_magic"))
     }
     pub fn bounty_bonus(&self) -> Fx {
-        self.rune_k("greed_bounty") - Fx::ONE
+        self.rune_k(id!("greed_bounty")) - Fx::ONE
     }
     pub fn region_idx(&self, rid: &str) -> Fx {
         self.db
@@ -227,7 +227,7 @@ impl Game {
             } else {
                 Fx::ZERO
             }
-            + round(self.stat_sum("legion_xp"))
+            + round(self.stat_sum(id!("legion_xp")))
             + Fx::ONE
     }
     /// 这个层数标签加满了、内容表又写了满了引出什么，返回那个键。
@@ -254,14 +254,14 @@ impl Game {
     fn resisted(&self, vi: usize, tr: &str) -> bool {
         self.s.visitors[vi].traits.iter().any(|t| t == tr)
     }
-    pub fn has_sp(it_affixes: &[crate::state::Affix], word: &Option<Id>, id: &str) -> bool {
+    pub fn has_sp(it_affixes: &[crate::state::Affix], word: &Option<Id>, id: Id) -> bool {
         word.is_some_and(|w| w == id) || it_affixes.iter().any(|a| a.id == id)
     }
-    fn item_has_sp(&self, uid: Uid, id: &str) -> bool {
+    fn item_has_sp(&self, uid: Uid, id: Id) -> bool {
         self.item_ref(uid)
             .is_some_and(|it| Self::has_sp(&it.affixes, &it.word, id))
     }
-    pub fn floor_has(&self, fi: usize, special: &str) -> bool {
+    pub fn floor_has(&self, fi: usize, special: Id) -> bool {
         self.s.floors[fi]
             .items
             .iter()
@@ -324,7 +324,7 @@ impl Game {
         let Some(o) = db.tags.at(id).and_then(|&i| db.c.tags[i].over.as_ref()) else {
             return;
         };
-        if o.gate.as_deref().is_none_or(|g| self.unlocked(g)) {
+        if o.gate.is_none_or(|g| self.unlocked(g)) {
             let n = self.scare(vi, over * p * o.fear);
             self.st("dmg:rx:sp", n);
             self.st(&format!("rx:{}", o.id), Fx::ONE);
@@ -591,7 +591,7 @@ impl Game {
 
     // ---------- 事件 ----------
     pub fn chain_cap(&self) -> Fx {
-        nn(self.b().chain_cap, fx(3.0)) + self.rune_lv("chain")
+        nn(self.b().chain_cap, fx(3.0)) + self.rune_lv(id!("chain"))
     }
     /// 一件事进连锁（引擎 `bus::Cascade`）；没在办就从头办完。一件事引出的事深一层，
     /// 超过连锁上限不再引出，记一笔截断。
@@ -647,18 +647,18 @@ impl Game {
         };
         if let (Some(vi), Some(ctx)) = (e.v, e.ctx.as_ref()) {
             let cap = Fx::ONE
-                + if fl_ok && self.floor_has(e.fi, "aftershock") {
+                + if fl_ok && self.floor_has(e.fi, id!("aftershock")) {
                     Fx::ONE
                 } else {
                     Fx::ZERO
                 }
-                + self.rune_lv("rx_echo");
+                + self.rune_lv(id!("rx_echo"));
             if let Some(list) = db.rx_by_on.at(key) {
                 for &ri in list {
                     let r = &db.c.reactions[ri];
                     let v = &self.s.visitors[vi];
                     if v.done
-                        || r.gate.as_deref().is_some_and(|g| !self.unlocked(g))
+                        || r.gate.is_some_and(|g| !self.unlocked(g))
                         || or(v.rx.get(&r.id).copied(), Fx::ZERO) >= cap
                         || !self.has(vi, r.need.as_ref())
                     {
@@ -1074,7 +1074,7 @@ impl Game {
             for (si, u) in items.iter().enumerate() {
                 let Some(u) = *u else { continue };
                 if self.item_ref(u).is_none()
-                    || !self.item_has_sp(u, "resonance")
+                    || !self.item_has_sp(u, id!("resonance"))
                     || self.s.visitors[vi].res_n >= fx(3.0)
                     || self.s.visitors[vi].done
                 {
@@ -1253,7 +1253,7 @@ impl Game {
                 .s
                 .mrec
                 .get_or_insert_with(Default::default)
-                .entry(id.to_string())
+                .entry(*id)
                 .or_default(),
             Holder::Item(u) => match self.s.items.iter_mut().find(|x| x.uid == *u) {
                 Some(it) => it.rec.get_or_insert_with(Default::default),
@@ -1264,7 +1264,7 @@ impl Game {
                 None => return,
             },
         };
-        *rec.entry(k.into()).or_insert(Fx::ZERO) += n;
+        crate::util::bump(rec, k, n);
     }
     pub fn rec_add(&mut self, w: Who, k: &str, n: Fx) {
         if let Some(h) = self.holder_of(w) {
@@ -1442,7 +1442,7 @@ impl Game {
                 n += 1;
             }
         }
-        if n >= 2 && self.unlocked("syn_and") {
+        if n >= 2 && self.unlocked(id!("syn_and")) {
             sc *= nn(self.b().syn_and_x, fx(1.5));
             self.st("syn:and", Fx::ONE);
         }
@@ -1484,7 +1484,7 @@ impl Game {
                 uid,
                 si: Some(si),
             },
-            gilded: Self::has_sp(&it.affixes, &it.word, "gilded"),
+            gilded: Self::has_sp(&it.affixes, &it.word, id!("gilded")),
             e: None,
         };
         self.item_mut(uid).unwrap().trig += Fx::ONE;
@@ -1545,7 +1545,8 @@ impl Game {
             if self.item_ref(u).is_none() || self.s.visitors[vi].done {
                 continue;
             }
-            if !again && !skipped && self.resisted(vi, "wary") && !self.item_has_sp(u, "decoy") {
+            if !again && !skipped && self.resisted(vi, "wary") && !self.item_has_sp(u, id!("decoy"))
+            {
                 skipped = true;
                 let vid = self.s.visitors[vi].id;
                 self.push_fx(json!({ "type": "skip", "fi": fi, "si": si, "vid": vid }));
@@ -1595,7 +1596,7 @@ impl Game {
                         continue;
                     }
                     if self.resisted(vi, "wary")
-                        && !self.item_has_sp(u, "decoy")
+                        && !self.item_has_sp(u, id!("decoy"))
                         && self.s.visitors[vi].wary_used != Some(true)
                     {
                         self.s.visitors[vi].wary_used = Some(true);
@@ -1845,7 +1846,7 @@ impl Game {
                 self.s.kills += Fx::ONE;
             }
             if fi < self.s.floors.len() {
-                if dead && self.floor_has(fi, "remains") {
+                if dead && self.floor_has(fi, id!("remains")) {
                     let f = &mut self.s.floors[fi];
                     f.remains = min(fx(3.0), f.remains + Fx::ONE);
                 }
@@ -1895,7 +1896,7 @@ impl Game {
     }
     pub fn jail_cap(&self) -> Fx {
         if self.capture_open() {
-            or(self.b().jail_cap, Fx::ONE) + self.rune_lv("jail")
+            or(self.b().jail_cap, Fx::ONE) + self.rune_lv(id!("jail"))
         } else {
             Fx::ZERO
         }
@@ -1964,7 +1965,7 @@ impl Game {
             && fi > 0
             && v.backed != Some(true)
             && fi < self.s.floors.len()
-            && self.floor_has(fi, "backtrack")
+            && self.floor_has(fi, id!("backtrack"))
         {
             self.raid_snapshot(vi, fi, "stop");
             let v = &mut self.s.visitors[vi];
@@ -2445,7 +2446,7 @@ impl Game {
         if hp > Fx::ZERO {
             return;
         }
-        let rm = pow(self.b().revive_lord_step, self.rune_lv("legion_hp"));
+        let rm = pow(self.b().revive_lord_step, self.rune_lv(id!("legion_hp")));
         let (uid, revive) = match tgt {
             Unit::Boss(b) => {
                 let bb = self.boss_ref(b).unwrap();
@@ -2584,7 +2585,7 @@ impl Game {
         );
         self.run_acts(Unit::Mob(mu), fi, "strike", None);
         let nth_k = nn(self.b().syn_ally_nth, fx(3.0));
-        if self.unlocked("syn_ally")
+        if self.unlocked(id!("syn_ally"))
             && !echo
             && own_affixes.iter().any(|a| self.is_socket(a))
             && hits % nth_k == Fx::ZERO
@@ -2692,7 +2693,7 @@ impl Game {
         );
         let selfburn = fi < self.s.floors.len()
             && self.s.visitors[vi].st.n(tag::BURN) > Fx::ZERO
-            && self.floor_has(fi, "selfburn");
+            && self.floor_has(fi, id!("selfburn"));
         let purify = self.resisted(vi, "purify");
         let v = &mut self.s.visitors[vi];
         let st = &mut v.st;
@@ -2984,7 +2985,7 @@ impl Game {
             self.s.skill_cd[i] = d.cd;
             self.push_fx(json!({ "type": "cast", "fi": best, "id": id, "slot": i }));
             for fi in 0..self.s.floors.len() {
-                if fi == best || !self.floor_has(fi, "mirror") {
+                if fi == best || !self.floor_has(fi, id!("mirror")) {
                     continue;
                 }
                 let here = self.here(fi);

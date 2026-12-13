@@ -31,6 +31,8 @@ pub struct Db {
     pub rx_by_on: IdMap<Vec<usize>>,
     /// 天赋加成名 → 节点（表里的先后）。
     pub stat_nodes: IdMap<Vec<usize>>,
+    /// 同上，直接放（节点 id, 每级加多少），算加成时不用再翻符文表。
+    pub stat_steps: IdMap<Vec<(Id, Fx)>>,
     pub ref_hp: Fx,
     pub ref_sp: Fx,
     /// 档位（内容表里 `hold: band` 的标签）：哪个量、几条线、每档挂哪个标签。
@@ -152,6 +154,16 @@ impl Db {
             let stat = r.stat.unwrap_or(r.id);
             stat_nodes.entry(stat).or_default().push(i);
         }
+        let stat_steps = stat_nodes
+            .iter()
+            .map(|(&k, ns)| {
+                let v = ns
+                    .iter()
+                    .map(|&i| (c.runes[i].id, c.runes[i].step.unwrap_or(Fx::ZERO)))
+                    .collect();
+                (k, v)
+            })
+            .collect();
         let n = Fx::from(c.kinds.len());
         let ref_hp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.hp) / n;
         let ref_sp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.sp) / n;
@@ -187,6 +199,7 @@ impl Db {
             affix_ix,
             rx_by_on,
             stat_nodes,
+            stat_steps,
             ref_hp,
             ref_sp,
             bands,
@@ -274,10 +287,15 @@ impl Game {
     // ---------- 效果队列（给界面） ----------
     pub fn push_fx(&mut self, mut ev: Value) {
         if let Value::Object(m) = &mut ev {
-            let mut o = serde_json::Map::new();
-            o.insert("at".into(), json!(self.s.time));
-            o.extend(std::mem::take(m));
-            ev = Value::Object(o);
+            if m.contains_key("at") {
+                let mut o = serde_json::Map::new();
+                o.insert("at".into(), json!(self.s.time));
+                o.extend(std::mem::take(m));
+                ev = Value::Object(o);
+            } else {
+                // 时间放最前面（和原来新建一个再并进去一样）
+                m.shift_insert(0, "at".into(), json!(self.s.time));
+            }
         }
         self.fx.push(ev);
         if self.fx.len() > 400 {
@@ -291,7 +309,7 @@ impl Game {
     /// JS 的 `ST`：统计计数。
     pub fn st(&mut self, k: &str, n: Fx) {
         let o = self.s.stat.get_or_insert_with(Map::default);
-        *o.entry(k.to_string()).or_insert(Fx::ZERO) += n;
+        crate::util::bump(o, k, n);
     }
 
     // ---------- 城主天赋 ----------
@@ -310,11 +328,9 @@ impl Game {
         }
     }
     pub fn stat_sum(&self, stat: impl Key) -> Fx {
-        self.db.stat_nodes.at(stat).map_or(Fx::ZERO, |ns| {
-            ns.iter().fold(Fx::ZERO, |a, &i| {
-                let r = &self.db.c.runes[i];
-                a + self.node_lv(r.id) * r.step.unwrap_or(Fx::ZERO)
-            })
+        self.db.stat_steps.at(stat).map_or(Fx::ZERO, |ns| {
+            ns.iter()
+                .fold(Fx::ZERO, |a, &(id, step)| a + self.node_lv(id) * step)
         })
     }
     pub fn rune_k(&self, stat: impl Key) -> Fx {

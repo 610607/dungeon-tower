@@ -3,7 +3,7 @@
 use crate::fight::at;
 use crate::fx::{fx, Fx};
 use crate::game::Game;
-use crate::id::{Id, IdMap, IdMapExt, Key};
+use crate::id::{Id, IdMapExt};
 use crate::state::{Pack, Party, RecentParty, Status, Uid, Visitor};
 use crate::util::pow;
 use crate::util::{max, min, nn, or, r2, round};
@@ -46,10 +46,10 @@ impl Game {
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
     pub fn pack_cap(&self) -> Fx {
-        self.b().pack_cap + self.stat_sum("pack_stash")
+        self.b().pack_cap + self.stat_sum(id!("pack_stash"))
     }
     pub fn pack_cd_of(&self, rid: &str) -> Fx {
-        round(self.db.region(rid).pack_cd / (Fx::ONE + self.stat_sum("drop_rate")))
+        round(self.db.region(rid).pack_cd / (Fx::ONE + self.stat_sum(id!("drop_rate"))))
     }
     /// 上阵的部下（含部队里多出来的人）。
     pub fn garrison(&self) -> Vec<Uid> {
@@ -370,7 +370,7 @@ impl Game {
                 })
                 .count(),
         );
-        let mut k = min(b.cap, pow(b.boost, good)) * (Fx::ONE + self.stat_sum("pack_luck"));
+        let mut k = min(b.cap, pow(b.boost, good)) * (Fx::ONE + self.stat_sum(id!("pack_luck")));
         if or(self.s.streak, Fx::ZERO) >= b.streak_n {
             k *= b.streak_boost;
         }
@@ -422,7 +422,7 @@ impl Game {
         if pk.raid == Some(true) || !self.s.auto_open_on {
             return false;
         }
-        self.rune_lv("auto_open") >= Fx::ONE && or(Some(pk.tier), Fx::ZERO) <= Fx::ONE
+        self.rune_lv(id!("auto_open")) >= Fx::ONE && or(Some(pk.tier), Fx::ZERO) <= Fx::ONE
     }
 
     // ---------- 结队 ----------
@@ -439,7 +439,7 @@ impl Game {
         if amount == Fx::ZERO || amount.is_nan() || m.lv >= lv_max {
             return;
         }
-        let gain = max(Fx::ONE, round(amount * self.rune_k("legion_xp")));
+        let gain = max(Fx::ONE, round(amount * self.rune_k(id!("legion_xp"))));
         let old_lv = m.lv;
         let old_hp = self.mob_max(m).hp;
         let need = |lv: Fx| {

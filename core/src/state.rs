@@ -574,7 +574,7 @@ pub struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jail: Option<Vec<Captive>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mrec: Option<Map<Rec>>,
+    pub mrec: Option<IdMap<Rec>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mform: Option<Map<Option<String>>>,
     #[serde(skip_serializing_if = "Option::is_none")]

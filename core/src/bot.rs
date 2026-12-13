@@ -4,7 +4,7 @@
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::grow::jcmp;
-use crate::id::{Id, IdMap, IdMapExt, Key};
+use crate::id::Id;
 use crate::state::Uid;
 use crate::util::or;
 use std::collections::HashMap;

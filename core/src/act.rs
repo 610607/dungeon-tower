@@ -5,7 +5,7 @@ use crate::fight::{Holder, Who};
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::grow::{jcmp, Gear};
-use crate::id::{Id, IdMap, IdMapExt, Key};
+use crate::id::{Id, IdMapExt};
 use crate::state::{Affix, State, Uid};
 use crate::tower::AUTO_FEATS;
 use crate::util::pow;
@@ -29,7 +29,7 @@ impl Game {
                 .s
                 .mrec
                 .get_or_insert_with(Default::default)
-                .entry(id.to_string())
+                .entry(id)
                 .or_default(),
             Holder::Item(u) => match self.s.items.iter_mut().find(|x| x.uid == u) {
                 Some(it) => it.rec.get_or_insert_with(Default::default),
@@ -931,11 +931,11 @@ impl Game {
 
     // ---------- 读档和离线收益 ----------
     pub fn offline_rate(&self) -> Fx {
-        self.b().offline_rate + self.stat_sum("greed_offline")
+        self.b().offline_rate + self.stat_sum(id!("greed_offline"))
     }
     pub fn offline_cap_s(&self) -> Fx {
         self.b().offline_cap_s
-            + self.rune_lv("pack_stash") * nn(self.b().offline_stash_s, fx(1800.0))
+            + self.rune_lv(id!("pack_stash")) * nn(self.b().offline_stash_s, fx(1800.0))
     }
     /// 读 JS 或 Rust 存的档（`{ S }`），按离开的时间补离线收益。`now` 是毫秒。
     pub fn load_save(&mut self, raw: &str, now: Fx) -> bool {
