@@ -122,6 +122,8 @@ pub struct Tag {
     pub over: Option<Over>,
     /// 翻页（离层）时把哪个标签的层数抄过来（上一层受过伤 ← 受伤）。
     pub prev_of: Option<Id>,
+    /// 预备（hold = ready）：`of` 的层数到这个数就算预备，按档次（新人、老手、精英）。
+    pub prime: Option<Vec<Fx>>,
 }
 
 /// 层数加过上限时多出来的层数变成惊吓（烈焰惊魂）。
@@ -175,6 +177,8 @@ pub struct Kind {
     pub taunt: bool,
     pub aim: Option<Id>,
     pub say: Vec<Say>,
+    /// 档次：0 新人、1 老手（不写算老手）；精英、领队、勇者小队另算 2。
+    pub rank: Option<Fx>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

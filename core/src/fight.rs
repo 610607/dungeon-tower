@@ -286,6 +286,15 @@ impl Game {
                     Some("stack") => v.st.num(key) > Fx::ZERO,
                     // 档位标签在写血量、体力时就换好了（put），这里只看带没带
                     Some("band") => v.st.on(tag::band(ti)),
+                    // 预备：底下那个状态的层数到了这人档次的门槛
+                    Some("ready") => {
+                        let of = t.of.as_deref().unwrap_or(key);
+                        let r = or(v.rank, Fx::ONE).to_usize();
+                        t.prime
+                            .as_ref()
+                            .and_then(|p| p.get(r.min(p.len().saturating_sub(1))))
+                            .is_some_and(|&m| v.st.num(of) >= m)
+                    }
                     Some("role") => match key {
                         "isRaid" => v.is_raid,
                         "elite" => v.elite,

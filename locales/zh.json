@@ -829,6 +829,8 @@
     "hurt_prev": "上一层受过伤",
     "burn": "燃烧",
     "poison": "中毒",
+    "burn_ready": "预备燃烧",
+    "poison_ready": "预备中毒",
     "fear_half": "士气低于一半",
     "laden": "携宝",
     "oil": "沾油",
