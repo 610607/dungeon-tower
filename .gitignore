@@ -7,3 +7,6 @@ playtest/*.webp
 
 # 美术流程在 610607/art-tools，签出到这里用，不进这个仓库
 art-draft/
+
+# Rust 编译产物
+core/target/
