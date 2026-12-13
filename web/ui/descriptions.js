@@ -93,6 +93,15 @@
     if (A.slot === "do") v = A.op.hit === "gold" || A.op.hit === "oil" ? Math.round(a.v * R.bounty / 5) : Math.round(a.v * G.pw());
     return t("affix." + a.id, { v, p: Math.round(a.v * 100) });
   }
+  // 符文面上的短词（#50 已定 3）：“＋火 5”“对受伤 ×1.6”“倒下时”；原名只留在卡头
+  function affixFace(a) {
+    const A = G.AFFIX[a.id];
+    if (!A || A.slot === "special" || a.id === "pair") return t("affix_name." + a.id);
+    const R = G.region();
+    let v = A.id === "every" ? +a.v.toFixed(1) : a.v;
+    if (A.slot === "do") v = A.op.hit === "gold" || A.op.hit === "oil" ? Math.round(a.v * R.bounty / 5) : Math.round(a.v * G.pw());
+    return t("affix_face." + a.id, { v, p: Math.round(a.v * 100) });
+  }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
     if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + kwDmg(d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
