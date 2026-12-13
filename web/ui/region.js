@@ -28,7 +28,7 @@
       <div class="box-card"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>
       <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>
       <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button></div>
-      ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: hm + 1, k: B.heat_auto_run })}</div>` : ""}</div>
+      ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: hm + 1, k: B.heat_auto_run, c: hn === hm ? (st.heatRun || 0) : 0 })}</div>` : ""}</div>
       <div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
       <div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: B.raid_gate, m: hm })}</div>
       <div class="need ${got >= need ? "ok" : "no"}">${got >= need ? "✓" : "✗"} ${t("need_stops", { n: Math.min(got, need), m: need })}</div>

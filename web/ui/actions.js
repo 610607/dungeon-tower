@@ -147,7 +147,7 @@
     const bt = tab === "here" && e.target.closest(".lm-pt[data-btree]");
     if (bt) { e.stopPropagation(); openBossTree(+bt.dataset.btree); return; }
     const gt = e.target.closest("[data-goto]");
-    if (gt) { goTab(gt.dataset.goto); return; }
+    if (gt) { if (gt.dataset.need) runeSel = gt.dataset.need; goTab(gt.dataset.goto); return; }
     const ls = tab === "here" && e.target.closest("[data-lsock]");
     if (ls) { act(ls); return; }
     const cell = tab === "here" && formationCell(e.target);
