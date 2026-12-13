@@ -96,5 +96,5 @@
     const hh = Math.floor(o.secs / 3600), mm = Math.floor(o.secs % 3600 / 60);
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${t("offline_s", { t: hh ? t("t_h", { h: hh, m: mm }) : t("t_m", { m: mm }), n: nf(o.gain) })}${o.packs > 0 ? `<br>${t("offline_packs", { n: o.packs })}` : ""}</div><button class="gold" data-close="1">${t("ok")}</button>`;
     $("modal").classList.add("on");
-    S().offline = null;
+    G.clearOffline();
   }

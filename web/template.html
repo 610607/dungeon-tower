@@ -50,7 +50,9 @@ __STYLE__
 __ENGINE__
 </script>
 <script>
-(() => {
+// 先解压、载入规则（wasm），再开局
+new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+  .then(b => TowerEngine.init(b)).then(() => {
   __PARTY_CODE__
   __COMPONENTS__
   const companyPreview = __COMPANY_PREVIEW__;
@@ -79,7 +81,7 @@ __ENGINE__
   // ---------- 开局与存档 ----------
   let saved = null;
   try { saved = localStorage.getItem(SAVE_KEY); } catch (e) {}
-  const G = TowerEngine.createGame(DATA, saved);
+  const G = TowerEngine.createGame(DATA, saved, { lag: 50 });
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
@@ -163,7 +165,7 @@ __PAGES__
     }
   } catch (e) {}
   requestAnimationFrame(loop);
-})();
+});
 </script>
 </body>
 </html>

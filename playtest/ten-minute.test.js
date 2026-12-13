@@ -3,7 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const content = require("../content/tower.json");
-const { createGame } = require("../web/engine.js");
+const { createGame } = require("./core.js");
+// 局面在 Rust 核心里：测试要直接改局面时用 game.edit(s => …)，改完整份写回
 
 function simulate(game, seconds, observe = () => {}) {
   for (let tick = 0; tick < seconds * 10; tick++) {
@@ -16,9 +17,9 @@ function openAll(game) { const got = []; while (game.state.packs.length) got.pus
 function withGlyphs(seed, n) {
   const game = createGame(content, null, { seed });
   simulate(game, 300);
-  (game.state.feats ??= {}).glyph = 1;  // 符文按功能开关要几十个宝箱后才掉（#646），这里直接开
+  game.edit(s => { (s.feats ??= {}).glyph = 1; });  // 符文按功能开关要几十个宝箱后才掉（#646），这里直接开
   openAll(game);
-  for (let i = 0; i < 200 && game.state.glyphs.length < n; i++) { game.state.packs.push({ region: "village", raid: false, tier: 2 }); openAll(game); }
+  for (let i = 0; i < 200 && game.state.glyphs.length < n; i++) { game.edit(s => s.packs.push({ region: "village", raid: false, tier: 2 })); openAll(game); }
   return game;
 }
 
@@ -53,7 +54,8 @@ test("开新层送层主，一键上阵的件数和真做的一样，不打乱�
   const st = game.state;
   simulate(game, 300);
   openAll(game);
-  st.magic = Math.max(st.magic, game.digCost());
+  const need = game.digCost();
+  game.edit(s => { s.magic = Math.max(s.magic, need); });
   const order = st.floors[0].items.slice();
   assert.ok(game.dig().ok);
   assert.equal(st.floors.length, 2);
@@ -91,7 +93,7 @@ test("符文镶嵌：插上、拔出不损坏，装备被吃掉时符文退回",
   // 插回去再分解：符文回到符文栏
   assert.ok(game.socketGlyph(item.uid, gl.uid).ok);
   game.uninstall("item", item.uid);
-  item.lock = false;
+  game.edit(() => { item.lock = false; });
   assert.ok(game.scrap(item.uid).ok);
   assert.ok(st.glyphs.some(g => g.uid === gl.uid));
 });
@@ -101,8 +103,10 @@ test("符文组合：凑齐种类就生效，拔掉一块就没了", () => {
   const st = game.state;
   const word = content.words.find(w => w.need.length === 2) || content.words[0];
   const item = st.items[0];
-  item.sockets = word.need.length;
-  for (const id of word.need) st.glyphs.push({ uid: st.uidSeq++, id, t: 1, v: 1 });
+  game.edit(s => {
+    item.sockets = word.need.length;
+    for (const id of word.need) s.glyphs.push({ uid: s.uidSeq++, id, t: 1, v: 1 });
+  });
   let made = null;
   for (const id of word.need) { const r = game.socketGlyph(item.uid, st.glyphs.find(g => g.id === id).uid); assert.ok(r.ok, id); made = r.word; }
   assert.equal(made, word.id);
@@ -126,7 +130,7 @@ test("功能按开关表露出：开局只有本层，宝箱、天赋、讨伐�
 test("城主天赋树：要先点前置；同一种加成分在几个节点；加格、开层、自动开箱", () => {
   const game = createGame(content, null, { seed: 42 });
   const st = game.state;
-  st.magic = 1e9;
+  game.edit(s => { s.magic = 1e9; });
   assert.equal(game.buyRune("dig_b3").ok, false);
   const slots = st.floors[0].items.length;
   assert.ok(game.buyRune("slot_cap").ok);
@@ -159,25 +163,30 @@ function breakOne(game, pickV) {
   for (let i = 0; i < 600; i++) {
     game.step(0.1); game.drainFx();
     const v = game.state.visitors.find(x => !x.done && x.state === "fight" && pickV(x));
-    if (v) { v.hp = 0; v.sp = 0; simulate(game, 2); return v; }
+    if (v) {
+      // 结算看事件：关进牢房的冒险者会从局面里拿掉
+      let end = null;
+      game.edit(() => { v.hp = 0; v.sp = 0; });
+      simulate(game, 2, e => { if (e.type === "settle" && e.vid === v.id) end = e.end; });
+      return { id: v.id, end };
+    }
   }
   return null;
 }
 test("降服：商道开放前只给赏金，开放后进牢房；收编成部下、放掉换赎金", () => {
   const game = createGame(content, null, { seed: 5 });
-  const st = game.state;
   const v0 = breakOne(game, () => true);
   assert.equal(v0.end, "dual");
   assert.equal(game.jailCap(), 0);
-  st.open.push("trade");
+  game.edit(s => s.open.push("trade"));
   assert.equal(game.jailCap(), 1);
   const v1 = breakOne(game, () => true);
   assert.equal(v1.end, "captured");
-  assert.equal(st.jail.length, 1);
+  assert.equal(game.state.jail.length, 1);
   const v2 = breakOne(game, () => true);
   assert.equal(v2.end, "dual", "满了只给赏金");
-  const e = st.jail[0];
-  st.magic = 1e9;
+  const e = game.state.jail[0];
+  game.edit(s => { s.magic = 1e9; });
   const r = game.recruit(e.id);
   assert.ok(r.ok);
   const m = game.findMob(r.uid);
@@ -187,29 +196,32 @@ test("降服：商道开放前只给赏金，开放后进牢房；收编成部�
   const restored = createGame(content, game.exportSave());
   assert.equal(restored.findMob(m.uid).visitorId, v1.id);
   assert.equal(game.MOBS[m.id].from, e.kind);
-  assert.equal(st.jail.length, 0);
+  assert.equal(game.state.jail.length, 0);
   // 商人不收编，只换赎金
-  st.jail.push({ id: 9999, kind: "merchant", rar: 0, bounty: 100, region: "trade" });
-  assert.equal(game.recruitCost(st.jail[0]), null);
+  game.edit(s => s.jail.push({ id: 9999, kind: "merchant", rar: 0, bounty: 100, region: "trade" }));
+  assert.equal(game.recruitCost(game.state.jail[0]), null);
   assert.equal(game.recruit(9999).ok, false);
-  const before = st.magic;
+  const before = game.state.magic;
   assert.ok(game.release(9999).ok);
-  assert.ok(st.magic > before);
+  assert.ok(game.state.magic > before);
 });
 test("技能句子两边通用：牧师在冒险者队里奶冒险者，收编后奶部下", () => {
   const game = createGame(content, null, { seed: 3 });
   const st = game.state;
-  st.open.push("trade");
-  st.jail = [{ id: 1, kind: "priest", rar: 0, bounty: 10, region: "trade", ilvl: 1 }];
-  st.magic = 1e9;
+  game.edit(s => {
+    s.open.push("trade");
+    s.jail = [{ id: 1, kind: "priest", rar: 0, bounty: 10, region: "trade", ilvl: 1 }];
+    s.magic = 1e9;
+  });
   const m = game.findMob(game.recruit(1).uid);
   game.install("mob", m.uid, 0, 0);
   const mate = game.findMob(st.floors[0].mobs.find(u => u && u !== m.uid));
   let healed = false;
   for (let i = 0; i < 3000 && !healed; i++) {
-    if (mate.revive <= 0) mate.hp = Math.max(1, Math.round(game.mobMax(mate).hp * 0.3));
+    const low = Math.max(1, Math.round(game.mobMax(mate).hp * 0.3));
+    if (mate.revive <= 0 && mate.hp !== low) game.edit(() => { mate.hp = low; });
     const was = mate.hp;
-    game.step(0.1); game.drainFx();
+    game.step(0.1); game.drainFx(); game.state;
     if (mate.revive <= 0 && mate.hp > was + 1 && st.visitors.some(v => !v.done && v.fi === 0)) healed = true;
   }
   assert.ok(healed);
@@ -218,9 +230,11 @@ test("技能句子两边通用：牧师在冒险者队里奶冒险者，收编�
 test("勇者队长：开前哨后降服的队长收编成层主，已有同名就变觉醒石", () => {
   const game = createGame(content, null, { seed: 4 });
   const st = game.state;
-  st.open.push("trade", "outpost");
-  st.magic = 1e9;
-  st.jail = [{ id: 1, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }, { id: 2, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }];
+  game.edit(s => {
+    s.open.push("trade", "outpost");
+    s.magic = 1e9;
+    s.jail = [{ id: 1, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }, { id: 2, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }];
+  });
   const r = game.recruit(1);
   assert.equal(r.kind, "boss");
   const b = game.findBoss(r.uid);
@@ -234,19 +248,18 @@ test("勇者队长：开前哨后降服的队长收编成层主，已有同名�
 
 test("火狐和月蛾可以追踪、开箱、上阵、化形并打出对应属性", () => {
   const game = createGame(content, null, { seed: 7 }), st = game.state;
-  st.open.push("border", "trade");
+  game.edit(s => s.open.push("border", "trade"));
   for (const [slot, id, region] of [[0, "fox", "border"], [1, "moth", "trade"]]) {
     const hunt = "mob:" + id;
     assert.ok(game.setHunt(region, hunt).ok);
     for (let i = 0; i < 40 && !st.mobs.some(m => m.id === id); i++) {
-      st.packs.push({ region, hunt, tier: 1, raid: false });
+      game.edit(s => s.packs.push({ region, hunt, tier: 1, raid: false }));
       game.openPack();
     }
     const mob = st.mobs.find(m => m.id === id);
     assert.ok(mob);
     assert.ok(game.install("mob", mob.uid, 0, slot).ok);
-    st.mrec ??= {};
-    st.mrec[id] = { strike: 80, part: 1200 };
+    game.edit(s => { (s.mrec ??= {})[id] = { strike: 80, part: 1200 }; });
     assert.ok(game.setForm(mob.uid, game.MOBS[id].forms[1].id).ok);
   }
   const elements = new Set();

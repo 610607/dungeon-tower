@@ -264,7 +264,7 @@ impl Game {
             .collect();
         *self.gear_affixes_mut(g) = keep;
     }
-    fn glyph_mergeable(&self, uid: Uid) -> Vec<Uid> {
+    pub(crate) fn glyph_mergeable(&self, uid: Uid) -> Vec<Uid> {
         let Some(gi) = self.find_glyph(uid) else {
             return vec![];
         };
@@ -414,7 +414,7 @@ impl Game {
         self.s.mobs.last_mut().unwrap().hp = hp;
         uid
     }
-    fn alch_mult(&self) -> f64 {
+    pub fn alch_mult(&self) -> f64 {
         self.rune_k("greed_alch")
     }
     pub fn scrap_value(&self, it: &Item) -> f64 {
@@ -430,10 +430,10 @@ impl Game {
         let base = or(Some(at(&self.b().alch_magic_base, it.rar)), 10.0);
         round(base * (1.0 + self.region_idx(&self.s.region) * 0.6) * self.alch_mult())
     }
-    fn scrap_mob_value(&self, m: &Mob) -> f64 {
+    pub fn scrap_mob_value(&self, m: &Mob) -> f64 {
         round(2.0 * m.lv * (m.rar + 1.0) * self.alch_mult())
     }
-    fn scrap_mob_magic(&self, m: &Mob) -> f64 {
+    pub fn scrap_mob_magic(&self, m: &Mob) -> f64 {
         round(12.0 * m.lv * (m.rar + 1.0) * self.alch_mult())
     }
     pub fn scrap_mob(&mut self, uid: Uid) -> Option<(f64, f64)> {
@@ -450,7 +450,7 @@ impl Game {
         self.s.total_magic += mg;
         Some((d, mg))
     }
-    fn auto_scrap_cap(&self) -> f64 {
+    pub fn auto_scrap_cap(&self) -> f64 {
         self.rune_lv("auto_scrap") - 1.0
     }
     pub fn auto_scrap_max(&self) -> f64 {
@@ -684,20 +684,22 @@ impl Game {
         }
         json!({ "ok": true, "got": got, "raid": raid, "region": pk.region, "tier": tier, "scrapped": scrapped })
     }
-    pub fn open_pack(&mut self) -> bool {
+    /// 开最前面的一箱；没有箱子时 None。结果和 JS 的 openPack 同形。
+    pub fn open_pack(&mut self) -> Option<Value> {
         if self.s.packs.is_empty() {
-            return false;
+            return None;
         }
         let pk = self.s.packs.remove(0);
         let res = self.open_single_pack(&pk, false);
         self.push_fx(json!({ "type": "pack_open", "region": pk.region, "got": res["got"], "tier": res["tier"] }));
-        true
+        Some(res)
     }
 
     // ---------- 上阵 ----------
-    pub fn install(&mut self, kind: &str, uid: Uid, fi: usize, si: Option<usize>) -> bool {
+    /// 放上去：`{ ok, swapped }`（swapped 是原来那格的 uid），格子不对是 `{ ok: false, err: "slot_full" }`。
+    pub fn install(&mut self, kind: &str, uid: Uid, fi: usize, si: Option<usize>) -> Value {
         if fi >= self.s.floors.len() {
-            return false;
+            return json!({ "ok": false });
         }
         if kind == "boss" {
             let from = self.place_of("boss", uid);
@@ -707,7 +709,7 @@ impl Game {
             }
             self.s.floors[fi].boss = Some(uid);
             self.push_fx(json!({ "type": "install", "kind": kind, "fi": fi, "si": 0, "uid": uid }));
-            return true;
+            return json!({ "ok": true, "swapped": occ });
         }
         fn row<'a>(g: &'a mut Game, kind: &str, f: usize) -> &'a mut Vec<Option<Uid>> {
             if kind == "item" {
@@ -720,11 +722,11 @@ impl Game {
             Some(s) => s,
             None => match row(self, kind, fi).iter().position(|x| x.is_none()) {
                 Some(s) => s,
-                None => return false,
+                None => return json!({ "ok": false, "err": "slot_full" }),
             },
         };
         if si >= row(self, kind, fi).len() {
-            return false;
+            return json!({ "ok": false, "err": "slot_full" });
         }
         let from = self.place_of(kind, uid);
         let occ = row(self, kind, fi)[si];
@@ -733,7 +735,7 @@ impl Game {
         }
         row(self, kind, fi)[si] = Some(uid);
         self.push_fx(json!({ "type": "install", "kind": kind, "fi": fi, "si": si, "uid": uid }));
-        true
+        json!({ "ok": true, "swapped": occ })
     }
     fn vacant_slots(&self, kind: &str) -> Vec<Place> {
         let mut out = vec![];
@@ -821,7 +823,7 @@ impl Game {
             })
             .collect()
     }
-    fn upgrade_plan(&self, kind: &'static str, fill: &[Fill]) -> Vec<Fill> {
+    pub(crate) fn upgrade_plan(&self, kind: &'static str, fill: &[Fill]) -> Vec<Fill> {
         let pool = self.pool_uids(kind);
         let used: Vec<Uid> = fill.iter().map(|r| r.uid).collect();
         let mut idle: Vec<Uid> = pool
@@ -865,8 +867,20 @@ impl Game {
         }
         plan.len()
     }
-    /// 一键上阵：先补空位，再把闲置里更强的换上去。返回动了几件。
-    pub fn deploy_all(&mut self) -> usize {
+    /// 计划里动到的层（去重，照先后）。
+    pub(crate) fn plan_floors(plans: &[&[Fill]]) -> Vec<usize> {
+        let mut out: Vec<usize> = vec![];
+        for p in plans {
+            for r in p.iter() {
+                if !out.contains(&r.fi) {
+                    out.push(r.fi);
+                }
+            }
+        }
+        out
+    }
+    /// 一键上阵：先补空位，再把闲置里更强的换上去。结果和 JS 的 deployAll 同形（n 是动了几件）。
+    pub fn deploy_all(&mut self) -> Value {
         let fill: Vec<Fill> = ["item", "mob", "boss"]
             .iter()
             .flat_map(|k| self.fill_plan(k))
@@ -876,7 +890,8 @@ impl Game {
             .iter()
             .flat_map(|k| self.upgrade_plan(k, &[]))
             .collect();
-        a + self.apply_fill(&up)
+        let b = self.apply_fill(&up);
+        json!({ "ok": a > 0 || b > 0, "n": a + b, "filled": a, "swapped": b, "floors": Self::plan_floors(&[&fill, &up]) })
     }
 
     // ---------- 合成 ----------
@@ -929,7 +944,7 @@ impl Game {
         l.sort_by(|a, b| jcmp(jor(or(a.ilvl, 1.0) - or(b.ilvl, 1.0), || a.enh - b.enh)));
         l.iter().map(|x| x.uid).collect()
     }
-    fn cube_odds(&self, kind: &str) -> Vec<(String, f64)> {
+    pub fn cube_odds(&self, kind: &str) -> Vec<(String, f64)> {
         let db = &self.db;
         let r = db.region(&self.s.region);
         let hunt = self
@@ -960,15 +975,16 @@ impl Game {
         odds.sort_by(|a, b| jcmp(b.1 - a.1));
         odds
     }
-    pub fn cube_merge(&mut self, rar: f64, kind: &str) -> bool {
+    /// 合成一次：`{ ok, kind, uid, id, rar }`；合不了 None。
+    pub fn cube_merge(&mut self, rar: f64, kind: &str) -> Option<Value> {
         let need = self.cube_need(kind);
         let list = self.cube_mergeable(rar, kind);
         if !self.feat_open("merge") || (list.len() as f64) < need {
-            return false;
+            return None;
         }
         let odds = self.cube_odds(kind);
         if odds.is_empty() {
-            return false;
+            return None;
         }
         let eat: Vec<Uid> = list.into_iter().take(need as usize).collect();
         let ilvl = eat
@@ -1016,21 +1032,21 @@ impl Game {
         }
         self.st(&format!("cube:{kind}:{}", rar + 1.0), 1.0);
         self.push_fx(json!({ "type": "levelup", "kind": kind, "uid": out }));
-        true
+        Some(json!({ "ok": true, "kind": kind, "uid": out, "id": id, "rar": rar + 1.0 }))
     }
-    /// 一键：能合的都合。返回合了几次。
-    pub fn merge_all(&mut self) -> usize {
-        let mut n = 0;
+    /// 一键：能合的都合。返回每次合成的结果。
+    pub fn merge_all(&mut self) -> Vec<Value> {
+        let mut made = vec![];
         for _ in 0..200 {
             let mut did = false;
             for kind in ["item", "mob"] {
                 for r in 0..3 {
                     let r = r as f64;
-                    if self.cube_mergeable(r, kind).len() as f64 >= self.cube_need(kind)
-                        && self.cube_merge(r, kind)
-                    {
-                        n += 1;
-                        did = true;
+                    if self.cube_mergeable(r, kind).len() as f64 >= self.cube_need(kind) {
+                        if let Some(m) = self.cube_merge(r, kind) {
+                            made.push(m);
+                            did = true;
+                        }
                     }
                 }
             }
@@ -1038,11 +1054,11 @@ impl Game {
                 break;
             }
         }
-        n
+        made
     }
 
     // ---------- 首领 ----------
-    fn feed_value(&self, lv: f64) -> f64 {
+    pub fn feed_value(&self, lv: f64) -> f64 {
         nn(self.b().boss_feed_souls, f64::NAN) + lv - 1.0
     }
     pub fn feed_boss(&mut self, uid: Uid) -> bool {
@@ -1111,13 +1127,13 @@ impl Game {
     }
 
     // ---------- 城主天赋 ----------
-    fn stat_of(&self, id: &str) -> String {
+    pub fn stat_of(&self, id: &str) -> String {
         self.db
             .rune(id)
             .and_then(|r| r.stat.clone())
             .unwrap_or_else(|| id.to_string())
     }
-    fn rune_req_ok(&self, id: &str) -> bool {
+    pub fn rune_req_ok(&self, id: &str) -> bool {
         let Some(r) = self.db.rune(id) else {
             return true;
         };
@@ -1125,7 +1141,7 @@ impl Game {
             .as_ref()
             .is_none_or(|req| req.iter().all(|(k, &need)| self.node_lv(k) >= need))
     }
-    fn rune_open(&self, id: &str) -> bool {
+    pub fn rune_open(&self, id: &str) -> bool {
         self.db.rune(id).is_none_or(|r| {
             r.open
                 .as_ref()
@@ -1133,7 +1149,7 @@ impl Game {
         })
     }
     /// 按加成名点：取这种加成里第一个能点的节点。
-    fn node_of(&self, id: &str) -> Option<String> {
+    pub fn node_of(&self, id: &str) -> Option<String> {
         if self.db.runes.contains_key(id) {
             return Some(id.into());
         }
@@ -1280,7 +1296,7 @@ impl Game {
     // ---------- 天赋解锁的自动化 ----------
     pub fn auto_run(&mut self) {
         if self.auto_on("auto_merge") {
-            let n = self.merge_all();
+            let n = self.merge_all().len();
             let mut g = 0;
             let uids: Vec<(Uid, bool)> = self
                 .s
@@ -1300,7 +1316,7 @@ impl Game {
             }
         }
         if self.auto_on("auto_deploy") {
-            let n = self.deploy_all();
+            let n = self.deploy_all()["n"].as_u64().unwrap_or(0) as usize;
             if n > 0 {
                 self.push_fx(json!({ "type": "auto", "id": "auto_deploy", "n": n }));
             }

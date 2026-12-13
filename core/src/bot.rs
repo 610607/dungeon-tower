@@ -19,7 +19,7 @@ impl Bot {
     }
 
     pub fn act(&mut self, g: &mut Game) {
-        while g.open_pack() {}
+        while g.open_pack().is_some() {}
         // 天赋树都是无损的：能点的按价格从低到高点
         let prio: Vec<String> = g.db.c.runes.iter().map(|r| r.id.clone()).collect();
         for _ in 0..20 {
@@ -36,7 +36,7 @@ impl Bot {
         }
         g.merge_all();
         for r in 0..3 {
-            while g.cube_merge(r as f64, "item") {}
+            while g.cube_merge(r as f64, "item").is_some() {}
         }
         g.deploy_all();
         // 符文：同名同档三合一，再按档位从高到低插进上阵装备的空孔

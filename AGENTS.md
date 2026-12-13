@@ -23,7 +23,7 @@
 
 - `content/tower.json`：内容和数值。只放 id 和数字。
 - `locales/zh.json`：玩家看得到的文字。代码里不写死文字，文字里不写死数字。
-- `web/engine.js`：规则（正在写回 Rust，见 `docs/decisions.md`）。`core/`：写回的 Rust 核心，测试拿同一个种子和 engine.js 逐项对照。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
+- `core/`：规则（Rust，2026-12-13 从 engine.js 写回）。网页和 node 都跑它编出的 WebAssembly，`web/core.js` 是垫片（界面照旧 `G.xxx`；直接改局面要用 `G.edit`），见 `docs/writeback.md`。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
 - `web/company48/` 和 `web/*.png`：美术仓库发布过来的成品，带清单 `web/company48/manifest.sha256`。这里不手改。
 - `playtest/`：机器人、十分钟回归、参考轨迹。
 - `art-draft/`：不在这个仓库里。要跑美术脚本，把 `610607/art-tools` 签出到这个目录（`.gitignore` 挡着），做法见那边的 `AGENTS.md`。
@@ -38,12 +38,15 @@
 
 ```sh
 node playtest/manifest.js   # 发布清单核对
-node --check web/engine.js
+node --check web/core.js
 python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/bot.js 5 7
-(cd core && cargo fmt --check && cargo test --profile fast)   # Rust 核心；对照测试要 node，玩法线改了 engine.js 时对照会红，不拦合并
+node --test playtest/golden.test.js   # 定型对照；有意改玩法时 GOLDEN_BLESS=1 重记
+(cd core && cargo fmt --check && cargo test --profile fast)
 ```
+
+要装 Rust 和 `rustup target add wasm32-unknown-unknown`：打包和用到 `playtest/core.js` 的测试会先编 WebAssembly（已是最新时很快；`TOWER_NO_BUILD=1` 跳过）。
 
 机器人只用来看曲线（多久开下一区、钱涨多快）。难不难、好不好懂以模型和设计者的试玩为准。
 

@@ -15,8 +15,16 @@ with open(os.path.join(ROOT, "content/tower.json"), encoding="utf-8") as f:
 liba, libm = court.build(data)
 with open(os.path.join(ROOT, "locales/zh.json"), encoding="utf-8") as f:
     loc = json.load(f)
-with open(os.path.join(ROOT, "web/engine.js"), encoding="utf-8") as f:
-    engine_js = f.read()
+# 规则在 Rust 核心（core/），编成 WebAssembly 压缩后嵌进页面；web/core.js 是界面用的垫片
+import subprocess
+WASM = os.path.join(ROOT, "core/target/wasm32-unknown-unknown/release/tower.wasm")
+if not os.environ.get("TOWER_NO_BUILD"):
+    subprocess.run(["cargo", "build", "--quiet", "--release", "--target", "wasm32-unknown-unknown"],
+                   cwd=os.path.join(ROOT, "core"), check=True)
+with open(WASM, "rb") as f:
+    wasm_gz = base64.b64encode(gzip.compress(f.read(), 9, mtime=0)).decode()
+with open(os.path.join(ROOT, "web/core.js"), encoding="utf-8") as f:
+    engine_js = f.read() + "\nconst TOWER_WASM_GZ = \"" + wasm_gz + "\";\n"
 with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
     tpl = f.read()
 

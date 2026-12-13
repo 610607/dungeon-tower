@@ -63,9 +63,12 @@ async function run(browser,width,height) {
   await click('[data-team="mob:moth"]');
   await shot("roster");
   const original=await page.evaluate(()=>{
-    const g=__T,prev={mform:g.state.mform, mrec:g.state.mrec};
-    g.state.mrec=Object.fromEntries(g.DATA.mobs.map(m=>[m.id,Object.fromEntries(m.forms.map(f=>[f.need.key,f.need.n]))]));
-    g.state.mform=Object.fromEntries(g.DATA.mobs.map(m=>[m.id,m.forms.at(-1).id]));
+    // 局面在 Rust 核心里：直接改局面走 __T.edit
+    const g=__T,prev=structuredClone({mform:g.state.mform, mrec:g.state.mrec});
+    g.edit(s=>{
+      s.mrec=Object.fromEntries(g.DATA.mobs.map(m=>[m.id,Object.fromEntries(m.forms.map(f=>[f.need.key,f.need.n]))]));
+      s.mform=Object.fromEntries(g.DATA.mobs.map(m=>[m.id,m.forms.at(-1).id]));
+    });
     return prev;
   });
   await click('[data-team="mob:fox"]');
@@ -74,7 +77,7 @@ async function run(browser,width,height) {
   assert.equal(new Set(await heads.evaluateAll(els=>els.map(el=>el.style.backgroundPosition))).size,11);
   assert.notDeepEqual(await source(page.locator('[data-team="mob:fox"] .art-icon')),await source(model));
   await shot("evolved");
-  await page.evaluate(prev=>{__T.state.mform=prev.mform; __T.state.mrec=prev.mrec},original);
+  await page.evaluate(prev=>__T.edit(s=>{s.mform=prev.mform; s.mrec=prev.mrec}),original);
   await click('[data-w=rune]');
   await shot("tree");
   assert.equal(await page.locator(".tn[data-rune] .art-icon:not([style*=atlas])").count(),0);
@@ -82,7 +85,7 @@ async function run(browser,width,height) {
   await click("#pause");
   await page.evaluate(()=>{
     const g=__T,s=g.state;
-    for(let i=0;i<4;i++)s.packs.push({region:"village",raid:false,tier:3,hunt:"item:spikes"});
+    g.edit(s=>{for(let i=0;i<4;i++)s.packs.push({region:"village",raid:false,tier:3,hunt:"item:spikes"});});
     g.uninstall("item",s.floors[0].items[0]);
     g.uninstall("mob",s.floors[0].mobs[0]);
   });
@@ -98,7 +101,7 @@ async function run(browser,width,height) {
   assert(await page.locator(".offer-panel").evaluate(el=>el.scrollWidth<=el.clientWidth));
   await click("#equip-drop");
   assert(await page.evaluate(([k,u])=>!!__T.placeOf(k,u),[kind,uid]));
-  await page.evaluate(()=>{__T.state.magic=1e5});
+  await page.evaluate(()=>__T.edit(s=>{s.magic=1e5}));
   await click(".lt.dig");
   await page.waitForSelector('[data-slot="boss:1:0"]');
   const expected=await page.evaluate(()=>__T.deployCount());
@@ -120,14 +123,14 @@ async function run(browser,width,height) {
   await click("[data-w=here]");
   await page.evaluate(()=>{
     const g=__T,s=g.state;
-    s.heatMax={village:10};s.stopsIn={village:40};
+    g.edit(s=>{s.heatMax={village:10};s.stopsIn={village:40};});
     if(!g.startRaid().ok)throw Error("raid");
   });
   // Resolve after entry, with no intervening paint. Final report must include the final hit.
   await page.evaluate(()=>{
     const g=__T;
     for(let i=0;i<50 && g.state.raid;i++){
-      for(const v of g.state.visitors)if(v.isRaid && v.entered)v.hp=0;
+      g.edit(s=>{for(const v of s.visitors)if(v.isRaid && v.entered)v.hp=0;});
       g.step(.1);
     }
   });
@@ -138,13 +141,15 @@ async function run(browser,width,height) {
   // Empty both lines for a loss. All raiders must figure in both rows.
   const n = await page.evaluate(()=>{
     const g=__T,s=g.state;
-    s.raidCd.village=0;
-    for (const f of s.floors) {
-      f.mobs.fill(null); f.boss=null; f.items.fill(null);
-    }
+    g.edit(s=>{
+      s.raidCd.village=0;
+      for (const f of s.floors) {
+        f.mobs.fill(null); f.boss=null; f.items.fill(null);
+      }
+    });
     if (!g.startRaid().ok) throw Error("retry");
     const count=s.visitors.filter(v=>v.isRaid&&!v.done).length;
-    for(let i=0;i<200 && s.raid;i++)g.step(.1);
+    for(let i=0;i<200 && g.state.raid;i++)g.step(.1);
     return count;
   });
   await page.waitForSelector(".rl");

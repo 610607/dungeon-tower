@@ -14,5 +14,7 @@ pub mod jsmath;
 pub mod state;
 pub mod tower;
 pub mod util;
+pub mod view;
+pub mod wasm;
 
 pub use game::Game;

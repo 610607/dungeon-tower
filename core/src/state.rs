@@ -73,6 +73,9 @@ pub struct Item {
     pub rec: Option<Rec>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_new: Option<bool>,
+    /// 换装（界面的记号，跟存档走）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub costumes: Option<Value>,
 }
 
 /// 部下（小怪），也是部队里多出来的人（body 指向本体）。
@@ -116,6 +119,9 @@ pub struct Mob {
     pub lock: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_new: Option<bool>,
+    /// 换装（界面的记号，跟存档走）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub costumes: Option<Value>,
 }
 
 /// 首领（层主）。
@@ -155,6 +161,9 @@ pub struct Boss {
     pub visitor_id: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_new: Option<bool>,
+    /// 换装（界面的记号，跟存档走）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub costumes: Option<Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -490,4 +499,7 @@ pub struct State {
     pub hunt_misses: Option<Map<Map<f64>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finds: Option<Map<Map<f64>>>,
+    /// 教学提示看过哪几条（界面的记号，跟存档走）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coach: Option<Map<Value>>,
 }

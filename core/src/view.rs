@@ -1,0 +1,319 @@
+//! 给界面的查询：网页换芯以后，界面的 `G.xxx(...)` 里算数的那些走 `Game::query`。
+//! 只是查找（按 uid 找东西、在哪一格、读局面里的一个数）的留在网页垫片里，不进这里。
+//! 参数照 JS：东西（道具、部下、首领）给整个对象，界面传什么就按什么算；要在局面里认的按 uid 认。
+//! 结果里的无穷大、NaN 写成字符串 "Infinity"、"NaN"，垫片读回成数。
+
+use crate::game::Game;
+use crate::state::{Affix, Boss, Item, Mob, Uid};
+use crate::util::{max, min, or, r2, round};
+use serde_json::{json, Value};
+
+/// 数：有限的照写，无穷大和 NaN 写成字符串。
+pub fn num(x: f64) -> Value {
+    if x.is_finite() {
+        json!(x)
+    } else if x.is_nan() {
+        json!("NaN")
+    } else if x > 0.0 {
+        json!("Infinity")
+    } else {
+        json!("-Infinity")
+    }
+}
+fn opt(x: Option<f64>) -> Value {
+    x.map_or(Value::Null, num)
+}
+
+impl Game {
+    pub fn stat_max(&self, stat: &str) -> f64 {
+        self.db.stat_nodes.get(stat).map_or(0.0, |ns| {
+            ns.iter().fold(0.0, |a, &i| a + self.db.c.runes[i].max)
+        })
+    }
+    pub fn boss_souls_need(&self, b: &Boss) -> f64 {
+        if b.lv >= self.b().boss_lv_max {
+            f64::INFINITY
+        } else {
+            b.lv
+        }
+    }
+    pub fn boss_xp_need(&self, b: &Boss) -> f64 {
+        or(self.b().boss_xp_lv, 25.0) * b.lv
+    }
+    pub fn deploy_count(&self) -> usize {
+        ["item", "mob", "boss"].iter().fold(0, |n, &k| {
+            let f = self.fill_plan(k);
+            n + f.len()
+                + if k == "boss" {
+                    0
+                } else {
+                    self.upgrade_plan(k, &f).len()
+                }
+        })
+    }
+    pub fn dig_cost(&self) -> Option<f64> {
+        let id = self.next_dig_rune()?;
+        if self.rune_req_ok(id) && self.rune_open(id) {
+            self.rune_cost(id)
+        } else {
+            None
+        }
+    }
+    pub fn next_ladder(&self, rid: &str) -> Option<(f64, String)> {
+        let hm = self.heat_max_of(rid);
+        let end = min(self.heat_cap_of(rid), hm + 40.0);
+        let mut lv = hm + 1.0;
+        while lv <= end {
+            if let Some(k) = self.ladder_at(rid, lv) {
+                return Some((lv, k));
+            }
+            lv += 1.0;
+        }
+        None
+    }
+    pub fn metrics(&self) -> Value {
+        let rp = &self.s.recent_parties;
+        let win = max(10.0, min(60.0, self.s.time));
+        let total = rp.len() as f64;
+        let stopped: Vec<_> = rp.iter().filter(|x| x.ok).collect();
+        let packs = rp.iter().fold(0.0, |a, x| a + x.packs);
+        let n = stopped.len() as f64;
+        let avg = if n > 0.0 {
+            r2(stopped.iter().fold(0.0, |a, x| a + x.clear_s) / n)
+        } else {
+            0.0
+        };
+        let rid = &self.s.region;
+        let pack_in = max(
+            0.0,
+            self.s
+                .pack_t
+                .as_ref()
+                .and_then(|p| p.get(rid))
+                .copied()
+                .unwrap_or(0.0)
+                .ceil(),
+        );
+        json!({
+            "magicPerMin": num(round(self.magic_per_sec() * 60.0)),
+            "packsPerMin": num(r2(packs * 60.0 / win)),
+            "stopsPerMin": num(r2(n * 60.0 / win)),
+            "stopRate": num(if total > 0.0 { round(n / total * 100.0) } else { 100.0 }),
+            "avgClearS": num(avg),
+            "packIn": num(pack_in),
+            "packCd": num(self.pack_cd_of(rid)),
+            "packCap": num(self.pack_cap()),
+        })
+    }
+    pub fn cube_odds_view(&self, rar: f64, kind: &str) -> Value {
+        let need = self.cube_need(kind);
+        let list = self.cube_mergeable(rar, kind);
+        let eat: Vec<Uid> = list.iter().take(need as usize).copied().collect();
+        let ilvl = if eat.is_empty() {
+            0.0
+        } else {
+            eat.iter()
+                .map(|&u| {
+                    if kind == "mob" {
+                        or(Some(self.mob_ref(u).unwrap().ilvl), 1.0)
+                    } else {
+                        or(self.item_ref(u).unwrap().ilvl, 1.0)
+                    }
+                })
+                .fold(f64::NEG_INFINITY, max)
+        };
+        let odds: Vec<Value> = self
+            .cube_odds(kind)
+            .into_iter()
+            .map(|(id, p)| json!({ "id": id, "p": num(p) }))
+            .collect();
+        json!({ "need": num(need), "have": list.len(), "rar": num(rar + 1.0), "ilvl": num(ilvl), "odds": odds })
+    }
+
+    /// 界面的查询入口：名字和参数照 JS 版 `G.xxx(...)`。
+    pub fn query(&mut self, name: &str, args: &[Value]) -> Value {
+        let a = |i: usize| args.get(i).cloned().unwrap_or(Value::Null);
+        let s = |i: usize| {
+            args.get(i)
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        };
+        let f = |i: usize| args.get(i).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let uid_of = |v: &Value| {
+            v.as_u64()
+                .or_else(|| v.get("uid").and_then(Value::as_u64))
+                .map_or(0, |x| x as Uid)
+        };
+        let u = |i: usize| uid_of(&a(i));
+        let item = |i: usize| serde_json::from_value::<Item>(a(i)).unwrap_or_default();
+        let mob = |i: usize| serde_json::from_value::<Mob>(a(i)).unwrap_or_default();
+        let boss = |i: usize| serde_json::from_value::<Boss>(a(i)).unwrap_or_default();
+        let gear = |g: &Game, i: usize| {
+            let uid = uid_of(&a(i));
+            g.find_gear(uid)
+        };
+        let uids = |l: Vec<Uid>| json!(l);
+        match name {
+            "itemSc" => num(self.item_sc(&item(0))),
+            "mobMax" => {
+                let m = self.mob_max(&mob(0));
+                json!({ "hp": num(m.hp), "atk": num(m.atk), "aspd": num(m.aspd) })
+            }
+            "bossMax" => {
+                let b = self.boss_max(&boss(0));
+                json!({ "hp": num(b.hp), "atk": num(b.atk), "aspd": num(b.aspd), "pow": num(b.pow), "cd": num(b.cd) })
+            }
+            "power" => {
+                let k = s(0);
+                let uid = u(1);
+                let have = match k.as_str() {
+                    "item" => self.item_ref(uid).is_some(),
+                    "mob" => self.mob_ref(uid).is_some(),
+                    _ => self.boss_ref(uid).is_some(),
+                };
+                num(if have { self.power(&k, uid) } else { 0.0 })
+            }
+            "socketsOf" => gear(self, 0).map_or(Value::Null, |g| num(self.sockets_of(g))),
+            "usedSockets" => gear(self, 0).map_or(json!(0), |g| num(self.used_sockets(g))),
+            "rerollCost" => gear(self, 0).map_or(Value::Null, |g| num(self.reroll_cost(g))),
+            "reforgeCost" => gear(self, 0).map_or(Value::Null, |g| num(self.reforge_cost(g))),
+            "ilvlUpCost" => gear(self, 0).map_or(json!(0), |g| num(self.ilvl_up_cost(g))),
+            "canBuyRune" => json!(self.can_buy_rune(&s(0))),
+            "runeCost" => opt(self.rune_cost(&s(0))),
+            "runeReqOk" => json!(self.rune_req_ok(&s(0))),
+            "runeOpen" => json!(self.rune_open(&s(0))),
+            "runeLv" => num(self.rune_lv(&s(0))),
+            "statSum" => num(self.stat_sum(&s(0))),
+            "statMax" => num(self.stat_max(&s(0))),
+            "statOf" => json!(self.stat_of(&s(0))),
+            "unlocked" => json!(self.unlocked(&s(0))),
+            "autoOn" => json!(self.auto_on(&s(0))),
+            "featOpen" => json!(self.feat_open(&s(0))),
+            "autoScrapCap" => num(self.auto_scrap_cap()),
+            "tierMax" => num(self.tier_max()),
+            "cubeNeed" => num(self.cube_need(&s(0))),
+            "pw" => num(self.pw()),
+            "troopSize" => num(1.0 + min(2.0, mob(0).rar)),
+            "awCost" => opt(self.aw_cost(u(0))),
+            "awTier" => json!(self.aw_tier(&boss(0))),
+            "bossTalPoints" => num(self.boss_tal_points(u(0))),
+            "bossTalReqOk" => json!(self.boss_tal_req_ok(u(0), &s(1))),
+            "canBossTal" => json!(self.can_boss_tal(u(0), &s(1))),
+            "bossSoulsNeed" => num(self.boss_souls_need(&boss(0))),
+            "bossXpNeed" => num(self.boss_xp_need(&boss(0))),
+            "feedValue" => num(self.feed_value(boss(0).lv)),
+            "captureOpen" => json!(self.capture_open()),
+            "jailCap" => num(self.jail_cap()),
+            "cubeMergeable" => {
+                let k = if s(1).is_empty() {
+                    "item".to_string()
+                } else {
+                    s(1)
+                };
+                uids(self.cube_mergeable(f(0), &k))
+            }
+            "cubeOdds" => {
+                let k = if s(1).is_empty() {
+                    "item".to_string()
+                } else {
+                    s(1)
+                };
+                self.cube_odds_view(f(0), &k)
+            }
+            "deployCount" => json!(self.deploy_count()),
+            "digCost" => opt(self.dig_cost()),
+            "itemSlotCost" => opt(self.item_slot_cost(f(0) as usize)),
+            "mobSlotCost" => opt(self.mob_slot_cost(f(0) as usize)),
+            "bossFood" => {
+                let uid = u(0);
+                let Some(b) = self.boss_ref(uid) else {
+                    return json!([]);
+                };
+                let id = b.id.clone();
+                uids(
+                    self.s
+                        .bosses
+                        .iter()
+                        .filter(|x| {
+                            x.id == id && x.uid != uid && self.place_of("boss", x.uid).is_none()
+                        })
+                        .map(|x| x.uid)
+                        .collect(),
+                )
+            }
+            "mergeable" => uids(self.mergeable(u(0))),
+            "mobMergeable" => uids(self.mob_mergeable(u(0))),
+            "glyphMergeable" => uids(self.glyph_mergeable(u(0))),
+            "floorClear" => json!(self.floor_clear(f(0) as usize)),
+            "formOpen" => {
+                // 参数：部下（对象或 uid）或种类 id，形态 id
+                let who = match a(0) {
+                    Value::String(x) => Value::String(x),
+                    v => json!(uid_of(&v)),
+                };
+                json!(self.form_open_view(&who, &s(1)))
+            }
+            "goalBonus" => num(self.goal_bonus(&s(0))),
+            "goalTier" => num(self.goal_tier(&s(0), &s(1))),
+            "heatCapOf" => num(self.heat_cap_of(&s(0))),
+            "nextLadder" => self
+                .next_ladder(&s(0))
+                .map_or(Value::Null, |(lv, k)| json!({ "lv": num(lv), "kind": k })),
+            "metrics" => self.metrics(),
+            "raidReady" => json!(self.raid_ready()),
+            "ilvlTarget" => num(self.ilvl_target()),
+            "itemCd" => num(self.item_cd(&item(0).id)),
+            "pairOn" => {
+                let x = serde_json::from_value::<Affix>(a(1)).unwrap_or_default();
+                json!(self.pair_on(f(0) as usize, &x))
+            }
+            "ransomOf" => num(self
+                .ransom_of(u(0).max(a(0).get("id").and_then(Value::as_u64).unwrap_or(0) as Uid))),
+            "recruitCost" => opt(self.recruit_cost(
+                a(0).get("id")
+                    .and_then(Value::as_u64)
+                    .map_or(u(0), |x| x as Uid),
+            )),
+            "scrapValue" => num(self.scrap_value(&item(0))),
+            "scrapMagic" => num(self.scrap_magic(&item(0))),
+            "scrapMobValue" => num(self.scrap_mob_value(&mob(0))),
+            "scrapMobMagic" => num(self.scrap_mob_magic(&mob(0))),
+            "magicPerSec" => num(self.magic_per_sec()),
+            "autoScrapMax" => num(self.auto_scrap_max()),
+            _ => json!({ "err": "unknown", "name": name }),
+        }
+    }
+
+    /// 形态开没开（界面用）：和 setForm 同一套判断。
+    pub fn form_open_view(&mut self, who: &Value, form: &str) -> bool {
+        let (mob_id, holder) = if let Some(u) = who
+            .as_u64()
+            .map(|u| u as Uid)
+            .filter(|&u| self.mob_ref(u).is_some())
+        {
+            let m = self.mob_ref(u).unwrap();
+            (
+                self.own_mob(m).id.clone(),
+                self.holder_of(crate::fight::Who::Mob(u)),
+            )
+        } else if let Some(s) = who.as_str().filter(|s| self.db.mob_ix.contains_key(*s)) {
+            let h = self.holder_for_id(s, crate::fight::Holder::Item(0));
+            (
+                s.to_string(),
+                if matches!(h, crate::fight::Holder::Kind(_)) {
+                    Some(h)
+                } else {
+                    None
+                },
+            )
+        } else {
+            return false;
+        };
+        let db = self.db.clone();
+        match db.mob(&mob_id).forms.iter().position(|f| f.id == form) {
+            Some(fi) => self.form_open(holder, &mob_id, fi),
+            None => false,
+        }
+    }
+}
