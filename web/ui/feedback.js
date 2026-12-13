@@ -164,6 +164,9 @@
         setTimeout(() => toast(t("toast_region", { name: regionName(fx.id) })), 1400);
       } else if (fx.type === "goal") {
         toast(t("toast_goal", { kind: t("kind." + fx.kind), tier: fx.tier, n: Math.round(B.goal_bonus * 100) }));
+      } else if (fx.type === "glyph_move") {
+        toast(fx.back ? t("glyph_moved_back", { n: fx.moved, k: fx.back }) : t("glyph_moved", { n: fx.moved }));
+        dirty = true;
       } else if (fx.type === "install" || fx.type === "uninstall" || fx.type === "levelup" || fx.type === "slot" || fx.type === "dig" || fx.type === "rune") {
         if (fx.fi != null) flashes.push({ fi: fx.fi, t: now, rgb: "255,224,138" });
         if (fx.fi === activeFi && fx.uid) { const mp = mpos[fx.uid] || (fx.si != null && ipos[fx.fi + ":" + fx.si]); if (mp) spawnFx("fx.stars", mp[0], mp[1], { fps: 20 }); }
