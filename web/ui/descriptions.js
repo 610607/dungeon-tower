@@ -11,26 +11,26 @@
     for (const op of list || []) {
       if (op.if) {
         const th = fxText(op.then, sc, it), el = fxText(op.else, sc, it);
-        parts.push(t("fx.if", { cond: t("cond." + op.if) }) + th + (el ? "；" + t("fx.else") + el : ""));
+        parts.push(t("fx.if", { cond: kwSt(op.if) }) + th + (el ? "；" + t("fx.else") + el : ""));
         continue;
       }
       if (op.hit) {
-        if (op.pct) parts.push(t(op.hit === "dark" ? "fx.pct_sp" : "fx.pct_hp", { tag: t("tag." + op.hit), n: Math.round(op.pct * 100) }));
-        else parts.push(t("fx.hit", { tag: t("tag." + op.hit), n: opNum(op, sc) }));
+        if (op.pct) parts.push(t(op.hit === "dark" ? "fx.pct_sp" : "fx.pct_hp", { tag: kwDmg(op.hit), n: Math.round(op.pct * 100) }));
+        else parts.push(t("fx.hit", { tag: kwDmg(op.hit), n: opNum(op, sc) }));
         // 火、毒打中会叠层（垫场看这句知道在叠什么）
         const sk = { fire: "burn", poison: "poison" }[op.hit];
-        if (sk && !op.pct) parts.push(t("fx.stack", { tag: t("cond." + sk) }));
+        if (sk && !op.pct) parts.push(kwStrip(t("fx.stack", { tag: kwSt(sk) })));
       }
       if (op.base_x) parts.push(t("fx.base_x", { n: op.base_x }));
       if (op.mult) parts.push(t("fx.mult", { n: r2(op.mult * Math.sqrt(sc)) }));
       if (op.bonus) parts.push(t("fx.bonus_" + op.bonus, { n: r2(it ? it.bonus || 0 : 0) }));
       if (op.mult_per_burn) parts.push(t("fx.mult_per_burn", { n: r2(op.mult_per_burn * Math.sqrt(sc)) }));
       if (op.fear_per_burn) parts.push(t("fx.fear_per_burn", { n: r2(op.fear_per_burn * sc * G.pw()) }));
-      if (op.mark) parts.push(t("fx.mark", { n: op.n || 1, tag: t("mark_" + op.mark) }));
-      if (op.consume) parts.push(t("fx.consume", { tag: t("cond." + op.consume + "_ready"), n: Math.round((op.n || 0) * sc * G.pw()) }));
+      if (op.mark) parts.push(kwStrip(t("fx.mark", { n: op.n || 1, tag: kw("mark", op.mark, t("mark_" + op.mark)) })));
+      if (op.consume) parts.push(kwStrip(t("fx.consume", { tag: kwSt(op.consume + "_ready"), n: Math.round((op.n || 0) * sc * G.pw()) })));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
-      if (op.tag) parts.push(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: t("cond." + op.tag) }));
+      if (op.tag) parts.push(kwStrip(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: kwSt(op.tag) })));
       if (op.emit) parts.push(t("fx.emit_" + op.emit));
       if (op.raise) parts.push(op.raise >= 9 ? t("fx.raise_all") : t("fx.raise", { n: op.raise }));
       if (op.heal) parts.push(t(op.heal === "sp" ? "fx.heal_sp" : "fx.heal_hp", { n: Math.round((op.n || 0.1) * 100) }));
@@ -41,9 +41,10 @@
   function sayText(says, sc) {
     return (says || []).map(sy => {
       const at = t("say.at_" + sy.at + (sy.self && LOC.say["at_" + sy.at + "_self"] ? "_self" : ""), { n: sy.nth || "" });
-      const who = sy.who && LOC.say["who_" + sy.who] ? t("say.who_" + sy.who) : "";
-      const cond = sy.if ? t("say.if", { cond: t("cond." + sy.if) }) : sy.tag ? t("say.if_tag", { tag: t("cond." + sy.tag) }) : "";
-      return at + cond + who + fxText(sy.do, (sc || 1) * G.sayW(sy), null);
+      const who = sy.who && LOC.say["who_" + sy.who] && t("say.who_" + sy.who) ? kw("at", "who_" + sy.who, t("say.who_" + sy.who)) : "";
+      const cond = sy.if ? t("say.if", { cond: kwSt(sy.if) }) : sy.tag ? kwStrip(t("say.if_tag", { tag: kwSt(sy.tag) })) : "";
+      const atK = at.replace(/[，：]$/, ""), atP = at.slice(atK.length);
+      return (atK ? kw("at", sy.at, atK) + atP : at) + cond + who + fxText(sy.do, (sc || 1) * G.sayW(sy), null);
     }).join("。");
   }
   // 技能句子（冒险者和收编的部下通用）：给了 atk 写成数，没给写倍数
@@ -51,7 +52,7 @@
     return (acts || []).map(a => {
       const who = t("act.who_" + a.who);
       return t("act.at_" + a.at, { s: rt(a.s || 0) }) + a.do.map(op => {
-        if (op.hit) { const e = op.hit === "own" ? elem : op.hit; return atk ? t("act.hit", { who, n: nf(Math.round(atk * (op.x || 1))), elem: t("tag." + e) }) : t("act.hit_x", { who, x: op.x || 1, elem: t("tag." + e) }); }
+        if (op.hit) { const e = op.hit === "own" ? elem : op.hit; return atk ? t("act.hit", { who, n: nf(Math.round(atk * (op.x || 1))), elem: kwDmg(e) }) : t("act.hit_x", { who, x: op.x || 1, elem: kwDmg(e) }); }
         if (op.heal) return t(op.heal === "sp" ? "act.heal_sp" : "act.heal_hp", { who, p: Math.round((op.n || 0.1) * 100) });
         if (op.haste) return t("act.haste", { who, p: Math.round(op.haste * 100), s: rt(op.s || 6) });
         if (op.self_burn) return t("act.self_burn", { n: op.self_burn });
@@ -80,7 +81,7 @@
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
     // 收尾件写预备要几层（按冒险者档次）
     const cm = JSON.stringify(d.fx).match(/"consume":"(\w+)"/), rp = cm && G.TAGS[cm[1] + "_ready"];
-    if (rp && rp.prime) s += "。" + t("fx.ready_need", { tag: t("cond." + cm[1]), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] });
+    if (rp && rp.prime) s += "。" + t("fx.ready_need", { tag: kwSt(cm[1]), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] });
     return s;
   }
   function affixText(a) {
@@ -94,11 +95,11 @@
   }
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
-    if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + t("tag." + d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
+    if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + kwDmg(d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
     const o = G.ownMob(m), f = G.formOf(o);
     const nm = (f ? t("form." + m.id + "_" + f.id) + " · " : "") + (d.role ? t("role." + d.role) + " · " : "");
     const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + t("tag." + d.elem) + " · " + (base.length ? sayText(base) : t("mob_plain", { r: LOC.rar[1], d: sayText(d.say || []) })), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + kwDmg(d.elem) + " · " + (base.length ? sayText(base) : t("mob_plain", { r: LOC.rar[1], d: sayText(d.say || []) })), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();

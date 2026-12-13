@@ -649,7 +649,19 @@
     "feat_need_soon": "很快开放",
     "ready_tag": "{tag}！",
     "glyph_moved": "符文随装备转移：{n} 块",
-    "glyph_moved_back": "符文随装备转移：{n} 块；孔位不足，{k} 块退回符文栏"
+    "glyph_moved_back": "符文随装备转移：{n} 块；孔位不足，{k} 块退回符文栏",
+    "back": "返回",
+    "kw_unknown": "？？",
+    "kw_on_enter": "进入下一层",
+    "kw_on_poison_full": "中毒叠满",
+    "kw_on_finish": "倒下或逃跑时",
+    "kw_need_dual": "生命和士气都快见底",
+    "kw_src": "B{n} 来源：",
+    "kw_src_none": "无",
+    "kw_can": "可触发",
+    "kw_fired": "已触发 {n} 次",
+    "kw_rx_hidden": "未发现：触发一次后显示全部",
+    "kw_ready_at": "层数到 {a}/{b}/{c}（新人/老手/精英）成为{tag}"
   },
   "btal_branch": {
     "act": "技能",
@@ -1267,5 +1279,34 @@
     "merge": "新功能：合成台。同稀有度凑够数量，合成高一档",
     "glyph": "新功能：符文。宝箱开始掉符文，镶进装备的孔里",
     "awaken": "新功能：觉醒。用觉醒石让层主换形态"
+  },
+  "kw_kind": {
+    "dmg": "伤害类型",
+    "st": "状态",
+    "rx": "反应",
+    "mark": "层上的痕"
+  },
+  "kw_desc": {
+    "dmg_blade": "扣生命。",
+    "dmg_dark": "扣士气。士气归零的冒险者逃跑。",
+    "dmg_fire": "扣生命，并施加燃烧。",
+    "dmg_poison": "施加中毒。",
+    "dmg_gold": "从冒险者身上打出赏金。",
+    "dmg_oil": "不扣生命，施加沾油。",
+    "dmg_ice": "扣生命。",
+    "st_burn": "持续扣生命，层数越多伤害越高。",
+    "st_poison": "持续扣生命，层数越多伤害越高。",
+    "st_oil": "身上沾了油。",
+    "st_laden": "身上带着宝物。",
+    "st_hurt": "生命不满。",
+    "st_hurt_prev": "在上一层受过伤。",
+    "st_maimed": "生命低于一半。",
+    "st_fear_half": "士气低于一半。",
+    "st_raid": "勇者小队的成员。",
+    "st_down": "倒下。",
+    "st_routed": "逃跑。",
+    "st_iced": "本层地上有冰痕。",
+    "ready": "{tag}层数到 {a}/{b}/{c}（新人/老手/精英）。收尾道具可以消耗它，按层数造成伤害。",
+    "mark_ice": "冒险者进层时踩掉一道，攻击变慢，持续 {s} 秒。本层最多 {n} 道。"
   }
 }
