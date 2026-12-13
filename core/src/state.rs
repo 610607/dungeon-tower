@@ -178,34 +178,79 @@ pub struct Floor {
     pub remains: f64,
 }
 
-/// 冒险者身上的状态。
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+/// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。
+pub mod tag {
+    pub const HURT: u32 = 0;
+    pub const LADEN: u32 = 1;
+    pub const OIL: u32 = 2;
+    pub const DARK: u32 = 3;
+    pub const BURN: u32 = 4;
+    pub const POISON: u32 = 5;
+    pub const HURT_PREV: u32 = 6;
+    /// 按编号排的存档名。
+    pub const NAMES: [&str; 7] = ["hurt", "laden", "oil", "dark", "burn", "poison", "hurtPrev"];
+    /// 带层数的（存档里写数，其余写真假）。
+    pub fn stacks(t: u32) -> bool {
+        t == BURN || t == POISON
+    }
+    pub fn of(key: &str) -> Option<u32> {
+        NAMES.iter().position(|&n| n == key).map(|i| i as u32)
+    }
+}
+
+/// 标签的规矩：层数上限在 `add_stack` 里按内容表压（超出的要转成别的事），这里不压；
+/// 有无的上限 1；翻页时“挨过打”抄给“上一层挨过打”。
+pub struct TagRule;
+impl engine::rules::tags::TagRules for TagRule {
+    fn cap(&self, t: u32) -> i32 {
+        if tag::stacks(t) {
+            i32::MAX
+        } else {
+            1
+        }
+    }
+    fn prev(&self, t: u32) -> Option<u32> {
+        (t == tag::HURT).then_some(tag::HURT_PREV)
+    }
+}
+
+/// 冒险者身上的状态：标签和层数放在引擎的标签袋里。
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Status {
-    pub hurt: bool,
-    pub laden: bool,
-    pub oil: bool,
-    pub dark: bool,
-    pub burn: f64,
-    pub poison: f64,
-    pub hurt_prev: bool,
+    pub bag: engine::rules::tags::Bag,
     /// 表里没写的标签（JS 里 `v.st[key] = true` 什么键都能挂）。
-    #[serde(flatten)]
     pub more: Map<Value>,
 }
 
 impl Status {
+    /// 几层（有无的是 0 或 1）。
+    #[inline]
+    pub fn n(&self, t: u32) -> f64 {
+        self.bag.n(t) as f64
+    }
+    #[inline]
+    pub fn on(&self, t: u32) -> bool {
+        self.bag.has(t)
+    }
+    /// 设成几层（层数总是整数）。
+    #[inline]
+    pub fn set(&mut self, t: u32, n: f64) {
+        debug_assert!(n.fract() == 0.0, "层数不是整数：{n}");
+        self.bag.set(&TagRule, t, n as i32);
+    }
+    #[inline]
+    pub fn flag(&mut self, t: u32, on: bool) {
+        self.bag.set(&TagRule, t, on as i32);
+    }
+    /// 翻页：这一层挨没挨打抄到“上一层挨过打”。
+    pub fn page(&mut self) {
+        self.bag.page(&TagRule, &[tag::HURT]);
+    }
     /// 读一个键：层数或有无，都换成数（有 = 1）。
     pub fn num(&self, key: &str) -> f64 {
-        match key {
-            "burn" => self.burn,
-            "poison" => self.poison,
-            "hurt" => self.hurt as u8 as f64,
-            "laden" => self.laden as u8 as f64,
-            "oil" => self.oil as u8 as f64,
-            "dark" => self.dark as u8 as f64,
-            "hurtPrev" => self.hurt_prev as u8 as f64,
-            _ => match self.more.get(key) {
+        match tag::of(key) {
+            Some(t) => self.n(t),
+            None => match self.more.get(key) {
                 Some(Value::Bool(b)) => *b as u8 as f64,
                 Some(Value::Number(n)) => n.as_f64().unwrap_or(0.0),
                 _ => 0.0,
@@ -213,25 +258,57 @@ impl Status {
         }
     }
     pub fn set_num(&mut self, key: &str, n: f64) {
-        match key {
-            "burn" => self.burn = n,
-            "poison" => self.poison = n,
-            _ => {
+        match tag::of(key) {
+            Some(t) => self.set(t, n),
+            None => {
                 self.more.insert(key.into(), serde_json::json!(n));
             }
         }
     }
     pub fn set_flag(&mut self, key: &str) {
-        match key {
-            "hurt" => self.hurt = true,
-            "laden" => self.laden = true,
-            "oil" => self.oil = true,
-            "dark" => self.dark = true,
-            "hurtPrev" => self.hurt_prev = true,
-            _ => {
+        match tag::of(key) {
+            Some(t) => self.flag(t, true),
+            None => {
                 self.more.insert(key.into(), Value::Bool(true));
             }
         }
+    }
+}
+
+impl Serialize for Status {
+    fn serialize<S: serde::Serializer>(&self, se: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut m = se.serialize_map(Some(tag::NAMES.len() + self.more.len()))?;
+        for (i, name) in tag::NAMES.iter().enumerate() {
+            let t = i as u32;
+            if tag::stacks(t) {
+                m.serialize_entry(name, &self.n(t))?;
+            } else {
+                m.serialize_entry(name, &self.on(t))?;
+            }
+        }
+        for (k, v) in &self.more {
+            m.serialize_entry(k, v)?;
+        }
+        m.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Status {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Status, D::Error> {
+        let raw: Map<Value> = Map::deserialize(de)?;
+        let mut st = Status::default();
+        for (k, v) in raw {
+            match (tag::of(&k), &v) {
+                (Some(t), Value::Bool(b)) => st.flag(t, *b),
+                (Some(t), Value::Number(n)) => st.set(t, n.as_f64().unwrap_or(0.0)),
+                (Some(_), _) => {}
+                (None, _) => {
+                    st.more.insert(k, v);
+                }
+            }
+        }
+        Ok(st)
     }
 }
 

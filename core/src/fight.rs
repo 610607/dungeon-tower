@@ -6,7 +6,7 @@
 use crate::data::{self, Need, Op, Say};
 use crate::game::Game;
 use crate::jsmath::pow;
-use crate::state::{Purse, Uid};
+use crate::state::{tag, Purse, Uid};
 use crate::util::{max, min, nn, or, r2, round};
 use serde_json::{json, Value};
 use std::rc::Rc;
@@ -333,7 +333,7 @@ impl Game {
         }
         val = max(1.0, round(val));
         self.put(vi, Pool::Hp, self.s.visitors[vi].hp - val);
-        self.s.visitors[vi].st.hurt = true;
+        self.s.visitors[vi].st.flag(tag::HURT, true);
         val
     }
     pub fn scare(&mut self, vi: usize, n: f64) -> f64 {
@@ -438,7 +438,7 @@ impl Game {
             "blade" => dealt = self.harm(vi, n, Some("blade")),
             "dark" => {
                 dealt = self.scare(vi, n);
-                self.s.visitors[vi].st.dark = true;
+                self.s.visitors[vi].st.flag(tag::DARK, true);
             }
             "fire" => {
                 dealt = self.harm(vi, n, Some("fire"));
@@ -455,7 +455,7 @@ impl Game {
                     let p = self.pow_of(ctx);
                     self.add_stack(vi, "poison", dealt, p);
                 }
-                if self.s.visitors[vi].st.poison >= self.stack_max("poison") {
+                if self.s.visitors[vi].st.n(tag::POISON) >= self.stack_max("poison") {
                     full = true;
                 }
             }
@@ -468,7 +468,7 @@ impl Game {
                 };
                 let v = &mut self.s.visitors[vi];
                 v.base += dealt;
-                v.st.laden = true;
+                v.st.flag(tag::LADEN, true);
                 if let Some(it) = ctx.item {
                     v.purse = Some(Purse {
                         uid: it,
@@ -480,7 +480,7 @@ impl Game {
             }
             "oil" => {
                 dealt = 0.0;
-                self.s.visitors[vi].st.oil = true;
+                self.s.visitors[vi].st.flag(tag::OIL, true);
             }
             _ => {}
         }
@@ -859,11 +859,10 @@ impl Game {
         let s = if r.on == "enter" { or(dp_burn, s0) } else { s0 };
         let mut mult = or(r.mult, 0.0);
         if r.consume.as_deref() == Some("oil") {
-            self.s.visitors[vi].st.oil = false;
+            self.s.visitors[vi].st.flag(tag::OIL, false);
         }
         if let Some(hp) = r.harm_per.filter(|&x| x != 0.0) {
-            let p = self.s.visitors[vi].st.poison;
-            self.s.visitors[vi].st.poison = 0.0;
+            let p = self.s.visitors[vi].st.bag.drain(tag::POISON) as f64;
             let d = self.harm(vi, p * hp * max(s, or(dp_poison, 0.0)), Some("poison"));
             self.st("dmg:rx:hp", d);
             mult += p * or(r.mult_per, 0.0);
@@ -874,7 +873,7 @@ impl Game {
             self.st("dmg:rx:hp", d);
         }
         if r.harm_burn.is_some_and(|x| x != 0.0) {
-            let b = self.s.visitors[vi].st.burn;
+            let b = self.s.visitors[vi].st.n(tag::BURN);
             let d = self.harm(vi, (b + or(r.burn, 0.0)) * s, Some("fire"));
             self.st("dmg:rx:hp", d);
         }
@@ -1065,19 +1064,19 @@ impl Game {
                 }
             }
             if let Some(m) = op.mult_per_burn.filter(|&x| x != 0.0) {
-                if self.s.visitors[vi].st.burn != 0.0 && self.once(vi, ctx, "mpb") {
+                if self.s.visitors[vi].st.n(tag::BURN) != 0.0 && self.once(vi, ctx, "mpb") {
                     let v = &mut self.s.visitors[vi];
-                    v.mult += m * v.st.burn * nn(ctx.gsc, 1.0);
+                    v.mult += m * v.st.n(tag::BURN) * nn(ctx.gsc, 1.0);
                     self.credit_to(vi, &ctx.src);
                 }
             }
             if let Some(f) = op.fear_per_burn.filter(|&x| x != 0.0) {
-                let n = self.s.visitors[vi].st.burn * f * ctx.sc * self.pw();
+                let n = self.s.visitors[vi].st.n(tag::BURN) * f * ctx.sc * self.pw();
                 self.scare(vi, n);
                 self.react(ctx, "dark");
             }
             if let Some(d) = op.double_poison.filter(|&x| x != 0.0) {
-                let n = min(d, self.s.visitors[vi].st.poison);
+                let n = min(d, self.s.visitors[vi].st.n(tag::POISON));
                 let p = self.pow_of(ctx);
                 self.add_stack(vi, "poison", n, p);
             }
@@ -2587,24 +2586,25 @@ impl Game {
             },
         );
         let selfburn = fi < self.s.floors.len()
-            && self.s.visitors[vi].st.burn > 0.0
+            && self.s.visitors[vi].st.n(tag::BURN) > 0.0
             && self.floor_has(fi, "selfburn");
         let purify = self.resisted(vi, "purify");
         let v = &mut self.s.visitors[vi];
-        if v.st.poison > 0.0 {
-            v.st.poison = (v.st.poison / 2.0).floor();
+        let st = &mut v.st;
+        if st.n(tag::POISON) > 0.0 {
+            st.set(tag::POISON, (st.n(tag::POISON) / 2.0).floor());
         }
         if selfburn {
-            v.st.burn = min(8.0, v.st.burn * 2.0);
+            st.set(tag::BURN, min(8.0, st.n(tag::BURN) * 2.0));
         }
         if purify {
-            v.st.burn = (v.st.burn / 2.0).floor();
-            v.st.poison = (v.st.poison / 2.0).floor();
+            st.set(tag::BURN, (st.n(tag::BURN) / 2.0).floor());
+            st.set(tag::POISON, (st.n(tag::POISON) / 2.0).floor());
         }
         if v.rx_n > 0.0 {
             v.trig += 1.0;
         }
-        v.st.hurt_prev = v.st.hurt;
+        v.st.page();
         v.rx_n = 0.0;
         if v.fi + 1 >= self.s.floors.len() {
             self.settle(vi, fi);
@@ -2802,16 +2802,14 @@ impl Game {
                     1.0
                 };
                 let v = &self.s.visitors[vi];
-                let dot = v.st.poison + v.st.burn;
+                let (poison, burn) = (v.st.n(tag::POISON), v.st.n(tag::BURN));
+                let dot = poison + burn;
                 if dot > 0.0 {
                     let dp = v.dp.as_ref();
                     let dpp = or(dp.and_then(|d| d.get("poison").copied()), pw);
                     let dpb = or(dp.and_then(|d| d.get("burn").copied()), pw);
-                    let dd = max(
-                        1.0,
-                        round((v.st.poison * dpp * rp + v.st.burn * dpb * rf) * dot_k),
-                    );
-                    let key = if v.st.poison != 0.0 {
+                    let dd = max(1.0, round((poison * dpp * rp + burn * dpb * rf) * dot_k));
+                    let key = if poison != 0.0 {
                         "dmg:dot:poison"
                     } else {
                         "dmg:dot:burn"
@@ -2820,7 +2818,7 @@ impl Game {
                     self.st(key, shown);
                     let now = self.s.visitors[vi].hp - dd;
                     self.put(vi, Pool::Hp, now);
-                    self.s.visitors[vi].st.hurt = true;
+                    self.s.visitors[vi].st.flag(tag::HURT, true);
                 }
                 self.check_end(vi, fi);
                 if self.s.visitors[vi].done {
