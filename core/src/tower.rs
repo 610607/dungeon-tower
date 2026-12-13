@@ -3,6 +3,7 @@
 use crate::fight::at;
 use crate::fx::{fx, Fx};
 use crate::game::Game;
+use crate::id::{Id, IdMap, IdMapExt, Key};
 use crate::state::{Pack, Party, RecentParty, Status, Uid, Visitor};
 use crate::util::pow;
 use crate::util::{max, min, nn, or, r2, round};
@@ -41,7 +42,7 @@ impl Game {
         self.s
             .stops_in
             .as_ref()
-            .and_then(|m| m.get(rid).copied())
+            .and_then(|m| m.at(rid).copied())
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
     pub fn pack_cap(&self) -> Fx {
@@ -99,13 +100,13 @@ impl Game {
             Fx::ONE
         };
         let s = r.scale * or(Some(x), Fx::ONE) * self.heat_pow(b.heat_hp, b.heat_hp_hi, h) * rm;
-        let mut traits: Vec<String> = if r.no_traits {
+        let mut traits: Vec<Id> = if r.no_traits {
             vec![]
         } else {
             k.traits.clone()
         };
         if !is_raid && !r.no_traits && self.rand() < b.extra_trait_p {
-            let pool: Vec<String> = b
+            let pool: Vec<Id> = b
                 .extra_traits
                 .clone()
                 .unwrap_or_default()
@@ -114,7 +115,7 @@ impl Game {
                 .collect();
             if !pool.is_empty() {
                 let i = self.below(pool.len());
-                traits.push(pool[i].clone());
+                traits.push(pool[i]);
             }
         }
         let hp = round(k.hp * s * (Fx::ONE + (self.rand() * fx(2.0) - Fx::ONE) * jit));
@@ -180,10 +181,10 @@ impl Game {
         let db = self.db.clone();
         let b = &db.c.balance;
         let r = db.region(&self.s.region);
-        let members: Vec<(String, Fx, bool)> = if is_raid {
+        let members: Vec<(Id, Fx, bool)> = if is_raid {
             r.raid
                 .iter()
-                .map(|m| (m.kind.clone(), nn(m.x, Fx::NAN), m.leader))
+                .map(|m| (m.kind, nn(m.x, Fx::NAN), m.leader))
                 .collect()
         } else {
             let span = (r.party[1] - r.party[0] + Fx::ONE).to_usize();
@@ -193,7 +194,7 @@ impl Game {
                     / or(b.party_heat_step, fx(1e9)))
                 .floor();
             (0..(n).to_usize())
-                .map(|_| (r.kinds[self.below(r.kinds.len())].clone(), Fx::ONE, false))
+                .map(|_| (r.kinds[self.below(r.kinds.len())], Fx::ONE, false))
                 .collect()
         };
         let treasure =
@@ -323,17 +324,17 @@ impl Game {
                             Some(or(self.s.souls, Fx::ZERO) + or(self.b().ladder_souls, fx(2.0)))
                     }
                     "skill" => {
-                        let left: Vec<String> = self
+                        let left: Vec<Id> = self
                             .db
                             .c
                             .skills
                             .iter()
-                            .map(|x| x.id.clone())
+                            .map(|x| x.id)
                             .filter(|id| !self.s.skills.contains(id))
                             .collect();
                         if !left.is_empty() {
-                            let id = left[self.below(left.len())].clone();
-                            self.s.skills.push(id.clone());
+                            let id = left[self.below(left.len())];
+                            self.s.skills.push(id);
                             got["id"] = json!(id);
                         } else {
                             self.s.packs.push(Pack {
@@ -743,12 +744,12 @@ impl Game {
         }
     }
     pub fn feat_open(&self, id: &str) -> bool {
-        !self.db.c.feats.contains_key(id)
+        !self.db.c.feats.has(id)
             || self
                 .s
                 .feats
                 .as_ref()
-                .and_then(|f| f.get(id))
+                .and_then(|f| f.at(id))
                 .is_some_and(|&x| x != Fx::ZERO)
     }
     pub fn auto_on(&self, id: &str) -> bool {

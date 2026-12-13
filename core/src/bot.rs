@@ -4,6 +4,7 @@
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::grow::jcmp;
+use crate::id::{Id, IdMap, IdMapExt, Key};
 use crate::state::Uid;
 use crate::util::or;
 use std::collections::HashMap;
@@ -22,7 +23,7 @@ impl Bot {
     pub fn act(&mut self, g: &mut Game) {
         while g.open_pack().is_some() {}
         // 天赋树都是无损的：能点的按价格从低到高点
-        let prio: Vec<String> = g.db.c.runes.iter().map(|r| r.id.clone()).collect();
+        let prio: Vec<String> = g.db.c.runes.iter().map(|r| r.id.to_string()).collect();
         for _ in 0..20 {
             let mut avail: Vec<(String, Fx)> = prio
                 .iter()
@@ -110,11 +111,11 @@ impl Bot {
         }
         // 换区：新区拦不住就退回上一区刷，过 5 分钟再试
         if g.s.raid.is_none() {
-            let order: Vec<String> =
+            let order: Vec<Id> =
                 g.db.c
                     .regions
                     .iter()
-                    .map(|r| r.id.clone())
+                    .map(|r| r.id)
                     .filter(|id| g.s.open.contains(id))
                     .collect();
             let i = order.iter().position(|x| *x == g.s.region);
@@ -122,7 +123,7 @@ impl Bot {
             let t = g.s.time;
             if let Some(i) = i {
                 if t - self.region_t > fx(180.0) && rate < fx(50.0) && i > 0 {
-                    self.retry_t.insert(g.s.region.clone(), t + fx(300.0));
+                    self.retry_t.insert(g.s.region.to_string(), t + fx(300.0));
                     g.set_region(&order[i - 1]);
                     self.region_t = t;
                 } else if t - self.region_t > fx(60.0)
@@ -130,7 +131,7 @@ impl Bot {
                     && i + 1 < order.len()
                     && t >= self
                         .retry_t
-                        .get(&order[i + 1])
+                        .get(&*order[i + 1])
                         .copied()
                         .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
                 {
