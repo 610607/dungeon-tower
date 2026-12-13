@@ -831,7 +831,9 @@
     "laden": "携宝",
     "oil": "沾油",
     "raid": "勇者小队",
-    "maimed": "生命低于一半"
+    "maimed": "生命低于一半",
+    "down": "倒下",
+    "routed": "溃逃"
   },
   "region": {
     "village": "新手村",

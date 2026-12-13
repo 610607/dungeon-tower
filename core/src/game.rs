@@ -33,6 +33,11 @@ pub struct Db {
     pub ref_sp: f64,
     /// 档位（内容表里 `hold: band` 的标签）：哪个量、几条线、每档挂哪个标签。
     pub bands: Vec<BandDef>,
+    /// 翻页时抄层数：（从哪个标签，抄给哪个）。
+    pub pages: Vec<(u32, u32)>,
+    /// 倒下、溃逃这两档的标签（`ends`）。
+    pub dead: Option<u32>,
+    pub fled: Option<u32>,
 }
 
 /// 一个量上的档位（引擎 `rules::band`）：写这个量时判档、换标签，查档点报跨档。
@@ -44,6 +49,8 @@ pub struct BandDef {
     pub tags: Vec<Option<u32>>,
     /// 内容表里的标签 id（报跨档时用）。
     pub id: String,
+    /// 跨档时发不发事件（内容表 `tell`）。
+    pub tell: bool,
 }
 
 fn index<T>(v: &[T], id: impl Fn(&T) -> &str) -> Map<usize> {
@@ -64,8 +71,10 @@ fn band_defs(c: &Content) -> Vec<BandDef> {
         if t.hold.as_deref() != Some("band") {
             continue;
         }
-        let Some(below) = t.below.filter(|x| x.is_finite()) else {
-            continue;
+        let at = match (t.below.filter(|x| x.is_finite()), t.at_most) {
+            (Some(below), _) => At::Part(Ratio((below * 10000.0).round() as i64)),
+            (None, Some(n)) => At::Abs(n.round() as i64),
+            _ => continue,
         };
         let pool = match t.of.as_deref() {
             Some("hp") => crate::fight::Pool::Hp,
@@ -76,13 +85,14 @@ fn band_defs(c: &Content) -> Vec<BandDef> {
             pool,
             scale: Scale {
                 lines: vec![Line {
-                    at: At::Part(Ratio((below * 10000.0).round() as i64)),
+                    at,
                     incl: false,
                     back: None,
                 }],
             },
             tags: vec![Some(crate::state::tag::band(ti)), None],
             id: t.id.clone(),
+            tell: t.tell,
         });
     }
     out
@@ -143,6 +153,22 @@ impl Db {
         let ref_hp = c.kinds.iter().fold(0.0, |a, k| a + k.hp) / n;
         let ref_sp = c.kinds.iter().fold(0.0, |a, k| a + k.sp) / n;
         let bands = band_defs(&c);
+        let key = |t: &data::Tag| state::tag::of(t.key.as_deref().unwrap_or(&t.id));
+        let pages = c
+            .tags
+            .iter()
+            .filter_map(|t| {
+                let from = c.tags.iter().find(|f| Some(&f.id) == t.prev_of.as_ref())?;
+                Some((key(from)?, key(t)?))
+            })
+            .collect();
+        let end = |e: &str| {
+            c.tags
+                .iter()
+                .position(|t| t.ends.as_deref() == Some(e) && t.hold.as_deref() == Some("band"))
+                .map(state::tag::band)
+        };
+        let (dead, fled) = (end("dead"), end("fled"));
         Db {
             items: index(&c.items, |x| &x.id),
             kinds: index(&c.kinds, |x| &x.id),
@@ -161,6 +187,9 @@ impl Db {
             ref_hp,
             ref_sp,
             bands,
+            pages,
+            dead,
+            fled,
             c,
         }
     }

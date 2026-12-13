@@ -32,3 +32,4 @@
 - 2026-12-13 王庭 48 格美术流程搬到 `610607/art-tools`（原 `art-draft/`），签出到本仓库的 `art-draft/` 下用；母图和买来的素材放 Google Drive `/game/art`。这里只收发布件（`web/company48/`、`web/*.png`）和清单。Codex 直推的是美术仓库；本仓库的 `web/` 走合并请求。
 - 2026-12-13 tower 核心 Rust crate 在 `core/`，按 rev 依赖引擎仓库。先用小数照抄 engine.js，和 JS 同种子逐项对照（开局、存档互读、参考轨迹）；对照全绿、换芯之后再换定点数。存档两边同形：字段名照 JS，JS 里的 null 和没有这一项在 Rust 里都是 None。
 - 2026-12-13 换芯：网页和 node 跑 Rust 核心（WebAssembly），engine.js 删掉，规则只改 `core/`。存档格式没变，旧存档照常读，存档版本不加。和 engine.js 的对照换成定型指纹（`playtest/golden.test.js`）。
+- 2026-12-13 数值和标签的时序（引擎 `docs/timing.md`）：写血量、体力只走 `Game::put`，写时判档、换档位标签，不发事件；连锁每办完一件、每拍各层跑完是查档点，按净变化报跨档（`band` 事件，标签写了 `tell` 才发）。读一律读现在。倒下、溃逃是生命、体力的档位（标签 `down`、`routed`，`ends` 标明）。满层引出的反应（`full`）、加过上限的处理（`over`）、离层抄层数（`prev_of`）写在标签表里。

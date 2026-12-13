@@ -203,7 +203,7 @@ pub mod tag {
 }
 
 /// 标签的规矩：层数上限在 `add_stack` 里按内容表压（超出的要转成别的事），这里不压；
-/// 有无的上限 1；翻页时“挨过打”抄给“上一层挨过打”。
+/// 有无的上限 1。
 pub struct TagRule;
 impl engine::rules::tags::TagRules for TagRule {
     fn cap(&self, t: u32) -> i32 {
@@ -213,8 +213,16 @@ impl engine::rules::tags::TagRules for TagRule {
             1
         }
     }
+}
+
+/// 翻页用的规矩：抄给谁按内容表的 `prev_of`（`Db::pages`）。
+struct Paging<'a>(&'a [(u32, u32)]);
+impl engine::rules::tags::TagRules for Paging<'_> {
+    fn cap(&self, t: u32) -> i32 {
+        TagRule.cap(t)
+    }
     fn prev(&self, t: u32) -> Option<u32> {
-        (t == tag::HURT).then_some(tag::HURT_PREV)
+        self.0.iter().find(|p| p.0 == t).map(|p| p.1)
     }
 }
 
@@ -246,9 +254,10 @@ impl Status {
     pub fn flag(&mut self, t: u32, on: bool) {
         self.bag.set(&TagRule, t, on as i32);
     }
-    /// 翻页：这一层挨没挨打抄到“上一层挨过打”。
-    pub fn page(&mut self) {
-        self.bag.page(&TagRule, &[tag::HURT]);
+    /// 翻页（离层）：按内容表的 `prev_of` 抄层数（受伤 → 上一层受过伤）。
+    pub fn page(&mut self, pages: &[(u32, u32)]) {
+        let from: Vec<u32> = pages.iter().map(|p| p.0).collect();
+        self.bag.page(&Paging(pages), &from);
     }
     /// 读一个键：层数或有无，都换成数（有 = 1）。
     pub fn num(&self, key: &str) -> f64 {
