@@ -165,3 +165,7 @@
 /* 主线那条点了去地区页 */
 .milestone.go { grid-column:1/-1; cursor:pointer; box-shadow:inset 3px 0 var(--gold); }
 .milestone.go:hover { background:#332a4a; }
+
+/* 详情卡卡头：写明在哪一件上（#50） */
+.insp-box .ih .where { margin-left:6px; font-size:11px; padding:0 5px; border:1px solid var(--line); color:var(--dim); }
+.insp-box .ih .where.on { color:#9fe39a; border-color:#4d7a4a; }

@@ -87,9 +87,11 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 #page-nav .tab.on { color:#ffe299; border-top-color:var(--gold); background:#18141d; }
 .tab .bd { position:absolute; top:5px; right:calc(50% - 34px); min-width:18px; padding:0 4px; font-size:11px; line-height:17px; background:#5f4619; color:#ffe299; text-align:center; }
 .lm-pt { position:absolute; top:4px; right:4px; padding:0 4px; font-size:11px; line-height:16px; background:#ff6b5a; color:#fff; }
-.qs { display:grid; grid-template-columns:repeat(auto-fill, 56px); gap:4px; margin-top:4px; }
+.qs { display:flex; flex-direction:column; gap:3px; margin-top:4px; }
 .qs .cell.gl { width:56px; height:56px; }
 .qs .cell.gl .g-rune { left:12px; top:6px; width:32px; height:32px; font-size:13px; }
+.qs-r { display:flex; align-items:center; gap:6px; width:100%; min-height:30px; padding:3px 8px; text-align:left; font-size:12.5px; justify-content:flex-start; }
+.qs-r.star { border-color:var(--gold); } .qs-r .qs-tx { flex:1; min-width:0; } .qs-r .qs-n { color:var(--dim); font-size:11px; }
 .qs-h { margin-top:6px; color:#e0d4c0; font-size:12px; }
 .insp-box .af .pull { margin-left:auto; }
 .cell .c-sk { position:absolute; right:3px; top:18px; display:flex; flex-direction:column; gap:2px; }

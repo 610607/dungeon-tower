@@ -111,7 +111,7 @@
   const nmLv = (k, o) => `<b class="rar${rarOf(k, o)}">${nameOf(k, o)}</b> ${k === "boss" ? t("lv", { n: o.lv }) : ilvl(o)}`;
   function readCard(kind, o) {
     const placed = G.placeOf(kind, o.uid), st = S();
-    let h = `<div class="insp-box"><div class="ih">${icon(portraitOf(kind, o))}<div><b class="rar${rarOf(kind, o)}">${nameOf(kind, o)}</b> <span class="rr">${kind === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(kind, o)] + " · " + ilvl(o)}</span></div></div>`;
+    let h = `<div class="insp-box"><div class="ih">${icon(portraitOf(kind, o))}<div><b class="rar${rarOf(kind, o)}">${nameOf(kind, o)}</b> <span class="rr">${kind === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(kind, o)] + " · " + ilvl(o)}</span><span class="where ${placed ? "on" : ""}">${placed ? t("where_on", { n: st.floors[placed.fi].depth }) : t("where_bag")}</span></div></div>`;
     if (kind === "item") h += `<div class="tx">${itemText(o)}</div>` + gearAffixHtml(o, placed, st, true);
     else if (kind === "mob") { const tx = mobText(o); h += `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}</div>` + gearAffixHtml(o, placed, st, true); }
     else { const tx = bossText(o); h += `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}`; }
