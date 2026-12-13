@@ -1,0 +1,26 @@
+# tower 的检查：发布清单核对（美术发布件和清单对得上）、JS 语法、打包、十分钟回归、机器人跑 5 分钟不报错。
+# 原来是 idle-prototype 的 proto.yml 里 tower 那一段。
+name: check
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tower:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install pillow
+      - run: node art-draft/court48/aurora/battle/release.cjs
+      - run: node --check web/engine.js
+      - run: python3 web/build.py
+      - run: node --test playtest/ten-minute.test.js
+      - run: node playtest/bot.js 5 7

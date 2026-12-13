@@ -1,0 +1,60 @@
+# 项目约定
+
+这份文件给所有在这个仓库里干活的代理看（`CLAUDE.md` 只是指到这里）。
+
+这个仓库是 tower（多层地城挂机游戏）。2026-12-13 从 `610607/idle-prototype` 的 `prototypes/dungeon-tower` 带历史搬出来（设计者定：引擎、美术、各游戏各一个仓库）。提交说明和文档里的旧 issue 号（#6xx）指的是老仓库的 issue。
+
+- 引擎（本地化层、引擎层、通用数据层、规则层）：`610607/engine`。
+- 美术出图和流程：`610607/art-tools`；素材包、母图、参考图在 Google Drive `/game/art`。
+- RPG 线（搁置）和地城卡包版：`610607/idle-prototype`。
+
+## 协作
+
+- **活都在这个仓库的 issue 里。** 开工前先认领；没有 issue 的活先开一个。玩法和界面上的决定归设计者（仓库所有者），拿不准的在 issue 里问，不自己定。
+- **同时只留一条写代码的线程。** 方案线程只出文档。要改引擎的，去引擎仓库开 issue，合并、打版本以后再回这里升级。
+- **在自己的分支上做，开合并请求**，不直接推 `main`。合并请求里写：关联哪个 issue、改了什么、自己拿主意的地方、检查结果、界面改动附手机宽度的截图。
+- **检查绿了就可以合**（项目说明里的合并授权）；结果明显偏离预期或涉及设计决定时先问设计者。
+- **系统还没定的先出方案卡或样图**让设计者挑，挑完再写代码。开工先列术语表，用常规 RPG 叫法。
+- **截图、画稿、草图不进仓库**，放项目文件夹。买来的素材不进仓库。
+- 一个合并请求只做一个 issue 的事。顺手看到的别的问题另开 issue。
+- 设计决定记在 `docs/decisions.md`，一行一条，带日期。
+
+## 目录
+
+- `content/tower.json`：内容和数值。只放 id 和数字。
+- `locales/zh.json`：玩家看得到的文字。代码里不写死文字，文字里不写死数字。
+- `web/engine.js`：规则（正在写回 Rust，见 `docs/decisions.md`）。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
+- `web/company48/` 和 `web/*.png`：美术仓库发布过来的成品，带清单 `web/company48/manifest.sha256`。这里不手改。
+- `playtest/`：机器人、十分钟回归、参考轨迹。
+- `art-draft/`：王庭 48 格美术流程，等搬去美术仓库，先别在这里加新东西。
+
+## 文字
+
+写玩家看得到的文字、方案页、报告、聊天回复，先看 `docs/writing.md`：按 RPG 惯例说，只写效果，短，不要 AI 腔。已定术语在 `docs/decisions.md`。文档和提交说明用中文。
+
+## 检查
+
+开合并请求前、追加提交前在仓库根目录跑一遍，和自动检查（`.github/workflows/check.yml`）是同一套：
+
+```sh
+node art-draft/court48/aurora/battle/release.cjs   # 发布清单核对
+node --check web/engine.js
+python3 web/build.py
+node --test playtest/ten-minute.test.js
+node playtest/bot.js 5 7
+```
+
+机器人只用来看曲线（多久开下一区、钱涨多快）。难不难、好不好懂以模型和设计者的试玩为准。
+
+## 交付
+
+- 交给设计者之前过“看得懂门槛”（`playtest` skill）：新玩家 10 分钟内说得出下一步做什么、为什么输。
+- 合并后重发试玩页（`merge-and-trial` skill）。
+
+## 子代理
+
+同时运行的子代理最多 3 个，后台的也算。模型最高用 opus。
+
+## 项目 skill
+
+在 `.claude/skills/`：`merge-and-trial`、`proposal`、`zh-writing`、`incremental-proto`、`playtest`、`web-perf`、`tuning`。
