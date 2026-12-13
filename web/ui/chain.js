@@ -30,12 +30,14 @@
     return { dmg, st };
   }
   // 一层的“提供”：{ dmg: Map(类型 → 来源名字), st: Map(状态 → 来源名字) }
-  function floorGives(fi) {
+  // sw：预览用，{ kind, out: 换下的 uid 或 null, in: 换上的那件 }
+  function floorGives(fi, sw) {
     const fl = S().floors[fi], dmg = new Map(), st = new Map();
     const add = (m, k, nm) => { if (!m.has(k)) m.set(k, []); if (!m.get(k).includes(nm)) m.get(k).push(nm); };
     const take = (js, own, nm) => { const g = gearGives(js, own); g.dmg.forEach(e => add(dmg, e, nm)); g.st.forEach(e => add(st, e, nm)); };
-    for (const u of fl.items) { const it = u && G.findItem(u); if (it) take(JSON.stringify([G.ITEMS[it.id], it.affixes || []]), G.ITEMS[it.id].tag, nameOf("item", it)); }
-    for (const u of fl.mobs) { const m = u && G.findMob(u); if (m) take(JSON.stringify([G.MOBS[m.id], G.mobSays(m), m.affixes || []]), G.MOBS[m.id].elem, nameOf("mob", m)); }
+    const list = (k, row) => { const l = row.map(u => u && findAny(k, u)).filter(Boolean); if (sw && sw.kind === k) { const i = l.findIndex(o => o.uid === sw.out); if (i >= 0) l.splice(i, 1); if (!l.some(o => o.uid === sw.in.uid)) l.push(sw.in); } return l; };
+    for (const it of list("item", fl.items)) take(JSON.stringify([G.ITEMS[it.id], it.affixes || []]), G.ITEMS[it.id].tag, nameOf("item", it));
+    for (const m of list("mob", fl.mobs)) take(JSON.stringify([G.MOBS[m.id], G.mobSays(m), m.affixes || []]), G.MOBS[m.id].elem, nameOf("mob", m));
     const b = fl.boss && G.findBoss(fl.boss); if (b) take(JSON.stringify(G.BOSSES[b.id]), G.BOSSES[b.id].elem, nameOf("boss", b));
     return { dmg, st };
   }
@@ -102,15 +104,65 @@
       + row(t("ch_give"), giveRow.join("") || `<span class="dim">${t("ch_none")}</span>`)
       + row(t("ch_fired"), fired.join("") || `<span class="dim">${t("ch_none")}</span>`)
       + (idle.length ? row(t("ch_idle"), idle.join("")) : "")
+      + (roleRows(fi) ? row(t("ch_role"), roleRows(fi)) : "")
       + (fi < st.floors.length - 1 ? row(t("ch_carry"), carry.join(" ") || `<span class="dim">${t("ch_none")}</span>`) : "")
       + `</div>`;
   }
   function pageChain() {
     const st = S();
-    return `<div class="chain"><div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}</div>`;
+    return `<div class="chain"><div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}${dmgSources()}</div>`;
   }
-  // 层主页标题行的连锁条：本层最近一分钟触发的反应，点了进连锁页
+  // 层主页标题下的本层连锁条：最近一分钟触发的反应、缺一个条件的反应、垫场 → 预备 → 收尾；点了进连锁页
   function chainStrip(fi) {
-    const list = G.DATA.reactions.map(r => [r, (S().stat || {})[`rxf:${fi}:${r.id}`] ? rxRate(fi, r.id) : 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    return `<button class="ch-strip" data-goto="chain">${list.length ? list.map(([r, n]) => `${t("reaction." + r.id)} ${t("ch_rate", { n })}`).join(" · ") : t("ch_strip_none")}</button>`;
+    const stat = S().stat || {};
+    const on = G.DATA.reactions.map(r => [r, stat[`rxf:${fi}:${r.id}`] ? rxRate(fi, r.id) : 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const can = floorCan(fi), miss = G.DATA.reactions.filter(r => rxFound(r.id) && !can.has(r.id) && !(fi === 0 && r.need === "hurt_prev")).slice(0, on.length ? 1 : 2);
+    const prevHave = fi > 0 ? floorHave(fi - 1, floorGives(fi - 1), null) : null, have = floorHave(fi, floorGives(fi), prevHave);
+    const items = on.map(([r, n]) => `${kwRx(r.id)}<b>${t("ch_rate", { n })}</b>`).concat(miss.map(r => `${kwRx(r.id)}<span class="dim">${t("ch_miss", { what: rxMissing(r, have, prevHave).map(kwAny).join(" ") })}</span>`));
+    return `<div class="ch-line" data-goto="chain">${items.length ? items.join(`<span class="ch-sep"></span>`) : `<span class="dim">${t("ch_strip_none")}</span>`}${roleRows(fi)}</div>`;
+  }
+
+  // 一层现在能触发的反应（已发现、条件都有）：预览和连锁条用
+  function floorCan(fi, sw) {
+    const prevG = fi > 0 ? floorGives(fi - 1) : null, prevHave = prevG ? floorHave(fi - 1, prevG, fi > 1 ? floorHave(fi - 2, floorGives(fi - 2), null) : null) : null;
+    const have = floorHave(fi, floorGives(fi, sw), prevHave);
+    return new Set(G.DATA.reactions.filter(r => rxFound(r.id) && !rxMissing(r, have, prevHave).length && !(fi === 0 && r.need === "hurt_prev")).map(r => r.id));
+  }
+  // 选中一件准备装备到 fi 层（换下 out）：新增、失效的反应
+  function chainPreview(fi, kind, cand, out) {
+    if (!cand || kind === "boss") return "";
+    const a = floorCan(fi), b = floorCan(fi, { kind, out: out ? out.uid : null, in: cand });
+    const add = [...b].filter(x => !a.has(x)), lost = [...a].filter(x => !b.has(x));
+    if (!add.length && !lost.length) return "";
+    return `<div class="bar-l ch-pv">${add.length ? `<span class="ch-add">${t("ch_pv_add")}${add.map(kwRx).join("")}</span>` : ""}${lost.length ? `<span class="ch-lost">${t("ch_pv_lost")}${lost.map(kwRx).join("")}</span>` : ""}</div>`;
+  }
+  // 垫场 → 预备 → 收尾：每种能预备的状态一行；收尾没有目标、垫场没有收尾时写出来
+  function roleRows(fi) {
+    const fl = S().floors[fi], out = [];
+    const gear = [...fl.items.map(u => u && ["item", G.findItem(u)]), ...fl.mobs.map(u => u && ["mob", G.findMob(u)])].filter(x => x && x[1]);
+    const def = ([k, o]) => k === "item" ? G.ITEMS[o.id] : G.MOBS[o.id];
+    for (const rt of G.DATA.tags.filter(x => x.hold === "ready")) {
+      const S0 = rt.of, gives = floorGives(fi).st.get(S0) || [];
+      const pay = gear.filter(g => def(g).role === "payoff" && JSON.stringify(def(g).fx || def(g).say || []).includes(`"consume":"${S0}"`));
+      const setup = gear.filter(g => def(g).role === "setup" && (floorGives(fi).st.get(S0) || []).includes(nameOf(g[0], g[1])));
+      if (!pay.length && !setup.length) continue;
+      const n = (S().stat || {})[`rxf:${fi}:consume_${S0}`] ? rxRate(fi, "consume_" + S0) : 0;
+      if (pay.length && !gives.length) { out.push(`<div class="ch-role warn">${t("ch_role_idle", { pay: pay.map(g => nameOf(g[0], g[1])).join("、"), tag: kwSt(rt.id), src: kwSt(S0) })}</div>`); continue; }
+      const parts = [kwSt(S0), `${t("role.setup")} ${(setup.length ? setup : gives).map(g => typeof g === "string" ? g : nameOf(g[0], g[1])).join("、")}`, kwSt(rt.id),
+        pay.length ? `${t("role.payoff")} ${pay.map(g => nameOf(g[0], g[1])).join("、")} ${t("ch_eat", { n })}` : `<span class="dim">${t("ch_role_nopay")}</span>`];
+      out.push(`<div class="ch-role">${parts.join(" → ")}</div>`);
+    }
+    return out.join("");
+  }
+  // 伤害来源：按反应分（核心记在 stat 的 rxd:反应），其余算“不靠反应”
+  function dmgSources() {
+    const stat = S().stat || {}; let all = 0, rx = 0; const by = [];
+    for (const k in stat) {
+      if (k.startsWith("rxd:")) { const id = k.slice(4), v = stat[k]; if (v > 0) { by.push([id, v]); rx += v; } }
+      else if (/^dmg:(item|mob|boss|skill):/.test(k)) all += stat[k];
+    }
+    const tot = all + rx; if (!tot) return "";
+    by.sort((a, b) => b[1] - a[1]);
+    const bar = (lab, v, c) => `<div class="ch-dm"><span class="ch-dl">${lab}</span><span class="ch-db"><i style="width:${Math.round(v / tot * 100)}%;background:${c}"></i></span><b>${Math.round(v / tot * 100)}%</b></div>`;
+    return `<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, id.startsWith("consume_") ? "#ff8338" : (G.REACTIONS[id] || {}).color || "#ffe08a")).join("")}${bar(t("ch_dmg_plain"), all, "#6c6488")}</div>`;
   }
