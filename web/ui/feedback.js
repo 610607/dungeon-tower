@@ -63,12 +63,13 @@
         const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
       } else if (fx.type === "mark_step") {
         const p = vpos[fx.vid];
-        if (p && fx.fi === activeFi && tags.length < 8) tags.push({ vid: fx.vid, txt: t("mark_step"), col: "#8fd3ff", t: now });
+        // 一队踩冰只写一次
+        if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.txt === t("mark_step") && now - g.t < 1500)) tags.push({ vid: fx.vid, txt: t("mark_step"), col: "#8fd3ff", t: now, dur: 1200 });
       } else if (fx.type === "consume") {
         // 消耗：头顶闪“消耗燃烧”，伤害往上飘（流放之路 2 调研，12-13）
         const p = vpos[fx.vid], col = fx.tag === "burn" ? "#ff8338" : "#7fd44a";
-        if (p && fx.fi === activeFi && tags.length < 8) tags.push({ vid: fx.vid, txt: t("fx_consume_tag", { tag: t("cond." + fx.tag) }), col, t: now });
-        if (fx.n) pop(fx.fi, p, "-" + nf(fx.n), col, false, null, now);
+        if (p && fx.fi === activeFi && tags.length < 8) tags.push({ vid: fx.vid, txt: t("fx_consume_tag", { k: Math.round(fx.k || 0), tag: t("cond." + fx.tag) }), col, t: now, dur: 1200 });
+        if (fx.n) pop(fx.fi, p, "-" + nf(fx.n), col, true, null, now);
         if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { fps: 18 });
       } else if (fx.type === "react") {
         // 连锁逐环亮：每环间隔 420ms×0.85^i，最短 110ms

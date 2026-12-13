@@ -505,7 +505,7 @@ impl Game {
         self.st("dmg:rx:hp", dealt);
         self.st(&format!("rx:consume_{}", st), Fx::ONE);
         let vid = self.s.visitors[vi].id;
-        self.push_fx(json!({ "type": "consume", "fi": ctx.fi, "vid": vid, "tag": st, "n": dealt, "left": cap - min(cap, eaten) }));
+        self.push_fx(json!({ "type": "consume", "fi": ctx.fi, "vid": vid, "tag": st, "n": dealt, "k": layers, "left": cap - min(cap, eaten) }));
         self.emit(
             id!("consume"),
             Ev {
