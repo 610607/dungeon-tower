@@ -30,6 +30,7 @@ with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
 
 party_code = []
 company = "--company" in sys.argv
+dev = "--dev" in sys.argv  # 设计者用的试玩页：倍速常显（#32）
 
 def read(file):
     return file.read_text(encoding="utf-8")
@@ -83,6 +84,7 @@ height = max(y + h for group in libm.values() for x, y, w, h in group)
 out = (
     tpl.replace("__PAGES__", scripts)
        .replace("__COMPANY_PREVIEW__", "true" if company else "false")
+       .replace("__DEV_BUILD__", "true" if dev else "false")
        .replace("__ATLAS_HEIGHT__", str(height))
        .replace("__STYLE__", styles)
        .replace("__SKINS__", "")

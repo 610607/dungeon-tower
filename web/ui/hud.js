@@ -113,8 +113,8 @@
     if ($("magic-num").textContent !== s) $("magic-num").textContent = s;
   }
   // 开局几步提示：一次只给一条，做到了或点 ✕ 就不再出；记在存档里
-  // 倍速只给测试用（设计者 12-13，#28）：网址带 dev 或 localStorage tower-dev=1 才显示
-  const DEV = /[?&#]dev\b/.test(location.search + location.hash) || (() => { try { return localStorage.getItem("tower-dev") === "1"; } catch (e) { return false; } })();
+  // 倍速只给测试用（设计者 12-13，#28）：build.py --dev 打的包、网址带 dev 或 localStorage tower-dev=1 才显示
+  const DEV = devBuild || /[?&#]dev\b/.test(location.search + location.hash) || (() => { try { return localStorage.getItem("tower-dev") === "1"; } catch (e) { return false; } })();
   $("spd").style.display = DEV ? "" : "none";
   let speedTouched = false;
   const COACH = [
