@@ -1,0 +1,124 @@
+/* ===== 界面风格规格：地下城的宝藏（#59，设计者 12-13 定）=====
+   放在所有样式表最后（含美术包 stage.css），只管样子：色彩职责、像素字三档、面板、按钮、页签、旗、币、章、说明小卡。
+   不描细线，不用半透明和渐变按钮。色值在 shell.css 的 :root。 */
+@font-face { font-family:"TowerPx"; src:url(__FONT__) format("woff2"); font-display:block; }
+html, body, button, input, select, textarea { font-family:"TowerPx","Noto Sans CJK SC","Noto Sans SC",monospace; -webkit-font-smoothing:none; font-smooth:never; }
+body { background:var(--bg); color:var(--ink); }
+b, strong, h1, h2, h3, h4, h5, h6, .kw, button { font-weight:400; }   /* 像素字没有粗体，加粗会糊 */
+
+/* 一 面板：圆角 10、厚底 4、上沿一条石色高光 */
+.wk-card, .ch-floor, .mbox, .team-list, .team-ab, .cx-c, .jail-c, .cb-grow, .reg-card, .tal-card, .set-card, .htip, #kwsheet, .mile, .milestone {
+  border-radius:10px; border:0 !important; background-color:var(--panel);
+  box-shadow:0 4px 0 var(--pnd), inset 0 2px 0 var(--stone) !important;
+}
+.cx-c.off { background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3) !important; outline:2px dashed #5a5eaa; outline-offset:-2px; }
+/* 凹槽：圆角 7、内影 */
+.qs, .wk-grid, .cx-f, .af, .wr, .bar, .pk-bar, .seg { border-radius:7px; }
+.af, .wr { background:var(--well); border:0 !important; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
+
+/* 二 按钮：次（石）、主（金，一屏一个）、危险（绯红）、不可用（暗，写原因）；按下整块下沉 3 像素 */
+button { border:0; border-radius:7px; background:var(--stone); color:var(--ink); padding:4px 12px 7px;
+  box-shadow:0 4px 0 var(--pnd), inset 0 -4px 0 #45488c, inset 0 3px 0 #7479c6; transition:none; }
+button:hover:not(:disabled) { filter:brightness(1.08); }
+button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 var(--pnd), inset 0 3px 0 #45488c; }
+button:disabled, button.short { background:#2b2d5c; color:#7d81b5; opacity:1; box-shadow:inset 0 3px 0 rgba(0,0,0,.35); }
+button.gold, button.green, .wk-btns button.gold { background:var(--gold); color:#3a2400; text-shadow:0 1px 0 #ffe7a6;
+  box-shadow:0 4px 0 #8a5a10, inset 0 -4px 0 #d9981f, inset 0 3px 0 #ffe7a6; }
+button.gold:active:not(:disabled) { box-shadow:0 1px 0 #8a5a10, inset 0 3px 0 #d9981f; }
+button.raid, button.arm, button.danger { background:var(--crim); color:#fff; box-shadow:0 4px 0 #5e1222, inset 0 -4px 0 var(--crimd), inset 0 3px 0 #ef6b7a; }
+button.sm { padding:2px 8px 5px; box-shadow:0 3px 0 var(--pnd), inset 0 -3px 0 #45488c, inset 0 2px 0 #7479c6; }
+button.sm.gold { box-shadow:0 3px 0 #8a5a10, inset 0 -3px 0 #d9981f, inset 0 2px 0 #ffe7a6; }
+button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
+/* 分段（小页签）：当前项绯红 */
+.seg { background:var(--well); padding:2px; gap:2px; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
+.seg button { background:transparent; color:var(--dim); box-shadow:none; }
+.seg button.on { background:var(--crim); color:#fff; box-shadow:inset 0 3px 0 var(--gold); }
+#hud .seg button.on { background:var(--stone); box-shadow:none; }
+
+/* 三 顶栏：钱是金色，数字是白 */
+#hud { background:var(--deep); border:0; box-shadow:0 3px 0 rgba(0,0,0,.35); }
+.pill, .chip2 { border:0 !important; border-radius:7px; background:var(--panel); box-shadow:0 3px 0 var(--pnd), inset 0 2px 0 var(--stone); }
+#magic-num { color:var(--gold); }
+#mps-num { color:var(--dim); }
+#dust-pill { color:var(--ink); }
+#pack-chip { color:var(--gold); }
+#pack-chip.ready { background:var(--gold); color:#3a2400; box-shadow:0 3px 0 #8a5a10, inset 0 2px 0 #ffe7a6; }
+#pack-chip.full, #pack-chip.raid { background:var(--crim); color:#fff; box-shadow:0 3px 0 #5e1222; }
+#pack-chip .pk-bar { background:var(--gold); }
+
+/* 四 底栏和层签：当前项绯红加金色上沿；有新东西挂橙色角标 */
+#page-nav { background:var(--deep); border:0; box-shadow:0 -3px 0 rgba(0,0,0,.35); gap:4px; padding-top:4px; }
+#page-nav .tab { border:0; border-radius:7px 7px 0 0; background:var(--panel); color:var(--dim); box-shadow:inset 0 2px 0 var(--stone); }
+#page-nav .tab.on { background:var(--crim); color:#fff; box-shadow:inset 0 3px 0 var(--gold); }
+#page-nav .tab:active:not(:disabled) { transform:none; }
+.tab .bd { background:var(--or); color:#1b1436; border-radius:8px; }
+.tab .bd.g { background:var(--or); color:#1b1436; }
+.tab .bd.dot { background:var(--or); border-radius:50%; }
+#ltabs { background:var(--deep); }
+#ltabs button, #ltabs .lt { box-shadow:none; border-radius:0; }
+#ltabs .on, #ltabs button.on { background:var(--crim) !important; color:#fff; box-shadow:inset 3px 0 0 var(--gold) !important; }
+
+/* 五 旗：层名（绯红燕尾 + 金色上沿） */
+.dk-title { background:transparent; }
+.dk-title > b:first-child, .dk-title .fl-name { display:inline-block; background:var(--crim); color:#fff; padding:2px 12px 10px; margin-top:-4px;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%); box-shadow:inset 0 3px 0 var(--gold); }
+
+/* 六 词条币（P0 先用网页画：带齿纹的彩色币；缺少是虚线圈，空槽是暗坑）。字留在币右边，币面图案由美术后补 */
+.kw { border:0 !important; border-radius:9px; padding:0 5px 0 0; background:var(--well); color:var(--ink); box-shadow:inset 0 2px 0 rgba(0,0,0,.3); display:inline-flex; align-items:center; gap:3px; vertical-align:-3px; line-height:16px; }
+.kw::before { content:""; width:16px; height:16px; flex:none; border-radius:50%;
+  background:radial-gradient(circle,var(--c,#5a5eaa) 0 56%,rgba(0,0,0,.28) 57% 62%,transparent 63%),repeating-conic-gradient(#fff 0 18deg,var(--c,#5a5eaa) 18deg 45deg);
+  box-shadow:0 1px 0 rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); }
+.kw-dmg { background:var(--well); color:var(--ink); }
+.kw-st { color:var(--ink); }
+.kw-st.kw-ready::before { box-shadow:0 0 0 2px #fff, 0 0 6px 2px rgba(255,255,255,.7); }
+.kw-at { color:var(--dim); padding-left:5px; }
+.kw-at::before { display:none; }
+.kw-mark::before { background:none; box-shadow:none; outline:2px dotted var(--c); outline-offset:-2px; }
+/* 反应章：金边单色章，后面写名字 */
+.kw-rx { background:var(--well); color:var(--ink); border-left:0 !important; }
+.kw-rx::before { background:var(--c,#ffc94a); box-shadow:0 0 0 2px var(--gold), 0 0 0 3px #8a5a10, inset 0 2px 0 rgba(255,255,255,.3); margin:2px 2px 2px 3px; width:12px; height:12px; }
+/* 符文是币：镶嵌着的写词和数，空孔是暗坑 */
+.kw-sock { background:var(--well); color:var(--ink); }
+.kw-sock::before { --c:#c79bff; }
+.kw-sock.empty { background:none; color:var(--dim); }
+.kw-sock.empty::before { background:#12132f; box-shadow:inset 0 2px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.18); }
+
+/* 七 说明小卡：浅色底，绯红标题条，带点线的词能再点开 */
+.htip, #kwsheet { background:#f3f5ff !important; color:#22244f; padding:0 0 8px; overflow:auto; box-shadow:0 5px 0 rgba(0,0,0,.5) !important; }
+.htip .tth, #kwsheet .tth { background:var(--crim); color:#fff; margin:0 0 6px; padding:5px 10px 6px; text-shadow:0 1px 0 rgba(0,0,0,.4); }
+.htip .tth b, #kwsheet .tth b { border-left:0 !important; padding-left:0 !important; color:#fff; }
+.htip .tmk, #kwsheet .tmk { color:#ffd9de; border:0; }
+.htip .ttb, #kwsheet .ttb { padding:0 10px; color:#22244f; }
+.htip .ttb .kw, #kwsheet .ttb .kw { background:transparent; color:#22244f; box-shadow:none; border-bottom:2px dotted var(--crim) !important; border-radius:0; }
+.htip .ttb .kw-h, .htip .ttb .kw-src, #kwsheet .kw-h, #kwsheet .kw-src { color:#5a5e8a; }
+.htip.lock { box-shadow:0 5px 0 rgba(0,0,0,.5), 0 0 0 3px var(--gold) !important; }
+.htip .ttl { background:var(--gold); }
+#kwsheet { border-radius:10px 10px 0 0; }
+#kwsheet .kw-bar button { background:var(--stone); }
+
+/* 八 角标、进度、提示条：提示条用厚底深色块，左边一道橙 */
+#toast > *, .toast { background:var(--pnd); color:var(--ink); border:0; border-radius:7px; box-shadow:0 4px 0 rgba(0,0,0,.45), inset 3px 0 0 var(--or); }
+#hint, #coach > * { border-radius:7px; }
+
+/* 九 连锁条和连锁页：倍率和可触发用橙，次数用绯红角标 */
+.ch-line { background:var(--well); border:0; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
+.ch-line b, .ch-dm b { color:var(--or); }
+.ch-pv .ch-add { color:var(--or); }
+.ch-db { background:var(--well); border-radius:6px; box-shadow:inset 0 3px 0 rgba(0,0,0,.4); overflow:hidden; }
+.ch-db i { border-radius:6px; }
+.qs-pv { background:var(--well); border-left:3px solid var(--or); border-radius:0 7px 7px 0; }
+
+/* 十 字只用三档：12 正文，24 名字、关键数、主按钮，48 一页一个总数 */
+.wk-head b, .mhead h2, .cx .team-h { font-size:24px; line-height:26px; }
+#magic-num { font-size:24px; }
+
+/* 页内页签：当前项绯红加金色上沿 */
+.wk-tabs button.on, .dk-filter button.on:not(.tog) { background:var(--crim); color:#fff; box-shadow:inset 0 3px 0 var(--gold), 0 3px 0 var(--crimd); }
+.dk-filter { background:var(--well); border:0; }
+/* 预备：整个词不加框，只让币发亮 */
+.kw-st.kw-ready { box-shadow:inset 0 2px 0 rgba(0,0,0,.3); }
+.reserve-tabs button { box-shadow:none; border-radius:7px 7px 0 0; }
+.reserve-tabs button[aria-pressed=true] { background:var(--crim); color:#fff; box-shadow:inset 0 3px 0 var(--gold); }
+#kwsheet { padding:0 0 calc(12px + env(safe-area-inset-bottom)) !important; }
+#kwsheet .kw-bar { margin:0; padding:6px 8px 0; background:var(--crim); }
+#kwsheet .kw-bar + * .tth, #kwsheet .kw-bar ~ .tth { margin-top:0; }
