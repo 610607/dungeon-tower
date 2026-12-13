@@ -205,6 +205,20 @@ pub struct Region {
     pub raid_stops: Option<Fx>,
     pub no_traits: bool,
     pub unlock: Option<Id>,
+    /// 营地（设计者 12-13）：地图上的几处，来的职业和掉落各不同。空的字段用地区自己的。
+    pub camps: Vec<Camp>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Camp {
+    pub id: Id,
+    pub kinds: Vec<Id>,
+    pub pool: Vec<(Id, Option<Id>, Fx)>,
+    /// 地图上的位置，0–100
+    pub pos: Vec<Fx>,
+    /// 本区难度开到几级以后能去
+    pub open: Option<Fx>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

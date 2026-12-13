@@ -71,7 +71,7 @@ function run(seed, minutes, per) {
     setAutoFeat: () => [one(games[0].AUTO_FEATS.concat(["nope"])), !!r(3)],
     setHunt: () => { const rid = one(regions); return [rid, one(games[0].huntInfo(rid).options.concat(["", "mob:nope"]))]; },
     lockItem: () => [one(uids(S().items).concat(uids(S().mobs)))], markSeen: () => [one(uids(S().items).concat(uids(S().bosses)))], markAllSeen: () => [one(kinds.concat([undefined]))],
-    setRegion: () => [one(regions)], startRaid: () => [],
+    setRegion: () => [one(regions)], setCamp: () => [one(DATA.regions.flatMap(r => (r.camps || []).map(c => c.id)).concat(["nope"]))], startRaid: () => [],
   };
   // 界面用到的查询
   const Q = {
@@ -93,7 +93,7 @@ function run(seed, minutes, per) {
     ransomOf: () => [ent("jail")], recruitCost: () => [ent("jail")],
     scrapValue: () => [ent("item")], scrapMagic: () => [ent("item")], scrapMobValue: () => [ent("mob")], scrapMobMagic: () => [ent("mob")], magicPerSec: () => [],
     mobSays: () => [ent("mob")], bossSays: () => [ent("boss")], mobInnate: () => [ent("mob")], recOf: () => { const f = one(forms.filter(f => DATA.mobs.find(m => m.id === f[0]).forms.find(x => x.id === f[1]).need)); return f ? [ent("mob"), DATA.mobs.find(m => m.id === f[0]).forms.find(x => x.id === f[1]).need] : [null, { key: "x" }]; },
-    huntInfo: () => [one(regions)], regionInfo: () => [one(regions)], heatOf: () => [one(regions)], heatMaxOf: () => [one(regions)], stopsIn: () => [one(regions)],
+    huntInfo: () => [one(regions)], regionInfo: () => [one(regions)], heatOf: () => [one(regions)], heatMaxOf: () => [one(regions)], stopsIn: () => [one(regions)], campOf: () => [one(regions)], kindsIn: () => [one(regions)], poolIn: () => [one(regions)], campOpen: () => { const r = one(DATA.regions); return [r.id, one((r.camps || []).map(c => c.id).concat(["nope"]))]; },
     placeOf: () => { const k = one(kinds); return [k, one(uids(k === "item" ? S().items : k === "mob" ? S().mobs : S().bosses))]; },
     whenOf: () => [ent("item")], formIdOf: () => [ent("mob")], formOf: () => [ent("mob")], btLv: () => [ent("boss"), one(talIds())], nodeLv: () => [one(runes)],
   };

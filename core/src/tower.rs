@@ -187,8 +187,9 @@ impl Game {
                 + (min(self.heat_of(&r.id), nn(b.heat_soft, Fx::MAX))
                     / or(b.party_heat_step, fx(1e9)))
                 .floor();
+            let kinds = self.kinds_of(&r.id);
             (0..(n).to_usize())
-                .map(|_| (r.kinds[self.below(r.kinds.len())], Fx::ONE, false))
+                .map(|_| (kinds[self.below(kinds.len())], Fx::ONE, false))
                 .collect()
         };
         let treasure =
@@ -307,6 +308,7 @@ impl Game {
                             raid: None,
                             tier: fx(3.0),
                             hunt: None,
+                            camp: None,
                         });
                         self.s.packs_got += Fx::ONE;
                     }
@@ -336,6 +338,7 @@ impl Game {
                                 raid: None,
                                 tier: fx(3.0),
                                 hunt: None,
+                                camp: None,
                             });
                             self.s.packs_got += Fx::ONE;
                             got["kind"] = json!("chest");
@@ -410,7 +413,53 @@ impl Game {
             raid: Some(false),
             tier,
             hunt: Some(hunt),
+            camp: self.camp_of(rid),
         }
+    }
+
+    // ---------- 营地 ----------
+    /// 本区选的营地；没选或营地表里没有就是 None（用地区自己的职业和掉落）。
+    pub fn camp_of(&self, rid: &str) -> Option<Id> {
+        let c = self.s.camp.as_ref().and_then(|m| m.at(rid).copied())?;
+        self.db
+            .region(rid)
+            .camps
+            .iter()
+            .any(|x| x.id == c)
+            .then_some(c)
+    }
+    fn camp_def(&self, rid: &str, cid: Option<Id>) -> Option<&crate::data::Camp> {
+        let c = cid?;
+        self.db.region(rid).camps.iter().find(|x| x.id == c)
+    }
+    pub fn kinds_of(&self, rid: &str) -> Vec<Id> {
+        match self.camp_def(rid, self.camp_of(rid)) {
+            Some(c) if !c.kinds.is_empty() => c.kinds.clone(),
+            _ => self.db.region(rid).kinds.clone(),
+        }
+    }
+    pub fn pool_in(&self, rid: &str, cid: Option<Id>) -> Vec<(Id, Option<Id>, Fx)> {
+        match self.camp_def(rid, cid) {
+            Some(c) if !c.pool.is_empty() => c.pool.clone(),
+            _ => self.db.region(rid).pool.clone(),
+        }
+    }
+    pub fn camp_open(&self, rid: &str, cid: Id) -> bool {
+        self.camp_def(rid, Some(cid))
+            .is_some_and(|c| c.open.is_none_or(|n| self.heat_max_of(rid) >= n))
+    }
+    pub fn set_camp(&mut self, cid: &str) -> bool {
+        let rid = self.s.region;
+        let c: Id = cid.into();
+        if !self.camp_open(&rid, c) || self.camp_of(&rid) == Some(c) {
+            return false;
+        }
+        self.s
+            .camp
+            .get_or_insert_with(Default::default)
+            .insert(rid, c);
+        self.push_fx(json!({ "type": "camp", "region": rid, "id": c }));
+        true
     }
     fn should_auto_open(&self, pk: &Pack) -> bool {
         if pk.raid == Some(true) || !self.s.auto_open_on {
@@ -642,6 +691,7 @@ impl Game {
                 raid: Some(true),
                 tier: fx(2.0),
                 hunt: None,
+                camp: None,
             });
             self.s.packs_got += Fx::ONE;
         } else {

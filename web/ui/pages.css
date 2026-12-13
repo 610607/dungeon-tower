@@ -168,3 +168,16 @@
   [data-page=rune] .tdet { border-radius:0; border-width:2px 0 0; border-color:var(--gold); padding:8px 10px; }
   [data-page=rune] .tdet-d { margin:4px 0; }
 }
+
+/* 营地地图（12-13） */
+.camp-map { position:relative; height:210px; margin:6px 0 8px; border-radius:6px; border:1.5px solid #3b3044;
+  background: radial-gradient(circle at 30% 40%, #2a3a26 0 18%, transparent 19%), radial-gradient(circle at 75% 35%, #3a2c22 0 16%, transparent 17%), radial-gradient(circle at 50% 78%, #2b2433 0 17%, transparent 18%), #17131d; }
+.camp-pin { position:absolute; transform:translate(-50%,-50%); }
+.camp { display:flex; flex-direction:column; align-items:center; gap:1px; min-width:84px; padding:6px 8px; border-radius:8px; background:#251e33; border:2px solid #4a3d62; color:#e8e0f0; font-size:12.5px; }
+.camp small { font-size:10.5px; color:#b9acd0; max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.camp.cur { border-color:var(--gold); background:#3a2c1c; box-shadow:0 0 0 3px rgba(255,211,107,.18); }
+.camp.locked { opacity:.5; }
+.camp-card { padding:8px 10px; background:#1e1825; border:1.5px solid #3b3044; border-radius:5px; font-size:12.5px; line-height:1.55; }
+.camp-card > b { color:var(--gold); }
+.camp-drops { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.camp-drops span { display:flex; flex-direction:column; align-items:center; font-size:10.5px; color:#c9bde0; width:52px; }
