@@ -6846,12 +6846,6 @@
   "tab_team": {
    "packs": 4
   },
-  "tab_region": {
-   "heat": [
-    "village",
-    3
-   ]
-  },
   "merge": {
    "packs": 30
   },

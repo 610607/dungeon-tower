@@ -56,7 +56,7 @@
     const rid = st.region;
     if (!st.cleared.includes(rid)) {
       const region = regionName(rid), hm = G.heatMaxOf(rid), need = G.raidNeed(rid), got = G.stopsIn(rid), go = `data-goto="region"`;
-      if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate }), hm, B.raid_gate, go);
+      if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate }), G.heatOf(rid), B.raid_gate, go);
       else if (got < need) add("chest.3", t("goal_main_stops", { region, n: need - got }), got, need, go);
       else if (G.raidReady()) add("chest.3", t("goal_main_raid", { region }), 0, 0, go);
       else if (!st.raid) add("chest.3", t("goal_main_cd", { region, s: secs(st.raidCd[rid] || 0) }), 0, 0, go);
