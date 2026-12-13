@@ -20,6 +20,12 @@ pub struct Src {
 }
 
 /// 效果打到谁：冒险者，或说话的人自己（“对自己”的句子，只用来招魂、引出事件）。
+/// 冒险者的两条可写的量。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pool {
+    Hp,
+    Sp,
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tg {
     V(usize),
@@ -303,6 +309,15 @@ impl Game {
             self.st("rx:overburn", 1.0);
         }
     }
+    /// 冒险者血量、体力的唯一写入口：夹在 0 和上限之间再写。
+    /// 以后判档、换档位标签都在这里做（时序见引擎 docs/timing.md）。
+    pub fn put(&mut self, vi: usize, q: Pool, now: f64) {
+        let v = &mut self.s.visitors[vi];
+        match q {
+            Pool::Hp => v.hp = min(v.hp_max, max(0.0, now)),
+            Pool::Sp => v.sp = min(v.sp_max, max(0.0, now)),
+        }
+    }
     pub fn harm(&mut self, vi: usize, n: f64, elem: Option<&str>) -> f64 {
         let v = &self.s.visitors[vi];
         if n <= 0.0 || v.done {
@@ -318,9 +333,8 @@ impl Game {
             val *= 1.0 - v.armor_pct;
         }
         val = max(1.0, round(val));
-        let v = &mut self.s.visitors[vi];
-        v.hp = max(0.0, v.hp - val);
-        v.st.hurt = true;
+        self.put(vi, Pool::Hp, self.s.visitors[vi].hp - val);
+        self.s.visitors[vi].st.hurt = true;
         val
     }
     pub fn scare(&mut self, vi: usize, n: f64) -> f64 {
@@ -329,7 +343,8 @@ impl Game {
             return 0.0;
         }
         let val = max(1.0, round(n));
-        v.sp = max(0.0, v.sp - val);
+        let now = v.sp - val;
+        self.put(vi, Pool::Sp, now);
         val
     }
     fn add_tag(&mut self, ctx: &Ctx, id: &str, n: f64) {
@@ -1079,11 +1094,13 @@ impl Game {
             }
             if let Some(h) = &op.heal {
                 let n = or(op.n, 0.1);
-                let v = &mut self.s.visitors[vi];
+                let v = &self.s.visitors[vi];
                 if h == "sp" {
-                    v.sp = min(v.sp_max, v.sp + round(v.sp_max * n));
+                    let now = v.sp + round(v.sp_max * n);
+                    self.put(vi, Pool::Sp, now);
                 } else {
-                    v.hp = min(v.hp_max, v.hp + round(v.hp_max * n));
+                    let now = v.hp + round(v.hp_max * n);
+                    self.put(vi, Pool::Hp, now);
                 }
                 self.emit(
                     "heal",
@@ -1853,13 +1870,14 @@ impl Game {
             self.raid_snapshot(vi, fi, "stop");
             let v = &mut self.s.visitors[vi];
             v.backed = Some(true);
-            v.sp = round(v.sp_max * 0.3);
+            let now = round(v.sp_max * 0.3);
             v.fi = fi - 1;
             v.progress = 0.0;
             v.entered = false;
             v.state = "walk".into();
             v.fight_t = 0.0;
             let vid = v.id;
+            self.put(vi, Pool::Sp, now);
             self.push_fx(json!({ "type": "backtrack", "fi": fi, "vid": vid }));
             return;
         }
@@ -2154,9 +2172,10 @@ impl Game {
                     } else if let Some(h) = &op.heal {
                         if h == "sp" {
                             if let Unit::V(ti) = tg {
-                                let v = &mut self.s.visitors[ti];
+                                let v = &self.s.visitors[ti];
                                 if !v.done {
-                                    v.sp = min(v.sp_max, v.sp + round(v.sp_max * or(op.n, 0.1)));
+                                    let now = v.sp + round(v.sp_max * or(op.n, 0.1));
+                                    self.put(ti, Pool::Sp, now);
                                     any = true;
                                 }
                             }
@@ -2171,8 +2190,8 @@ impl Game {
                                 if self.s.visitors[ti].done {
                                     continue;
                                 }
-                                let v = &mut self.s.visitors[ti];
-                                v.hp = min(v.hp_max, v.hp + amt);
+                                let now = self.s.visitors[ti].hp + amt;
+                                self.put(ti, Pool::Hp, now);
                                 self.emit(
                                     "heal",
                                     Ev {
@@ -2803,9 +2822,9 @@ impl Game {
                     };
                     let shown = min(v.hp, dd);
                     self.st(key, shown);
-                    let v = &mut self.s.visitors[vi];
-                    v.hp = max(0.0, v.hp - dd);
-                    v.st.hurt = true;
+                    let now = self.s.visitors[vi].hp - dd;
+                    self.put(vi, Pool::Hp, now);
+                    self.s.visitors[vi].st.hurt = true;
                 }
                 self.check_end(vi, fi);
                 if self.s.visitors[vi].done {
