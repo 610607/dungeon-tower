@@ -687,7 +687,9 @@
     "ch_role_nopay": "没有收尾消耗",
     "ch_eat": "消耗 {n}/分",
     "ch_dmg": "伤害来源（累计）",
-    "ch_dmg_plain": "不靠反应"
+    "ch_dmg_plain": "不靠反应",
+    "rx_formula": "{a} → {name}",
+    "qs_pv": "镶嵌后：{d}"
   },
   "btal_branch": {
     "act": "技能",
