@@ -2387,7 +2387,7 @@ impl Game {
             self.run_acts(o, fi, "ally_down", None);
         }
     }
-    fn is_socket(&self, a: &crate::state::Affix) -> bool {
+    pub fn is_socket(&self, a: &crate::state::Affix) -> bool {
         a.innate != Some(true) && self.db.affix(&a.id).slot != "special"
     }
     fn mob_attack(&mut self, mu: Uid, fi: usize, echo: bool) {

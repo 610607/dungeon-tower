@@ -4,6 +4,7 @@
 //! 规则层的定点倍率。函数名和 JS 一一对应（驼峰换成下划线），方便对照。
 
 pub mod balance;
+pub mod bot;
 pub mod data;
 pub mod fight;
 pub mod game;
