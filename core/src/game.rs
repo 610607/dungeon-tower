@@ -635,11 +635,12 @@ impl Game {
     pub fn tier_k(&self, t: Fx) -> Fx {
         Fx::ONE + (or(Some(t), Fx::ONE) - Fx::ONE) * or(self.b().tier_step, fx(0.25))
     }
-    pub fn roll_v(&mut self, affix: &str, rar: Fx, tier: Fx) -> Fx {
+    pub fn roll_v(&self, affix: &str, rar: Fx, tier: Fx) -> Fx {
         let a = self.db.affix(affix);
         let (lo, hi) = (a.range[0], a.range[1]);
         let slot = a.slot.clone();
-        let t = (self.rand() * fx(0.7) + rar * fx(0.1)).min(Fx::ONE);
+        // 同阶同数（#50 已定 2）：不再随机，取原来随机区间的中点
+        let t = (fx(0.35) + rar * fx(0.1)).min(Fx::ONE);
         let v = lo + (hi - lo) * t;
         let k = self.tier_k(tier);
         match slot.as_str() {

@@ -103,10 +103,6 @@
   "cube_merge_n": 5,
   "cube_merge_mob": 3,
   "merge_same": false,
-  "reroll_ilvl_k": 1.08,
-  "reforge_x": 5,
-  "reroll_dust": 3,
-  "reforge_dust": 15,
   "offline_rate": 0.25,
   "offline_cap_s": 28800,
   "goal_tiers": [

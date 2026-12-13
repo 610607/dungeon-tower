@@ -80,17 +80,10 @@
     else if (d.release) r = G.release(+d.release);
     else if (d.awk) { const b0 = G.findBoss(+d.awk), a0 = b0 && artOf("boss", b0), s0 = b0 && bossText(b0).skill; r = G.awaken(+d.awk); if (r.ok) awakenPop(b0, a0, s0); }
     else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
-    else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) toast(t("ilvl_done", { n: G.ilvlTarget() })); }
+    else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) { toast(t("ilvl_done", { n: G.ilvlTarget() })); if (!(S().coach && S().coach.ilvl)) G.setCoach("ilvl"); } }
     else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); revealForm = r.ok && !RM && tab === "team"; }
     else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
     else if (d.jailtog) { jailOpen = !jailOpen; dirty = true; return; }
-    else if (d.reroll || d.reforge) {
-      // 结果写回原行：原行闪金，升档再飘一个“T3 → T4”；按钮不挪
-      const [u, a] = (d.reroll || d.reforge).split(":"), it = G.findGear(+u), t0 = it.affixes[+a].t || 1, old = affixText(it.affixes[+a]);
-      r = d.reroll ? G.reroll(+u, +a) : G.reforge(+u, +a);
-      if (r.ok && !(S().coach && S().coach.rerolled)) G.setCoach("rerolled");
-      if (r.ok) { const t1 = it.affixes[+a].t || 1; flash = { uid: +u, ai: +a, until: performance.now() + 1800, old, up: t1 > t0 ? `${tierLab(t0)} → ${tierLab(t1)}` : "" }; }
-    }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
     else if (d.lsock) { const [gu, lu] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu); if (r.ok) { toast(t("qs_done", { name: t("affix_name." + gl.id) })); if (r.word) wordPop(r.word); } }
     else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: t("affix_name." + r.glyph.id) })); affSel = null; } }

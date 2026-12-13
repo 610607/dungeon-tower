@@ -60,7 +60,7 @@ function run(seed, minutes, per) {
     unsocketGlyph: () => [one(uids(S().items).concat(uids(S().mobs))), r(4)], scrapGlyph: () => [one(uids(S().glyphs))],
     scrap: () => [one(uids(S().items))], scrapMob: () => [one(uids(S().mobs))], scrapAll: () => [r(3), one(["item", "mob", undefined])],
     merge: () => [one(uids(S().items))], mergeMob: () => [one(uids(S().mobs))],
-    reroll: () => [one(uids(S().items).concat(uids(S().mobs))), r(4)], reforge: () => [one(uids(S().items).concat(uids(S().mobs))), r(4)], raiseIlvl: () => [one(uids(S().items).concat(uids(S().mobs)))],
+    raiseIlvl: () => [one(uids(S().items).concat(uids(S().mobs)))],
     buySlot: () => [r(4), one(["item", "mob"])], dig: () => [], buySkillSlot: () => [],
     setSkill: () => [r(S().slots.length + 1), one(S().skills.concat([null, "nope"]))],
     feedBoss: () => [one(uids(S().bosses))], levelBoss: () => [one(uids(S().bosses))],
@@ -76,7 +76,7 @@ function run(seed, minutes, per) {
   // 界面用到的查询
   const Q = {
     itemSc: () => [ent("item")], mobMax: () => [ent("mob")], bossMax: () => [ent("boss")], power: () => { const k = one(kinds); return [k, ent(k)]; },
-    socketsOf: () => [gearE()], usedSockets: () => [gearE()], rerollCost: () => [gearE()], reforgeCost: () => [gearE()], ilvlUpCost: () => [gearE()],
+    socketsOf: () => [gearE()], usedSockets: () => [gearE()], ilvlUpCost: () => [gearE()],
     canBuyRune: () => [one(runes)], runeCost: () => [one(runes)], runeReqOk: () => [one(runes)], runeOpen: () => [one(runes)],
     runeLv: () => [one(stats)], statSum: () => [one(stats)], statMax: () => [one(stats)], statOf: () => [one(runes)], unlocked: () => [one(stats.concat(games[0].AUTO_FEATS))],
     autoOn: () => [one(games[0].AUTO_FEATS)], featOpen: () => [one(Object.keys(DATA.feats || {}).concat(["nope"]))], autoScrapCap: () => [], autoScrapMax: () => [], tierMax: () => [], cubeNeed: () => [one(["item", "mob"])], pw: () => [],

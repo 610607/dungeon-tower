@@ -183,8 +183,6 @@ impl Game {
             }
             "socketsOf" => gear(self, 0).map_or(Value::Null, |g| num(self.sockets_of(g))),
             "usedSockets" => gear(self, 0).map_or(json!(0), |g| num(self.used_sockets(g))),
-            "rerollCost" => gear(self, 0).map_or(Value::Null, |g| num(self.reroll_cost(g))),
-            "reforgeCost" => gear(self, 0).map_or(Value::Null, |g| num(self.reforge_cost(g))),
             "ilvlUpCost" => gear(self, 0).map_or(json!(0), |g| num(self.ilvl_up_cost(g))),
             "canBuyRune" => json!(self.can_buy_rune(&s(0))),
             "runeCost" => opt(self.rune_cost(&s(0))),
