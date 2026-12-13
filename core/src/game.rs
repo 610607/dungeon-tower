@@ -226,7 +226,7 @@ pub struct Game {
     pub rng: Rng,
     pub(crate) fx: Vec<Value>,
     /// 连锁（emit 进、dispatch 出），引擎的 `bus::Cascade`；办完一串就空，不进存档。
-    pub(crate) cas: engine::rules::bus::Cascade<crate::fight::Ev>,
+    pub(crate) cas: engine::rules::chain::Cascade<crate::fight::Ev>,
     /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
 }
@@ -244,7 +244,7 @@ impl Game {
             s: State::default(),
             rng: Rng::new(1),
             fx: Vec::new(),
-            cas: engine::rules::bus::Cascade::new(0),
+            cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
         };
         g.start_new(seed);

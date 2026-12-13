@@ -4,8 +4,8 @@ version = 4
 
 [[package]]
 name = "engine"
-version = "0.2.0"
-source = "git+https://github.com/610607/engine?rev=e37676f#e37676fb545817ba21e218cd053099bdd2ff4471"
+version = "0.8.0"
+source = "git+https://github.com/610607/engine?rev=67b6fc2#67b6fc298c26822737fcfb689fbb541a976203b9"
 dependencies = [
  "serde",
  "serde_json",
