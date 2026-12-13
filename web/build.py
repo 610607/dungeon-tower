@@ -71,9 +71,9 @@ def bundle(names, ext):
     return "\n".join(component(name + ext) for name in names.split())
 
 # Plain script fragments share the closure in template.html. Keep relative script order explicit.
-styles = bundle("shell pages dialogs inventory responsive skin court formation collection wardrobe keywords", ".css")
+styles = bundle("shell pages dialogs inventory responsive skin court formation collection wardrobe keywords chain", ".css")
 scripts = bundle(
-    "atlas wardrobe keywords descriptions stage feedback hud talents cells court-panels formation workshop "
+    "atlas wardrobe keywords descriptions chain stage feedback hud talents cells court-panels formation workshop "
     "collection settings region navigation actions drag rewards reports", ".js")
 styles += "\n" + read(runtime["stage.css"])
 scripts += "\n" + read(runtime["stage.js"])

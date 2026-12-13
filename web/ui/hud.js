@@ -187,7 +187,7 @@
     return t("feat_need_soon");
   }
   const newTabs = new Set();  // 刚开放、还没点进去过的页签（#646 试玩：只多一个红点看不出来）
-  const TAB_LABEL = { here: "tab_dungeon", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
+  const TAB_LABEL = { here: "tab_dungeon", chain: "tab_chain", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
   function affordableRuneCount() { return (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length; }
   const power = (kind, o) => o ? G.power(kind, o) : 0;
   // 和当前这件比强度：两倍以上写“×2.4”，不写“↑1148%”

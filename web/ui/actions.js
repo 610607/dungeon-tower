@@ -148,6 +148,11 @@
     if (bt) { e.stopPropagation(); openBossTree(+bt.dataset.btree); return; }
     const gt = e.target.closest("[data-goto]");
     if (gt) { if (gt.dataset.need) runeSel = gt.dataset.need; goTab(gt.dataset.goto); return; }
+    // 连锁页：看这一层 / 把仓库里那件拿去这一层配置（#50）
+    const cf = e.target.closest("[data-chainfl]");
+    if (cf) { goTab("here"); setFloor(+cf.dataset.chainfl); return; }
+    const cg = e.target.closest("[data-chaingo]");
+    if (cg) { const [k, u, fi] = cg.dataset.chaingo.split(":"); goTab("here"); setFloor(+fi); dkKind = k; dkAuto = false; slotSel = null; pick = { kind: k, uid: +u }; dirty = true; return; }
     const ls = tab === "here" && e.target.closest("[data-lsock]");
     if (ls) { act(ls); return; }
     const cell = tab === "here" && formationCell(e.target);
