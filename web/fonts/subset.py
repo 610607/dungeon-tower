@@ -1,6 +1,7 @@
 """把 Fusion Pixel 12px 简体裁成界面用到的字，改名 Tower Pixel，输出 fp12.woff2。
 
 用法：python3 web/fonts/subset.py <fusion-pixel-12px-proportional-zh_hans.ttf>
+（GitHub 发布页取不到时，可以把 npm 包 @vp-tw/cjk-web-fonts-fusion-pixel-font 里 12px/proportional/zh_hans 的分块 woff2 用 fontTools.merge 合成一个 ttf 再跑。）
 字体来自 https://github.com/TakWolf/fusion-pixel-font （OFL 1.1，许可见同目录 OFL.txt）。
 改了 locales/zh.json 或 template.html 里的字以后重跑；build.py 发现缺字会提示。
 """
@@ -13,7 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 def used_chars():
     s = set(chr(c) for c in range(0x20, 0x7F))
     s |= set("×→←↑↓·…—–“”‘’「」【】（）：；，。、！？％＋－＝／★☆◆◇■□▲△●○✓✗✕")
-    for p in ("locales/zh.json", "web/template.html", "content/tower.json"):
+    ui = os.path.join(ROOT, "web", "ui")
+    files = ["locales/zh.json", "web/template.html", "content/tower.json"] + ["web/ui/" + n for n in sorted(os.listdir(ui)) if n.endswith(".js")]
+    for p in files:
         with open(os.path.join(ROOT, p), encoding="utf-8") as f:
             s |= set(f.read())
     return "".join(sorted(c for c in s if c >= " "))
