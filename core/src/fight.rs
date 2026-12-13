@@ -87,7 +87,6 @@ impl Ctx {
 #[derive(Clone, Debug, Default)]
 pub struct Ev {
     pub ev: String,
-    pub d: u32,
     pub fi: usize,
     pub v: Option<usize>,
     pub mob: Option<Uid>,
@@ -503,11 +502,13 @@ impl Game {
     pub fn chain_cap(&self) -> f64 {
         nn(self.b().chain_cap, 3.0) + self.rune_lv("chain")
     }
-    /// 一件事进队；没在排空就从头排空。一件事引出的事深一层，超过连锁上限不再引出。
+    /// 一件事进连锁（引擎 `bus::Cascade`）；没在办就从头办完。一件事引出的事深一层，
+    /// 超过连锁上限不再引出，记一笔截断。
     pub fn emit(&mut self, ev: &str, mut e: Ev) {
         e.ev = ev.into();
-        e.d = self.ev_depth + 1;
-        if e.d as f64 > self.chain_cap() {
+        let cap = self.chain_cap().floor().max(0.0) as u32;
+        self.cas.set_cap(cap);
+        if self.cas.emit(e).is_none() {
             self.s.chain_cut = Some(self.s.chain_cut.unwrap_or(0.0) + 1.0);
             return;
         }
@@ -517,18 +518,13 @@ impl Game {
             .get_or_insert_with(Default::default)
             .entry(ev.to_string())
             .or_insert(0.0) += 1.0;
-        self.ev_q.push_back(e);
-        if self.draining {
+        if self.cas.busy() {
             return;
         }
-        self.draining = true;
-        while let Some(x) = self.ev_q.pop_front() {
-            self.ev_depth = x.d;
+        while let Some(x) = self.cas.next() {
             self.dispatch(x);
         }
-        self.draining = false;
-        self.ev_depth = 0;
-        self.ev_q.clear();
+        self.cas.done();
     }
     fn react(&mut self, ctx: &Ctx, on: &str) {
         let vi = ctx.vi();

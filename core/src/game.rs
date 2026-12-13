@@ -145,10 +145,8 @@ pub struct Game {
     pub s: State,
     pub rng: Rng,
     pub(crate) fx: Vec<Value>,
-    /// 事件队列（emit 进、dispatch 出）、当前深度、是不是正在排空。
-    pub(crate) ev_q: std::collections::VecDeque<crate::fight::Ev>,
-    pub(crate) ev_depth: u32,
-    pub(crate) draining: bool,
+    /// 连锁（emit 进、dispatch 出），引擎的 `bus::Cascade`；办完一串就空，不进存档。
+    pub(crate) cas: engine::rules::bus::Cascade<crate::fight::Ev>,
 }
 
 /// 和 JS 的 `rng()` 一样：取高 53 位当 [0,1) 的小数。
@@ -164,9 +162,7 @@ impl Game {
             s: State::default(),
             rng: Rng::new(1),
             fx: Vec::new(),
-            ev_q: Default::default(),
-            ev_depth: 0,
-            draining: false,
+            cas: engine::rules::bus::Cascade::new(0),
         };
         g.start_new(seed);
         g
