@@ -542,6 +542,7 @@ pub struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat_run: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// 12-13 起不用（难度只手动调），留着是为了存档格式不变。
     pub auto_heat: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ladder: Option<Map<String>>,

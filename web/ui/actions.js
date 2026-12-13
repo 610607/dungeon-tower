@@ -15,8 +15,7 @@
     G.markSeen(uid); save(); dirty = true;
   }
   function doTodo(k) {
-    if (k === "deploy") { const r = G.deployAll(); pick = null; slotSel = null; dkAuto = true; toast(r.ok ? t("deployed", { n: r.n }) : t("nothing_fill")); save(); dirty = true; }
-    else if (k === "raid") { const b = document.createElement("button"); b.dataset.raid = "1"; act(b); }
+    if (k === "raid") { const b = document.createElement("button"); b.dataset.raid = "1"; act(b); }
     else if (k === "pack") { if (S().packs.length) openPack(S().packs.length > 1); }
     else if (k === "rune") { tab = "rune"; dirty = true; saveUi(); }
     else if (k.startsWith("region:")) { const id = k.slice(7); if (G.setRegion(id).ok) { toast(t("region_now", { name: regionName(id) })); save(); dirty = true; } }
@@ -32,7 +31,6 @@
       r = G.buyRune(d.rune);
       if (r.ok) {
         toast(t("rune_bought", { name: runeName(r.id), lv: r.lv }));
-        if (r.stat === "dig_b2" || r.stat === "dig_b3" || r.stat === "slot_cap") { const dp = G.deployAll(); if (dp.n) toast(t("dug_filled", { n: dp.n })); }
       }
     } else if (d.cube != null) {
       // 结果留在台上：先记下这一次会用掉的几件（引擎按同样的顺序取前 N 件）
@@ -121,10 +119,6 @@
       if (d.do === "detail") { dkDetail = !dkDetail; dirty = true; return; }
       if (d.do === "forge") { const [kk, u] = d.u.split(":"); tab = "bag"; wkTab = "store"; peek = null; bagKind = "all"; affSel = null; filter = "all"; setSel({ kind: kk, uid: +u }); lastTab = null; saveUi(); return; }
       if (d.do === "off") { const u = slotOcc(slotSel.kind, slotSel.fi, slotSel.si); if (u) { r = G.uninstall(slotSel.kind, u); toast(t("drop_off")); } }
-      if (d.do === "fill1") {
-        const best = S()[kindOf[k]].filter(o => !G.placeOf(k, o.uid)).sort((a, b) => power(k, b) - power(k, a))[0];
-        if (best) place(k, best.uid, slotSel.fi, slotSel.si);
-      }
       if (d.do === "put" && pick) {
         const to = slotSel && slotSel.kind === pick.kind ? slotSel : firstEmpty(pick.kind, activeFi);
         if (to) { place(pick.kind, pick.uid, to.fi, to.si); pick = null; }
@@ -137,7 +131,6 @@
     else if (d.info) { const [k, u] = d.info.split(":"); tab = "bag"; wkTab = "store"; peek = null; bagKind = k; wkUnl = false; lastTab = null; saveUi(); setSel({ kind: k, uid: +u }); return; }
     else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); return; }
     else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) })); }
-    else if (d.autoheat) { r = G.setAutoHeat(S().autoHeat === false); toast(t(S().autoHeat === false ? "auto_off_t" : "auto_on_t")); if (tab === "set") lastTab = null; }
     else if (d.raid) { r = G.startRaid(); if (r.ok) { raidSpeed = speed; setSpeed(1); setFloor(0); flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start", { n: 1 })); } }
     else if (d.go) { r = G.setRegion(d.go); if (r.ok) toast(t("region_now", { name: regionName(d.go) })); }
     else if (d.regdetail) { openRegions(); return; }

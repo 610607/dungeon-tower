@@ -67,7 +67,7 @@ function run(seed, minutes, per) {
     buyBossTal: () => [one(uids(S().bosses)), one(talIds())], resetBossTal: () => [one(uids(S().bosses))],
     setForm: () => { const f = one(forms); return r(2) ? [one(uids(S().mobs)), f && f[1]] : [f && f[0], r(3) ? f && f[1] : null]; },
     awaken: () => [one(uids(S().bosses))], recruit: () => [one((S().jail || []).map(e => e.id).concat([987654]))], release: () => [one((S().jail || []).map(e => e.id).concat([987654]))],
-    setHeat: () => [r(25)], setAutoHeat: () => [!!r(2)], setAutoOpen: () => [!!r(4)], setAutoScrap: () => [!!r(2), r(5)],
+    setHeat: () => [r(25)], setAutoOpen: () => [!!r(4)], setAutoScrap: () => [!!r(2), r(5)],
     setAutoFeat: () => [one(games[0].AUTO_FEATS.concat(["nope"])), !!r(3)],
     setHunt: () => { const rid = one(regions); return [rid, one(games[0].huntInfo(rid).options.concat(["", "mob:nope"]))]; },
     lockItem: () => [one(uids(S().items).concat(uids(S().mobs)))], markSeen: () => [one(uids(S().items).concat(uids(S().bosses)))], markAllSeen: () => [one(kinds.concat([undefined]))],

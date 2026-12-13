@@ -5,7 +5,7 @@ module.exports = function makeBot(g, DATA) {
   // 天赋树都是无损的：所有节点按价格从低到高点
   const RUNE_PRIO = DATA.runes.map(r => r.id);
 
-  let regionT = 0;
+  let regionT = 0, heatT = 0;
   const retryT = {};
   function act() {
     const st = S();
@@ -58,6 +58,12 @@ module.exports = function makeBot(g, DATA) {
       const i = order.indexOf(st.region), rate = g.metrics().stopRate;
       if (st.time - regionT > 180 && rate < 50 && i > 0) { retryT[st.region] = st.time + 300; g.setRegion(order[i - 1]); regionT = st.time; }
       else if (st.time - regionT > 60 && rate >= 85 && i < order.length - 1 && st.time >= (retryT[order[i + 1]] || 0)) { g.setRegion(order[i + 1]); regionT = st.time; }
+    }
+    // 难度手动调：拦下九成五以上就往上开一级，不到八成五就降一级（半分钟最多动一次）
+    if (!st.raid && st.time - heatT >= 30) {
+      const h = g.heatOf(st.region), hm = g.heatMaxOf(st.region), rate = g.metrics().stopRate;
+      if (rate < 85 && h > 0) { g.setHeat(h - 1); heatT = st.time; }
+      else if (rate >= 95 && h < hm) { g.setHeat(h + 1); heatT = st.time; }
     }
     if (g.raidReady() && !st.cleared.includes(st.region)) g.startRaid();
   }

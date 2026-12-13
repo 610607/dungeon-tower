@@ -93,7 +93,7 @@ async function slots(b, width, height, dir) {
   const { p, errs, click, jail } = await open(b, width, height, 'slots');
   const snap = name => p.screenshot({ path: path.join(dir, width + '-' + name + '.png') });
   await click('[data-close]');
-  await click('.fillk');
+  await p.evaluate(() => __T.deployAll()); // 一键上阵按钮 12-13 去掉了，测试直接补位
   await click('[data-w=team]');
   await jail();
   await click('[data-recruit]');

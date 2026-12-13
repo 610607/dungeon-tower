@@ -1576,22 +1576,6 @@
    }
   },
   {
-   "id": "auto_deploy",
-   "branch": "expand",
-   "max": 1,
-   "costs": [
-    67000
-   ],
-   "step": 1,
-   "pos": [
-    -2,
-    -3
-   ],
-   "req": {
-    "auto_merge": 1
-   }
-  },
-  {
    "id": "auto_socket",
    "branch": "expand",
    "max": 1,
@@ -1600,11 +1584,11 @@
    ],
    "step": 1,
    "pos": [
-    -3,
+    -2,
     -3
    ],
    "req": {
-    "auto_deploy": 1
+    "auto_merge": 1
    }
   },
   {
