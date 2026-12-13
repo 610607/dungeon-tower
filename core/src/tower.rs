@@ -10,13 +10,7 @@ use crate::util::{max, min, nn, or, r2, round};
 use serde_json::json;
 
 /// 天赋解锁的自动化（设置页能关）。
-pub const AUTO_FEATS: [&str; 5] = [
-    "auto_merge",
-    "auto_socket",
-    "auto_deploy",
-    "auto_raid",
-    "auto_region",
-];
+pub const AUTO_FEATS: [&str; 4] = ["auto_merge", "auto_socket", "auto_raid", "auto_region"];
 
 impl Game {
     /// JS 的 wpick：按第三项的权重抽一个，返回下标。
@@ -507,10 +501,6 @@ impl Game {
                 if !p.is_raid {
                     self.s.streak = Some(Fx::ZERO);
                     self.s.heat_run = Some(Fx::ZERO);
-                    if self.s.auto_heat != Some(false) && p.region == self.s.region {
-                        let h = self.heat_of(&self.s.region);
-                        self.set_heat(h - Fx::ONE, true);
-                    }
                 }
                 let lost = held_sum(self);
                 self.push_fx(json!({ "type": "party_lost", "id": p.id, "raid": p.is_raid, "n": esc.len(), "lost": lost }));
@@ -541,27 +531,23 @@ impl Game {
                         .get_or_insert_with(Default::default)
                         .insert(p.region.clone(), si);
                     let rid = self.s.region.clone();
+                    // 难度只手动调（设计者 12-13）：停在已开的最高一级连守几队，开下一级
                     if p.region == rid
-                        && (self.s.auto_heat != Some(false)
-                            || self.heat_of(&rid) == self.heat_max_of(&rid))
+                        && self.heat_of(&rid) == self.heat_max_of(&rid)
+                        && self.heat_max_of(&rid) < self.heat_cap_of(&rid)
                     {
                         self.s.heat_run = Some(or(self.s.heat_run, Fx::ZERO) + Fx::ONE);
                         if self.s.heat_run.unwrap() >= self.b().heat_auto_run {
-                            if self.s.auto_heat != Some(false) {
-                                let h = self.heat_of(&rid);
-                                self.set_heat(h + Fx::ONE, true);
-                            } else if self.heat_max_of(&rid) < self.heat_cap_of(&rid) {
-                                let was = self.heat_max_of(&rid);
-                                self.s
-                                    .heat_max
-                                    .get_or_insert_with(Default::default)
-                                    .insert(rid.clone(), was + Fx::ONE);
-                                self.s.heat_run = Some(Fx::ZERO);
-                                self.push_fx(
-                                    json!({ "type": "heat_open", "region": rid, "n": was + Fx::ONE }),
-                                );
-                                self.heat_rewards(&rid, was, was + Fx::ONE);
-                            }
+                            let was = self.heat_max_of(&rid);
+                            self.s
+                                .heat_max
+                                .get_or_insert_with(Default::default)
+                                .insert(rid.clone(), was + Fx::ONE);
+                            self.s.heat_run = Some(Fx::ZERO);
+                            self.push_fx(
+                                json!({ "type": "heat_open", "region": rid, "n": was + Fx::ONE }),
+                            );
+                            self.heat_rewards(&rid, was, was + Fx::ONE);
                         }
                     }
                     let mut drop_tier: Option<Fx> = None;

@@ -12,6 +12,7 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub struct Bot {
     region_t: Fx,
+    heat_t: Fx,
     retry_t: HashMap<String, Fx>,
 }
 
@@ -138,6 +139,18 @@ impl Bot {
                     g.set_region(&order[i + 1]);
                     self.region_t = t;
                 }
+            }
+        }
+        // 难度手动调：拦下九成五以上就往上开一级，不到八成五就降一级（半分钟最多动一次）
+        if g.s.raid.is_none() && g.s.time - self.heat_t >= fx(30.0) {
+            let rid = g.s.region.to_string();
+            let (h, hm, rate) = (g.heat_of(&rid), g.heat_max_of(&rid), g.stop_rate());
+            if rate < fx(85.0) && h > Fx::ZERO {
+                g.set_heat(h - Fx::ONE, false);
+                self.heat_t = g.s.time;
+            } else if rate >= fx(95.0) && h < hm {
+                g.set_heat(h + Fx::ONE, false);
+                self.heat_t = g.s.time;
             }
         }
         if g.raid_ready() && !g.s.cleared.contains(&g.s.region) {

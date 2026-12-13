@@ -83,7 +83,7 @@
     const subjectKind = pick?.kind || slotSel?.kind || "boss";
     const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
     return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
-      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}<button class="sm fillk" data-td="deploy" ${deployN ? "" : "disabled"}>${deployN ? t("dk_fill", { n: deployN }) : t("dk_fill1")}</button></div>
+      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>
       <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>
       <div class="dk-filter">${filt}</div>
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
@@ -133,7 +133,7 @@
     if (sk && cand) main = btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main");
     else if (sk && occ && k === "boss") main = `<button class="gold main" data-btree="${occ.uid}">${t("btal_open", { n: G.bossTalPoints(occ) })}</button>`;
     else if (sk && occ) main = btn("off", t("dk_off"), "main");
-    else if (sk) main = btn("fill1", t("dk_fill1"), "gold main", !S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)));
+    else if (sk) main = btn("put", t("dk_pick_card"), "main", true);
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);
     const show = cand || occ;
     const nS = show && k !== "boss" ? G.socketsOf(show) : 0;

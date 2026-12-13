@@ -139,14 +139,12 @@
     if (el.innerHTML !== h) { el.innerHTML = h; el.classList.toggle("on", !!cur); }
   }
   $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { G.setCoach(b.dataset.coach); save(); renderCoach(); } });
-  const lastHeat = { rid: null, h: 0, t: -1e9 };
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
     $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * speed) }); $("mps-num").title = t("per_min_tip");
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip");
-    const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}${st.autoHeat !== false ? `<i>${t("auto")}</i>` : ""}`;
+    const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
-    { const h = G.heatOf(rid), now = performance.now(); if (st.autoHeat !== false && lastHeat.rid === rid && h !== lastHeat.h && now - lastHeat.t > 15000) { toast(t((h > lastHeat.h ? "heat_auto_up" : "heat_auto_down") + (G.featOpen("tab_region") ? "" : "_s"), { n: h })); lastHeat.t = now; } lastHeat.rid = rid; lastHeat.h = h; }
     // 胶囊：顶栏唯一的待办。卡包满 > 有卡包 > 可迎战 > 都没有
     const np = st.packs.length, raidOk = G.raidReady() && !st.cleared.includes(rid);
     const capState = np >= m.packCap ? "full" : np ? "ready" : raidOk ? "raid" : "none";

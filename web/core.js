@@ -55,7 +55,7 @@
     const OWN_POS = [[1, 0], [2, 0], [2, -1]];
     const TAGS = byId(DATA.tags || []), FEATS = DATA.feats || {};
     const SOCK = { do: "do", if: "if", when: "mod", who: "mod" };
-    const AUTO_FEATS = ["auto_merge", "auto_socket", "auto_deploy", "auto_raid", "auto_region"];
+    const AUTO_FEATS = ["auto_merge", "auto_socket", "auto_raid", "auto_region"];
 
     // ---------- 和 wasm 来回 ----------
     const seed = (opts.seed ?? Date.now()) >>> 0;
@@ -212,7 +212,7 @@
       scrap: cmd("scrap"), scrapMob: cmd("scrapMob"), scrapAll: cmd("scrapAll"), merge: cmd("merge"), mergeMob: cmd("mergeMob"), reroll: cmd("reroll"), reforge: cmd("reforge"), raiseIlvl: cmd("raiseIlvl"),
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"), setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
-      recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setAutoHeat: cmd("setAutoHeat"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
+      recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
       setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), startRaid: cmd("startRaid"),
       // 界面自己的记号（教学提示、离线弹窗、换装），存在局面里跟存档走
       setCoach: cmd("setCoach"), clearOffline: cmd("clearOffline"), setCostumes: cmd("setCostumes"),

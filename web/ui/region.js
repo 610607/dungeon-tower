@@ -1,7 +1,7 @@
   // Page 4: 地区与刷图效率
   const huntName = key => t(key.replace(":", "."));
   function pageRegion() {
-    const st = S(), rid = st.region, R = G.region(), hn = G.heatOf(rid), hm = G.heatMaxOf(rid), cap = G.heatCapOf(rid), auto = st.autoHeat !== false;
+    const st = S(), rid = st.region, R = G.region(), hn = G.heatOf(rid), hm = G.heatMaxOf(rid), cap = G.heatCapOf(rid);
     const m = G.metrics(), top = Math.max(B.raid_gate, cap === Infinity ? hm + 3 : cap);
     const next = DATA.regions.find(r => r.unlock === rid), need = G.raidNeed(rid), got = G.stopsIn(rid), rcd = st.raidCd[rid] || 0;
     const left = `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
@@ -13,8 +13,8 @@
       <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>
       <div class="box-card"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>
       <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>
-      <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button><button class="${auto ? "gold" : ""}" data-autoheat="1">${t(auto ? "auto_on" : "auto_off")}</button></div>
-      ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t(auto ? "heat_up_why_auto" : "heat_up_why", { n: hm + 1, k: B.heat_auto_run })}</div>` : ""}</div>
+      <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button></div>
+      ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: hm + 1, k: B.heat_auto_run })}</div>` : ""}</div>
       <div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
       <div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: B.raid_gate, m: hm })}</div>
       <div class="need ${got >= need ? "ok" : "no"}">${got >= need ? "✓" : "✗"} ${t("need_stops", { n: Math.min(got, need), m: need })}</div>

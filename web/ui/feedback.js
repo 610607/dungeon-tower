@@ -21,7 +21,7 @@
     };
     const st0 = S(), cc = st0.chainCut || 0;
     if (cc > chainSeen) { if (chainSeen >= 0 && now - lastChainToast > 60000) { lastChainToast = now; toast(t("chain_full", { name: t("rune.chain") })); } chainSeen = cc; } else if (chainSeen < 0) chainSeen = cc;
-    if (now - lastHeatTip > 90000 && st0.autoHeat === false && G.heatOf(st0.region) < G.heatCapOf(st0.region)) {
+    if (now - lastHeatTip > 90000 && G.heatOf(st0.region) < G.heatCapOf(st0.region)) {
       const m = G.metrics();
       if (m.avgClearS > 0 && m.avgClearS < (B.fast_clear_s || 3) && m.stopsPerMin >= 3) { lastHeatTip = now; toast(t("heat_low_tip")); bump($("heat-chip"), "pulse"); }
     }

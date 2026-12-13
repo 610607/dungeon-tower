@@ -890,7 +890,7 @@ impl Game {
         }
         out
     }
-    /// 一键上阵：先补空位，再把闲置里更强的换上去。结果和 JS 的 deployAll 同形（n 是动了几件）。
+    /// 机器人用的补位（界面上的一键上阵 12-13 去掉了）：先补空位，再把闲置里更强的换上去。结果和 JS 的 deployAll 同形（n 是动了几件）。
     pub fn deploy_all(&mut self) -> Value {
         let fill: Vec<Fill> = ["item", "mob", "boss"]
             .iter()
@@ -1337,12 +1337,6 @@ impl Game {
             }
             if n + g > 0 {
                 self.push_fx(json!({ "type": "auto", "id": "auto_merge", "n": n + g }));
-            }
-        }
-        if self.auto_on("auto_deploy") {
-            let n = self.deploy_all()["n"].as_u64().unwrap_or(0) as usize;
-            if n > 0 {
-                self.push_fx(json!({ "type": "auto", "id": "auto_deploy", "n": n }));
             }
         }
         if self.auto_on("auto_socket") {

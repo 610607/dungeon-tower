@@ -613,11 +613,6 @@ impl Game {
     }
 
     // ---------- 自动化开关 ----------
-    pub fn set_auto_heat(&mut self, on: bool) -> bool {
-        self.s.auto_heat = Some(on);
-        self.s.heat_run = Some(Fx::ZERO);
-        true
-    }
     pub fn set_auto_open(&mut self, on: bool) -> bool {
         self.s.auto_open_on = on;
         true
@@ -1233,7 +1228,6 @@ impl Game {
                 }
             }
             "setHeat" => ok(self.set_heat(n(0), false)),
-            "setAutoHeat" => ok(self.set_auto_heat(on(0))),
             "setAutoOpen" => ok(self.set_auto_open(on(0))),
             "setAutoScrap" => {
                 let r = args.get(1).and_then(Value::as_f64).map(Fx::from_f64);
