@@ -26,7 +26,7 @@
 - `web/engine.js`：规则（正在写回 Rust，见 `docs/decisions.md`）。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
 - `web/company48/` 和 `web/*.png`：美术仓库发布过来的成品，带清单 `web/company48/manifest.sha256`。这里不手改。
 - `playtest/`：机器人、十分钟回归、参考轨迹。
-- `art-draft/`：王庭 48 格美术流程，等搬去美术仓库，先别在这里加新东西。
+- `art-draft/`：不在这个仓库里。要跑美术脚本，把 `610607/art-tools` 签出到这个目录（`.gitignore` 挡着），做法见那边的 `AGENTS.md`。
 
 ## 文字
 
@@ -37,7 +37,7 @@
 开合并请求前、追加提交前在仓库根目录跑一遍，和自动检查（`.github/workflows/check.yml`）是同一套：
 
 ```sh
-node art-draft/court48/aurora/battle/release.cjs   # 发布清单核对
+node playtest/manifest.js   # 发布清单核对
 node --check web/engine.js
 python3 web/build.py
 node --test playtest/ten-minute.test.js

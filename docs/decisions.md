@@ -29,3 +29,4 @@
 - 2026-12-13 挂机的塔是主体，主动玩法当配角，形式以后再定（12-07“冒险为主，挂机保底”在 tower 里反过来）。RPG 线继续搁置。
 - 2026-12-13 tower 的 JavaScript 无论如何都写回 Rust 规则层，现在只是权宜；写回和玩法线同时做。取代 12-12“每周挑一个机制写回”。做法见 idle-prototype #653 起的几个 issue。
 - 2026-12-13 仓库拆开：引擎 `610607/engine`、美术 `610607/art-tools` 加 Google Drive `/game/art`、tower 在这里、RPG 线留在 `610607/idle-prototype`。分两批：tower 和美术先拆，引擎等规则层四件补完再拆。
+- 2026-12-13 王庭 48 格美术流程搬到 `610607/art-tools`（原 `art-draft/`），签出到本仓库的 `art-draft/` 下用；母图和买来的素材放 Google Drive `/game/art`。这里只收发布件（`web/company48/`、`web/*.png`）和清单。Codex 直推的是美术仓库；本仓库的 `web/` 走合并请求。
