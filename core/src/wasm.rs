@@ -388,6 +388,7 @@ pub fn call(req: &str) -> String {
             "put" => match serde_json::from_value(r["S"].clone()) {
                 Ok(s) => {
                     g.s = s;
+                    g.reband_all();
                     "{\"ok\":true}".to_string()
                 }
                 Err(e) => json!({ "ok": false, "err": e.to_string() }).to_string(),

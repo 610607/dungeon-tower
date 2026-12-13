@@ -283,7 +283,6 @@
   "side_x": 1,
   "rune_cost_k": 1,
   "offline_stash_s": 1800,
-  "overburn_k": 2,
   "syn_and_x": 1.5,
   "syn_ally_nth": 3,
   "auto_every_s": 15,
@@ -1825,7 +1824,8 @@
   },
   {
    "id": "hurt_prev",
-   "key": "hurtPrev"
+   "key": "hurtPrev",
+   "prev_of": "hurt"
   },
   {
    "id": "laden"
@@ -1839,12 +1839,18 @@
   {
    "id": "burn",
    "hold": "stack",
-   "max": 10
+   "max": 10,
+   "over": {
+    "id": "overburn",
+    "gate": "rx_overburn",
+    "fear": 2
+   }
   },
   {
    "id": "poison",
    "hold": "stack",
-   "max": 10
+   "max": 10,
+   "full": "poison_full"
   },
   {
    "id": "fear_half",
@@ -1862,6 +1868,20 @@
    "id": "raid",
    "hold": "role",
    "key": "isRaid"
+  },
+  {
+   "id": "down",
+   "hold": "band",
+   "of": "hp",
+   "at_most": 0,
+   "ends": "dead"
+  },
+  {
+   "id": "routed",
+   "hold": "band",
+   "of": "sp",
+   "at_most": 0,
+   "ends": "fled"
   }
  ],
  "reactions": [

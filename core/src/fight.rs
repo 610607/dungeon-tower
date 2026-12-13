@@ -6,8 +6,9 @@
 use crate::data::{self, Need, Op, Say};
 use crate::game::Game;
 use crate::jsmath::pow;
-use crate::state::{Purse, Uid};
+use crate::state::{tag, Purse, Status, TagRule, Uid};
 use crate::util::{max, min, nn, or, r2, round};
+use engine::rules::band;
 use serde_json::{json, Value};
 use std::rc::Rc;
 
@@ -21,7 +22,7 @@ pub struct Src {
 
 /// 效果打到谁：冒险者，或说话的人自己（“对自己”的句子，只用来招魂、引出事件）。
 /// 冒险者的两条可写的量。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pool {
     Hp,
     Sp,
@@ -223,6 +224,21 @@ impl Game {
             + round(self.stat_sum("legion_xp"))
             + 1.0
     }
+    /// 这个层数标签加满了、内容表又写了满了引出什么，返回那个键。
+    fn full_key(&self, vi: usize, id: &str) -> Option<String> {
+        let t = &self.db.c.tags[*self.db.tags.get(id)?];
+        let k = t.full.as_ref()?;
+        (self.s.visitors[vi].st.num(id) >= self.stack_max(id)).then(|| k.clone())
+    }
+    /// 倒下、溃逃：看档位标签（内容表没写这两档时直接看数）。
+    pub fn is_dead(&self, vi: usize) -> bool {
+        let v = &self.s.visitors[vi];
+        self.db.dead.map_or(v.hp <= 0.0, |t| v.st.on(t))
+    }
+    pub fn is_fled(&self, vi: usize) -> bool {
+        let v = &self.s.visitors[vi];
+        self.db.fled.map_or(v.sp <= 0.0, |t| v.st.on(t))
+    }
     fn stack_max(&self, id: &str) -> f64 {
         or(
             self.db.tags.get(id).and_then(|&i| self.db.c.tags[i].max),
@@ -262,14 +278,8 @@ impl Game {
                 let key = t.key.as_deref().unwrap_or(id);
                 match t.hold.as_deref() {
                     Some("stack") => v.st.num(key) > 0.0,
-                    Some("band") => {
-                        let below = nn(t.below, f64::NAN);
-                        match t.of.as_deref() {
-                            Some("hp") => v.hp <= v.hp_max * below,
-                            Some("sp") => v.sp <= v.sp_max * below,
-                            _ => false,
-                        }
-                    }
+                    // 档位标签在写血量、体力时就换好了（put），这里只看带没带
+                    Some("band") => v.st.on(tag::band(ti)),
                     Some("role") => match key {
                         "isRaid" => v.is_raid,
                         "elite" => v.elite,
@@ -301,20 +311,94 @@ impl Game {
         let dp = v.dp.get_or_insert_with(Default::default);
         let was = or(dp.get(id).copied(), 0.0);
         dp.insert(id.into(), max(was, p));
-        if id == "burn" && over > 0.0 && self.unlocked("rx_overburn") && !self.s.visitors[vi].done {
-            let k = nn(self.b().overburn_k, 2.0);
-            let n = self.scare(vi, over * p * k);
+        if over <= 0.0 || self.s.visitors[vi].done {
+            return;
+        }
+        let db = self.db.clone();
+        let Some(o) = db.tags.get(id).and_then(|&i| db.c.tags[i].over.as_ref()) else {
+            return;
+        };
+        if o.gate.as_deref().is_none_or(|g| self.unlocked(g)) {
+            let n = self.scare(vi, over * p * o.fear);
             self.st("dmg:rx:sp", n);
-            self.st("rx:overburn", 1.0);
+            self.st(&format!("rx:{}", o.id), 1.0);
         }
     }
     /// 冒险者血量、体力的唯一写入口：夹在 0 和上限之间再写。
     /// 以后判档、换档位标签都在这里做（时序见引擎 docs/timing.md）。
     pub fn put(&mut self, vi: usize, q: Pool, now: f64) {
         let v = &mut self.s.visitors[vi];
-        match q {
-            Pool::Hp => v.hp = min(v.hp_max, max(0.0, now)),
-            Pool::Sp => v.sp = min(v.sp_max, max(0.0, now)),
+        let (cur, mx) = match q {
+            Pool::Hp => {
+                v.hp = min(v.hp_max, max(0.0, now));
+                (v.hp, v.hp_max)
+            }
+            Pool::Sp => {
+                v.sp = min(v.sp_max, max(0.0, now));
+                (v.sp, v.sp_max)
+            }
+        };
+        let id = v.id;
+        for (bi, b) in self.db.bands.iter().enumerate() {
+            if b.pool != q {
+                continue;
+            }
+            let v = &mut self.s.visitors[vi];
+            let was = band_of(&v.st, b);
+            let now = b.scale.band(cur as i64, mx as i64, was);
+            if self.bands.wrote((id, bi as u16), was, now) {
+                band::swap(&mut v.st.bag, &TagRule, &b.tags, was, now);
+            }
+        }
+    }
+    /// 不记跨档地重判一个冒险者的档位（新来的、读档、整份换掉局面以后）。
+    pub fn reband(&mut self, vi: usize) {
+        let v = &mut self.s.visitors[vi];
+        for b in self.db.bands.iter() {
+            let (cur, mx) = match b.pool {
+                Pool::Hp => (v.hp, v.hp_max),
+                Pool::Sp => (v.sp, v.sp_max),
+            };
+            let was = band_of(&v.st, b);
+            let now = b.scale.band(cur as i64, mx as i64, was);
+            band::swap(&mut v.st.bag, &TagRule, &b.tags, was, now);
+        }
+    }
+    pub fn reband_all(&mut self) {
+        self.bands = Default::default();
+        for vi in 0..self.s.visitors.len() {
+            self.reband(vi);
+        }
+    }
+    /// 查档点：上一件事（或顶层那一段）写过的量里跨了档的，按净变化各发一件 band 事
+    /// （只发内容表写了 `tell` 的档位）。在连锁里发的比刚办完的那件深一层（时序见引擎 docs/timing.md）。
+    pub fn settle_bands(&mut self) {
+        if !self.bands.pending() {
+            return;
+        }
+        let db = self.db.clone();
+        let mut out = Vec::new();
+        self.bands.settle(|c| {
+            let b = &db.bands[c.key.1 as usize];
+            if b.tell {
+                let on = b.tags.get(c.to as usize).is_some_and(|t| t.is_some());
+                out.push((c.key.0, b.id.clone(), on));
+            }
+        });
+        for (uid, id, on) in out {
+            let Some(vi) = self.s.visitors.iter().position(|v| v.id == uid) else {
+                continue;
+            };
+            let fi = self.s.visitors[vi].fi;
+            self.emit(
+                "band",
+                Ev {
+                    v: Some(vi),
+                    tag: Some(id),
+                    elem: Some(if on { "on" } else { "off" }.into()),
+                    ..Ev::at(fi)
+                },
+            );
         }
     }
     pub fn harm(&mut self, vi: usize, n: f64, elem: Option<&str>) -> f64 {
@@ -333,7 +417,7 @@ impl Game {
         }
         val = max(1.0, round(val));
         self.put(vi, Pool::Hp, self.s.visitors[vi].hp - val);
-        self.s.visitors[vi].st.hurt = true;
+        self.s.visitors[vi].st.flag(tag::HURT, true);
         val
     }
     pub fn scare(&mut self, vi: usize, n: f64) -> f64 {
@@ -433,12 +517,12 @@ impl Game {
             n *= self.b().item_dmg_k;
         }
         let mut dealt = 0.0;
-        let mut full = false;
+        let mut full = None;
         match elem {
             "blade" => dealt = self.harm(vi, n, Some("blade")),
             "dark" => {
                 dealt = self.scare(vi, n);
-                self.s.visitors[vi].st.dark = true;
+                self.s.visitors[vi].st.flag(tag::DARK, true);
             }
             "fire" => {
                 dealt = self.harm(vi, n, Some("fire"));
@@ -455,9 +539,7 @@ impl Game {
                     let p = self.pow_of(ctx);
                     self.add_stack(vi, "poison", dealt, p);
                 }
-                if self.s.visitors[vi].st.poison >= self.stack_max("poison") {
-                    full = true;
-                }
+                full = self.full_key(vi, "poison");
             }
             "gold" => {
                 let gk = self.b().gold_k;
@@ -468,7 +550,7 @@ impl Game {
                 };
                 let v = &mut self.s.visitors[vi];
                 v.base += dealt;
-                v.st.laden = true;
+                v.st.flag(tag::LADEN, true);
                 if let Some(it) = ctx.item {
                     v.purse = Some(Purse {
                         uid: it,
@@ -480,7 +562,7 @@ impl Game {
             }
             "oil" => {
                 dealt = 0.0;
-                self.s.visitors[vi].st.oil = true;
+                self.s.visitors[vi].st.flag(tag::OIL, true);
             }
             _ => {}
         }
@@ -493,8 +575,8 @@ impl Game {
         if ctx.gilded && elem == "gold" {
             self.react(ctx, "blade");
         }
-        if full {
-            self.react(ctx, "poison_full");
+        if let Some(k) = full {
+            self.react(ctx, &k);
         }
     }
 
@@ -521,8 +603,10 @@ impl Game {
         if self.cas.busy() {
             return;
         }
+        self.settle_bands();
         while let Some(x) = self.cas.next() {
             self.dispatch(x);
+            self.settle_bands();
         }
         self.cas.done();
     }
@@ -859,11 +943,10 @@ impl Game {
         let s = if r.on == "enter" { or(dp_burn, s0) } else { s0 };
         let mut mult = or(r.mult, 0.0);
         if r.consume.as_deref() == Some("oil") {
-            self.s.visitors[vi].st.oil = false;
+            self.s.visitors[vi].st.flag(tag::OIL, false);
         }
         if let Some(hp) = r.harm_per.filter(|&x| x != 0.0) {
-            let p = self.s.visitors[vi].st.poison;
-            self.s.visitors[vi].st.poison = 0.0;
+            let p = self.s.visitors[vi].st.bag.drain(tag::POISON) as f64;
             let d = self.harm(vi, p * hp * max(s, or(dp_poison, 0.0)), Some("poison"));
             self.st("dmg:rx:hp", d);
             mult += p * or(r.mult_per, 0.0);
@@ -874,7 +957,7 @@ impl Game {
             self.st("dmg:rx:hp", d);
         }
         if r.harm_burn.is_some_and(|x| x != 0.0) {
-            let b = self.s.visitors[vi].st.burn;
+            let b = self.s.visitors[vi].st.n(tag::BURN);
             let d = self.harm(vi, (b + or(r.burn, 0.0)) * s, Some("fire"));
             self.st("dmg:rx:hp", d);
         }
@@ -1065,19 +1148,19 @@ impl Game {
                 }
             }
             if let Some(m) = op.mult_per_burn.filter(|&x| x != 0.0) {
-                if self.s.visitors[vi].st.burn != 0.0 && self.once(vi, ctx, "mpb") {
+                if self.s.visitors[vi].st.n(tag::BURN) != 0.0 && self.once(vi, ctx, "mpb") {
                     let v = &mut self.s.visitors[vi];
-                    v.mult += m * v.st.burn * nn(ctx.gsc, 1.0);
+                    v.mult += m * v.st.n(tag::BURN) * nn(ctx.gsc, 1.0);
                     self.credit_to(vi, &ctx.src);
                 }
             }
             if let Some(f) = op.fear_per_burn.filter(|&x| x != 0.0) {
-                let n = self.s.visitors[vi].st.burn * f * ctx.sc * self.pw();
+                let n = self.s.visitors[vi].st.n(tag::BURN) * f * ctx.sc * self.pw();
                 self.scare(vi, n);
                 self.react(ctx, "dark");
             }
             if let Some(d) = op.double_poison.filter(|&x| x != 0.0) {
-                let n = min(d, self.s.visitors[vi].st.poison);
+                let n = min(d, self.s.visitors[vi].st.n(tag::POISON));
                 let p = self.pow_of(ctx);
                 self.add_stack(vi, "poison", n, p);
             }
@@ -1594,7 +1677,7 @@ impl Game {
             return;
         }
         let b = self.b().clone_finish();
-        let (dead, fled) = (self.s.visitors[vi].hp <= 0.0, self.s.visitors[vi].sp <= 0.0);
+        let (dead, fled) = (self.is_dead(vi), self.is_fled(vi));
         let (mut end, fin) = {
             let v = &self.s.visitors[vi];
             if (dead && v.sp * 4.0 <= v.sp_max) || (fled && v.hp * 4.0 <= v.hp_max) {
@@ -1852,12 +1935,13 @@ impl Game {
         true
     }
     pub fn check_end(&mut self, vi: usize, fi: usize) {
+        let (dead, fled) = (self.is_dead(vi), self.is_fled(vi));
         let v = &self.s.visitors[vi];
-        if v.done || v.settling == Some(true) || (v.hp > 0.0 && v.sp > 0.0) {
+        if v.done || v.settling == Some(true) || (!dead && !fled) {
             return;
         }
-        if v.sp <= 0.0
-            && v.hp > 0.0
+        if fled
+            && !dead
             && fi > 0
             && v.backed != Some(true)
             && fi < self.s.floors.len()
@@ -2434,7 +2518,7 @@ impl Game {
         let mut ctx = Ctx::new(vi, fi, sc, src.clone());
         ctx.unit = Some(n);
         self.hit(&ctx, &d.elem, n);
-        if self.s.visitors[vi].hp <= 0.0 && self.s.visitors[vi].kill_by.is_none_or(|k| k == 0) {
+        if self.is_dead(vi) && self.s.visitors[vi].kill_by.is_none_or(|k| k == 0) {
             self.s.visitors[vi].kill_by = Some(mu);
             self.rec_add(Who::Mob(own_uid), "kill", 1.0);
         }
@@ -2587,24 +2671,25 @@ impl Game {
             },
         );
         let selfburn = fi < self.s.floors.len()
-            && self.s.visitors[vi].st.burn > 0.0
+            && self.s.visitors[vi].st.n(tag::BURN) > 0.0
             && self.floor_has(fi, "selfburn");
         let purify = self.resisted(vi, "purify");
         let v = &mut self.s.visitors[vi];
-        if v.st.poison > 0.0 {
-            v.st.poison = (v.st.poison / 2.0).floor();
+        let st = &mut v.st;
+        if st.n(tag::POISON) > 0.0 {
+            st.set(tag::POISON, (st.n(tag::POISON) / 2.0).floor());
         }
         if selfburn {
-            v.st.burn = min(8.0, v.st.burn * 2.0);
+            st.set(tag::BURN, min(8.0, st.n(tag::BURN) * 2.0));
         }
         if purify {
-            v.st.burn = (v.st.burn / 2.0).floor();
-            v.st.poison = (v.st.poison / 2.0).floor();
+            st.set(tag::BURN, (st.n(tag::BURN) / 2.0).floor());
+            st.set(tag::POISON, (st.n(tag::POISON) / 2.0).floor());
         }
         if v.rx_n > 0.0 {
             v.trig += 1.0;
         }
-        v.st.hurt_prev = v.st.hurt;
+        v.st.page(&self.db.pages);
         v.rx_n = 0.0;
         if v.fi + 1 >= self.s.floors.len() {
             self.settle(vi, fi);
@@ -2802,16 +2887,14 @@ impl Game {
                     1.0
                 };
                 let v = &self.s.visitors[vi];
-                let dot = v.st.poison + v.st.burn;
+                let (poison, burn) = (v.st.n(tag::POISON), v.st.n(tag::BURN));
+                let dot = poison + burn;
                 if dot > 0.0 {
                     let dp = v.dp.as_ref();
                     let dpp = or(dp.and_then(|d| d.get("poison").copied()), pw);
                     let dpb = or(dp.and_then(|d| d.get("burn").copied()), pw);
-                    let dd = max(
-                        1.0,
-                        round((v.st.poison * dpp * rp + v.st.burn * dpb * rf) * dot_k),
-                    );
-                    let key = if v.st.poison != 0.0 {
+                    let dd = max(1.0, round((poison * dpp * rp + burn * dpb * rf) * dot_k));
+                    let key = if poison != 0.0 {
                         "dmg:dot:poison"
                     } else {
                         "dmg:dot:burn"
@@ -2820,7 +2903,7 @@ impl Game {
                     self.st(key, shown);
                     let now = self.s.visitors[vi].hp - dd;
                     self.put(vi, Pool::Hp, now);
-                    self.s.visitors[vi].st.hurt = true;
+                    self.s.visitors[vi].st.flag(tag::HURT, true);
                 }
                 self.check_end(vi, fi);
                 if self.s.visitors[vi].done {
@@ -2897,4 +2980,17 @@ impl Game {
             }
         }
     }
+}
+
+/// 现在在哪一档：看挂着哪一档的标签；都没挂的是没有标签的那档。
+fn band_of(st: &Status, b: &crate::game::BandDef) -> u8 {
+    let mut none = 0;
+    for (i, t) in b.tags.iter().enumerate() {
+        match t {
+            Some(t) if st.on(*t) => return i as u8,
+            None => none = i as u8,
+            _ => {}
+        }
+    }
+    none
 }

@@ -103,7 +103,6 @@ pub struct Balance {
     pub offline_cap_s: f64,
     pub offline_rate: f64,
     pub offline_stash_s: Option<f64>,
-    pub overburn_k: Option<f64>,
     pub pack_base_p: f64,
     pub pack_cap: f64,
     pub pack_first_s: Option<f64>,
