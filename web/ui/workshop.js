@@ -257,7 +257,7 @@
   function sockInline(o) {
     const socks = (o.affixes || []).filter(a => G.AFFIX[a.id].slot !== "special" && !a.innate && a.id !== "pair"), nS = G.socketsOf(o);
     if (!nS && !socks.length) return "";
-    const chips = socks.map(a => `<span class="kw kw-sock">${affixText(a)}</span>`);
+    const chips = socks.map(a => `<span class="kw kw-sock" style="--c:${coinCol(a)}">${affixText(a)}</span>`);
     for (let i = socks.length; i < nS; i++) chips.push(`<span class="kw kw-sock empty">${t("sock_empty")}</span>`);
     return `<span class="sock-in">${chips.join("")}</span>`;
   }
