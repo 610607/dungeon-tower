@@ -161,9 +161,10 @@ impl Game {
             armor_pct: or(Some(at(&b.armor_pct, or(k.armor, 0.0))), 0.0),
             traits,
             bounty,
-            st: Status {
-                laden: k.laden || treasure,
-                ..Default::default()
+            st: {
+                let mut st = Status::default();
+                st.flag(crate::state::tag::LADEN, k.laden || treasure);
+                st
             },
             state: "walk".into(),
             atk_t: k.aspd * 0.5,
