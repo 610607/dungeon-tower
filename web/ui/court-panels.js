@@ -83,6 +83,11 @@
     if (ladder) add("chest.3", t("goal_ladder", { what: t("ladder." + ladder.kind) }), G.heatMaxOf(st.region), ladder.lv);
     const cost = G.digCost();
     if (cost != null) add("icon.t.dig_b2", t("goal_depth", { n: st.floors.length + 1 }), Math.min(cost, st.magic), cost);
+    else {
+      // 下一层锁在天赋上：写出缺的那个天赋，进度是现在能学的那一步的价钱（复试：B3 的前置链藏在天赋树顶上）
+      const lk = digLock();
+      if (lk) { const c = G.runeCost(lk.need); add("icon.t.dig_b2", t("dig_lock", { n: st.floors.length + 1, name: runeName(lk.direct) }), Math.min(c, st.magic), c, `data-goto="rune" data-need="${lk.need}"`); }
+    }
     return `<section class="milestones"><h3>${t("goal_h")}</h3>${rows.join("") || t("dk_sum_none")}</section>`;
   }
   function reserveTabs(active, counts, filter, better) {
