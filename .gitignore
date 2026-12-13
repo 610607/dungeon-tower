@@ -4,5 +4,6 @@ __pycache__/
 # 截图、参考图不进仓库（#621），放项目文件夹 repo-media/
 playtest/*.png
 playtest/*.webp
-art-draft/ref/
-art-draft/mock/*.png
+
+# 美术流程在 610607/art-tools，签出到这里用，不进这个仓库
+art-draft/
