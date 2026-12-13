@@ -23,6 +23,7 @@
       if (op.bonus) parts.push(t("fx.bonus_" + op.bonus, { n: r2(it ? it.bonus || 0 : 0) }));
       if (op.mult_per_burn) parts.push(t("fx.mult_per_burn", { n: r2(op.mult_per_burn * Math.sqrt(sc)) }));
       if (op.fear_per_burn) parts.push(t("fx.fear_per_burn", { n: r2(op.fear_per_burn * sc * G.pw()) }));
+      if (op.mark) parts.push(t("fx.mark", { n: op.n || 1, tag: t("mark_" + op.mark) }));
       if (op.consume) parts.push(t("fx.consume", { tag: t("cond." + op.consume + "_ready"), n: Math.round((op.n || 0) * sc * G.pw()) }));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));

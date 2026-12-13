@@ -287,6 +287,16 @@ impl Game {
                     // 档位标签在写血量、体力时就换好了（put），这里只看带没带
                     Some("band") => v.st.on(tag::band(ti)),
                     // 预备：底下那个状态的层数到了这人档次的门槛
+                    // 痕：这人所在的层还留着这种痕
+                    Some("mark") => {
+                        let of = t.of.unwrap_or(t.id);
+                        self.s.floors.get(v.fi).is_some_and(|fl| {
+                            fl.marks
+                                .as_ref()
+                                .and_then(|m| m.get(&of).copied())
+                                .is_some_and(|n| n > Fx::ZERO)
+                        })
+                    }
                     Some("ready") => {
                         let of = t.of.as_deref().unwrap_or(key);
                         let r = v.rank.unwrap_or(Fx::ONE).to_usize();
@@ -414,6 +424,47 @@ impl Game {
                     ..Ev::at(fi)
                 },
             );
+        }
+    }
+    fn mark_def(&self, mk: Id) -> Option<&data::Tag> {
+        self.db
+            .c
+            .tags
+            .iter()
+            .find(|t| t.hold.as_deref() == Some("mark") && t.of.as_ref() == Some(&mk))
+    }
+    /// 在层上留痕，到上限为止。
+    pub fn add_mark(&mut self, fi: usize, mk: Id, n: Fx) {
+        let cap = self.mark_def(mk).and_then(|t| t.max).unwrap_or(fx(3.0));
+        let Some(fl) = self.s.floors.get_mut(fi) else {
+            return;
+        };
+        let m = fl.marks.get_or_insert_with(Default::default);
+        let now = min(cap, or(m.get(&mk).copied(), Fx::ZERO) + n);
+        m.insert(mk, now);
+        self.push_fx(json!({ "type": "mark", "fi": fi, "mark": mk, "n": now }));
+    }
+    /// 进层踩痕：吃掉一道，按痕的定义减慢攻击。
+    fn step_marks(&mut self, vi: usize, fi: usize) {
+        let Some(marks) = self.s.floors.get(fi).and_then(|f| f.marks.clone()) else {
+            return;
+        };
+        for (mk, n) in marks.iter() {
+            if *n <= Fx::ZERO {
+                continue;
+            }
+            let (slow, secs) = match self.mark_def(*mk) {
+                Some(t) => (or(t.slow, fx(0.5)), or(t.secs, fx(6.0))),
+                None => continue,
+            };
+            if let Some(m) = self.s.floors[fi].marks.as_mut() {
+                m.insert(*mk, *n - Fx::ONE);
+            }
+            let v = &mut self.s.visitors[vi];
+            v.haste_t = Some(secs);
+            v.haste_x = Some(slow);
+            let vid = v.id;
+            self.push_fx(json!({ "type": "mark_step", "fi": fi, "vid": vid, "mark": mk, "left": *n - Fx::ONE }));
         }
     }
     /// 消耗（流放之路 2 调研，12-13）：这人这个状态预备了才吃。吃一次按吃前层数 × per 伤害，
@@ -627,6 +678,7 @@ impl Game {
                     });
                 }
             }
+            "ice" => dealt = self.harm(vi, n, Some("ice")),
             "oil" => {
                 dealt = Fx::ZERO;
                 self.s.visitors[vi].st.flag(tag::OIL, true);
@@ -1172,6 +1224,10 @@ impl Game {
                 }
                 continue;
             };
+            if let Some(mk) = op.mark {
+                self.add_mark(ctx.fi, mk, or(op.n, Fx::ONE));
+                continue;
+            }
             if let Some(c) = op.consume {
                 if self.consume(ctx, vi, c, or(op.n, Fx::ZERO)) {
                     self.run_fx(ctx, &op.then);
@@ -1730,6 +1786,9 @@ impl Game {
             self.harm(vi, n, None);
             let vid = self.s.visitors[vi].id;
             self.push_fx(json!({ "type": "remains", "fi": fi, "vid": vid }));
+        }
+        if !self.s.visitors[vi].done {
+            self.step_marks(vi, fi);
         }
         if !self.s.visitors[vi].done {
             self.run_acts(Unit::V(vi), fi, "enter", None);

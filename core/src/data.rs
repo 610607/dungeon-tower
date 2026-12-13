@@ -45,6 +45,8 @@ pub struct Op {
     /// 消耗：对预备的人吃掉一次这个状态（burn、poison），按吃前层数 × n 伤害，再做 then，
     /// 并发一件 consume 事（tag 是这个状态）。不预备就什么都不做。
     pub consume: Option<Id>,
+    /// 留痕：在本层留 n 道这种痕（ice），上限看 hold = mark 的标签的 max。
+    pub mark: Option<Id>,
     pub emit: Option<Id>,
     pub heal: Option<Id>,
     pub raise: Option<Fx>,
@@ -129,6 +131,9 @@ pub struct Tag {
     pub prime: Option<Vec<Fx>>,
     /// 预备：按档次能被消耗几次，吃够了层数清零。
     pub eat: Option<Vec<Fx>>,
+    /// 痕（hold = mark）：冒险者进层踩到一道，攻击间隔 ÷ slow，持续 secs 秒。
+    pub slow: Option<Fx>,
+    pub secs: Option<Fx>,
 }
 
 /// 层数加过上限时多出来的层数变成惊吓（烈焰惊魂）。

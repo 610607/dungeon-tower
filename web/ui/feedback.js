@@ -61,6 +61,9 @@
       } else if (fx.type === "revive") {
         if (!RM) riseAt[fx.uid] = now;
         const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
+      } else if (fx.type === "mark_step") {
+        const p = vpos[fx.vid];
+        if (p && fx.fi === activeFi && tags.length < 8) tags.push({ vid: fx.vid, txt: t("mark_step"), col: "#8fd3ff", t: now });
       } else if (fx.type === "consume") {
         // 消耗：头顶闪“消耗燃烧”，伤害往上飘（流放之路 2 调研，12-13）
         const p = vpos[fx.vid], col = fx.tag === "burn" ? "#ff8338" : "#7fd44a";
