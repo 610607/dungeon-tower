@@ -25,5 +25,5 @@
   .dk > .ch-line .ch-role { display:none; }
 }
 /* 美术包 stage.css 也定了手机 .dk.idle 的行，这里按它的数加一行连锁条（选择器加重一级盖过它） */
-@media(max-width:760px) { #page-body .dk.idle { grid-template-rows:36px auto auto 40px minmax(86px,1fr) 126px; } }
-@media(max-width:760px) and (max-height:780px) { #page-body .dk.idle { grid-template-rows:34px auto auto 36px minmax(86px,1fr) 70px; } }
+@media(max-width:760px) { #page-body .dk.idle { grid-template-rows:36px auto auto 40px minmax(108px,1fr) 104px; } }
+@media(max-width:760px) and (max-height:780px) { #page-body .dk.idle { grid-template-rows:34px auto auto 36px minmax(108px,1fr) 70px; } }
