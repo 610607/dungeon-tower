@@ -1444,6 +1444,8 @@ impl Game {
         }
     }
     fn record_rx(&mut self, fi: usize, id: &str) {
+        // 每层每种反应触发几次：连锁页按它算每分钟次数（#50）
+        self.st(&format!("rxf:{fi}:{id}"), Fx::ONE);
         let fl = &self.s.floors[fi];
         let mut ws: Vec<Who> = fl.mobs.iter().flatten().map(|&u| Who::Mob(u)).collect();
         ws.extend(fl.items.iter().flatten().map(|&u| Who::Item(u)));

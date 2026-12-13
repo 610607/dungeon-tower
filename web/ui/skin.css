@@ -11,6 +11,7 @@
 #page-nav .tab[data-w="rune"]::before { background-image:var(--icon-rune); }
 #page-nav .tab[data-w="region"]::before { background-image:var(--icon-region); }
 #page-nav .tab[data-w="team"]::before { background-image:var(--icon-team); }
+#page-nav .tab[data-w="chain"]::before { background-image:var(--icon-glyph); }
 #set-btn { width:34px; padding:0; justify-content:center; }
 #set-btn::before { content:""; width:20px; height:20px; background:var(--icon-gear) center / 20px no-repeat; image-rendering:pixelated; }
 #set-btn.on { border-color:#ffd25a; }
