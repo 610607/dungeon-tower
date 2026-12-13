@@ -23,7 +23,7 @@
     }
     save();
     for (const g of r.got) if (g.kind === "skill") { const i = S().slots.indexOf(null); if (i >= 0 && !S().slots.includes(g.id)) G.setSkill(i, g.id); }
-    const keep = r.got.filter(g => g.kind !== "scrapped");
+    const keep = r.got.filter(g => g.kind !== "scrapped"), gone = r.got.filter(g => g.kind === "scrapped");
     const gear = g => (g.kind === "item" || g.kind === "mob" || g.kind === "boss") && g.uid ? findAny(g.kind, g.uid) : null;
     for (const g of keep) { const o = gear(g); g.up = o && !G.placeOf(g.kind, o.uid) ? upTarget(g.kind, o) : null; }
     const score = g => (g.hunt ? 1000 : 0) + (g.kind === "boss" ? 500 : g.kind === "skill" ? 400 : g.kind === "glyph" ? 300 + (g.t || 1) : 0) + (g.up ? 200 : 0) + (g.kind === "item" || g.kind === "mob" ? (g.rar || 0) * 20 : 0);
@@ -35,11 +35,19 @@
     if (totalScrapped.n > 0) sumParts.push(t("auto_scrapped", { n: totalScrapped.n, d: totalScrapped.dust, m: nf(totalScrapped.magic) }));
     const cellOf = (g, i) => {
       const o = gear(g), delay = `style="animation-delay:${Math.min(180, i * 24)}ms"`;
-      if (o) return cellHtml(g.kind, o, { mark: g.up ? "up" : "new", nodrag: true }).replace("<button ", `<button data-gi="${i}" ${delay} `);
+      // 空位自动上阵已经放上去的，写在哪层；“新”只标以前没有过的
+      const at = o && G.placeOf(g.kind, o.uid);
+      if (o) return cellHtml(g.kind, o, { mark: g.up ? "up" : o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true }).replace("<button ", `<button data-gi="${i}" ${delay} `);
       const c = gotCard(g);
       if (c.glyph) return glyphCell(c.glyph, {}).replace('<button ', `<button data-gi="${i}" ${delay} `).replace(/ data-uid="\d+"/, "");
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
     };
+    // 自动分解掉的也露个脸（灰的），不然开两箱只看到一件
+    const goneCell = g => {
+      const art = g.mob ? G.MOBS[g.id]?.art : G.ITEMS[g.id]?.art, name = t((g.mob ? "mob." : "item.") + g.id);
+      return `<button class="cell r${g.rar || 0} gone" tabindex="-1"><div class="art-icon c-art" style="${artStyle(art, 48)}"></div><span class="c-bl">${t("pack_scrapped_mark")}</span><span class="c-nm">${name}</span></button>`;
+    };
+    const goneShown = gone.slice(0, Math.max(0, cap - shown.length));
     const el = $("offer");
     // 有比身上强的，先选上第一张，直接出“去换上”（不做一键全换，设计者 12-11）
     let picked = shown.findIndex(g => g.up && gear(g)), debut = !RM;
@@ -73,7 +81,7 @@
     };
     const render = () => {
       const g = shown[picked], o = g && gear(g);
-      let info = `<div class="offer-pick small">${t("pack_pick_tip")}</div>`;
+      let info = `<div class="offer-pick small">${shown.length ? t("pack_pick_tip") : t("pack_all_scrapped")}</div>`;
       if (g) {
         const c = gotCard(g), occ = o && g.up ? findAny(g.kind, slotOcc(g.kind, g.up.fi, g.up.si)) : null;
         info = `<div class="offer-pick"><b class="rar${c.rar}">${c.n}</b>${c.hunt || g.hunt ? " · " + t("hunt.found", { region: regionName(g.hunt.region) }) : ""}<br>${o ? (occ ? `<span class="bar-l">${nameOf(g.kind,occ)} → ${diffLine(g.kind, occ, o)}</span>` : g.up ? t("pack_empty_slot", { n: S().floors[g.up.fi].depth }) : statLine(g.kind, o)) : c.d}</div>`;
@@ -82,7 +90,7 @@
       el.innerHTML = `<div class="offer-panel${debut ? " debut" : ""}">
         <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t(paused ? "pack_paused" : "pack_live_note")}</span></div>
         ${sumParts.length ? `<div class="offer-sum">${sumParts.join(" · ")}</div>` : ""}
-        <div class="offer-cells">${shown.map(cellOf).join("")}</div>
+        <div class="offer-cells">${shown.map(cellOf).join("")}${goneShown.map(goneCell).join("")}</div>
         ${info}
         <div class="row-btns">${goUp ? `<button class="gold" id="equip-drop">${t("pack_go", {n:S().floors[goUp.fi].depth})}</button>` : ""}<button class="${goUp ? "" : "gold"}" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;
       for (const c of el.querySelectorAll("[data-gi]")) if (+c.dataset.gi === picked) c.classList.add("sel");
@@ -91,8 +99,11 @@
       if (goUp) {
         const {fi,si} = goUp, before = slotOcc(g.kind,fi,si);
         $("equip-drop").onclick = () => {
-          if (!gear(g) || G.placeOf(g.kind,o.uid) || slotOcc(g.kind,fi,si) !== before) {
-            g.up = null; render(); return;
+          // 箱子开着时游戏照跑：空位自动上阵可能已经把它放上去了，那就当换好了，直接去那层
+          const at = gear(g) && G.placeOf(g.kind, o.uid);
+          if (at) { close(); tab = "here"; setFloor(at.fi); dkKind = g.kind; slotSel = { kind: g.kind, fi: at.fi, si: at.si }; toast(t("pack_auto_placed", { n: S().floors[at.fi].depth })); saveUi(); return; }
+          if (!gear(g) || slotOcc(g.kind,fi,si) !== before) {
+            g.up = gear(g) ? upTarget(g.kind, o) : null; render(); return;
           }
           place(g.kind,o.uid,fi,si);
           close();

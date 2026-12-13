@@ -18,7 +18,7 @@
       <div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
       <div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: B.raid_gate, m: hm })}</div>
       <div class="need ${got >= need ? "ok" : "no"}">${got >= need ? "✓" : "✗"} ${t("need_stops", { n: Math.min(got, need), m: need })}</div>
-      <div class="row-btns" style="margin-top:7px"><button class="gold" data-raid="1" ${G.raidReady() ? "" : "disabled"}>${st.raid ? t("raid_live") : rcd > 0 ? t("raid_cd", { s: secs(rcd) }) : t("raid_go")}</button></div></div>`;
+      <div class="row-btns" style="margin-top:7px"><button class="gold" data-raid="1" ${G.raidReady() ? "" : "disabled"}>${st.raid ? t("raid_live") : rcd > 0 ? t("raid_cd", { s: secs(rcd) }) : hm < B.raid_gate ? t("raid_need_heat", { n: B.raid_gate }) : got < need ? t("raid_need_stops", { n: need - got }) : t("raid_go")}</button></div></div>`;
 
     const hunt = G.huntInfo(rid);
     const trail = [];

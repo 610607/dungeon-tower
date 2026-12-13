@@ -1,6 +1,37 @@
   const pages = { here:hereHtml, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
   const dotSeen = {};
   let pageHtml = "", lastTab = null, revealForm = false, teamJump = false;
+  let treeBusyUntil = 0, treePan = null, treeSwallow = 0;
+  function patchRune(html) {
+    const body = $("page-body"), tw = body.querySelector(".twrap");
+    if (!tw) return false;
+    const tpl = document.createElement("template"); tpl.innerHTML = html;
+    const tw2 = tpl.content.querySelector(".twrap");
+    if (!tw2) return false;
+    if (tw.innerHTML !== tw2.innerHTML) {
+      if (treePan || performance.now() < treeBusyUntil) return true;
+      const x = tw.scrollLeft, y = tw.scrollTop; tw.innerHTML = tw2.innerHTML; tw.scrollLeft = x; tw.scrollTop = y;
+    }
+    for (const sel of [".rune-bar", ".tdet"]) {
+      const a = body.querySelector(sel), b = tpl.content.querySelector(sel);
+      if (a && b && a.outerHTML !== b.outerHTML) a.replaceWith(b);
+    }
+    return true;
+  }
+  // 树框：手指拖动走原生滚动；鼠标按住也能拖。拖过了不算点
+  $("page-body").addEventListener("scroll", e => { if (e.target.classList?.contains("twrap")) treeBusyUntil = performance.now() + 500; }, true);
+  $("page-body").addEventListener("pointerdown", e => {
+    const tw = e.target.closest(".twrap"); if (!tw) return;
+    if (e.pointerType === "mouse" && e.button === 0) treePan = { tw, x: e.clientX, y: e.clientY, l: tw.scrollLeft, t: tw.scrollTop, moved: false };
+  });
+  addEventListener("pointermove", e => {
+    const p = treePan; if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (!p.moved && Math.hypot(dx, dy) > 6) { p.moved = true; p.tw.classList.add("panning"); }
+    if (p.moved) { p.tw.scrollLeft = p.l - dx; p.tw.scrollTop = p.t - dy; treeBusyUntil = performance.now() + 500; }
+  });
+  addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
+  $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   function renderPage() {
     const rBuy = affordableRuneCount(), st = S();
     const nFresh = st.items.filter(o => o.isNew).length + st.mobs.filter(o => o.isNew).length + st.bosses.filter(o => o.isNew).length;
@@ -19,7 +50,8 @@
       // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
       // 红点只标新的：进过这页就灭，等能做的事变多了再亮（Fable 问题 8 甲）
       const bdg = newTabs.has(w) ? `<span class="bd">${t("tab_new")}</span>` : w === "rune" && rBuy > (dotSeen.rune ?? 0) ? `<span class="bd g dot"></span>` : w === "bag" && nFresh ? `<span class="bd dot"></span>` : w === "team" && (awN > (dotSeen.team ?? 0) || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
-      const html = t(TAB_LABEL[w]) + bdg;
+      // 合成没开之前这页只是仓库，叫仓库
+      const html = t(w === "bag" && !G.featOpen("merge") ? "tab_store" : TAB_LABEL[w]) + bdg;
       if (b.innerHTML !== html) b.innerHTML = html;
       b.classList.toggle("on", w === tab);
     }
@@ -31,6 +63,8 @@
     $("page-body").classList.toggle("fixed", tab === "here" || tab === "bag");
     if (tab === "here") deployN = G.deployCount();
     const html = pages[tab]();
+    // 天赋页：金币一变整页就重画，会打断手指拖树。同页时只换变了的那几块，手正按着或刚滚过就先不动树
+    if (tab === "rune" && lastTab === "rune" && html !== pageHtml && patchRune(html)) { pageHtml = html; return; }
     if (html !== pageHtml || lastTab !== tab) {
       const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
       const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;

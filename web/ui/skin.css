@@ -43,3 +43,5 @@ button.gold:hover:not(:disabled) { filter:brightness(1.1); }
   #hud { height:70px; }
   #page-nav { height:calc(62px + env(safe-area-inset-bottom)); }
 }
+/* 条件不够的金色按钮灰掉，看得出点不了 */
+button.gold:disabled, .bar-acts .main.gold:disabled { background:#3a3340; border-color:#2a2430; box-shadow:none; color:#b8adbf; text-shadow:none; filter:none; opacity:1; }

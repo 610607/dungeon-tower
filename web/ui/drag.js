@@ -8,6 +8,7 @@
   }
   $("page-body").addEventListener("pointerdown", e => {
     if (tab !== "here" || drag || e.button > 0) return;
+    if (e.target.closest(".lm-pt")) return;
     const c = formationCell(e.target); if (!c?.hasAttribute("data-drag")) return;
     const info = cellInfo(c); if (!info) return;
     drag = Object.assign(info, { el: c, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false, timer: 0 });

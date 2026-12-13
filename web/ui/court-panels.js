@@ -41,16 +41,25 @@
       ${b.revive > 0 ? `<span class="lm-rev">${reviveTime(b.revive)}</span>` : ""}
       <span class="lm-nm">${nameOf("boss", b)}</span>
       <span class="lm-lv">${t("lv", { n: b.lv })} · ${t("boss_xp", { n: xp, need })}</span>
-      ${meter(xp, need)}${points ? `<span class="lm-pt">${t("lm_pt", { n: points })}</span>` : ""}
+      ${meter(xp, need)}${points ? `<span class="lm-pt" data-btree="${b.uid}">${t("lm_pt", { n: points })}</span>` : ""}
     </button>`;
   }
 
   // 每条只显示一个阶段的进度。觉醒看等级，王座下方看当前级的经验。
   function milestones(fl) {
     const st = S(), b = fl.boss && G.findBoss(fl.boss), rows = [];
-    function add(key, text, value, max) {
+    function add(key, text, value, max, attr) {
       const progress = max ? `<strong>${nf(value)} / ${nf(max)}</strong>${meter(value, max)}` : "";
-      rows.push(`<div class="milestone">${sprite(key, 32)}<span>${text}</span>${progress}</div>`);
+      rows.push(`<div class="milestone${attr ? " go" : ""}" ${attr || ""}>${sprite(key, 32)}<span>${text}</span>${progress}</div>`);
+    }
+    // 主线：本区的勇者小队。排第一条，点了去地区页
+    const rid = st.region;
+    if (!st.cleared.includes(rid)) {
+      const region = regionName(rid), hm = G.heatMaxOf(rid), need = G.raidNeed(rid), got = G.stopsIn(rid), go = `data-goto="region"`;
+      if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate }), hm, B.raid_gate, go);
+      else if (got < need) add("chest.3", t("goal_main_stops", { region, n: need - got }), got, need, go);
+      else if (G.raidReady()) add("chest.3", t("goal_main_raid", { region }), 0, 0, go);
+      else if (!st.raid) add("chest.3", t("goal_main_cd", { region, s: secs(st.raidCd[rid] || 0) }), 0, 0, go);
     }
     if (b) {
       const key = portraitOf("boss", b), points = G.bossTalPoints(b);
