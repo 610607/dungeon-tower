@@ -107,6 +107,31 @@ pub struct Tag {
     pub max: Option<f64>,
     pub of: Option<String>,
     pub below: Option<f64>,
+    /// 档位：不超过这个数算这一档（`below` 是上限的几成，这个是绝对数）。
+    pub at_most: Option<f64>,
+    /// 这一档就是走人：dead（倒下）、fled（溃逃）。
+    pub ends: Option<String>,
+    /// 档位：跨档时发一件 band 事（`tag` 是这个标签，`elem` 是 on 进这档、off 出这档），
+    /// 句子写 `"at": "band", "tag": …` 来听。不写的不发（不花时间）。
+    pub tell: bool,
+    /// 层数：加满时引出的反应键（满毒 → poison_full）。
+    pub full: Option<String>,
+    /// 层数：满了还在加时，多出来的怎么办。
+    pub over: Option<Over>,
+    /// 翻页（离层）时把哪个标签的层数抄过来（上一层受过伤 ← 受伤）。
+    pub prev_of: Option<String>,
+}
+
+/// 层数加过上限时多出来的层数变成惊吓（烈焰惊魂）。
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Over {
+    /// 记战绩用的名字（rx:名字）。
+    pub id: String,
+    /// 要点了哪个天赋才有。
+    pub gate: Option<String>,
+    /// 每多一层吓多少（乘这层的强度）。
+    pub fear: f64,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
