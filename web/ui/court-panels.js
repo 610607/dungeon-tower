@@ -56,7 +56,7 @@
     const rid = st.region;
     if (!st.cleared.includes(rid)) {
       const region = regionName(rid), hm = G.heatMaxOf(rid), need = G.raidNeed(rid), got = G.stopsIn(rid), go = `data-goto="region"`;
-      if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate }), G.heatOf(rid), B.raid_gate, go);
+      if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate, s: need - got }), G.heatOf(rid), B.raid_gate, go);
       else if (got < need) add("chest.3", t("goal_main_stops", { region, n: need - got }), got, need, go);
       else if (G.raidReady()) add("chest.3", t("goal_main_raid", { region }), 0, 0, go);
       else if (!st.raid) add("chest.3", t("goal_main_cd", { region, s: secs(st.raidCd[rid] || 0) }), 0, 0, go);
@@ -79,6 +79,9 @@
       add(portraitOf("mob", o), t("goal_form", { form: t("form." + o.id + "_" + f.id), what }),
         Math.min(G.recOf(o, f.need), f.need.n), f.need.n);
     }
+    // 630 队要几小时（设计者 12-13 保留），中间的台阶都列进来：下一个营地、难度奖励、下一层
+    const nc = ((G.region().camps) || []).filter(c => !G.campOpen(st.region, c.id)).sort((a, b) => a.open - b.open)[0];
+    if (nc) add("chest.3", t("goal_camp", { name: t("camp." + nc.id) }), G.heatMaxOf(st.region), nc.open, `data-goto="region"`);
     const ladder = G.nextLadder(st.region);
     if (ladder) add("chest.3", t("goal_ladder", { what: t("ladder." + ladder.kind) }), G.heatMaxOf(st.region), ladder.lv);
     const cost = G.digCost();
