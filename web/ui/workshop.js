@@ -229,7 +229,7 @@
     } else {
       if (affSel === "e") left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
       else if (affSel == null && G.ilvlUpCost(o)) left = cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), "gold wide");
-      else if (affSel != null) left = cost(G.rerollCost(o), `data-reroll="${o.uid}:${affSel}"`, t("reroll", { c: dIco + nf(G.rerollCost(o)) }), "gold n3") + cost(G.reforgeCost(o), `data-reforge="${o.uid}:${affSel}"`, t("reforge", { c: dIco + nf(G.reforgeCost(o)) }), "n3") + `<button class="n3" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
+      else if (affSel != null) left = `<button class="wide" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
       const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (placed ? `<button class="gold" data-goslot="${kind}:${placed.fi}:${placed.si}">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
@@ -281,12 +281,11 @@
   }
   function gearAffixHtml(o, placed, st, ro) {
       const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
-      const btns = ai => ` <button class="sm" data-reroll="${o.uid}:${ai}" ${st.dust < G.rerollCost(o) ? "disabled" : ""}>${t("reroll", { c: dIco + nf(G.rerollCost(o)) })}</button><button class="sm" data-reforge="${o.uid}:${ai}" ${st.dust < G.reforgeCost(o) ? "disabled" : ""}>${t("reforge", { c: dIco + nf(G.reforgeCost(o)) })}</button>`;
       const fixed = [], socks = [], pairs = [];
       o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
       const nS = G.socketsOf(o), sockRows = [];
       for (let n = 0; n < Math.max(nS, socks.length); n++) {
-        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${btns(ai)}${ro ? `<button class="sm pull" data-pull="${o.uid}:${ai}">${t("gl_pull")}</button>` : ""}</div>`); }
+        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${ro ? `<button class="sm pull" data-pull="${o.uid}:${ai}">${t("gl_pull")}</button>` : ""}</div>`); }
         else if (!(ro && placed)) sockRows.push(`<div class="af empty">${t("sock_empty")}</div>`);   // 层主页下面直接列可镶嵌的符文，空孔不再一行行写
       }
       return (o.word ? `<div class="af sp">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</div>` : "") + fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +

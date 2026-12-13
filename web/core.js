@@ -197,7 +197,7 @@
       troopSize: m => 1 + Math.min(2, mobRar(m)),
       // 查询（Rust 算）
       itemSc: it => q("itemSc", it), mobMax: m => q("mobMax", m), bossMax: b => q("bossMax", b), power: (kind, o) => o ? q("power", kind, o.uid) : 0,
-      socketsOf: g => q("socketsOf", g), usedSockets: g => q("usedSockets", g), rerollCost: g => q("rerollCost", g), reforgeCost: g => q("reforgeCost", g), ilvlUpCost: o => q("ilvlUpCost", o),
+      socketsOf: g => q("socketsOf", g), usedSockets: g => q("usedSockets", g), ilvlUpCost: o => q("ilvlUpCost", o),
       canBuyRune: id => q("canBuyRune", id), runeCost: id => q("runeCost", id), runeReqOk: id => q("runeReqOk", id), runeOpen: id => q("runeOpen", id),
       runeLv: s => q("runeLv", s), statSum: s => q("statSum", s), statMax: s => q("statMax", s), statOf: id => q("statOf", id), unlocked: s => q("unlocked", s),
       autoOn: id => q("autoOn", id), featOpen: id => q("featOpen", id), autoScrapCap: () => q("autoScrapCap"), autoScrapMax: () => q("autoScrapMax"), tierMax: () => q("tierMax"), cubeNeed: k => q("cubeNeed", k), pw: () => q("pw"),
@@ -215,7 +215,7 @@
       // 操作（Rust 做）
       openPack: cmd("openPack"), buyRune: cmd("buyRune"), mergeAll: cmd("mergeAll"), cubeMerge: cmd("cubeMerge"), deployAll: cmd("deployAll"), autoFill: cmd("autoFill"),
       install: cmd("install"), uninstall: cmd("uninstall"), mergeGlyph: cmd("mergeGlyph"), socketGlyph: cmd("socketGlyph"), unsocketGlyph: cmd("unsocketGlyph"), scrapGlyph: cmd("scrapGlyph"),
-      scrap: cmd("scrap"), scrapMob: cmd("scrapMob"), scrapAll: cmd("scrapAll"), merge: cmd("merge"), mergeMob: cmd("mergeMob"), reroll: cmd("reroll"), reforge: cmd("reforge"), raiseIlvl: cmd("raiseIlvl"),
+      scrap: cmd("scrap"), scrapMob: cmd("scrapMob"), scrapAll: cmd("scrapAll"), merge: cmd("merge"), mergeMob: cmd("mergeMob"), raiseIlvl: cmd("raiseIlvl"),
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"), setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
       recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),

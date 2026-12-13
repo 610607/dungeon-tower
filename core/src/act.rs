@@ -6,7 +6,7 @@ use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::grow::{jcmp, Gear};
 use crate::id::{Id, IdMapExt};
-use crate::state::{Affix, State, Uid};
+use crate::state::{State, Uid};
 use crate::tower::AUTO_FEATS;
 use crate::util::pow;
 use crate::util::{max, min, nn, or, round};
@@ -375,7 +375,7 @@ impl Game {
         true
     }
 
-    // ---------- 洗词条、重铸、提装备等级 ----------
+    // ---------- 提装备等级 ----------
     fn gear_rar(&self, g: Gear) -> Fx {
         match g {
             Gear::Item(u) => self.item_ref(u).unwrap().rar,
@@ -387,109 +387,6 @@ impl Game {
             Gear::Item(u) => or(self.item_ref(u).unwrap().ilvl, Fx::ONE),
             Gear::Mob(u) => or(Some(self.mob_ref(u).unwrap().ilvl), Fx::ONE),
         }
-    }
-    pub fn reroll_cost(&self, g: Gear) -> Fx {
-        (self.b().reroll_dust
-            * (Fx::ONE + self.gear_rar(g))
-            * pow(
-                or(self.b().reroll_ilvl_k, Fx::ONE),
-                self.gear_ilvl(g) - Fx::ONE,
-            ))
-        .ceil()
-    }
-    pub fn reforge_cost(&self, g: Gear) -> Fx {
-        (self.reroll_cost(g) * or(self.b().reforge_x, fx(5.0))).ceil()
-    }
-    pub fn reroll(&mut self, uid: Uid, ai: usize) -> bool {
-        let Some(g) = self.find_gear(uid) else {
-            return false;
-        };
-        let Some(a) = self.gear_affixes(g).get(ai).cloned() else {
-            return false;
-        };
-        let has_range = self
-            .db
-            .affix_ix
-            .get(&a.id)
-            .is_some_and(|_| !self.db.affix(&a.id).range.is_empty());
-        let cost = self.reroll_cost(g);
-        if !has_range || self.s.dust < cost {
-            return false;
-        }
-        let rar = self.gear_rar(g);
-        self.s.dust -= cost;
-        let t = max(or(a.t, Fx::ONE), self.tier_for(None, rar, false));
-        let v = self.roll_v(&a.id, rar, t);
-        let x = &mut self.gear_affixes_mut(g)[ai];
-        x.t = Some(t);
-        x.v = v;
-        let kind = if matches!(g, Gear::Mob(_)) {
-            "mob"
-        } else {
-            "item"
-        };
-        self.push_fx(json!({ "type": "levelup", "kind": kind, "uid": uid }));
-        true
-    }
-    pub fn reforge(&mut self, uid: Uid, ai: usize) -> bool {
-        let Some(g) = self.find_gear(uid) else {
-            return false;
-        };
-        let Some(a) = self.gear_affixes(g).get(ai).cloned() else {
-            return false;
-        };
-        if !self.db.affix_ix.contains_key(&a.id) {
-            return false;
-        }
-        let db = self.db.clone();
-        let def = db.affix(&a.id);
-        let cost = self.reforge_cost(g);
-        if def.slot == "special" || def.slot == "pair" || self.s.dust < cost {
-            return false;
-        }
-        let owner = if matches!(g, Gear::Mob(_)) {
-            "mob"
-        } else {
-            "item"
-        };
-        let sock = |s: &str| match s {
-            "do" => "do",
-            "if" => "if",
-            "when" | "who" => "mod",
-            _ => "",
-        };
-        let has: Vec<Id> = self.gear_affixes(g).iter().map(|y| y.id).collect();
-        let all: Vec<&crate::data::Affix> =
-            db.c.affixes
-                .iter()
-                .filter(|x| {
-                    x.slot != "pair"
-                        && x.only.as_ref().is_none_or(|o| o.is_empty() || o == owner)
-                        && !has.contains(&x.id)
-                })
-                .collect();
-        let same: Vec<&crate::data::Affix> = all
-            .iter()
-            .copied()
-            .filter(|x| sock(&x.slot) == sock(&def.slot))
-            .collect();
-        let opts = if !same.is_empty() { same } else { all };
-        if opts.is_empty() {
-            return false;
-        }
-        self.s.dust -= cost;
-        let rar = self.gear_rar(g);
-        let n = opts[self.below(opts.len())];
-        let tier = max(or(a.t, Fx::ONE), self.tier_for(None, rar, false));
-        let v = self.roll_v(&n.id, rar, tier);
-        self.gear_affixes_mut(g)[ai] = Affix {
-            id: n.id.clone(),
-            v,
-            t: Some(tier),
-            ..Default::default()
-        };
-        self.push_fx(json!({ "type": "levelup", "kind": owner, "uid": uid }));
-        true
     }
     pub fn ilvl_target(&self) -> Fx {
         self.ilvl_at(None, false)
@@ -1180,8 +1077,6 @@ impl Game {
             }
             "merge" => ok(self.merge(u(0))),
             "mergeMob" => ok(self.merge_mob(u(0))),
-            "reroll" => ok(self.reroll(u(0), ix(1))),
-            "reforge" => ok(self.reforge(u(0), ix(1))),
             "raiseIlvl" => {
                 let uid = u(0);
                 let g = if self.item_ref(uid).is_some() {

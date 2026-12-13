@@ -122,7 +122,7 @@
     ["rune", st => G.featOpen("tab_rune") && affordableRuneCount() > 0, st => Object.values(st.runes).some(v => v > 0)],
     ["speed", st => DEV && st.time > 180, () => speedTouched],
     ["dig", st => st.floors.length === 1 && G.digCost() != null && G.digCost() <= st.magic, st => st.floors.length > 1],
-    ["dust", st => st.dust >= 60 && st.items.some(it => it.affixes.some(x => G.AFFIX[x.id].range)), st => !!(st.coach && st.coach.rerolled)],
+    ["dust", st => st.items.some(it => { const c = G.ilvlUpCost(it); return c > 0 && st.dust >= c; }), st => !!(st.coach && st.coach.ilvl)],
     ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || tab === "region"],
   ];
   function renderCoach() {
