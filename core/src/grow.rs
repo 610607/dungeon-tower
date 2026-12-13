@@ -62,13 +62,13 @@ impl Game {
             None
         }
     }
-    fn gear_affixes(&self, g: Gear) -> &Vec<Affix> {
+    pub(crate) fn gear_affixes(&self, g: Gear) -> &Vec<Affix> {
         match g {
             Gear::Item(u) => &self.item_ref(u).unwrap().affixes,
             Gear::Mob(u) => &self.mob_ref(u).unwrap().affixes,
         }
     }
-    fn gear_affixes_mut(&mut self, g: Gear) -> &mut Vec<Affix> {
+    pub(crate) fn gear_affixes_mut(&mut self, g: Gear) -> &mut Vec<Affix> {
         match g {
             Gear::Item(u) => &mut self.item_mut(u).unwrap().affixes,
             Gear::Mob(u) => &mut self.mob_mut(u).unwrap().affixes,
@@ -179,7 +179,7 @@ impl Game {
             .find(|w| w.need.iter().all(|id| ids.contains(&id.as_str())))
             .map(|w| w.id.clone())
     }
-    fn refresh_word(&mut self, g: Gear) {
+    pub(crate) fn refresh_word(&mut self, g: Gear) {
         let w = self.word_of(g);
         let (cur, uid) = match g {
             Gear::Item(u) => (&mut self.item_mut(u).unwrap().word, u),
@@ -226,7 +226,7 @@ impl Game {
         self.push_fx(json!({ "type": "socket", "kind": kind, "uid": gear_uid, "glyph": gl.id }));
         true
     }
-    fn return_glyph(&mut self, a: &Affix) {
+    pub(crate) fn return_glyph(&mut self, a: &Affix) {
         let uid = match a.gid.filter(|&g| g != 0) {
             Some(g) => g,
             None => {
@@ -246,7 +246,7 @@ impl Game {
         });
     }
     /// 装备被合成吃掉或分解时，孔里的符文退回符文栏。
-    fn free_glyphs(&mut self, g: Gear) {
+    pub(crate) fn free_glyphs(&mut self, g: Gear) {
         let socks: Vec<Affix> = self
             .gear_affixes(g)
             .iter()
@@ -799,7 +799,7 @@ impl Game {
         let sorted: Vec<Uid> = idx.iter().map(|&i| p[i].0).collect();
         l.copy_from_slice(&sorted);
     }
-    fn fill_plan(&self, kind: &'static str) -> Vec<Fill> {
+    pub(crate) fn fill_plan(&self, kind: &'static str) -> Vec<Fill> {
         let slots = self.vacant_slots(kind);
         if slots.is_empty() {
             return vec![];
@@ -859,7 +859,7 @@ impl Game {
         }
         plan
     }
-    fn apply_fill(&mut self, plan: &[Fill]) -> usize {
+    pub(crate) fn apply_fill(&mut self, plan: &[Fill]) -> usize {
         for r in plan {
             self.install(r.kind, r.uid, r.fi, Some(r.si));
         }

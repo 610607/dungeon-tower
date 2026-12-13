@@ -144,7 +144,7 @@ pub struct Game {
     pub db: std::rc::Rc<Db>,
     pub s: State,
     pub rng: Rng,
-    fx: Vec<Value>,
+    pub(crate) fx: Vec<Value>,
     /// 事件队列（emit 进、dispatch 出）、当前深度、是不是正在排空。
     pub(crate) ev_q: std::collections::VecDeque<crate::fight::Ev>,
     pub(crate) ev_depth: u32,

@@ -1,6 +1,9 @@
 //! 开局和 engine.js 一样：同一个种子，Rust 的局面 JSON 和 JS 的 createGame(...).state 逐项相同
 //! （lastSeen 是墙上时间，不比）。要本机有 node；没有就跳过。
 
+mod common;
+
+use common::{diff, root};
 use serde_json::Value;
 use std::process::Command;
 
@@ -13,13 +16,6 @@ const g=createGame(DATA,null,{seed:+process.argv[2]});
 const s=g.state; delete s.lastSeen;
 process.stdout.write(JSON.stringify(s));
 "#;
-
-fn root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .to_path_buf()
-}
 
 fn js_state(seed: u32) -> Option<Value> {
     let out = Command::new("node")
@@ -35,36 +31,6 @@ fn js_state(seed: u32) -> Option<Value> {
         String::from_utf8_lossy(&out.stderr)
     );
     Some(serde_json::from_slice(&out.stdout).unwrap())
-}
-
-/// 找第一处不同，报路径。键两边都看；值为 null 和没有这个键算一样。
-fn diff(a: &Value, b: &Value, at: &str) -> Option<String> {
-    match (a, b) {
-        (Value::Object(x), Value::Object(y)) => {
-            for k in x.keys().chain(y.keys()) {
-                let p = format!("{at}.{k}");
-                match (x.get(k), y.get(k)) {
-                    (Some(u), Some(v)) => {
-                        if let Some(d) = diff(u, v, &p) {
-                            return Some(d);
-                        }
-                    }
-                    // JS 的 null 和没有这一项读起来一样（都走 ?? 和 ||），Rust 都是 None
-                    (None, Some(Value::Null)) | (Some(Value::Null), None) => {}
-                    (u, v) => return Some(format!("{p}: rust {u:?} / js {v:?}")),
-                }
-            }
-            None
-        }
-        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => x
-            .iter()
-            .zip(y)
-            .enumerate()
-            .find_map(|(i, (u, v))| diff(u, v, &format!("{at}[{i}]"))),
-        (Value::Number(x), Value::Number(y)) if x.as_f64() == y.as_f64() => None,
-        _ if a == b => None,
-        _ => Some(format!("{at}: rust {a} / js {b}")),
-    }
 }
 
 #[test]
