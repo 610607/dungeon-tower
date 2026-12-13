@@ -2,7 +2,7 @@
 .rune-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:8px 12px; background:#130f18; border:1px solid #352b3d; border-radius:6px; font-size:12px; flex-wrap:wrap; }
 .rune-bar b { color:#ffe39e; font-size:13.5px; }
 .tpage { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; }
-.twrap { flex:none; padding:10px; background:#141019; border:1px solid #352b3d; border-radius:6px; overflow:auto; max-width:100%; }
+.twrap { flex:none; padding:20px; cursor:grab; touch-action:pan-x pan-y; background:#141019; border:1px solid #352b3d; border-radius:6px; overflow:auto; max-width:100%; }
 .tree { position:relative; }
 .tree svg { position:absolute; left:0; top:0; }
 .tree line { stroke:#4a4050; stroke-width:3; } .tree line.open { stroke:#8a7a5a; } .tree line.on { stroke:#f0e0b0; }
@@ -14,6 +14,9 @@
 .tn.can { border-color:#ffd56a; box-shadow:0 0 8px #ffd56a88; }
 .tn.max { border-color:#7de89a; }
 .tn.sel { outline:2px solid #fff; outline-offset:2px; }
+.tn s { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:2px; padding:0 3px; font-size:10px; line-height:13px; text-decoration:none; white-space:nowrap; color:#ffe39e; background:#000a; border-radius:2px; pointer-events:none; }
+.tn.open s { color:#c9bccf; }
+.twrap.panning { cursor:grabbing; user-select:none; }
 .tn.root { background:#3a2a12; border-color:var(--gold); }
 .tn.b-expand { background:#2a2a3a; } .tn.b-loot { background:#2a3424; } .tn.b-greed { background:#3a3018; } .tn.b-legion { background:#3a2020; }
 .tn.b-act { background:#30224a; } .tn.b-body { background:#223a2a; } .tn.b-cmd { background:#3a2020; }

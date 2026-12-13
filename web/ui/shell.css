@@ -123,3 +123,7 @@ button.sm { padding:3px 7px; font-size:11.5px; }
 .cand-tip { font-size:12.5px; color:var(--dim); padding:6px 0; }
 
 /* 手机底部半屏：换装候选 */
+.lm-pt { cursor:pointer; z-index:2; }
+.lm-pt:hover { filter:brightness(1.15); }
+.lt.dig.lock { opacity:.55; border-style:dashed; }
+.lt.dig.lock b { font-size:13px; }

@@ -162,3 +162,6 @@
   .dk:not(.idle) .lm-pic { inset:0 0 18px; }
   .dk:not(.idle) .cell.lm { box-shadow:inset 0 0 0 2px #150f23,inset 0 -22px #110a20d9; }
 }
+/* 主线那条点了去地区页 */
+.milestone.go { grid-column:1/-1; cursor:pointer; box-shadow:inset 3px 0 var(--gold); }
+.milestone.go:hover { background:#332a4a; }

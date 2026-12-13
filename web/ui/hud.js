@@ -22,18 +22,35 @@
       const m = el.querySelector(".cdm");
       if (m && id) { const h = Math.round(Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 100) + "%"; if (m.dataset.h !== h) { m.style.height = h; m.dataset.h = h; } }
     });
-    const dc = G.digCost(), nf2 = st.floors.length + (dc != null ? 1 : 0), th = Math.min(44, Math.floor(128 / Math.max(1, nf2)));
+    const dc = G.digCost(), lockDig = dc == null ? digLock() : null, nf2 = st.floors.length + (dc != null || lockDig ? 1 : 0), th = Math.min(44, Math.floor(128 / Math.max(1, nf2)));
     let lh = st.floors.map((fl, fi) => {
       const s = floorState(fl, fi), alarm = s === "broken" || s === "boss", b = fl.boss && G.findBoss(fl.boss);
       const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(artOf("boss", b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
       return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${(b ? nameOf("boss", b) : t("lm_none")) + " · " + t("lst_" + s)}" style="height:${th}px">${face}<b>${t("floor", { n: fl.depth })}</b></button>`;
     }).join("");
     if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋</b><i>${nf(dc)}</i></button>`;
+    else if (lockDig) lh += `<button class="lt dig lock" data-dig="lock" data-need="${lockDig.need}" title="${t("dig_lock", { n: st.floors.length + 1, name: runeName(lockDig.direct) })}" style="height:${th}px"><b>🔒</b><i>${t("floor", { n: st.floors.length + 1 })}</i></button>`;
     if (lh !== ltabsHtml) { $("ltabs").innerHTML = lh; ltabsHtml = lh; }
+  }
+  // 下一层的开掘节点还没学到前置：层签底下留一个锁着的“＋”，点了去天赋页选中缺的那个
+  function digLock() {
+    const n = S().floors.length + 1, id = "dig_b" + n, r = G.RUNES[id];
+    if (!r || G.nodeLv(id) > 0 || !G.runeOpen(id)) return null;
+    // 标题写直接缺的那个；点了选中现在就能学的那一步（前置的前置）
+    let need = id, direct = null;
+    for (let guard = 0; guard < 20; guard++) {
+      const miss = Object.entries(G.RUNES[need].req || {}).find(([k, m]) => G.nodeLv(k) < m);
+      if (!miss) break;
+      need = miss[0]; direct = direct || need;
+    }
+    return direct ? { id, need, direct } : null;
   }
   $("dust-pill").addEventListener("click", () => toast(t("dust_tip")));
   $("ltabs").addEventListener("click", e => {
     const b = e.target.closest(".lt"); if (!b) return;
+    if (b.dataset.dig === "lock") {
+      toast(b.title); runeSel = b.dataset.need; goTab("rune"); return;
+    }
     if (b.dataset.dig) {
       const st = S(), dc = G.digCost(); if (dc == null) return;
       if (st.magic < dc) { toast(t("lm_dig_short", { c: nf(dc - st.magic) })); return; }
@@ -122,7 +139,7 @@
   const lastHeat = { rid: null, h: 0, t: -1e9 };
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
-    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS) });
+    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * speed) }); $("mps-num").title = t("per_min_tip");
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip");
     const hc = `${regionName(rid)} · ${t("heat_chip", { n: G.heatOf(rid) })}${st.autoHeat !== false ? `<i>${t("auto")}</i>` : ""}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;

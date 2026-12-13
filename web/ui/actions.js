@@ -149,6 +149,11 @@
   // 稀有以上、插着符文的件，单件分解要点两次
   function needSure(k, u) { const o = findAny(k, u); return !!o && (rarOf(k, o) >= 2 || G.usedSockets(o) > 0); }
   function onPanelClick(e) {
+    // 层主像右上角的专精点：直接开专精，不先选中层主（选中会换布局）
+    const bt = tab === "here" && e.target.closest(".lm-pt[data-btree]");
+    if (bt) { e.stopPropagation(); openBossTree(+bt.dataset.btree); return; }
+    const gt = e.target.closest("[data-goto]");
+    if (gt) { goTab(gt.dataset.goto); return; }
     const ls = tab === "here" && e.target.closest("[data-lsock]");
     if (ls) { act(ls); return; }
     const cell = tab === "here" && formationCell(e.target);
@@ -197,15 +202,17 @@
     e.target.blur(); save(); dirty = true;
   });
   $("page-nav").addEventListener("click", e => {
-    const b = e.target.closest(".tab"); if (!b) return;
-    if (TAB_FEAT[b.dataset.w] && !G.featOpen(TAB_FEAT[b.dataset.w])) { toast(featNeedText(TAB_FEAT[b.dataset.w])); return; }
-    tab = b.dataset.w; filter = "all"; lastTab = null; peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
+    const b = e.target.closest(".tab"); if (b) goTab(b.dataset.w);
+  });
+  function goTab(w) {
+    if (TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w])) { toast(featNeedText(TAB_FEAT[w])); return; }
+    tab = w; filter = "all"; lastTab = null; peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
     if (tab === "bag") enterBag();
     if (tab === "here") dkAuto = true;
     if (tab !== "bag") setSel(null);
     if (tab !== "here") { pick = null; dkDetail = false; }
     dirty = true; saveUi();
-  });
+  }
   addEventListener("keydown", e => {
     if (wardrobe.open) return;
     if (e.code === "Space" && !e.target.closest("button,select")) { e.preventDefault(); paused = !paused; renderHUD(); }

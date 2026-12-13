@@ -27,7 +27,8 @@
     h += box("root", o.root, "root", "");
     for (const n of nodes) {
       const st = o.st(n.id), lv = o.lv(n.id);
-      h += box(n.id, `${icon(o.ic(n.id), PHONE() ? "" : "")}${lv ? `<i>${lv}</i>` : ""}`, `b-${n.branch} ${st}${o.sel === n.id ? " sel" : ""}`, `${o.attr}="${n.id}" title="${o.name(n.id)}"`);
+      const price = o.cost && (st === "can" || st === "open") ? `<s>${nf(o.cost(n.id))}</s>` : "";
+      h += box(n.id, `${icon(o.ic(n.id), PHONE() ? "" : "")}${lv ? `<i>${lv}</i>` : ""}${price}`, `b-${n.branch} ${st}${o.sel === n.id ? " sel" : ""}`, `${o.attr}="${n.id}" title="${o.name(n.id)}"`);
     }
     return h + `</div>`;
   }
@@ -44,7 +45,7 @@
     const totalLv = nodes.reduce((a, r) => a + G.nodeLv(r.id), 0);
     const stOf = id => { const r = nodes.find(x => x.id === id); return G.nodeLv(id) >= r.max ? "max" : !G.runeReqOk(id) || !G.runeOpen(id) ? "locked" : G.canBuyRune(id) ? "can" : "open"; };
     if (!runeSel || !nodes.some(r => r.id === runeSel)) runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;
-    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, attr: "data-tnode", gap: 1.5, sel: runeSel, root: icon("icon.t.root") });
+    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, cost: G.runeCost, attr: "data-tnode", gap: 1.5, sel: runeSel, root: icon("icon.t.root") });
     const r = nodes.find(x => x.id === runeSel), stat = G.statOf(r.id), lv = G.nodeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
     const reqs = !reqOk && r.req ? Object.entries(r.req).filter(([k, n]) => G.nodeLv(k) < n).map(([k, n]) => t("rune_req", { name: runeName(k), n })).join(" · ") : "";
     const kNow = 1 + G.statSum(stat), tot = G.runeLv(stat), totMax = G.statMax(stat);

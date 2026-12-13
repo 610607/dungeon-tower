@@ -172,3 +172,5 @@
 .shake { animation:shake .25s; }
 @keyframes shake { 0%,100% { transform:none; } 25% { transform:translateX(-4px); } 75% { transform:translateX(4px); } }
 .dust-red { color:#ff6a5a !important; }
+.wk-how { padding:4px 8px 6px; color:#c9bccf; line-height:1.45; }
+.offer-cells .cell.gone { opacity:.45; filter:grayscale(.7); pointer-events:none; }
