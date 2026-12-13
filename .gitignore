@@ -5,8 +5,9 @@ __pycache__/
 playtest/*.png
 playtest/*.webp
 
-# 美术流程在 610607/art-tools，签出到这里用，不进这个仓库
+# 以前签出美术仓库的位置（现在按 art.lock 取成品包，见 docs/art.md）
 art-draft/
+node_modules/
 
 # Rust 编译产物
 core/target/

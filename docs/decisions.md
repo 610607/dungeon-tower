@@ -32,3 +32,4 @@
 - 2026-12-13 王庭 48 格美术流程搬到 `610607/art-tools`（原 `art-draft/`），签出到本仓库的 `art-draft/` 下用；母图和买来的素材放 Google Drive `/game/art`。这里只收发布件（`web/company48/`、`web/*.png`）和清单。Codex 直推的是美术仓库；本仓库的 `web/` 走合并请求。
 - 2026-12-13 tower 核心 Rust crate 在 `core/`，按 rev 依赖引擎仓库。先用小数照抄 engine.js，和 JS 同种子逐项对照（开局、存档互读、参考轨迹）；对照全绿、换芯之后再换定点数。存档两边同形：字段名照 JS，JS 里的 null 和没有这一项在 Rust 里都是 None。
 - 2026-12-13 换芯：网页和 node 跑 Rust 核心（WebAssembly），engine.js 删掉，规则只改 `core/`。存档格式没变，旧存档照常读，存档版本不加。和 engine.js 的对照换成定型指纹（`playtest/golden.test.js`）。
+- 2026-12-13 美术单向给游戏：美术仓库出成品包 `court48/dist/`，tower 按 `art.lock` 的提交号取（`playtest/art.js fetch`），不再签出 `art-draft/`。纸娃娃渲染器归美术；“进游戏点一遍”的浏览器检查在 tower 的 `playtest/art-party.js`、`art-battle.js`。见 `docs/art.md`。

@@ -27,7 +27,7 @@ python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/court.js /tmp/court-play
 node playtest/wardrobe.js /tmp/court-wardrobe
-(cd art-draft/court48 && npm run test:party)
+node playtest/art-party.js /tmp/court-art
 ```
 
 浏览器测试覆盖 350×680、390×844、1280×800。formation、region、roster、tree 分别记录编队、地区、图鉴和天赋。reward、second、forge 覆盖换装、开层上阵和合成。report 和 breach 用可控局面验证同帧结算与两层全员通过，开箱和挖层也补了测试资源。首次试玩从正常新档开始。
