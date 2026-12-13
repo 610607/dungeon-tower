@@ -5,7 +5,7 @@
     const now = performance.now(), last = rxSnaps[rxSnaps.length - 1];
     if (last && now - last.t < 10000) return;
     const m = {}, stat = S().stat || {};
-    for (const k in stat) if (k.startsWith("rxf:")) m[k] = stat[k];
+    for (const k in stat) if (k.startsWith("rxf:") || k.startsWith("dmgf:")) m[k] = stat[k];
     rxSnaps.push({ t: now, m, g: S().t || 0 });
     while (rxSnaps.length > 8) rxSnaps.shift();
   }
@@ -19,6 +19,17 @@
     const dt = Math.max(10, (performance.now() - old.t) / 1000);
     return Math.round((now - (old.m[k] || 0)) * 60 / dt);
   }
+  // 一层最近一分钟的伤害（核心按层记 dmgf:层）
+  function dmgRate(fi) {
+    rxSample();
+    const k = `dmgf:${fi}`, now = (S().stat || {})[k] || 0;
+    const old = rxSnaps.find(s => performance.now() - s.t <= 61000) || rxSnaps[0];
+    if (!old) return 0;
+    const dt = Math.max(10, (performance.now() - old.t) / 1000);
+    return Math.round((now - (old.m[k] || 0)) * 60 / dt);
+  }
+  // 反应章：金边单色章，右上角绯红角标写次数；未触发是空座（#59）
+  const medal = (id, n, off) => `<span class="rxmd${off ? " off" : ""}" style="--c:${(G.REACTIONS[id] || {}).color || "#ffc94a"}" data-kw="rx:${id}">${n ? `<b>×${n}</b>` : ""}</span>`;
   const HARM = ["blade", "fire", "poison", "ice"];
   const STACK = { fire: "burn", poison: "poison", oil: "oil" };
   // 一件装备提供的伤害类型和施加的状态
@@ -86,7 +97,7 @@
     const fired = [], idle = [];
     for (const r of G.DATA.reactions) {
       const total = (st.stat || {})[`rxf:${fi}:${r.id}`] || 0, rate = total ? rxRate(fi, r.id) : 0;
-      if (total && rate > 0) { fired.push(`<span class="ch-it">${kwRx(r.id)}<b>${t("ch_rate", { n: rate })}</b><span class="ch-src">${rxNeed(r, false)}</span></span>`); continue; }
+      if (total && rate > 0) { fired.push(`<span class="ch-it ch-md">${medal(r.id, rate)}<span>${kwRx(r.id)}<span class="ch-src">${rxNeed(r, false)}</span></span></span>`); continue; }
       if (!rxFound(r.id)) continue;   // 未发现的不提示缺什么（配合由玩家自己发现）
       const miss = rxMissing(r, have, prevHave);
       if (!miss.length) { idle.push(`<div class="ch-miss">${kwRx(r.id)} ${t(total ? "ch_quiet" : "ch_ready")}</div>`); continue; }
@@ -100,7 +111,7 @@
     const carry = ["burn", "poison"].filter(k => gives.st.has(k)).map(kwSt);
     if (have.has("hurt")) carry.push(kwSt("hurt_prev"));
     const row = (lab, body) => `<div class="ch-row"><div class="ch-lab">${lab}</div><div class="ch-body">${body}</div></div>`;
-    return `<div class="ch-floor${fi === activeFi ? " on" : ""}"><div class="ch-head"><b>${t("floor", { n: fl.depth })}</b> ${lb ? nameOf("boss", lb) : t("lm_none")}<button class="sm" data-chainfl="${fi}">${t("ch_open")}</button></div>`
+    return `<div class="ch-floor${fi === activeFi ? " on" : ""}"><div class="ch-head"><b class="flagx">${t("floor", { n: fl.depth })}</b> ${lb ? nameOf("boss", lb) : t("lm_none")}<span class="ch-dpm"><b>${nf(dmgRate(fi))}</b>${t("ch_per_min")}</span><button class="sm" data-chainfl="${fi}">${t("ch_open")}</button></div>`
       + row(t("ch_give"), giveRow.join("") || `<span class="dim">${t("ch_none")}</span>`)
       + row(t("ch_fired"), fired.join("") || `<span class="dim">${t("ch_none")}</span>`)
       + (idle.length ? row(t("ch_idle"), idle.join("")) : "")
@@ -110,7 +121,10 @@
   }
   function pageChain() {
     const st = S();
-    return `<div class="chain"><div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}${dmgSources()}</div>`;
+    const total = st.floors.reduce((a, _, fi) => a + dmgRate(fi), 0), stat = st.stat || {};
+    const kinds = G.DATA.reactions.filter(r => stat["rx:" + r.id]).length, fired = st.floors.reduce((a, _, fi) => a + G.DATA.reactions.filter(r => rxRate(fi, r.id) > 0).length, 0);
+    const top = `<div class="ch-floor ch-top"><div class="ch-head"><span class="dim">${t("ch_total")}</span><span class="dim ch-meta">${t("ch_total_meta", { k: kinds, n: fired })}</span></div><div class="big48">${nf(total)}</div>${dmgSources(true)}</div>`;
+    return `<div class="chain">${top}<div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}${dmgSources()}</div>`;
   }
   // 层主页标题下的本层连锁条：最近一分钟触发的反应、缺一个条件的反应、垫场 → 预备 → 收尾；点了进连锁页
   function chainStrip(fi) {
@@ -155,7 +169,7 @@
     return out.join("");
   }
   // 伤害来源：按反应分（核心记在 stat 的 rxd:反应），其余算“不靠反应”
-  function dmgSources() {
+  function dmgSources(strip) {
     const stat = S().stat || {}; let all = 0, rx = 0; const by = [];
     for (const k in stat) {
       if (k.startsWith("rxd:")) { const id = k.slice(4), v = stat[k]; if (v > 0) { by.push([id, v]); rx += v; } }
@@ -163,6 +177,13 @@
     }
     const tot = all + rx; if (!tot) return "";
     by.sort((a, b) => b[1] - a[1]);
+    // 总数下面一条分色条：各反应的伤害占比，普通伤害放最后
+    if (strip) {
+      const col = id => id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "#ffc94a", pc = v => Math.round(v / tot * 100);
+      const segs = by.slice(0, 5).map(([id, v]) => `<i style="width:${pc(v)}%;background:${col(id)}"></i>`).join("") + `<i style="flex:1;background:#5a5eaa"></i>`;
+      const leg = by.slice(0, 4).filter(([id, v]) => !id.startsWith("consume_") && pc(v) > 0).map(([id, v]) => `<span class="ch-lg">${medal(id, 0)}${pc(v)}%</span>`).join("") + `<span class="ch-lg dim">${t("ch_dmg_plain")} ${pc(all)}%</span>`;
+      return `<div class="ch-share">${segs}</div><div class="ch-legend">${leg}</div>`;
+    }
     const bar = (lab, v, c) => `<div class="ch-dm"><span class="ch-dl">${lab}</span><span class="ch-db"><i style="width:${Math.round(v / tot * 100)}%;background:${c}"></i></span><b>${Math.round(v / tot * 100)}%</b></div>`;
     return `<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, id.startsWith("consume_") ? "#ff8338" : (G.REACTIONS[id] || {}).color || "#ffe08a")).join("")}${bar(t("ch_dmg_plain"), all, "#6c6488")}</div>`;
   }
