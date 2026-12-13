@@ -305,6 +305,123 @@
     }
   }
 
+  // ---------- 反应演出六拍（#59）----------
+  // 施加的币弹出 → 出手光束（hit 事件已画）→ 命中白十字 → 两枚币相撞成章 → 招牌特效 + 滚动数字 → 章飞进连锁条
+  // 分档：×3 缩短、去掉飞章（连锁条直接跳一下）；×10 只留章和数字。一名冒险者同时只挂一枚章，同种反应叠成 ×N
+  const shows = [], flyMedals = [], rxParts = [];
+  const SHOW_MS = [[300, 70, 160, 450, 400], [150, 30, 120, 300, 0], [0, 0, 0, 250, 0]];
+  const coinOf = k => (typeof COIN !== "undefined" && COIN[k]) || "#c79bff";
+  function rxShow(fx, r, at, val, fmt) {
+    if (RM) return false;
+    const tier = speed >= 10 ? 2 : speed >= 3 ? 1 : 0, p = vpos[fx.vid];
+    const mine = shows.filter(s => s.vid === fx.vid);
+    const same = mine.find(s => s.rid === fx.rid && at < s.b[3]);
+    if (same) { same.n++; same.val += val; same.b[3] = Math.max(same.b[3], at + SHOW_MS[tier][3] * 0.6); same.b[4] = same.b[3] + SHOW_MS[tier][4]; return true; }
+    if (mine.length >= 2 || !p) return false;
+    const t0 = Math.max(at, ...mine.map(s => s.b[2])), d = SHOW_MS[tier], b = [];
+    let acc = t0; for (const x of d) b.push(acc += x);
+    shows.push({ vid: fx.vid, rid: fx.rid, fi: fx.fi, tier, t0, b, n: 1, val, fmt, x: p[0], y: p[1], col: r.color || "#ffe08a", sig: r.show.sig, ca: coinOf(r.show.a), cb: coinOf(r.show.b), stage: 0 });
+    return true;
+  }
+  function drawCoin(c, x, y, rad, col, sc) {
+    const R = Math.max(1, Math.round(rad * (sc || 1)));
+    c.fillStyle = "#17183c"; c.beginPath(); c.arc(x, y, R + 1, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
+    c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.arc(x, y + 1, R - 2, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, R - 2, 0, 7); c.fill();
+    c.fillStyle = "rgba(255,255,255,.55)"; c.fillRect(Math.round(x - R / 2), Math.round(y - R / 2), 2, 2);
+  }
+  function drawMedal(c, x, y, rad, col, n) {
+    c.fillStyle = "#17183c"; c.beginPath(); c.arc(x, y, rad + 2, 0, 7); c.fill();
+    c.fillStyle = "#ffc94a"; c.beginPath(); c.arc(x, y, rad + 1, 0, 7); c.fill();
+    c.fillStyle = "#9a6418"; c.beginPath(); c.arc(x, y + 1, rad - 1, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, rad - 2, 0, 7); c.fill();
+    c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(Math.round(x - rad / 2), Math.round(y - rad / 2), 2, 2);
+    if (n > 1) {
+      c.font = "12px TowerPx, monospace"; c.textAlign = "left"; c.lineWidth = 3; c.strokeStyle = "#17183c";
+      const s = "×" + n; c.strokeText(s, x + rad, y - rad + 4); c.fillStyle = "#ffe9a8"; c.fillText(s, x + rad, y - rad + 4); c.textAlign = "center";
+    }
+  }
+  function burstSig(s) {
+    const room = 120 - rxParts.length, cx = s.x, cy = s.y - 26, t = s.b[2];
+    const add = (o) => { if (rxParts.length < 120) rxParts.push(Object.assign({ t, life: s.tier ? 320 : 460 }, o)); };
+    const k = Math.min(room, s.tier === 2 ? 5 : s.tier ? 8 : 14);
+    for (let i = 0; i < k; i++) {
+      const a = i / k * Math.PI * 2;
+      if (s.sig === "flame") add({ x: cx + (i % 5 - 2) * 4, y: cy + 6, vx: Math.cos(a) * 12, vy: -50 - (i * 37 % 40), g: -20, col: i % 3 ? "#ff8a3c" : "#ffe08a", sz: 3 - (i % 2) });
+      else if (s.sig === "bubble") add({ x: cx, y: cy, vx: Math.cos(a) * 48, vy: Math.sin(a) * 34 - 10, g: 30, col: i % 2 ? "#a8c938" : "#57d06a", sz: 3, ring: 1 });
+      else add({ x: cx, y: cy, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, g: 0, col: i % 2 ? "#ffe08a" : "#ffffff", sz: 2, line: 1 });
+    }
+  }
+  function flyTarget(fi) {
+    const el = document.querySelector(`.dk[data-floor="${fi}"] > .ch-line`);
+    if (el && el.getBoundingClientRect().width > 0) return el;
+    return $("page-nav").querySelector('[data-w="chain"]');
+  }
+  // 两枚币相撞那一下，整层抖 2 像素
+  function showShake(now) {
+    for (const s of shows) if (s.fi === activeFi && s.tier < 2 && now >= s.b[1] && now < s.b[2]) return [((now / 33) | 0) % 2 ? 2 : -2, ((now / 47) | 0) % 2 ? 1 : -1];
+    return [0, 0];
+  }
+  function drawShows(now) {
+    for (let i = shows.length - 1; i >= 0; i--) {
+      const s = shows[i], vp = vpos[s.vid];
+      if (vp && vp[2] === s.fi) { s.x = vp[0]; s.y = vp[1]; }
+      if (s.fi !== activeFi) { shows.splice(i, 1); continue; }
+      if (now < s.t0) continue;
+      const hx = s.x, hy = s.y - 26;   // 画在身上：头顶有血条和反应名
+      if (now >= s.b[3]) {
+        shows.splice(i, 1);
+        const to = flyTarget(s.fi);
+        if (s.tier === 0 && to && flyMedals.length < 8) {
+          const br = cv.getBoundingClientRect(), tr = to.getBoundingClientRect();
+          const x0 = br.left + hx * ZK, y0 = br.top + (hy - activeFi * FH) * ZK, tx = tr.left + Math.min(tr.width / 2, 40), ty = tr.top + tr.height / 2;
+          flyMedals.push({ x0, y0, tx, ty, cx: (x0 + tx) / 2, cy: Math.min(y0, ty) - 40, t0: now, dur: s.b[4] - s.b[3], col: s.col, n: s.n, to });
+        } else bump(to, "pulse");
+        continue;
+      }
+      ctx.save(); ctx.textAlign = "center";
+      if (now < s.b[0]) {                     // 1 施加：两枚币 1.4 倍弹出
+        const k = (now - s.t0) / (s.b[0] - s.t0), sc = k < .35 ? .4 + k / .35 : 1.4 - .4 * Math.min(1, (k - .35) / .3);
+        drawCoin(ctx, hx - 10, hy, 5, s.ca, sc); drawCoin(ctx, hx + 10, hy, 5, s.cb, Math.max(.4, sc - .2));
+      } else if (now < s.b[1]) {              // 3 命中：白十字，被打的人闪白
+        if (s.stage < 1) { s.stage = 1; hurts["v" + s.vid] = now; }
+        drawCoin(ctx, hx - 10, hy, 5, s.ca, 1); drawCoin(ctx, hx + 10, hy, 5, s.cb, 1);
+        const by = hy; ctx.fillStyle = "#fff";
+        ctx.fillRect(hx - 8, by - 1, 16, 2); ctx.fillRect(hx - 1, by - 8, 2, 16);
+      } else if (now < s.b[2]) {              // 4 合成：两枚币相撞成章
+        const k = (now - s.b[1]) / (s.b[2] - s.b[1]), dx = Math.round(10 * (1 - k * k));
+        if (k < .75) { drawCoin(ctx, hx - dx, hy, 5, s.ca, 1); drawCoin(ctx, hx + dx, hy, 5, s.cb, 1); }
+        else drawMedal(ctx, hx, hy, Math.round(6 + 3 * (k - .75) / .25), s.col, 1);
+      } else {                                // 5 结算：招牌特效 + 滚动数字
+        if (s.stage < 2) { s.stage = 2; burstSig(s); }
+        const k = Math.min(1, (now - s.b[2]) / Math.max(1, s.b[3] - s.b[2]));
+        const sc = k < .15 ? 1.2 - k / .15 * .2 : 1;
+        drawMedal(ctx, hx, hy, Math.round(9 * sc), s.col, s.n);
+        if (s.val) {
+          const v = s.val * (.3 + .7 * Math.min(1, k / .6)), txt = s.fmt(v);
+          const big = s.sig === "crit" && s.tier === 0;
+          ctx.font = `${big ? 24 : 12}px TowerPx, monospace`; ctx.lineWidth = 2; ctx.strokeStyle = "#17183c"; ctx.textBaseline = "middle";
+          const ny = hy - (big ? 22 : 17) - Math.round(3 * k), nx = hx;   // 章正上方：右边常挨着下一个冒险者
+          ctx.globalAlpha = k > .85 ? (1 - k) / .15 : 1;
+          ctx.strokeText(txt, nx, ny); ctx.fillStyle = s.col; ctx.fillText(txt, nx, ny); ctx.textBaseline = "alphabetic";
+        }
+      }
+      ctx.restore();
+    }
+    for (let i = rxParts.length - 1; i >= 0; i--) {
+      const q = rxParts[i], a = (now - q.t) / q.life;
+      if (a < 0) continue;
+      if (a >= 1) { rxParts.splice(i, 1); continue; }
+      const sec = (now - q.t) / 1000, x = q.x + q.vx * sec, y = q.y + q.vy * sec + q.g * sec * sec;
+      ctx.globalAlpha = 1 - a * a; ctx.fillStyle = q.col; ctx.strokeStyle = q.col;
+      if (q.line) { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q.x + (x - q.x) * .4, q.y + (y - q.y) * .4); ctx.lineTo(x, y); ctx.stroke(); }
+      else if (q.ring) { ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, q.sz + a * 2, 0, 7); ctx.stroke(); }
+      else ctx.fillRect(Math.round(x), Math.round(y), q.sz, q.sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawFxLayer(now, W) {
     for (let i = ghosts.length - 1; i >= 0; i--) {
       const g = ghosts[i], k = (now - g.t) / g.dur;
@@ -387,6 +504,7 @@
       ctx.strokeText(b.txt, W * 0.62, y); ctx.fillStyle = b.col; ctx.fillText(b.txt, W * 0.62, y);
     }
     ctx.globalAlpha = 1; ctx.textAlign = "left";
+    drawShows(now);
   }
 
   function renderTower(now) {
@@ -398,7 +516,8 @@
     const dpr = Math.min(2, devicePixelRatio || 1), k = dpr * ZK;
     if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
     // 只画选中的一层：坐标还按“第 fi 层在 fi×FH”算，整体往上平移
-    ctx.setTransform(k, 0, 0, k, 0, -activeFi * FH * k);
+    const [shx, shy] = showShake(now);
+    ctx.setTransform(k, 0, 0, k, shx * k, (shy - activeFi * FH) * k);
     ctx.clearRect(0, activeFi * FH, W, H);
     hitList = [];
     drawFloor(activeFi, W, now);
@@ -409,7 +528,7 @@
     // 飞向顶栏的魔力结晶和卡包
     const fw = Math.round(innerWidth * dpr), fh = Math.round(innerHeight * dpr);
     if (fxc.width !== fw || fxc.height !== fh) { fxc.width = fw; fxc.height = fh; }
-    const fxOn = crystals.length > 0 || chests.length > 0;
+    const fxOn = crystals.length > 0 || chests.length > 0 || flyMedals.length > 0;
     if (fxc.classList.contains("off") === fxOn) fxc.classList.toggle("off", !fxOn);
     if (fxOn) { fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, innerWidth, innerHeight); }
     for (let i = crystals.length - 1; i >= 0; i--) {
@@ -429,6 +548,16 @@
       const x = (1 - e) * (1 - e) * c.x0 + 2 * (1 - e) * e * c.cx + e * e * c.tx;
       const y = (1 - e) * (1 - e) * c.y0 + 2 * (1 - e) * e * c.cy + e * e * c.ty;
       drawLib(fctx, "chest." + Math.min(3, c.tier || 0), 0, x, y + 9, 0.75);
+    }
+    // 6 计入连锁条：章沿弧线飞过去，落下时连锁条跳一下
+    for (let i = flyMedals.length - 1; i >= 0; i--) {
+      const m = flyMedals[i], k = (now - m.t0) / m.dur;
+      if (k < 0) continue;
+      if (k >= 1) { flyMedals.splice(i, 1); bump(m.to, "pulse"); continue; }
+      const e = k * k * (3 - 2 * k);
+      const x = (1 - e) * (1 - e) * m.x0 + 2 * (1 - e) * e * m.cx + e * e * m.tx;
+      const y = (1 - e) * (1 - e) * m.y0 + 2 * (1 - e) * e * m.cy + e * e * m.ty;
+      drawMedal(fctx, Math.round(x), Math.round(y), Math.round(9 * ZK * (1 - .35 * e)), m.col, m.n);
     }
   }
 
@@ -465,5 +594,6 @@
     const h = hitAt(e);
     if (h && h.kind !== "floor") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
+  window.__rxShows = () => shows.map(s => s.rid + ":" + s.tier);
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor" && h.kind !== "visitor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
   window.__people = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind === "visitor").map(h => ({ id: h.v.id, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };

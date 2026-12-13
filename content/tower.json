@@ -1914,7 +1914,12 @@
    "harm": 2,
    "base": 0,
    "mult": 0.5,
-   "color": "#e3a23c"
+   "color": "#e3a23c",
+   "show": {
+    "sig": "crit",
+    "a": "blade",
+    "b": "gold"
+   }
   },
   {
    "id": "scare",
@@ -1953,7 +1958,12 @@
    "base": 0,
    "mult": 0.35,
    "color": "#eb6734",
-   "all": 2
+   "all": 2,
+   "show": {
+    "sig": "flame",
+    "a": "fire",
+    "b": "oil"
+   }
   },
   {
    "id": "plague_blast",
@@ -1963,7 +1973,12 @@
    "harm_per": 1.0,
    "mult_per": 0.06,
    "base": 0,
-   "color": "#a8c938"
+   "color": "#a8c938",
+   "show": {
+    "sig": "bubble",
+    "a": "fire",
+    "b": "poison"
+   }
   },
   {
    "id": "spread_fire",

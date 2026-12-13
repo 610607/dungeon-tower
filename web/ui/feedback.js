@@ -92,8 +92,11 @@
         const nm = t("reaction." + fx.rid), seenN = rxTold[fx.rid] = (rxTold[fx.rid] || 0) + 1;
         const txt = r && seenN <= (B.rx_formula_n || 3) && speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
         if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && (g.txt === nm || g.txt === txt) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt, col: (r && r.color) || "#ffe08a", t: at, dur: txt === nm ? 650 : 1300 });
-        if (lbl) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
-        if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
+        // 有演出的反应（点燃、毒爆、暴击）走六拍，数字在章上滚；其余照旧闪环、飘字
+        const val = fx.spill || fx.mult || 0, fmt = fx.spill ? v => "+" + nf(Math.round(v)) : v => "+" + Math.round(v * 100) / 100;
+        const shown = r && r.show && p && fx.fi === activeFi && rxShow(fx, r, at, val, fmt);
+        if (lbl && !shown) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
+        if (p && fx.fi === activeFi && !shown) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
         if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "captured" || fx.end === "fled") && ghosts.length < 12 && speed < 10) {

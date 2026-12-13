@@ -176,6 +176,7 @@
   $("set-btn").addEventListener("click", () => { tab = tab === "set" ? "here" : "set"; $("set-btn").classList.toggle("on", tab === "set"); dirty = true; saveUi(); });
   function setSpeed(v) { if (v !== 1) speedTouched = true; speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
   window.__speed = setSpeed;
+  window.__floor = setFloor;
 
   // ---------- 页面：本层（手机才有页签）/ 天赋 / 背包 / 地区 ----------
   const TAB_FEAT = { team: "tab_team", bag: "tab_bag", rune: "tab_rune", region: "tab_region" };
