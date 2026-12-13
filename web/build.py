@@ -30,37 +30,22 @@ with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
 
 party_code = []
 company = "--company" in sys.argv
-court_dir = Path(ROOT) / "art-draft/court48"
-battle = court_dir / "aurora/battle"
-output = court_dir / "out/company/battle"
 
 def read(file):
     return file.read_text(encoding="utf-8")
 
-# Normal builds only read web/: art scripts publish the runtime files and assets
-# into web/company48 (art-draft/court48/aurora/battle/release.cjs, #642).
-# Only the review build (--company) reads the art sources, a fresh local art
-# export and a separate, accelerated starting save.
+# 美术的图、运行脚本和数据都从美术仓库的成品包取进 web/（node playtest/art.js fetch，art.lock 记提交号）。
+# 构建只读 web/。--company 是六人试玩页：独立存档、预设开局（web/preview/），写 dist/company.html。
 published = Path(ROOT) / "web/company48"
-if company:
-    assets = output.parent
-    runtime = {name: court_dir / src for name, src in (
-        ("standard.js", "fitting/motion/standard.js"), ("skeleton.js", "fitting/motion/skeleton.js"),
-        ("rig.js", "fitting/motion/rig.js"), ("adapter.js", "aurora/battle/adapter.js"),
-        ("assemble.cjs", "aurora/studio/assemble.cjs"), ("dresser.js", "aurora/company/dresser.js"),
-        ("portraits.js", "aurora/battle/portraits.js"), ("link.js", "aurora/battle/link.js"),
-        ("stage.js", "aurora/battle/stage.js"), ("stage.css", "aurora/battle/stage.css"),
-        ("people.json", "party/people.json"), ("layout.json", "treasury/layout.json"))}
-else:
-    assets = published
-    runtime = {name: published / name for name in (
-        "standard.js", "skeleton.js", "rig.js", "adapter.js", "assemble.cjs", "dresser.js",
-        "portraits.js", "link.js", "stage.js", "stage.css", "people.json", "layout.json")}
+assets = published
+runtime = {name: published / name for name in (
+    "standard.js", "skeleton.js", "rig.js", "adapter.js", "assemble.cjs", "dresser.js",
+    "portraits.js", "link.js", "stage.js", "stage.css", "people.json", "layout.json")}
+preview = Path(ROOT) / "web/preview"
 
 roster = json.loads(read(runtime["people.json"]))
 component_layout = json.dumps(json.loads(read(runtime["layout.json"])))
-library = (read(output / "library.json") if company else
-           gzip.decompress((assets / "library.json.gz").read_bytes()).decode("utf-8"))
+library = gzip.decompress((assets / "library.json.gz").read_bytes()).decode("utf-8")
 party_code.append("const six48=(()=>{")
 for src in ("standard.js", "skeleton.js", "rig.js", "adapter.js", "assemble.cjs", "dresser.js", "portraits.js"):
     party_code.append(read(runtime[src]))
@@ -70,7 +55,7 @@ party_code.append(read(runtime["link.js"])
     .replace("__SIX_PORTRAITS__", json.dumps(data_uri(assets / "bust-parts.png"))))
 party_code.append("})();")
 if company:
-    loc["ui"].update(json.loads(read(battle / "preview.json")))
+    loc["ui"].update(json.loads(read(preview / "preview.json")))
     tpl = tpl.replace("dicheng-tower-idle-v5", "dicheng-company48-preview-v1")
 
 for filename in ("party48.js", "party-layer.js"):
@@ -92,7 +77,7 @@ scripts = bundle(
 styles += "\n" + read(runtime["stage.css"])
 scripts += "\n" + read(runtime["stage.js"])
 if company:
-    scripts = read(battle / "start.js") + scripts
+    scripts = read(preview / "start.js") + scripts
 height = max(y + h for group in libm.values() for x, y, w, h in group)
 
 out = (
@@ -121,7 +106,7 @@ out = (
 os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
 out_path = os.path.join(ROOT, "dist/index.html")
 if company:
-    out_path = output / "game.html"
+    out_path = os.path.join(ROOT, "dist/company.html")
 with open(out_path, "w", encoding="utf-8") as f:
     f.write(out)
 print(f"Built {out_path} ({os.path.getsize(out_path)} bytes)")

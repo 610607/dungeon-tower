@@ -1,4 +1,4 @@
-# tower 的检查：发布清单核对（美术发布件和清单对得上）、JS 语法、编 Rust 核心的 WebAssembly 并打包、十分钟回归、
+# tower 的检查：美术成品包核对（和清单、art.lock 指的美术仓库提交对得上）、JS 语法、编 Rust 核心的 WebAssembly 并打包、十分钟回归、
 # 机器人跑 5 分钟不报错、定型对照；Rust 核心（core/）的格式和测试。
 name: check
 on:
@@ -25,12 +25,31 @@ jobs:
         with:
           workspaces: core
       - run: pip install pillow
-      - run: node playtest/manifest.js
+      - run: node playtest/manifest.js --remote
       - run: node --check web/core.js
       - run: python3 web/build.py
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
+  # 美术成品包进游戏点一遍：常规页和六人试玩页，手机和桌面两个宽度。
+  art:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - run: pip install pillow
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node playtest/art-party.js
+      - run: node playtest/art-battle.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest

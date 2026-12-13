@@ -1,0 +1,5 @@
+{
+  "note": "层主名单（tower content/tower.json 里 bosses[].from），由 tower 导出：node playtest/art.js leaders。tower 的检查核对它没过期。",
+  "tower": "930c1d3",
+  "leaders": ["knight", "priest", "mage", "bounty"]
+}
