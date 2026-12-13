@@ -19,3 +19,7 @@
 #kwsheet { position:fixed; left:0; right:0; bottom:0; z-index:120; display:none; background:#1c1726fa; border-top:2px solid #e0b02a; box-shadow:0 -4px 0 #000; padding:8px 12px calc(12px + env(safe-area-inset-bottom)); max-height:55vh; overflow:auto; font-size:13px; line-height:1.6; color:var(--ink); }
 #kwsheet.on { display:block; }
 #kwsheet .kw-bar { display:flex; justify-content:space-between; margin-bottom:4px; }
+.kw-sock { border:1px solid #9b7ad8; color:#e2d4ff; background:#2c2346; font-weight:600; margin-left:4px; }
+.kw-sock.empty { border-style:dashed; color:#8c80a4; background:none; }
+.qs-pv { margin:4px 0; padding:4px 8px; background:#241f3a; border-left:3px solid #9b7ad8; font-size:12px; }
+.qs-r.hv { border-color:#9b7ad8; background:#2c2346; }

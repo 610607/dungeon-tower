@@ -1,5 +1,8 @@
   // ---------- 引擎事件消费 ----------
   let lastJailToast = -1e9, lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
+  // 反应在本次打开页面后头顶写过几次；条件写成纯文字（画在画布上）
+  const rxTold = {};
+  const rxPlainNeed = r => [["blade", "dark", "fire", "poison", "gold", "oil", "ice"].includes(r.on) ? t("tag." + r.on) : r.on === "enter" ? t("kw_on_enter") : r.on === "poison_full" ? t("kw_on_poison_full") : "", r.need === "dual" ? t("kw_need_dual") : LOC.cond[r.need] ? t("cond." + r.need) : ""].filter(Boolean).join(" + ");
   function ingestFx() {
     const now = performance.now();
     let mpR = null, pkR = null, cvR = null;
@@ -81,7 +84,10 @@
           at = Math.max(now, c.next); c.next = at + Math.max(110, 420 * Math.pow(0.85, c.i)); c.i++;
         }
         // 反应名：头顶闪一下的小标（不飘、不写括号）；数字照常往上飘，和别的字错开一行
-        if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && g.txt === t("reaction." + fx.rid) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt: t("reaction." + fx.rid), col: (r && r.color) || "#ffe08a", t: at });
+        // 头几次写成算式“沾油 + 火 → 点燃”，之后只写名字；×3 以上只写名字（#50 P1）
+        const nm = t("reaction." + fx.rid), seenN = rxTold[fx.rid] = (rxTold[fx.rid] || 0) + 1;
+        const txt = r && seenN <= (B.rx_formula_n || 3) && speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
+        if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && (g.txt === nm || g.txt === txt) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt, col: (r && r.color) || "#ffe08a", t: at, dur: txt === nm ? 650 : 1300 });
         if (lbl) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
         if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
