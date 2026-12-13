@@ -533,8 +533,11 @@ impl Game {
             val *= Fx::ONE - v.armor_pct;
         }
         val = max(Fx::ONE, round(val));
+        let fi = self.s.visitors[vi].fi;
         self.put(vi, Pool::Hp, self.s.visitors[vi].hp - val);
         self.s.visitors[vi].st.flag(tag::HURT, true);
+        // 每层累计伤害：连锁页按它算每分钟伤害（#59）
+        self.st(&format!("dmgf:{fi}"), val);
         val
     }
     pub fn scare(&mut self, vi: usize, n: Fx) -> Fx {
