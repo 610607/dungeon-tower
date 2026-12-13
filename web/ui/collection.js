@@ -1,6 +1,31 @@
   // ---------- 编队：一种一个头像；点一个看获得方法、进度、样子和每一转的能力 ----------
-  let teamSel = null;
+  let teamSel = null, teamView = "unit";
+  // 图鉴分两页：层主和部下 / 词条（反应、符文组合；未发现的只显示一半，#50 P2）
+  function codexSwitch() {
+    return `<div class="seg cx-seg">${[["unit", "cx_units"], ["words", "cx_words"]].map(([k, l]) => `<button class="sm ${teamView === k ? "on" : ""}" data-teamv="${k}">${t(l)}</button>`).join("")}</div>`;
+  }
+  function wordFound(id) {
+    const st = S();
+    return ((st.stat || {})["word:" + id] || 0) > 0 || st.items.some(o => o.word === id) || st.mobs.some(o => o.word === id);
+  }
+  function pageCodex() {
+    const st = S(), stat = st.stat || {}, R = G.DATA.reactions, W = G.DATA.words || [];
+    const rxOk = R.filter(r => rxFound(r.id)).length, wOk = W.filter(w => wordFound(w.id)).length;
+    const rx = R.map(r => {
+      const ok = rxFound(r.id);
+      return `<div class="cx-c${ok ? "" : " off"}"><div class="cx-t">${ok ? kwRx(r.id) : `<b class="dim">${t("cx_unknown")}</b>`}<span class="small dim">${ok ? t("cx_rx_n", { n: nf(stat["rx:" + r.id] || 0) }) : ""}</span></div><div class="cx-f">${rxNeed(r, !ok)}</div>${ok ? `<div class="small">${rxFx(r)}</div>` : ""}</div>`;
+    }).join("");
+    const half = n => Math.ceil(n / 2);
+    const ws = W.map(w => {
+      const ok = wordFound(w.id), need = ok ? w.need : w.need.slice(0, half(w.need.length));
+      const parts = need.map(a => `<span class="kw kw-sock">${t("affix_tag." + a)}</span>`).concat(ok ? [] : w.need.slice(need.length).map(() => `<span class="kw kw-sock empty">${t("kw_unknown")}</span>`));
+      return `<div class="cx-c${ok ? "" : " off"}"><div class="cx-t">${ok ? `<b>${t("special." + w.id)}</b>` : `<b class="dim">${t("cx_unknown")}</b>`}</div><div class="cx-f">${parts.join(" + ")}</div>${ok ? `<div class="small">${t("special_desc." + w.id)}</div>` : ""}</div>`;
+    }).join("");
+    return `<div class="cx"><div class="team-h">${t("cx_rx_h", { n: rxOk, m: R.length })}</div><div class="small dim">${t("cx_rx_tip")}</div><div class="cx-g">${rx}</div>
+      <div class="team-h">${t("cx_word_h", { n: wOk, m: W.length })}</div><div class="small dim">${t("cx_word_tip")}</div><div class="cx-g">${ws}</div></div>`;
+  }
   function pageTeam() {
+    if (teamView === "words") return `<div class="team cx-wrap">${codexSwitch()}${pageCodex()}</div>`;
     const st = S();
     const bossIds = [...new Set(st.bosses.map(b => b.id))];
     const owned = id => st.mobs.some(m => m.id === id);
@@ -15,7 +40,7 @@
     h += teamSel.kind === "boss" ? teamBoss(teamSel.id) : teamMob(teamSel.id);
     // 牢房平时收成一行（头像 + 几个人），点开才列卡片，列表和详情不再被挤到屏外（#645）
     const jail = `<section class="team-jail">${jailHtml()}</section>`;
-    return `<div class="team">${jail + h}</div>`;
+    return `<div class="team">${codexSwitch() + jail + h}</div>`;
   }
   // 牢房：降服的人，花魔石收编（商人、贵族只换赎金），或放掉换赎金
   let jailOpen = false;
