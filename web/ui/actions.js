@@ -85,9 +85,9 @@
     else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
     else if (d.jailtog) { jailOpen = !jailOpen; dirty = true; return; }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
-    else if (d.lsock) { const [gu, lu] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu); if (r.ok) { toast(t("qs_done", { name: t("affix_name." + gl.id) })); if (r.word) wordPop(r.word); } }
-    else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: t("affix_name." + r.glyph.id) })); affSel = null; } }
-    else if (d.gmerge) { r = G.mergeGlyph(+d.gmerge); if (r.ok) toast(t("gl_merged", { name: t("affix_name." + findGlyph(+d.gmerge).id), t: findGlyph(+d.gmerge).t })); }
+    else if (d.lsock) { const [gu, lu] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu); if (r.ok) { toast(t("qs_done", { name: affixFace(gl) })); if (r.word) wordPop(r.word); } }
+    else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: affixFace(r.glyph) })); affSel = null; } }
+    else if (d.gmerge) { r = G.mergeGlyph(+d.gmerge); if (r.ok) toast(t("gl_merged", { name: affixFace(findGlyph(+d.gmerge)), t: findGlyph(+d.gmerge).t })); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
     else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? t("merged_list", { list: r.made.slice(0, 4).map(m => LOC.rar[m.rar] + " " + nameOf(m.kind, { id: m.id, rar: m.rar })).join("、") + (r.made.length > 4 ? t("and_more", { n: r.made.length }) : "") }) : t("nothing_merge")); }

@@ -96,7 +96,7 @@
       const groups = new Map();
       for (const gl of glyphs()) { if (gl.lock || (gl.t || 1) >= G.tierMax()) continue; const key = gl.id + ":" + (gl.t || 1); (groups.get(key) || groups.set(key, []).get(key)).push(gl); }
       const rows = [...groups.values()].sort((a, b) => b.length - a.length || (b[0].t || 1) - (a[0].t || 1));
-      bench = `<div class="cb-glist">${rows.length ? rows.map(g => { const gl = g[0], ok = g.length >= 3; return `<div class="cb-grow">${glyphCell(gl, { count: g.length })}<span>${t("affix_name." + gl.id)} ${tierLab(gl.t)} → ${tierLab((gl.t || 1) + 1)}<br><small>${t("cb_have", { n: g.length, m: 3 })}</small></span><button class="${ok ? "gold" : ""}" data-gmerge="${gl.uid}" ${ok ? "" : "disabled"}>${ok ? t("cb_go") : t("cb_short", { n: 3 - g.length })}</button></div>`; }).join("") : `<div class="small">${t("gl_none")}</div>`}</div>`;
+      bench = `<div class="cb-glist">${rows.length ? rows.map(g => { const gl = g[0], ok = g.length >= 3; return `<div class="cb-grow">${glyphCell(gl, { count: g.length })}<span>${affixFace(gl)} ${tierLab(gl.t)} → ${tierLab((gl.t || 1) + 1)}<br><small>${t("cb_have", { n: g.length, m: 3 })}</small></span><button class="${ok ? "gold" : ""}" data-gmerge="${gl.uid}" ${ok ? "" : "disabled"}>${ok ? t("cb_go") : t("cb_short", { n: 3 - g.length })}</button></div>`; }).join("") : `<div class="small">${t("gl_none")}</div>`}</div>`;
       side = "";
     } else {
       const k = cubeKind, need = G.cubeNeed(k), have = r => G.cubeMergeable(r, k).length;
