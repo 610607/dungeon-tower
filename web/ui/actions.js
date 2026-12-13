@@ -82,6 +82,7 @@
     else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
     else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) { toast(t("ilvl_done", { n: G.ilvlTarget() })); if (!(S().coach && S().coach.ilvl)) G.setCoach("ilvl"); } }
     else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); revealForm = r.ok && !RM && tab === "team"; }
+    else if (d.teamv) { teamView = d.teamv; dirty = true; return; }
     else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
     else if (d.jailtog) { jailOpen = !jailOpen; dirty = true; return; }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
