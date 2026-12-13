@@ -746,7 +746,58 @@ impl Game {
         }
         row(self, kind, fi)[si] = Some(uid);
         self.push_fx(json!({ "type": "install", "kind": kind, "fi": fi, "si": si, "uid": uid }));
-        json!({ "ok": true, "swapped": occ })
+        // 从仓库装备、换下一件：旧装备上的符文随装备转移（设计者 12-13 #50）
+        let (mut moved, mut back) = (0, 0);
+        if let (None, Some(o)) = (from, occ) {
+            let mk = |u| {
+                if kind == "item" {
+                    Gear::Item(u)
+                } else {
+                    Gear::Mob(u)
+                }
+            };
+            (moved, back) = self.move_glyphs(mk(o), mk(uid));
+        }
+        json!({ "ok": true, "swapped": occ, "moved": moved, "back": back })
+    }
+    /// 把 from 孔里的符文搬到 to：孔位不足或同名重复的退回符文栏。返回（转移数，退回数）。
+    pub(crate) fn move_glyphs(&mut self, from: Gear, to: Gear) -> (usize, usize) {
+        let socks: Vec<Affix> = self
+            .gear_affixes(from)
+            .iter()
+            .filter(|a| self.is_socket(a))
+            .cloned()
+            .collect();
+        if socks.is_empty() {
+            return (0, 0);
+        }
+        let keep: Vec<Affix> = self
+            .gear_affixes(from)
+            .iter()
+            .filter(|a| !self.is_socket(a))
+            .cloned()
+            .collect();
+        *self.gear_affixes_mut(from) = keep;
+        let (mut moved, mut back) = (0, 0);
+        for a in socks {
+            if self.used_sockets(to) < self.sockets_of(to)
+                && !self.gear_affixes(to).iter().any(|x| x.id == a.id)
+            {
+                let pos = self.used_sockets(to).to_usize();
+                self.gear_affixes_mut(to).insert(pos, a);
+                moved += 1;
+            } else {
+                self.return_glyph(&a);
+                back += 1;
+            }
+        }
+        self.refresh_word(from);
+        self.refresh_word(to);
+        let uid = match to {
+            Gear::Item(u) | Gear::Mob(u) => u,
+        };
+        self.push_fx(json!({ "type": "glyph_move", "uid": uid, "moved": moved, "back": back }));
+        (moved, back)
     }
     fn vacant_slots(&self, kind: &str) -> Vec<Place> {
         let mut out = vec![];
