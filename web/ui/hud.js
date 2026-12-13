@@ -96,11 +96,14 @@
     if ($("magic-num").textContent !== s) $("magic-num").textContent = s;
   }
   // 开局几步提示：一次只给一条，做到了或点 ✕ 就不再出；记在存档里
+  // 倍速只给测试用（设计者 12-13，#28）：网址带 dev 或 localStorage tower-dev=1 才显示
+  const DEV = /[?&#]dev\b/.test(location.search + location.hash) || (() => { try { return localStorage.getItem("tower-dev") === "1"; } catch (e) { return false; } })();
+  $("spd").style.display = DEV ? "" : "none";
   let speedTouched = false;
   const COACH = [
     ["deploy", st => deployN > 0 && st.time > 20, st => deployN === 0],
     ["rune", st => G.featOpen("tab_rune") && affordableRuneCount() > 0, st => Object.values(st.runes).some(v => v > 0)],
-    ["speed", st => st.time > 180, () => speedTouched],
+    ["speed", st => DEV && st.time > 180, () => speedTouched],
     ["dig", st => st.floors.length === 1 && G.digCost() != null && G.digCost() <= st.magic, st => st.floors.length > 1],
     ["dust", st => st.dust >= 60 && st.items.some(it => it.affixes.some(x => G.AFFIX[x.id].range)), st => !!(st.coach && st.coach.rerolled)],
     ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || tab === "region"],
