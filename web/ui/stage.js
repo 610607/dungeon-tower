@@ -247,11 +247,13 @@
       if (v.armorPct > 0) { const a = Math.round(v.armorPct * 10); ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 9, by - 2, 8, 9); ctx.fillStyle = a >= 5 ? "#e8e4dc" : a >= 3 ? "#b8b2a6" : "#8a8478"; ctx.beginPath(); ctx.moveTo(bx - 8, by - 1); ctx.lineTo(bx - 2, by - 1); ctx.lineTo(bx - 2, by + 3); ctx.lineTo(bx - 5, by + 6); ctx.lineTo(bx - 8, by + 3); ctx.closePath(); ctx.fill(); }
       if (v.traits && v.traits.length) { ctx.font = "bold 8px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top"; let tx2 = bx; for (const tr of v.traits) { const c = LOC.trait_short[tr]; if (!c) continue; ctx.fillStyle = "#09070ce8"; ctx.fillRect(tx2 - 1, by - 11, 10, 10); ctx.fillStyle = "#ffd98a"; ctx.fillText(c, tx2, by - 10); tx2 += 11; } ctx.textBaseline = "alphabetic"; }
       const dots = [];
-      if (v.st.burn > 0) dots.push("#ff8338");
-      if (v.st.poison > 0) dots.push("#7fd44a");
-      if (v.st.oil) dots.push("#c8a070");
-      if (v.st.laden) dots.push("#ebb946");
-      dots.forEach((col, di) => { ctx.fillStyle = col; ctx.fillRect(bx + di * 5, by - 4, 4, 2); });
+      // 预备（层数到这人档次的门槛）：点画高一倍、描白边（流放之路 2 调研，12-13）
+      const ready = id => { const p = (G.TAGS[id + "_ready"] || {}).prime; return p && (v.st[id] || 0) >= p[Math.min(p.length - 1, v.rank ?? 1)]; };
+      if (v.st.burn > 0) dots.push(["#ff8338", ready("burn")]);
+      if (v.st.poison > 0) dots.push(["#7fd44a", ready("poison")]);
+      if (v.st.oil) dots.push(["#c8a070"]);
+      if (v.st.laden) dots.push(["#ebb946"]);
+      dots.forEach(([col, hi], di) => { const x = bx + di * 5; if (hi) { ctx.fillStyle = "#fff"; ctx.fillRect(x - 1, by - 8, 6, 7); } ctx.fillStyle = col; ctx.fillRect(x, hi ? by - 7 : by - 4, 4, hi ? 5 : 2); });
     }
     if (hidden > 0) {
       const tx = X(0.035), ty = yFront - 22;

@@ -395,6 +395,9 @@ pub struct Visitor {
     pub kill_by: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub haste_t: Option<Fx>,
+    /// 档次：0 新人、1 老手、2 精英（预备门槛、能被消耗几次按它）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rank: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub haste_x: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]

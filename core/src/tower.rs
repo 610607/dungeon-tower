@@ -168,6 +168,11 @@ impl Game {
             state: "walk".into(),
             atk_t: k.aspd * fx(0.5),
             tick_t: b.tick_s,
+            rank: Some(if elite || leader || is_raid {
+                fx(2.0)
+            } else {
+                k.rank.unwrap_or(Fx::ONE)
+            }),
             ..Default::default()
         }
     }
