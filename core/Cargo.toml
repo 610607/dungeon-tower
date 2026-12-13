@@ -9,7 +9,7 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-engine = { git = "https://github.com/610607/engine", rev = "7886a54" }
+engine = { git = "https://github.com/610607/engine", rev = "e37676f" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "raw_value"] }
 indexmap = { version = "2", features = ["serde"] }
