@@ -292,7 +292,8 @@
   "heat_soft": 10,
   "heat_hp_hi": 1.6,
   "heat_gold_hi": 1.05,
-  "heat_step_every": 2
+  "heat_step_every": 2,
+  "rx_formula_n": 3
  },
  "runes": [
   {

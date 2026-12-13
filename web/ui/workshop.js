@@ -247,6 +247,20 @@
   }
   // 地城页的只读详情卡用（ro）
   // 层主页直接镶嵌：空孔下面列能插的符文（★ 凑成符文组合排前面），点一下插上；插着的点“拔出”
+  let qsHover = null;
+  document.addEventListener("pointerover", e => {
+    if (e.pointerType !== "mouse") return;
+    const r = e.target.closest && e.target.closest("[data-qsh]"), v = r ? +r.dataset.qsh : null;
+    if (v !== qsHover && (r || !e.target.closest?.(".qs"))) { qsHover = v; dirty = true; }
+  }, true);
+  // 句子里的孔：镶嵌的写词，空的写“空孔”（#50 P1，句子式详情卡）
+  function sockInline(o) {
+    const socks = (o.affixes || []).filter(a => G.AFFIX[a.id].slot !== "special" && !a.innate && a.id !== "pair"), nS = G.socketsOf(o);
+    if (!nS && !socks.length) return "";
+    const chips = socks.map(a => `<span class="kw kw-sock">${affixText(a)}</span>`);
+    for (let i = socks.length; i < nS; i++) chips.push(`<span class="kw kw-sock empty">${t("sock_empty")}</span>`);
+    return `<span class="sock-in">${chips.join("")}</span>`;
+  }
   function quickSock(o) {
     const k = G.gearKind(o), seen = new Set(), out = [];
     const fit = glyphs().filter(gl => { const A = G.AFFIX[gl.id]; return !(A.only && A.only !== k) && !o.affixes.some(a => a.id === gl.id); })
@@ -257,10 +271,13 @@
       seen.add(key);
       const n = fit.filter(x => x.id === gl.id && (x.t || 1) === (gl.t || 1)).length;
       // 符文面上写词和数（#50）：阶 + 效果一句，不再只有阶和名字的最后一个字
-      out.push(`<button class="qs-r${wordIfAdd(o, gl.id) ? " star" : ""}" data-lsock="${o.uid}:${gl.uid}"><i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="qs-tx">${affixText(gl)}</span>${n > 1 ? `<span class="qs-n">×${n}</span>` : ""}${wordIfAdd(o, gl.id) ? "★" : ""}</button>`);
+      out.push(`<button class="qs-r${wordIfAdd(o, gl.id) ? " star" : ""}${qsHover === gl.uid ? " hv" : ""}" data-qsh="${gl.uid}" data-lsock="${o.uid}:${gl.uid}"><i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="qs-tx">${affixText(gl)}</span>${n > 1 ? `<span class="qs-n">×${n}</span>` : ""}${wordIfAdd(o, gl.id) ? "★" : ""}</button>`);
     }
     const star = fit.some(gl => wordIfAdd(o, gl.id));
-    return out.length ? `<div class="qs-h">${t(star ? "qs_h_star" : "qs_h")}</div><div class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
+    // 悬停一块符文：先看镶嵌后这一件多什么、本层多触发什么（#50 P1）
+    const hv = qsHover && fit.find(gl => gl.uid === qsHover), pl = G.placeOf(k, o.uid);
+    const pv = hv ? `<div class="qs-pv">${t("qs_pv", { d: affixText(hv) })}${pl ? chainPreview(pl.fi, k, Object.assign({}, o, { affixes: (o.affixes || []).concat([{ id: hv.id, v: hv.v, t: hv.t }]) }), o) : ""}</div>` : "";
+    return out.length ? `<div class="qs-h">${t(star ? "qs_h_star" : "qs_h")}</div>${pv}<div class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
   }
   function gearAffixHtml(o, placed, st, ro) {
       const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
