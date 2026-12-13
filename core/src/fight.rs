@@ -504,6 +504,8 @@ impl Game {
         }
         self.st("dmg:rx:hp", dealt);
         self.st(&format!("rx:consume_{}", st), Fx::ONE);
+        self.st(&format!("rxd:consume_{}", st), dealt);
+        self.st(&format!("rxf:{}:consume_{}", ctx.fi, st), Fx::ONE);
         let vid = self.s.visitors[vi].id;
         self.push_fx(json!({ "type": "consume", "fi": ctx.fi, "vid": vid, "tag": st, "n": dealt, "k": layers, "left": cap - min(cap, eaten) }));
         self.emit(
@@ -1066,6 +1068,8 @@ impl Game {
         };
         let s = if r.on == "enter" { or(dp_burn, s0) } else { s0 };
         let mut mult = or(r.mult, Fx::ZERO);
+        // 这条反应直接造成的生命和士气伤害，记到 rxd:反应（连锁页的伤害来源，#50）
+        let mut dsum = Fx::ZERO;
         if r.consume.as_deref() == Some("oil") {
             self.s.visitors[vi].st.flag(tag::OIL, false);
         }
@@ -1073,17 +1077,20 @@ impl Game {
             let p = Fx::from(self.s.visitors[vi].st.bag.drain(tag::POISON));
             let d = self.harm(vi, p * hp * max(s, or(dp_poison, Fx::ZERO)), Some("poison"));
             self.st("dmg:rx:hp", d);
+            dsum += d;
             mult += p * or(r.mult_per, Fx::ZERO);
         }
         let harm = nn(r.harm, Fx::NAN);
         if r.harm.is_some_and(|x| x != Fx::ZERO) {
             let d = self.harm(vi, harm * s, None);
             self.st("dmg:rx:hp", d);
+            dsum += d;
         }
         if r.harm_burn.is_some_and(|x| x != Fx::ZERO) {
             let b = self.s.visitors[vi].st.n(tag::BURN);
             let d = self.harm(vi, (b + or(r.burn, Fx::ZERO)) * s, Some("fire"));
             self.st("dmg:rx:hp", d);
+            dsum += d;
         }
         if let Some(b) = r.burn.filter(|&x| x != Fx::ZERO) {
             self.add_stack(vi, "burn", b, s);
@@ -1095,6 +1102,7 @@ impl Game {
                     self.add_stack(oi, "burn", a, s);
                     let d = self.harm(oi, harm * s * fx(0.5), Some("fire"));
                     self.st("dmg:rx:hp", d);
+                    dsum += d;
                 }
             }
         }
@@ -1109,7 +1117,9 @@ impl Game {
         if let Some(f) = r.fear.filter(|&x| x != Fx::ZERO) {
             let d = self.scare(vi, f * s);
             self.st("dmg:rx:sp", d);
+            dsum += d;
         }
+        self.st(&format!("rxd:{}", r.id), dsum);
         let fl_ok = ctx.fi < self.s.floors.len();
         let boss = if fl_ok { self.live_boss(ctx.fi) } else { None };
         if let Some(bu) = boss {

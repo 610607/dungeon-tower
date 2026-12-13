@@ -13,3 +13,17 @@
 .ch-fix { font-size:11.5px; color:var(--dim); margin:2px 0 2px 8px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .ch-down { text-align:center; color:var(--dim); font-size:11px; line-height:1; }
 .ch-strip { font-size:11.5px; padding:1px 8px; margin-left:8px; min-width:0; max-width:46%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#2a2440; border:1px solid var(--line); color:#ffe9a8; }
+.ch-line { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; padding:3px 10px; font-size:11.5px; line-height:1.6; background:#1f1a33; border-bottom:1px solid var(--line); cursor:pointer; }
+.ch-line b { color:#ffe9a8; margin-left:3px; } .ch-sep { width:1px; height:12px; background:var(--line); margin:0 2px; }
+.ch-role { width:100%; font-size:11.5px; color:#e0d4c0; } .ch-role.warn { color:#ffb08a; }
+.ch-pv .ch-add { color:#9fe39a; margin-right:8px; } .ch-pv .ch-lost { color:#ff9a8a; }
+.ch-dm { display:flex; align-items:center; gap:8px; font-size:12px; margin:3px 0; } .ch-dl { width:96px; flex:none; } .ch-db { flex:1; height:8px; background:#2a2440; } .ch-db i { display:block; height:100%; } .ch-dm b { width:36px; text-align:right; }
+.dk > .ch-line { grid-area:chain; }
+@media (max-width:760px) {
+  /* 手机层主页挤：连锁条只留一行，垫场→预备→收尾看连锁页 */
+  .dk > .ch-line { flex-wrap:nowrap; overflow:hidden; white-space:nowrap; padding:2px 9px; }
+  .dk > .ch-line .ch-role { display:none; }
+}
+/* 美术包 stage.css 也定了手机 .dk.idle 的行，这里按它的数加一行连锁条（选择器加重一级盖过它） */
+@media(max-width:760px) { #page-body .dk.idle { grid-template-rows:36px auto auto 40px minmax(86px,1fr) 126px; } }
+@media(max-width:760px) and (max-height:780px) { #page-body .dk.idle { grid-template-rows:34px auto auto 36px minmax(86px,1fr) 70px; } }

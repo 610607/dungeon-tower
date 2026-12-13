@@ -1,8 +1,8 @@
 /* 编队和仓库共享选中状态。只有仓库接收拖放卸装。 */
 .dk {
   display:grid; height:100%; position:relative; grid-template-columns:minmax(0,1fr) clamp(286px,31%,360px);
-  grid-template-rows:39px auto 42px minmax(96px,1fr);
-  grid-template-areas:"title bar" "slots bar" "filter bar" "grid bar";
+  grid-template-rows:39px auto auto 42px minmax(96px,1fr);
+  grid-template-areas:"title bar" "chain bar" "slots bar" "filter bar" "grid bar";
   overflow-y:auto; font-size:13px; background:#141225;
 }
 .dk-title { grid-area:title; display:flex; align-items:center; padding:0 12px; gap:10px; background:#211c36; }
@@ -71,8 +71,8 @@
 .milestone .xp-line { grid-column:2/-1; }
 .milestone:nth-of-type(even) .xp-line i { background:#89e8d6; }
 @media(max-width:760px) {
-  .dk { grid-template-columns:minmax(0,1fr); grid-template-rows:36px auto 40px minmax(86px,1fr) 76px; grid-template-areas:"title" "slots" "filter" "grid" "bar"; }
-  .dk.idle { grid-template-rows:36px auto 40px minmax(92px,1fr) 149px; }
+  .dk { grid-template-columns:minmax(0,1fr); grid-template-rows:36px auto auto 40px minmax(86px,1fr) 76px; grid-template-areas:"title" "chain" "slots" "filter" "grid" "bar"; }
+  .dk.idle { grid-template-rows:36px auto auto 40px minmax(92px,1fr) 149px; }
   .dk-title { padding:0 9px; }
   .dk-title .dim { display:none; }
   .dk-slots { padding:6px 8px 8px; gap:7px; }
@@ -93,8 +93,8 @@
   .target-list { grid-template-columns:repeat(4, minmax(0,1fr)); gap:5px; }
 }
 @media(max-height:780px) and (max-width:760px) {
-  .dk { grid-template-rows:34px auto 36px minmax(105px,1fr) 76px; }
-  .dk.idle { grid-template-rows:34px auto 36px minmax(105px,1fr) 70px; }
+  .dk { grid-template-rows:34px auto auto 36px minmax(105px,1fr) 76px; }
+  .dk.idle { grid-template-rows:34px auto auto 36px minmax(105px,1fr) 70px; }
   .milestones h3 { display:none; }
   .cell.lm { min-height:152px; }
   .dk-slots { padding-block:4px; }

@@ -83,7 +83,7 @@
     const subjectKind = pick?.kind || slotSel?.kind || "boss";
     const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
     return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
-      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span>${chainStrip(fi)}<span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>
+      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}
       <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>
       <div class="dk-filter">${filt}</div>
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
@@ -129,6 +129,8 @@
     else if (cand) lines = PHONE() ? `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l">${statLine(k, cand)}</div>` + pairLine(k, cand, fi) : "";
     else if (occ) lines = PHONE() ? `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l">${statLine(k, occ)}</div>` + pairLine(k, occ, fi) : "";
     else lines = `<div class="bar-tip">${t("dk_empty")}</div>`;
+    // 预览：装备后本层新增、失效的反应（#50 P1）
+    if (cand) lines += chainPreview(fi, k, cand, sk && occ ? occ : null);
     { const from = cand && G.placeOf(k, cand.uid); if (from && from.fi !== fi) lines += `<div class="bar-l warn">${t("dk_move_warn", { n: S().floors[from.fi].depth })}</div>`; }
     if (sk && cand) main = btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main");
     else if (sk && occ && k === "boss") main = `<button class="gold main" data-btree="${occ.uid}">${t("btal_open", { n: G.bossTalPoints(occ) })}</button>`;

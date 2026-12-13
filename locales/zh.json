@@ -679,7 +679,15 @@
     "ch_strip_none": "连锁：最近一分钟没有反应",
     "ch_glyph": "符文 {name} ×{n}",
     "where_on": "B{n} 上阵中",
-    "where_bag": "仓库"
+    "where_bag": "仓库",
+    "ch_pv_add": "可触发：",
+    "ch_pv_lost": "失效：",
+    "ch_role": "预备",
+    "ch_role_idle": "收尾未生效：{pay}需要{tag}，本层无{src}来源",
+    "ch_role_nopay": "没有收尾消耗",
+    "ch_eat": "消耗 {n}/分",
+    "ch_dmg": "伤害来源（累计）",
+    "ch_dmg_plain": "不靠反应"
   },
   "btal_branch": {
     "act": "技能",
