@@ -1844,6 +1844,11 @@
     2,
     4,
     6
+   ],
+   "eat": [
+    1,
+    2,
+    3
    ]
   },
   {
@@ -1854,6 +1859,11 @@
     2,
     4,
     6
+   ],
+   "eat": [
+    1,
+    2,
+    3
    ]
   },
   {
@@ -3178,7 +3188,8 @@
      "hit": "fire",
      "n": 2
     }
-   ]
+   ],
+   "role": "setup"
   },
   {
    "id": "wisp_t",
@@ -3194,8 +3205,19 @@
        "n": 1
       }
      ]
+    },
+    {
+     "at": "consume",
+     "who": "all",
+     "do": [
+      {
+       "tag": "burn",
+       "n": 1
+      }
+     ]
     }
-   ]
+   ],
+   "role": "setup"
   },
   {
    "id": "ember",
@@ -3207,9 +3229,11 @@
      "n": 1
     },
     {
-     "mult_per_burn": 0.04
+     "consume": "burn",
+     "n": 1.5
     }
-   ]
+   ],
+   "role": "payoff"
   },
   {
    "id": "shroom",
@@ -3232,7 +3256,8 @@
       }
      ]
     }
-   ]
+   ],
+   "role": "setup"
   },
   {
    "id": "web",
@@ -3257,10 +3282,11 @@
    "art": "pool",
    "fx": [
     {
-     "if": "poison",
+     "if": "poison_ready",
      "then": [
       {
-       "double_poison": 4
+       "consume": "poison",
+       "n": 1.5
       }
      ],
      "else": [
@@ -3270,7 +3296,8 @@
       }
      ]
     }
-   ]
+   ],
+   "role": "payoff"
   },
   {
    "id": "coffin",
@@ -3430,7 +3457,8 @@
       }
      ]
     }
-   ]
+   ],
+   "role": "setup"
   },
   {
    "id": "bell",
@@ -4097,7 +4125,8 @@
    ],
    "sp": 54,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "role": "setup"
   },
   {
    "id": "rat",
@@ -4221,7 +4250,8 @@
    ],
    "sp": 10,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "role": "setup"
   },
   {
    "id": "slime",
@@ -4488,7 +4518,8 @@
    "armor": 0,
    "traits": [
     "res_fire"
-   ]
+   ],
+   "role": "setup"
   },
   {
    "id": "mimic",
@@ -4888,7 +4919,8 @@
    ],
    "sp": 22,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "role": "setup"
   },
   {
    "id": "moth",
