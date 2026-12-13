@@ -1,17 +1,1397 @@
-//! 养成：开宝箱、合成、镶符文、上阵、天赋……（2d 写；现在只占位，没有玩家操作的局走不到这里）。
+//! 养成和玩家操作：开宝箱、合成、符文镶嵌、上阵、天赋、首领、换区、讨伐、天赋解锁的自动化。
+//! 照 engine.js 的“词缀档位”到“城主符文树购买”几段写回。
 
+use crate::fight::at;
 use crate::game::Game;
-use crate::state::Pack;
-use crate::tower::AUTO_FEATS;
-use serde_json::Value;
+use crate::jsmath::pow;
+use crate::state::{Affix, Glyph, Item, Mob, Pack, Raid, Uid};
+use crate::util::{max, min, nn, or, round};
+use serde_json::{json, Value};
+use std::cmp::Ordering;
+
+/// 装备：道具或部下。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gear {
+    Item(Uid),
+    Mob(Uid),
+}
+
+/// 放在哪：第几层、第几格。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub fi: usize,
+    pub si: usize,
+}
+
+/// 上阵计划的一行。
+#[derive(Clone, Debug)]
+pub struct Fill {
+    pub kind: &'static str,
+    pub uid: Uid,
+    pub fi: usize,
+    pub si: usize,
+}
+
+/// JS 比较函数返回的数：负的排前面，0 和 NaN 不动。
+pub fn jcmp(x: f64) -> Ordering {
+    if x < 0.0 {
+        Ordering::Less
+    } else if x > 0.0 {
+        Ordering::Greater
+    } else {
+        Ordering::Equal
+    }
+}
+/// JS 的 `a || b`（比较函数里串起来）：a 是 0 或 NaN 就看 b。
+fn jor(a: f64, b: impl FnOnce() -> f64) -> f64 {
+    if a != 0.0 && !a.is_nan() {
+        a
+    } else {
+        b()
+    }
+}
 
 impl Game {
-    pub fn open_single_pack(&mut self, _pk: &Pack, _is_auto: bool) -> Value {
-        todo!("开宝箱：第 2 步的养成那一块")
-    }
-    pub fn auto_run(&mut self) {
-        if AUTO_FEATS.iter().any(|id| self.auto_on(id)) {
-            todo!("天赋解锁的自动化：第 2 步的养成那一块")
+    // ---------- 查找 ----------
+    pub fn find_gear(&self, uid: Uid) -> Option<Gear> {
+        if self.item_ref(uid).is_some() {
+            Some(Gear::Item(uid))
+        } else if self.mob_ref(uid).is_some() {
+            Some(Gear::Mob(uid))
+        } else {
+            None
         }
+    }
+    fn gear_affixes(&self, g: Gear) -> &Vec<Affix> {
+        match g {
+            Gear::Item(u) => &self.item_ref(u).unwrap().affixes,
+            Gear::Mob(u) => &self.mob_ref(u).unwrap().affixes,
+        }
+    }
+    fn gear_affixes_mut(&mut self, g: Gear) -> &mut Vec<Affix> {
+        match g {
+            Gear::Item(u) => &mut self.item_mut(u).unwrap().affixes,
+            Gear::Mob(u) => &mut self.mob_mut(u).unwrap().affixes,
+        }
+    }
+    pub fn place_of(&self, kind: &str, uid: Uid) -> Option<Place> {
+        for (fi, f) in self.s.floors.iter().enumerate() {
+            match kind {
+                "item" => {
+                    if let Some(si) = f.items.iter().position(|&x| x == Some(uid)) {
+                        return Some(Place { fi, si });
+                    }
+                }
+                "mob" => {
+                    if let Some(si) = f.mobs.iter().position(|&x| x == Some(uid)) {
+                        return Some(Place { fi, si });
+                    }
+                }
+                _ => {
+                    if f.boss == Some(uid) {
+                        return Some(Place { fi, si: 0 });
+                    }
+                }
+            }
+        }
+        None
+    }
+    pub fn find_glyph(&self, uid: Uid) -> Option<usize> {
+        self.s.glyphs.iter().position(|g| g.uid == uid)
+    }
+
+    // ---------- 符文（词缀） ----------
+    pub fn tier_max(&self) -> f64 {
+        or(self.b().tier_max, 7.0)
+    }
+    pub fn tier_for(&mut self, rid: Option<&str>, rar: f64, raid: bool) -> f64 {
+        let rid = rid
+            .map(str::to_string)
+            .unwrap_or_else(|| self.s.region.clone());
+        let mut t = self.region_idx(&rid) + 1.0;
+        if rar >= 2.0 && self.rand() < 0.5 {
+            t += 1.0;
+        }
+        if raid {
+            t += 1.0;
+        }
+        min(self.tier_max(), t)
+    }
+    fn is_unique(&self, g: Gear) -> bool {
+        match g {
+            Gear::Item(u) => self
+                .db
+                .item(&self.item_ref(u).unwrap().id)
+                .unique
+                .as_ref()
+                .is_some_and(|s| !s.is_empty()),
+            Gear::Mob(_) => false,
+        }
+    }
+    pub fn sockets_of(&self, g: Gear) -> f64 {
+        let b = self.b();
+        let (own, base, rune) = match g {
+            Gear::Item(u) => {
+                let it = self.item_ref(u).unwrap();
+                let tab = b
+                    .item_sockets
+                    .clone()
+                    .unwrap_or_else(|| vec![0.0, 1.0, 2.0, 3.0]);
+                (
+                    it.sockets,
+                    tab.get(it.rar as usize).copied().unwrap_or(f64::NAN),
+                    "sock_item",
+                )
+            }
+            Gear::Mob(u) => {
+                let m = self.mob_ref(u).unwrap();
+                let tab = b
+                    .mob_sockets
+                    .clone()
+                    .unwrap_or_else(|| vec![0.0, 1.0, 1.0, 2.0]);
+                (
+                    m.sockets,
+                    tab.get(m.rar as usize).copied().unwrap_or(f64::NAN),
+                    "sock_mob",
+                )
+            }
+        };
+        own.unwrap_or(if self.is_unique(g) { 1.0 } else { base }) + self.rune_lv(rune)
+    }
+    pub fn used_sockets(&self, g: Gear) -> f64 {
+        self.gear_affixes(g)
+            .iter()
+            .filter(|a| self.is_socket(a))
+            .count() as f64
+    }
+    fn word_of(&self, g: Gear) -> Option<String> {
+        let Gear::Item(_) = g else { return None };
+        let ids: Vec<&str> = self
+            .gear_affixes(g)
+            .iter()
+            .filter(|a| self.is_socket(a))
+            .map(|a| a.id.as_str())
+            .collect();
+        self.db
+            .c
+            .words
+            .iter()
+            .find(|w| w.need.iter().all(|id| ids.contains(&id.as_str())))
+            .map(|w| w.id.clone())
+    }
+    fn refresh_word(&mut self, g: Gear) {
+        let w = self.word_of(g);
+        let (cur, uid) = match g {
+            Gear::Item(u) => (&mut self.item_mut(u).unwrap().word, u),
+            Gear::Mob(u) => (&mut self.mob_mut(u).unwrap().word, u),
+        };
+        if w != *cur {
+            *cur = w.clone();
+            if let Some(w) = w {
+                self.push_fx(json!({ "type": "word", "uid": uid, "id": w }));
+            }
+        }
+    }
+    pub fn socket_glyph(&mut self, gear_uid: Uid, glyph_uid: Uid) -> bool {
+        let (Some(g), Some(gi)) = (self.find_gear(gear_uid), self.find_glyph(glyph_uid)) else {
+            return false;
+        };
+        let gl = self.s.glyphs[gi].clone();
+        let kind = if matches!(g, Gear::Mob(_)) {
+            "mob"
+        } else {
+            "item"
+        };
+        let only = self.db.affix(&gl.id).only.clone();
+        if self.used_sockets(g) >= self.sockets_of(g)
+            || only.is_some_and(|o| !o.is_empty() && o != kind)
+            || self.gear_affixes(g).iter().any(|a| a.id == gl.id)
+        {
+            return false;
+        }
+        self.s.glyphs.remove(gi);
+        let a = Affix {
+            id: gl.id.clone(),
+            v: gl.v,
+            t: Some(gl.t),
+            innate: None,
+            gid: Some(gl.uid),
+            k: gl.k.clone(),
+            ref_: gl.ref_.clone(),
+            lock: gl.lock,
+        };
+        let pos = self.used_sockets(g) as usize;
+        self.gear_affixes_mut(g).insert(pos, a);
+        self.refresh_word(g);
+        self.push_fx(json!({ "type": "socket", "kind": kind, "uid": gear_uid, "glyph": gl.id }));
+        true
+    }
+    fn return_glyph(&mut self, a: &Affix) {
+        let uid = match a.gid.filter(|&g| g != 0) {
+            Some(g) => g,
+            None => {
+                let u = self.s.uid_seq;
+                self.s.uid_seq += 1;
+                u
+            }
+        };
+        self.s.glyphs.push(Glyph {
+            uid,
+            id: a.id.clone(),
+            v: a.v,
+            t: nn(a.t, f64::NAN),
+            k: a.k.clone(),
+            ref_: a.ref_.clone(),
+            lock: a.lock,
+        });
+    }
+    /// 装备被合成吃掉或分解时，孔里的符文退回符文栏。
+    fn free_glyphs(&mut self, g: Gear) {
+        let socks: Vec<Affix> = self
+            .gear_affixes(g)
+            .iter()
+            .filter(|a| self.is_socket(a))
+            .cloned()
+            .collect();
+        for a in &socks {
+            self.return_glyph(a);
+        }
+        let keep: Vec<Affix> = self
+            .gear_affixes(g)
+            .iter()
+            .filter(|a| !self.is_socket(a))
+            .cloned()
+            .collect();
+        *self.gear_affixes_mut(g) = keep;
+    }
+    fn glyph_mergeable(&self, uid: Uid) -> Vec<Uid> {
+        let Some(gi) = self.find_glyph(uid) else {
+            return vec![];
+        };
+        let gl = &self.s.glyphs[gi];
+        if gl.t >= self.tier_max() {
+            return vec![];
+        }
+        self.s
+            .glyphs
+            .iter()
+            .filter(|x| x.uid != uid && x.id == gl.id && x.t == gl.t && x.lock != Some(true))
+            .take(2)
+            .map(|x| x.uid)
+            .collect()
+    }
+    pub fn merge_glyph(&mut self, uid: Uid) -> bool {
+        let others = self.glyph_mergeable(uid);
+        if self.find_glyph(uid).is_none() || others.len() < 2 {
+            return false;
+        }
+        self.s.glyphs.retain(|x| !others.contains(&x.uid));
+        let gi = self.find_glyph(uid).unwrap();
+        let t = self.s.glyphs[gi].t + 1.0;
+        let id = self.s.glyphs[gi].id.clone();
+        let v = self.roll_v(&id, 0.0, t);
+        let gl = &mut self.s.glyphs[gi];
+        gl.t = t;
+        gl.v = v;
+        self.push_fx(json!({ "type": "levelup", "kind": "glyph", "uid": uid }));
+        true
+    }
+    fn glyph_gate_ok(&self, a: &crate::data::Affix) -> bool {
+        a.gate
+            .as_ref()
+            .is_none_or(|g| g.is_empty() || self.unlocked(g))
+    }
+    fn roll_glyph(&mut self, rid: &str, raid: bool) -> Option<Uid> {
+        if !self.feat_open("glyph") {
+            return None;
+        }
+        let db = self.db.clone();
+        let lv = self.ilvl_at(Some(rid), raid);
+        let w = &db.region(rid).affix_w;
+        let pool: Vec<&crate::data::Affix> =
+            db.c.affixes
+                .iter()
+                .filter(|a| or(a.lv, 1.0) <= lv && self.glyph_gate_ok(a))
+                .collect();
+        if pool.is_empty() {
+            return None;
+        }
+        let ws: Vec<f64> = pool
+            .iter()
+            .map(|a| w.get(&a.id).copied().unwrap_or(1.0))
+            .collect();
+        let a = pool[self.wpick(&ws)];
+        let tier = self.tier_for(Some(rid), 1.0, raid);
+        let mut gl = self.new_glyph(&a.id, tier);
+        if a.slot == "pair" {
+            let (k, r) = self.pair_ref(rid);
+            gl.k = Some(k);
+            gl.ref_ = r;
+        }
+        let uid = gl.uid;
+        self.s.glyphs.push(gl);
+        Some(uid)
+    }
+    /// 配合符文：点名本区掉落池里的一只小怪或一件道具。
+    fn pair_ref(&mut self, rid: &str) -> (String, Option<String>) {
+        let db = self.db.clone();
+        let opts: Vec<&(String, Option<String>, f64)> = db
+            .region(rid)
+            .pool
+            .iter()
+            .filter(|e| {
+                (e.0 == "mob" || e.0 == "item")
+                    && e.1.as_ref().is_some_and(|s| !s.is_empty())
+                    && !(e.0 == "item"
+                        && db.items.get(e.1.as_ref().unwrap()).is_some_and(|&i| {
+                            db.c.items[i].unique.as_ref().is_some_and(|s| !s.is_empty())
+                        }))
+            })
+            .collect();
+        if !opts.is_empty() {
+            let e = opts[self.below(opts.len())];
+            (e.0.clone(), e.1.clone())
+        } else {
+            let m = &db.c.mobs[self.below(db.c.mobs.len())];
+            ("mob".into(), Some(m.id.clone()))
+        }
+    }
+
+    // ---------- 掉落 ----------
+    fn roll_rar(&mut self, raid: bool, kind: &str) -> f64 {
+        let b = self.b();
+        let w = if kind == "mob" {
+            (if raid {
+                b.mob_rarity_w_raid.clone()
+            } else {
+                b.mob_rarity_w.clone()
+            })
+            .or_else(|| {
+                if raid {
+                    b.rarity_w_raid.clone()
+                } else {
+                    b.rarity_w.clone()
+                }
+            })
+        } else if raid {
+            b.rarity_w_raid.clone()
+        } else {
+            b.rarity_w.clone()
+        }
+        .unwrap_or_default();
+        let mut r = self.rand() * w.iter().fold(0.0, |a, x| a + x);
+        for (i, x) in w.iter().enumerate() {
+            r -= x;
+            if r <= 0.0 {
+                return i as f64;
+            }
+        }
+        0.0
+    }
+    fn roll_item(&mut self, id: &str, raid: bool, rid: &str) -> Item {
+        let uniq = self
+            .db
+            .item(id)
+            .unique
+            .as_ref()
+            .is_some_and(|s| !s.is_empty());
+        let rar = if uniq {
+            3.0
+        } else {
+            self.roll_rar(raid, "item")
+        };
+        let mut it = self.new_item(id, rar, vec![]);
+        it.ilvl = Some(self.ilvl_at(Some(rid), raid));
+        it
+    }
+    fn roll_mob(&mut self, id: &str, raid: bool, rid: &str) -> Uid {
+        let rar = self.roll_rar(raid, "mob");
+        let mut m = self.new_mob(id, rar, vec![]);
+        m.ilvl = self.ilvl_at(Some(rid), raid);
+        let uid = m.uid;
+        self.s.mobs.push(m);
+        let hp = self.mob_max(self.s.mobs.last().unwrap()).hp;
+        self.s.mobs.last_mut().unwrap().hp = hp;
+        uid
+    }
+    fn alch_mult(&self) -> f64 {
+        self.rune_k("greed_alch")
+    }
+    pub fn scrap_value(&self, it: &Item) -> f64 {
+        let b = self.b();
+        round(
+            at(&b.dust_rarity, it.rar)
+                * (1.0 + min(it.enh, b.item_enh_magic_max))
+                * (1.0 + self.region_idx(&self.s.region))
+                * self.alch_mult(),
+        )
+    }
+    pub fn scrap_magic(&self, it: &Item) -> f64 {
+        let base = or(Some(at(&self.b().alch_magic_base, it.rar)), 10.0);
+        round(base * (1.0 + self.region_idx(&self.s.region) * 0.6) * self.alch_mult())
+    }
+    fn scrap_mob_value(&self, m: &Mob) -> f64 {
+        round(2.0 * m.lv * (m.rar + 1.0) * self.alch_mult())
+    }
+    fn scrap_mob_magic(&self, m: &Mob) -> f64 {
+        round(12.0 * m.lv * (m.rar + 1.0) * self.alch_mult())
+    }
+    pub fn scrap_mob(&mut self, uid: Uid) -> Option<(f64, f64)> {
+        let i = self.s.mobs.iter().position(|m| m.uid == uid)?;
+        if self.s.mobs[i].lock == Some(true) || self.place_of("mob", uid).is_some() {
+            return None;
+        }
+        let m = &self.s.mobs[i];
+        let (d, mg) = (self.scrap_mob_value(m), self.scrap_mob_magic(m));
+        self.free_glyphs(Gear::Mob(uid));
+        self.s.mobs.retain(|m| m.uid != uid);
+        self.s.dust += d;
+        self.s.magic += mg;
+        self.s.total_magic += mg;
+        Some((d, mg))
+    }
+    fn auto_scrap_cap(&self) -> f64 {
+        self.rune_lv("auto_scrap") - 1.0
+    }
+    pub fn auto_scrap_max(&self) -> f64 {
+        let cap = self.auto_scrap_cap();
+        if !self.s.auto_scrap_on || cap < 0.0 {
+            return -1.0;
+        }
+        min(cap, self.s.auto_scrap_rar.unwrap_or(cap))
+    }
+    fn push_feed(&mut self, entry: Value) {
+        let mut o = serde_json::Map::new();
+        o.insert("t".into(), json!(self.s.time));
+        if let Value::Object(m) = entry {
+            o.extend(m);
+        }
+        self.s.auto_feed.insert(0, Value::Object(o));
+        self.s.auto_feed.truncate(10);
+    }
+    pub fn open_single_pack(&mut self, pk: &Pack, is_auto: bool) -> Value {
+        let db = self.db.clone();
+        let b = &db.c.balance;
+        let r = db.region(&pk.region);
+        let raid = pk.raid == Some(true);
+        let mut got: Vec<Value> = vec![];
+        let tier = or(Some(pk.tier), 0.0);
+        self.st(&format!("pack:tier{tier}"), 1.0);
+        if is_auto {
+            self.st("pack:auto", 1.0);
+        }
+        let picks = at(&b.pack_tier_picks, tier);
+        let hunt = pk.hunt.clone().unwrap_or_default();
+        let target = if !raid && !hunt.is_empty() {
+            r.pool
+                .iter()
+                .find(|e| format!("{}:{}", e.0, e.1.as_deref().unwrap_or("undefined")) == hunt)
+                .cloned()
+        } else {
+            None
+        };
+        self.s
+            .finds
+            .get_or_insert_with(Default::default)
+            .entry(pk.region.clone())
+            .or_default();
+        let mut found = false;
+        let misses = self
+            .s
+            .hunt_misses
+            .as_ref()
+            .and_then(|m| m.get(&pk.region))
+            .and_then(|m| m.get(&hunt))
+            .copied()
+            .map_or(0.0, |x| or(Some(x), 0.0));
+        let scrap_max = self.auto_scrap_max();
+        let (mut sn, mut sd, mut sm) = (0.0, 0.0, 0.0);
+        let glyph_here = |g: &mut Game, got: &mut Vec<Value>| {
+            if let Some(u) = g.roll_glyph(&pk.region, raid) {
+                let gl = &g.s.glyphs[g.find_glyph(u).unwrap()];
+                got.push(json!({ "kind": "glyph", "uid": u, "id": gl.id, "t": gl.t }));
+            }
+        };
+        if raid {
+            glyph_here(self, &mut got);
+        }
+        let mut i = 0.0;
+        while i < picks {
+            let last = i == picks - 1.0;
+            if !raid && !(target.is_some() && last) && self.rand() < nn(b.glyph_p, 0.3) {
+                glyph_here(self, &mut got);
+                i += 1.0;
+                continue;
+            }
+            let ws: Vec<f64> = r.pool.iter().map(|e| e.2).collect();
+            let mut e = r.pool[self.wpick(&ws)].clone();
+            if let Some(t) = &target {
+                if !found && last && (misses >= 2.0 || self.rand() < 0.35) {
+                    e = t.clone();
+                }
+            }
+            if raid && i == 0.0 {
+                e = (
+                    "boss".into(),
+                    Some(r.raid_boss[self.below(r.raid_boss.len())].clone()),
+                    1.0,
+                );
+            }
+            if raid
+                && i == 1.0
+                && r.unique.as_ref().is_some_and(|s| !s.is_empty())
+                && self.rand() < b.unique_chance
+            {
+                e = ("item".into(), r.unique.clone(), 1.0);
+            }
+            let (kind, id) = (e.0.clone(), e.1.clone().unwrap_or_default());
+            self.st(&format!("pick:{kind}"), 1.0);
+            let hit = target.is_some() && format!("{kind}:{id}") == hunt;
+            match kind.as_str() {
+                "item" => {
+                    let mut it = self.roll_item(&id, raid || tier >= 2.0, &pk.region);
+                    self.st(&format!("drop:item:{}", it.rar), 1.0);
+                    let uniq = db.item(&id).unique.as_ref().is_some_and(|s| !s.is_empty());
+                    if scrap_max >= 0.0 && it.rar <= scrap_max && !uniq && !hit {
+                        let (d, mg) = (self.scrap_value(&it), self.scrap_magic(&it));
+                        self.s.dust += d;
+                        self.s.magic += mg;
+                        self.s.total_magic += mg;
+                        sn += 1.0;
+                        sd += d;
+                        sm += mg;
+                        self.st("autoscrap", 1.0);
+                        got.push(json!({ "kind": "scrapped", "id": id, "rar": it.rar, "dust": d, "magic": mg }));
+                    } else {
+                        it.is_new =
+                            Some(!self.s.items.iter().any(|x| x.id == id && x.rar >= it.rar));
+                        got.push(json!({ "kind": kind, "uid": it.uid, "id": id, "rar": it.rar }));
+                        self.s.items.push(it);
+                    }
+                }
+                "mob" if b.mob_roster && self.s.mobs.iter().any(|x| x.id == id) => {
+                    todo!("部队（mob_roster）现在的数据没开")
+                }
+                "mob" => {
+                    let u = self.roll_mob(&id, raid || tier >= 2.0, &pk.region);
+                    let rar = self.mob_ref(u).unwrap().rar;
+                    self.st(&format!("drop:mob:{rar}"), 1.0);
+                    if scrap_max >= 0.0 && rar <= scrap_max && !hit {
+                        let (d, mg) = self.scrap_mob(u).unwrap_or((0.0, 0.0));
+                        sn += 1.0;
+                        sd += d;
+                        sm += mg;
+                        got.push(json!({ "kind": "scrapped", "mob": true, "id": id, "rar": rar, "dust": d, "magic": mg }));
+                    } else {
+                        let is_new = !self
+                            .s
+                            .mobs
+                            .iter()
+                            .any(|x| x.uid != u && x.id == id && x.rar >= rar);
+                        self.mob_mut(u).unwrap().is_new = Some(is_new);
+                        let dup = self
+                            .s
+                            .mobs
+                            .iter()
+                            .filter(|x| x.id == id && x.rar == rar)
+                            .count();
+                        got.push(
+                            json!({ "kind": kind, "uid": u, "id": id, "rar": rar, "dup": dup }),
+                        );
+                    }
+                }
+                "boss" if b.boss_roster && self.s.bosses.iter().any(|x| x.id == id) => {
+                    let bu = self.s.bosses.iter().find(|x| x.id == id).unwrap().uid;
+                    let n = nn(b.boss_feed_souls, f64::NAN);
+                    self.s.souls = Some(or(self.s.souls, 0.0) + n);
+                    got.push(json!({ "kind": "soul", "uid": bu, "id": id, "n": n }));
+                }
+                "boss" => {
+                    let dup = self.s.bosses.iter().any(|x| x.id == id);
+                    let mut bo = self.new_boss(&id);
+                    bo.hp = self.boss_max(&bo).hp;
+                    bo.is_new = Some(true);
+                    got.push(json!({ "kind": kind, "uid": bo.uid, "id": id, "dup": dup }));
+                    self.s.bosses.push(bo);
+                }
+                "soul" => {
+                    if !self.s.bosses.is_empty() {
+                        let bi = self.below(self.s.bosses.len());
+                        let (bu, bid) = (self.s.bosses[bi].uid, self.s.bosses[bi].id.clone());
+                        self.s.souls = Some(or(self.s.souls, 0.0) + 1.0);
+                        got.push(json!({ "kind": kind, "uid": bu, "id": bid, "n": 1 }));
+                    } else {
+                        self.s.dust += 5.0;
+                        got.push(json!({ "kind": "dust", "n": 5 }));
+                    }
+                }
+                "skill" => {
+                    if !self.s.skills.contains(&id) {
+                        self.s.skills.push(id.clone());
+                        got.push(json!({ "kind": kind, "id": id }));
+                    } else {
+                        self.s.dust += 4.0;
+                        got.push(json!({ "kind": "dust", "n": 4 }));
+                    }
+                }
+                _ => {}
+            }
+            if kind == "mob" || kind == "item" {
+                let key = format!("{kind}:{id}");
+                let finds = self.s.finds.as_mut().unwrap().get_mut(&pk.region).unwrap();
+                let n = finds.get(&key).copied().map_or(0.0, |x| or(Some(x), 0.0)) + 1.0;
+                finds.insert(key.clone(), n);
+                if target.is_some() && key == hunt {
+                    found = true;
+                    if let Some(g) = got.last_mut() {
+                        g["hunt"] = json!({ "region": pk.region, "count": n });
+                    }
+                }
+            }
+            i += 1.0;
+        }
+        if target.is_some() {
+            let tr = self
+                .s
+                .hunt_misses
+                .get_or_insert_with(Default::default)
+                .entry(pk.region.clone())
+                .or_default();
+            tr.insert(hunt.clone(), if found { 0.0 } else { misses + 1.0 });
+        }
+        let dust = at(&b.pack_tier_dust, tier) * (1.0 + self.region_idx(&pk.region));
+        if dust != 0.0 && !dust.is_nan() {
+            self.s.dust += dust;
+            got.push(json!({ "kind": "dust", "n": dust }));
+        }
+        let scrapped = json!({ "n": sn, "dust": sd, "magic": sm });
+        if is_auto {
+            let highlights: Vec<Value> = got
+                .iter()
+                .filter(|g| {
+                    g.get("hunt").is_some()
+                        || g["kind"] == "boss"
+                        || g["kind"] == "skill"
+                        || (g["kind"] == "item" && g["rar"].as_f64().unwrap_or(0.0) >= 2.0)
+                })
+                .cloned()
+                .collect();
+            let kept = got
+                .iter()
+                .filter(|g| g["kind"] == "item" || g["kind"] == "mob")
+                .count();
+            self.push_feed(json!({ "region": pk.region, "tier": tier, "highlights": highlights, "scrapped": scrapped, "kept": kept }));
+        }
+        json!({ "ok": true, "got": got, "raid": raid, "region": pk.region, "tier": tier, "scrapped": scrapped })
+    }
+    pub fn open_pack(&mut self) -> bool {
+        if self.s.packs.is_empty() {
+            return false;
+        }
+        let pk = self.s.packs.remove(0);
+        let res = self.open_single_pack(&pk, false);
+        self.push_fx(json!({ "type": "pack_open", "region": pk.region, "got": res["got"], "tier": res["tier"] }));
+        true
+    }
+
+    // ---------- 上阵 ----------
+    pub fn install(&mut self, kind: &str, uid: Uid, fi: usize, si: Option<usize>) -> bool {
+        if fi >= self.s.floors.len() {
+            return false;
+        }
+        if kind == "boss" {
+            let from = self.place_of("boss", uid);
+            let occ = self.s.floors[fi].boss;
+            if let Some(p) = from {
+                self.s.floors[p.fi].boss = occ;
+            }
+            self.s.floors[fi].boss = Some(uid);
+            self.push_fx(json!({ "type": "install", "kind": kind, "fi": fi, "si": 0, "uid": uid }));
+            return true;
+        }
+        fn row<'a>(g: &'a mut Game, kind: &str, f: usize) -> &'a mut Vec<Option<Uid>> {
+            if kind == "item" {
+                &mut g.s.floors[f].items
+            } else {
+                &mut g.s.floors[f].mobs
+            }
+        }
+        let si = match si {
+            Some(s) => s,
+            None => match row(self, kind, fi).iter().position(|x| x.is_none()) {
+                Some(s) => s,
+                None => return false,
+            },
+        };
+        if si >= row(self, kind, fi).len() {
+            return false;
+        }
+        let from = self.place_of(kind, uid);
+        let occ = row(self, kind, fi)[si];
+        if let Some(p) = from {
+            row(self, kind, p.fi)[p.si] = occ;
+        }
+        row(self, kind, fi)[si] = Some(uid);
+        self.push_fx(json!({ "type": "install", "kind": kind, "fi": fi, "si": si, "uid": uid }));
+        true
+    }
+    fn vacant_slots(&self, kind: &str) -> Vec<Place> {
+        let mut out = vec![];
+        for (fi, f) in self.s.floors.iter().enumerate() {
+            let row: Vec<Option<Uid>> = match kind {
+                "boss" => vec![f.boss],
+                "item" => f.items.clone(),
+                _ => f.mobs.clone(),
+            };
+            for (si, u) in row.iter().enumerate() {
+                if u.is_none() {
+                    out.push(Place { fi, si });
+                }
+            }
+        }
+        out
+    }
+    /// 统一强度：一键上阵、“比现役强”都用它。
+    pub fn power(&self, kind: &str, uid: Uid) -> f64 {
+        match kind {
+            "item" => {
+                let o = self.item_ref(uid).unwrap();
+                let af = 1.0
+                    + o.affixes
+                        .iter()
+                        .filter(|a| a.innate != Some(true))
+                        .fold(0.0, |n, a| n + 0.4 * self.tier_k(nn(a.t, f64::NAN)));
+                let uniq = self
+                    .db
+                    .item(&o.id)
+                    .unique
+                    .as_ref()
+                    .is_some_and(|s| !s.is_empty());
+                self.item_sc(o) * af * if uniq { 1.5 } else { 1.0 }
+            }
+            "mob" => {
+                let o = self.mob_ref(uid).unwrap();
+                let af = 1.0
+                    + o.affixes
+                        .iter()
+                        .filter(|a| a.innate != Some(true))
+                        .fold(0.0, |n, a| n + 0.4 * self.tier_k(nn(a.t, f64::NAN)));
+                let m = self.mob_max(o);
+                (m.hp * m.atk).sqrt() * af
+            }
+            _ => {
+                let b = self.boss_max(self.boss_ref(uid).unwrap());
+                (b.hp * b.atk).sqrt() * b.pow
+            }
+        }
+    }
+    fn pool_uids(&self, kind: &str) -> Vec<Uid> {
+        match kind {
+            "boss" => self.s.bosses.iter().map(|x| x.uid).collect(),
+            "item" => self.s.items.iter().map(|x| x.uid).collect(),
+            _ => self.s.mobs.iter().map(|x| x.uid).collect(),
+        }
+    }
+    fn sort_by_power(&self, kind: &str, l: &mut [Uid]) {
+        let p: Vec<(Uid, f64)> = l.iter().map(|&u| (u, self.power(kind, u))).collect();
+        let mut idx: Vec<usize> = (0..l.len()).collect();
+        idx.sort_by(|&a, &b| jcmp(p[b].1 - p[a].1));
+        let sorted: Vec<Uid> = idx.iter().map(|&i| p[i].0).collect();
+        l.copy_from_slice(&sorted);
+    }
+    fn fill_plan(&self, kind: &'static str) -> Vec<Fill> {
+        let slots = self.vacant_slots(kind);
+        if slots.is_empty() {
+            return vec![];
+        }
+        let mut pool: Vec<Uid> = self
+            .pool_uids(kind)
+            .into_iter()
+            .filter(|&u| self.place_of(kind, u).is_none())
+            .collect();
+        self.sort_by_power(kind, &mut pool);
+        pool.iter()
+            .take(slots.len())
+            .enumerate()
+            .map(|(i, &uid)| Fill {
+                kind,
+                uid,
+                fi: slots[i].fi,
+                si: slots[i].si,
+            })
+            .collect()
+    }
+    fn upgrade_plan(&self, kind: &'static str, fill: &[Fill]) -> Vec<Fill> {
+        let pool = self.pool_uids(kind);
+        let used: Vec<Uid> = fill.iter().map(|r| r.uid).collect();
+        let mut idle: Vec<Uid> = pool
+            .iter()
+            .copied()
+            .filter(|&u| self.place_of(kind, u).is_none() && !used.contains(&u))
+            .collect();
+        self.sort_by_power(kind, &mut idle);
+        let mut placed: Vec<(usize, usize, f64)> = vec![];
+        for (fi, f) in self.s.floors.iter().enumerate() {
+            let row = if kind == "item" { &f.items } else { &f.mobs };
+            for (si, u) in row.iter().enumerate() {
+                if let Some(u) = u.filter(|u| pool.contains(u)) {
+                    placed.push((fi, si, self.power(kind, u)));
+                }
+            }
+        }
+        for r in fill {
+            if pool.contains(&r.uid) {
+                placed.push((r.fi, r.si, self.power(kind, r.uid)));
+            }
+        }
+        placed.sort_by(|a, b| jcmp(a.2 - b.2));
+        let mut plan = vec![];
+        for i in 0..idle.len().min(placed.len()) {
+            if self.power(kind, idle[i]) <= placed[i].2 * 1.02 {
+                break;
+            }
+            plan.push(Fill {
+                kind,
+                uid: idle[i],
+                fi: placed[i].0,
+                si: placed[i].1,
+            });
+        }
+        plan
+    }
+    fn apply_fill(&mut self, plan: &[Fill]) -> usize {
+        for r in plan {
+            self.install(r.kind, r.uid, r.fi, Some(r.si));
+        }
+        plan.len()
+    }
+    /// 一键上阵：先补空位，再把闲置里更强的换上去。返回动了几件。
+    pub fn deploy_all(&mut self) -> usize {
+        let fill: Vec<Fill> = ["item", "mob", "boss"]
+            .iter()
+            .flat_map(|k| self.fill_plan(k))
+            .collect();
+        let a = self.apply_fill(&fill);
+        let up: Vec<Fill> = ["item", "mob"]
+            .iter()
+            .flat_map(|k| self.upgrade_plan(k, &[]))
+            .collect();
+        a + self.apply_fill(&up)
+    }
+
+    // ---------- 合成 ----------
+    pub fn cube_need(&self, kind: &str) -> f64 {
+        if kind == "mob" {
+            or(self.b().cube_merge_mob, 3.0)
+        } else {
+            or(self.b().cube_merge_n, 5.0)
+        }
+    }
+    pub fn cube_mergeable(&self, rar: f64, kind: &str) -> Vec<Uid> {
+        if !(0.0..3.0).contains(&rar) {
+            return vec![];
+        }
+        if kind == "mob" {
+            let mut l: Vec<&Mob> = self
+                .s
+                .mobs
+                .iter()
+                .filter(|x| {
+                    x.rar == rar
+                        && x.lock != Some(true)
+                        && self.place_of("mob", x.uid).is_none()
+                        && x.body.is_none_or(|b| b == 0)
+                })
+                .collect();
+            l.sort_by(|a, b| {
+                jcmp(jor(or(Some(a.ilvl), 1.0) - or(Some(b.ilvl), 1.0), || {
+                    a.lv - b.lv
+                }))
+            });
+            return l.iter().map(|x| x.uid).collect();
+        }
+        let mut l: Vec<&Item> = self
+            .s
+            .items
+            .iter()
+            .filter(|x| {
+                x.rar == rar
+                    && !x.lock
+                    && !self
+                        .db
+                        .item(&x.id)
+                        .unique
+                        .as_ref()
+                        .is_some_and(|s| !s.is_empty())
+                    && self.place_of("item", x.uid).is_none()
+            })
+            .collect();
+        l.sort_by(|a, b| jcmp(jor(or(a.ilvl, 1.0) - or(b.ilvl, 1.0), || a.enh - b.enh)));
+        l.iter().map(|x| x.uid).collect()
+    }
+    fn cube_odds(&self, kind: &str) -> Vec<(String, f64)> {
+        let db = &self.db;
+        let r = db.region(&self.s.region);
+        let hunt = self
+            .s
+            .hunt_targets
+            .as_ref()
+            .and_then(|h| h.get(&self.s.region).cloned())
+            .unwrap_or_default();
+        let mut by: crate::data::Map<f64> = Default::default();
+        for e in &r.pool {
+            if e.0 != kind {
+                continue;
+            }
+            let id = e.1.clone().unwrap_or_default();
+            if kind == "item" && db.item(&id).unique.as_ref().is_some_and(|s| !s.is_empty()) {
+                continue;
+            }
+            let w = e.2
+                * if hunt == format!("{}:{}", e.0, id) {
+                    2.0
+                } else {
+                    1.0
+                };
+            *by.entry(id).or_insert(0.0) += w;
+        }
+        let tot = or(Some(by.values().fold(0.0, |a, w| a + w)), 1.0);
+        let mut odds: Vec<(String, f64)> = by.into_iter().map(|(id, w)| (id, w / tot)).collect();
+        odds.sort_by(|a, b| jcmp(b.1 - a.1));
+        odds
+    }
+    pub fn cube_merge(&mut self, rar: f64, kind: &str) -> bool {
+        let need = self.cube_need(kind);
+        let list = self.cube_mergeable(rar, kind);
+        if !self.feat_open("merge") || (list.len() as f64) < need {
+            return false;
+        }
+        let odds = self.cube_odds(kind);
+        if odds.is_empty() {
+            return false;
+        }
+        let eat: Vec<Uid> = list.into_iter().take(need as usize).collect();
+        let ilvl = eat
+            .iter()
+            .map(|&u| {
+                if kind == "mob" {
+                    or(Some(self.mob_ref(u).unwrap().ilvl), 1.0)
+                } else {
+                    or(self.item_ref(u).unwrap().ilvl, 1.0)
+                }
+            })
+            .fold(f64::NEG_INFINITY, max);
+        let ws: Vec<f64> = odds.iter().map(|o| o.1).collect();
+        let id = odds[self.wpick(&ws)].0.clone();
+        for &u in &eat {
+            self.free_glyphs(if kind == "mob" {
+                Gear::Mob(u)
+            } else {
+                Gear::Item(u)
+            });
+        }
+        let out;
+        if kind == "mob" {
+            let lv = eat
+                .iter()
+                .map(|&u| or(Some(self.mob_ref(u).unwrap().lv), 1.0))
+                .fold(f64::NEG_INFINITY, max);
+            self.s.mobs.retain(|x| !eat.contains(&x.uid));
+            let mut m = self.new_mob(&id, rar + 1.0, vec![]);
+            m.ilvl = ilvl;
+            m.lv = lv;
+            out = m.uid;
+            self.s.mobs.push(m);
+            let hp = self.mob_max(self.s.mobs.last().unwrap()).hp;
+            let m = self.s.mobs.last_mut().unwrap();
+            m.hp = hp;
+            m.is_new = Some(true);
+        } else {
+            self.s.items.retain(|x| !eat.contains(&x.uid));
+            let mut it = self.new_item(&id, rar + 1.0, vec![]);
+            it.ilvl = Some(ilvl);
+            it.is_new = Some(true);
+            out = it.uid;
+            self.s.items.push(it);
+        }
+        self.st(&format!("cube:{kind}:{}", rar + 1.0), 1.0);
+        self.push_fx(json!({ "type": "levelup", "kind": kind, "uid": out }));
+        true
+    }
+    /// 一键：能合的都合。返回合了几次。
+    pub fn merge_all(&mut self) -> usize {
+        let mut n = 0;
+        for _ in 0..200 {
+            let mut did = false;
+            for kind in ["item", "mob"] {
+                for r in 0..3 {
+                    let r = r as f64;
+                    if self.cube_mergeable(r, kind).len() as f64 >= self.cube_need(kind)
+                        && self.cube_merge(r, kind)
+                    {
+                        n += 1;
+                        did = true;
+                    }
+                }
+            }
+            if !did {
+                break;
+            }
+        }
+        n
+    }
+
+    // ---------- 首领 ----------
+    fn feed_value(&self, lv: f64) -> f64 {
+        nn(self.b().boss_feed_souls, f64::NAN) + lv - 1.0
+    }
+    pub fn feed_boss(&mut self, uid: Uid) -> bool {
+        let Some(b) = self.boss_ref(uid) else {
+            return false;
+        };
+        let bid = b.id.clone();
+        let mut food: Vec<(Uid, f64)> = self
+            .s
+            .bosses
+            .iter()
+            .filter(|x| x.id == bid && x.uid != uid && self.place_of("boss", x.uid).is_none())
+            .map(|x| (x.uid, x.lv))
+            .collect();
+        food.sort_by(|a, b| jcmp(a.1 - b.1));
+        let Some(&(fu, flv)) = food.first() else {
+            return false;
+        };
+        self.s.bosses.retain(|x| x.uid != fu);
+        let v = self.feed_value(flv);
+        self.boss_mut(uid).unwrap().souls += v;
+        self.push_fx(json!({ "type": "levelup", "kind": "boss", "uid": uid, "souls": v }));
+        true
+    }
+    pub fn level_boss(&mut self, uid: Uid) -> bool {
+        if self.b().aw_souls.is_some() {
+            return false;
+        }
+        let mx = self.b().boss_lv_max;
+        let Some(b) = self.boss_ref(uid) else {
+            return false;
+        };
+        let need = if b.lv >= mx { f64::INFINITY } else { b.lv };
+        if b.souls < need {
+            return false;
+        }
+        let b = self.boss_mut(uid).unwrap();
+        b.souls -= need;
+        b.lv += 1.0;
+        if b.revive <= 0.0 {
+            let hp = self.boss_max(self.boss_ref(uid).unwrap()).hp;
+            self.boss_mut(uid).unwrap().hp = hp;
+        }
+        self.push_fx(json!({ "type": "levelup", "kind": "boss", "uid": uid }));
+        true
+    }
+
+    // ---------- 城主技能槽 ----------
+    pub fn set_skill(&mut self, i: usize, id: Option<&str>) -> bool {
+        if i >= self.s.slots.len() || id.is_some_and(|x| !self.s.skills.iter().any(|s| s == x)) {
+            return false;
+        }
+        let cd_of = |g: &Game, s: &str| g.db.c.skills[g.db.skills[s]].cd;
+        if let Some(id) = id {
+            if let Some(j) = self.s.slots.iter().position(|s| s.as_deref() == Some(id)) {
+                self.s.slots[j] = self.s.slots[i].clone();
+                self.s.skill_cd[j] = match self.s.slots[j].clone() {
+                    Some(s) => cd_of(self, &s) * 0.5,
+                    None => 0.0,
+                };
+            }
+        }
+        self.s.slots[i] = id.map(str::to_string);
+        self.s.skill_cd[i] = id.map_or(0.0, |s| cd_of(self, s) * 0.5);
+        true
+    }
+
+    // ---------- 城主天赋 ----------
+    fn stat_of(&self, id: &str) -> String {
+        self.db
+            .rune(id)
+            .and_then(|r| r.stat.clone())
+            .unwrap_or_else(|| id.to_string())
+    }
+    fn rune_req_ok(&self, id: &str) -> bool {
+        let Some(r) = self.db.rune(id) else {
+            return true;
+        };
+        r.req
+            .as_ref()
+            .is_none_or(|req| req.iter().all(|(k, &need)| self.node_lv(k) >= need))
+    }
+    fn rune_open(&self, id: &str) -> bool {
+        self.db.rune(id).is_none_or(|r| {
+            r.open
+                .as_ref()
+                .is_none_or(|o| o.is_empty() || self.s.open.contains(o))
+        })
+    }
+    /// 按加成名点：取这种加成里第一个能点的节点。
+    fn node_of(&self, id: &str) -> Option<String> {
+        if self.db.runes.contains_key(id) {
+            return Some(id.into());
+        }
+        let ns = self.db.stat_nodes.get(id)?;
+        let nodes: Vec<&crate::data::Rune> = ns.iter().map(|&i| &self.db.c.runes[i]).collect();
+        nodes
+            .iter()
+            .find(|r| self.node_lv(&r.id) < r.max && self.rune_req_ok(&r.id))
+            .or_else(|| nodes.iter().find(|r| self.node_lv(&r.id) < r.max))
+            .map(|r| r.id.clone())
+    }
+    pub fn rune_cost(&self, id: &str) -> Option<f64> {
+        let id = self.node_of(id)?;
+        let r = self.db.rune(&id)?;
+        let lv = self.node_lv(&id);
+        if lv >= r.max {
+            return None;
+        }
+        let c = match &r.costs {
+            Some(cs) => cs.get(lv as usize).copied()?,
+            None => round(nn(r.base, f64::NAN) * pow(nn(r.mult, f64::NAN), lv)),
+        };
+        Some(round(c * nn(self.b().rune_cost_k, 1.0)))
+    }
+    pub fn can_buy_rune(&self, id: &str) -> bool {
+        let Some(id) = self.node_of(id) else {
+            return false;
+        };
+        self.rune_cost(&id)
+            .is_some_and(|c| self.rune_req_ok(&id) && self.rune_open(&id) && self.s.magic >= c)
+    }
+    pub fn buy_rune(&mut self, id: &str) -> bool {
+        let Some(id) = self.node_of(id) else {
+            return false;
+        };
+        if !self.can_buy_rune(&id) {
+            return false;
+        }
+        let cost = self.rune_cost(&id).unwrap();
+        let stat = self.stat_of(&id);
+        let old_hp = self.hp_mult();
+        self.s.magic -= cost;
+        let lv = self.node_lv(&id) + 1.0;
+        self.s.runes.insert(id.clone(), lv);
+        let b = self.db.c.balance.clone();
+        match stat.as_str() {
+            "slot_cap" => {
+                for fl in self.s.floors.iter_mut() {
+                    if (fl.items.len() as f64) < b.item_slot_cap {
+                        fl.items.push(None);
+                    }
+                    if (fl.mobs.len() as f64) < b.mob_slot_cap {
+                        fl.mobs.push(None);
+                    }
+                }
+                self.push_fx(json!({ "type": "slot", "fi": 0, "kind": "both" }));
+            }
+            "dig_b2" | "dig_b3" => {
+                let target = if stat == "dig_b2" { 2 } else { 3 };
+                let ni = min(
+                    b.item_slot_cap,
+                    b.first_item_slots + self.rune_lv("slot_cap"),
+                ) as usize;
+                let nm = min(b.mob_slot_cap, b.first_mob_slots + self.rune_lv("slot_cap")) as usize;
+                while self.s.floors.len() < target {
+                    let d = self.s.floors.len() as f64 + 1.0;
+                    self.s.floors.push(Self::new_floor(d, ni, nm));
+                    self.s.digs = self.s.floors.len() as f64 - 1.0;
+                    let fi = self.s.floors.len() - 1;
+                    let lord = self.db.c.start.dig_bosses.get(fi - 1).cloned();
+                    self.give_lord(fi, lord.as_deref());
+                    self.push_fx(json!({ "type": "dig", "fi": fi }));
+                }
+            }
+            "skill_slot" => {
+                let n = b.skill_slot_costs.as_ref().map_or(0.0, |c| c.len() as f64);
+                let target = min(n, 1.0 + self.rune_lv("skill_slot")) as usize;
+                while self.s.slots.len() < target {
+                    self.s.slots.push(None);
+                    self.s.skill_cd.push(1.0);
+                }
+            }
+            "legion_hp" => {
+                let ratio = self.hp_mult() / old_hp;
+                for i in 0..self.s.mobs.len() {
+                    if self.s.mobs[i].revive <= 0.0 {
+                        let mx = self.mob_max(&self.s.mobs[i]).hp;
+                        let m = &mut self.s.mobs[i];
+                        m.hp = min(mx, round(m.hp * ratio));
+                    }
+                }
+                for i in 0..self.s.bosses.len() {
+                    if self.s.bosses[i].revive <= 0.0 {
+                        let mx = self.boss_max(&self.s.bosses[i]).hp;
+                        let x = &mut self.s.bosses[i];
+                        x.hp = min(mx, round(x.hp * ratio));
+                    }
+                }
+            }
+            _ => {}
+        }
+        self.push_fx(json!({ "type": "rune", "id": id, "stat": stat, "lv": lv }));
+        true
+    }
+
+    // ---------- 换区、讨伐 ----------
+    pub fn set_region(&mut self, id: &str) -> bool {
+        if !self.s.open.iter().any(|x| x == id) || self.s.raid.is_some() || id == self.s.region {
+            return false;
+        }
+        if !self.s.visited.iter().any(|x| x == id) {
+            self.s.visited.push(id.into());
+        }
+        self.s.region = id.into();
+        let t = self.s.time;
+        if let Some(a) = self.s.auto_reg.as_mut() {
+            a.t = t;
+        }
+        self.s.parties.clear();
+        self.s.visitors.clear();
+        self.s.spawn_t = 1.5;
+        self.push_fx(json!({ "type": "region", "id": id }));
+        true
+    }
+    pub fn raid_ready(&self) -> bool {
+        let rid = &self.s.region;
+        self.s.raid.is_none()
+            && or(self.s.raid_cd.get(rid).copied(), 0.0) <= 0.0
+            && self.heat_max_of(rid) >= self.b().raid_gate
+            && self.stops_in(rid) >= or(self.db.region(rid).raid_stops, 0.0)
+    }
+    pub fn start_raid(&mut self) -> bool {
+        if !self.raid_ready() {
+            return false;
+        }
+        let pid = self.spawn_party(true);
+        self.s.raid = Some(Raid {
+            party: pid,
+            region: self.s.region.clone(),
+        });
+        true
+    }
+
+    // ---------- 天赋解锁的自动化 ----------
+    pub fn auto_run(&mut self) {
+        if self.auto_on("auto_merge") {
+            let n = self.merge_all();
+            let mut g = 0;
+            let uids: Vec<(Uid, bool)> = self
+                .s
+                .glyphs
+                .iter()
+                .map(|x| (x.uid, x.lock == Some(true)))
+                .collect();
+            for (u, lock) in uids {
+                if self.find_glyph(u).is_some() && !lock {
+                    while self.merge_glyph(u) {
+                        g += 1;
+                    }
+                }
+            }
+            if n + g > 0 {
+                self.push_fx(json!({ "type": "auto", "id": "auto_merge", "n": n + g }));
+            }
+        }
+        if self.auto_on("auto_deploy") {
+            let n = self.deploy_all();
+            if n > 0 {
+                self.push_fx(json!({ "type": "auto", "id": "auto_deploy", "n": n }));
+            }
+        }
+        if self.auto_on("auto_socket") {
+            let n = self.socket_all();
+            if n > 0 {
+                self.push_fx(json!({ "type": "auto", "id": "auto_socket", "n": n }));
+            }
+        }
+        if self.auto_on("auto_raid")
+            && self.raid_ready()
+            && !self.s.cleared.contains(&self.s.region)
+        {
+            self.start_raid();
+            self.push_fx(json!({ "type": "auto", "id": "auto_raid", "n": 1 }));
+        }
+        if self.auto_on("auto_region") && self.s.raid.is_none() {
+            let t = self.s.time;
+            let b = self.db.c.balance.clone();
+            let a = self
+                .s
+                .auto_reg
+                .get_or_insert_with(|| crate::state::AutoReg {
+                    t,
+                    retry: Default::default(),
+                })
+                .clone();
+            let order: Vec<String> = self
+                .db
+                .c
+                .regions
+                .iter()
+                .map(|r| r.id.clone())
+                .filter(|id| self.s.open.contains(id))
+                .collect();
+            let i = order.iter().position(|x| *x == self.s.region);
+            let rate = self.stop_rate();
+            let mut to = None;
+            if let Some(i) = i {
+                if t - a.t > nn(b.auto_region_back_s, 180.0) && rate < 50.0 && i > 0 {
+                    let r = self.s.region.clone();
+                    self.s
+                        .auto_reg
+                        .as_mut()
+                        .unwrap()
+                        .retry
+                        .insert(r, t + nn(b.auto_region_retry_s, 300.0));
+                    to = Some(order[i - 1].clone());
+                } else if t - a.t > nn(b.auto_region_fwd_s, 60.0)
+                    && rate >= 85.0
+                    && i + 1 < order.len()
+                    && t >= a
+                        .retry
+                        .get(&order[i + 1])
+                        .copied()
+                        .map_or(0.0, |x| or(Some(x), 0.0))
+                {
+                    to = Some(order[i + 1].clone());
+                }
+            }
+            if let Some(to) = to {
+                if self.set_region(&to) {
+                    self.s.auto_reg.as_mut().unwrap().t = t;
+                    self.push_fx(
+                        json!({ "type": "auto", "id": "auto_region", "n": 1, "region": to }),
+                    );
+                }
+            }
+        }
+    }
+    /// 把符文按档位从高到低插进上阵装备的空孔（逐层，先道具后部下）。
+    pub fn socket_all(&mut self) -> usize {
+        let mut n = 0;
+        for fi in 0..self.s.floors.len() {
+            let f = &self.s.floors[fi];
+            let order: Vec<Option<Uid>> = f.items.iter().chain(f.mobs.iter()).copied().collect();
+            for u in order.into_iter().flatten() {
+                let Some(g) = self.find_gear(u) else { continue };
+                let mut gls: Vec<(Uid, f64)> = self.s.glyphs.iter().map(|x| (x.uid, x.t)).collect();
+                gls.sort_by(|a, b| jcmp(b.1 - a.1));
+                for (gu, _) in gls {
+                    if self.used_sockets(g) >= self.sockets_of(g) {
+                        break;
+                    }
+                    if self.socket_glyph(u, gu) {
+                        n += 1;
+                    }
+                }
+            }
+        }
+        n
     }
 }
