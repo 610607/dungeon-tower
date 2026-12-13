@@ -6,8 +6,9 @@
 use crate::data::{self, Need, Op, Say};
 use crate::game::Game;
 use crate::jsmath::pow;
-use crate::state::{tag, Purse, Uid};
+use crate::state::{tag, Purse, Status, TagRule, Uid};
 use crate::util::{max, min, nn, or, r2, round};
+use engine::rules::band;
 use serde_json::{json, Value};
 use std::rc::Rc;
 
@@ -21,7 +22,7 @@ pub struct Src {
 
 /// 效果打到谁：冒险者，或说话的人自己（“对自己”的句子，只用来招魂、引出事件）。
 /// 冒险者的两条可写的量。
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pool {
     Hp,
     Sp,
@@ -262,14 +263,8 @@ impl Game {
                 let key = t.key.as_deref().unwrap_or(id);
                 match t.hold.as_deref() {
                     Some("stack") => v.st.num(key) > 0.0,
-                    Some("band") => {
-                        let below = nn(t.below, f64::NAN);
-                        match t.of.as_deref() {
-                            Some("hp") => v.hp <= v.hp_max * below,
-                            Some("sp") => v.sp <= v.sp_max * below,
-                            _ => false,
-                        }
-                    }
+                    // 档位标签在写血量、体力时就换好了（put），这里只看带没带
+                    Some("band") => v.st.on(tag::band(ti)),
                     Some("role") => match key {
                         "isRaid" => v.is_raid,
                         "elite" => v.elite,
@@ -312,9 +307,53 @@ impl Game {
     /// 以后判档、换档位标签都在这里做（时序见引擎 docs/timing.md）。
     pub fn put(&mut self, vi: usize, q: Pool, now: f64) {
         let v = &mut self.s.visitors[vi];
-        match q {
-            Pool::Hp => v.hp = min(v.hp_max, max(0.0, now)),
-            Pool::Sp => v.sp = min(v.sp_max, max(0.0, now)),
+        let (cur, mx) = match q {
+            Pool::Hp => {
+                v.hp = min(v.hp_max, max(0.0, now));
+                (v.hp, v.hp_max)
+            }
+            Pool::Sp => {
+                v.sp = min(v.sp_max, max(0.0, now));
+                (v.sp, v.sp_max)
+            }
+        };
+        let id = v.id;
+        for (bi, b) in self.db.bands.iter().enumerate() {
+            if b.pool != q {
+                continue;
+            }
+            let v = &mut self.s.visitors[vi];
+            let was = band_of(&v.st, b);
+            let now = b.scale.band(cur as i64, mx as i64, was);
+            if self.bands.wrote((id, bi as u16), was, now) {
+                band::swap(&mut v.st.bag, &TagRule, &b.tags, was, now);
+            }
+        }
+    }
+    /// 不记跨档地重判一个冒险者的档位（新来的、读档、整份换掉局面以后）。
+    pub fn reband(&mut self, vi: usize) {
+        let v = &mut self.s.visitors[vi];
+        for b in self.db.bands.iter() {
+            let (cur, mx) = match b.pool {
+                Pool::Hp => (v.hp, v.hp_max),
+                Pool::Sp => (v.sp, v.sp_max),
+            };
+            let was = band_of(&v.st, b);
+            let now = b.scale.band(cur as i64, mx as i64, was);
+            band::swap(&mut v.st.bag, &TagRule, &b.tags, was, now);
+        }
+    }
+    pub fn reband_all(&mut self) {
+        self.bands = Default::default();
+        for vi in 0..self.s.visitors.len() {
+            self.reband(vi);
+        }
+    }
+    /// 查档点：上一件事（或顶层那一段）写过的量里跨了档的交出来。现在没有哪句话听跨档，
+    /// 交出来就清掉；以后有人听时在这里发事件（时序见引擎 docs/timing.md）。
+    pub(crate) fn settle_bands(&mut self) {
+        if self.bands.pending() {
+            self.bands.settle(|_| {});
         }
     }
     pub fn harm(&mut self, vi: usize, n: f64, elem: Option<&str>) -> f64 {
@@ -521,8 +560,10 @@ impl Game {
         if self.cas.busy() {
             return;
         }
+        self.settle_bands();
         while let Some(x) = self.cas.next() {
             self.dispatch(x);
+            self.settle_bands();
         }
         self.cas.done();
     }
@@ -2895,4 +2936,17 @@ impl Game {
             }
         }
     }
+}
+
+/// 现在在哪一档：看挂着哪一档的标签；都没挂的是没有标签的那档。
+fn band_of(st: &Status, b: &crate::game::BandDef) -> u8 {
+    let mut none = 0;
+    for (i, t) in b.tags.iter().enumerate() {
+        match t {
+            Some(t) if st.on(*t) => return i as u8,
+            None => none = i as u8,
+            _ => {}
+        }
+    }
+    none
 }

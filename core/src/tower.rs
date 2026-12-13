@@ -214,6 +214,7 @@ impl Game {
             v.progress = -(i as f64) * 0.22;
             p.vids.push(v.id);
             self.s.visitors.push(v);
+            self.reband(self.s.visitors.len() - 1);
         }
         let n = p.vids.len();
         self.s.parties.push(p);
@@ -812,6 +813,8 @@ impl Game {
         for fi in (0..self.s.floors.len()).rev() {
             self.tick_floor(fi, dt);
         }
+        // 连锁外面写的（持续伤害、出手）在这里查一次档
+        self.settle_bands();
         self.cast_skills(dt);
         self.finish_parties();
         self.s.feat_t = Some(nn(self.s.feat_t, 0.0) - dt);
