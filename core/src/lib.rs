@@ -5,8 +5,12 @@
 
 pub mod balance;
 pub mod data;
+pub mod fight;
 pub mod game;
+pub mod grow;
+pub mod jsmath;
 pub mod state;
+pub mod tower;
 pub mod util;
 
 pub use game::Game;

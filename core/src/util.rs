@@ -32,6 +32,30 @@ pub fn nn(x: Option<f64>, d: f64) -> f64 {
     x.unwrap_or(d)
 }
 
+/// JS 的 `Math.max(a, b)`：有 NaN 就是 NaN（Rust 的 `f64::max` 会丢掉 NaN）。
+#[inline]
+pub fn max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a > b {
+        a
+    } else {
+        b
+    }
+}
+
+/// JS 的 `Math.min(a, b)`。
+#[inline]
+pub fn min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else if a < b {
+        a
+    } else {
+        b
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

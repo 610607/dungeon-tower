@@ -180,6 +180,50 @@ pub struct Status {
     pub burn: f64,
     pub poison: f64,
     pub hurt_prev: bool,
+    /// 表里没写的标签（JS 里 `v.st[key] = true` 什么键都能挂）。
+    #[serde(flatten)]
+    pub more: Map<Value>,
+}
+
+impl Status {
+    /// 读一个键：层数或有无，都换成数（有 = 1）。
+    pub fn num(&self, key: &str) -> f64 {
+        match key {
+            "burn" => self.burn,
+            "poison" => self.poison,
+            "hurt" => self.hurt as u8 as f64,
+            "laden" => self.laden as u8 as f64,
+            "oil" => self.oil as u8 as f64,
+            "dark" => self.dark as u8 as f64,
+            "hurtPrev" => self.hurt_prev as u8 as f64,
+            _ => match self.more.get(key) {
+                Some(Value::Bool(b)) => *b as u8 as f64,
+                Some(Value::Number(n)) => n.as_f64().unwrap_or(0.0),
+                _ => 0.0,
+            },
+        }
+    }
+    pub fn set_num(&mut self, key: &str, n: f64) {
+        match key {
+            "burn" => self.burn = n,
+            "poison" => self.poison = n,
+            _ => {
+                self.more.insert(key.into(), serde_json::json!(n));
+            }
+        }
+    }
+    pub fn set_flag(&mut self, key: &str) {
+        match key {
+            "hurt" => self.hurt = true,
+            "laden" => self.laden = true,
+            "oil" => self.oil = true,
+            "dark" => self.dark = true,
+            "hurtPrev" => self.hurt_prev = true,
+            _ => {
+                self.more.insert(key.into(), Value::Bool(true));
+            }
+        }
+    }
 }
 
 /// 钱袋：道具装进去的魔力，可以被下一件刃机关打落。

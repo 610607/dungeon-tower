@@ -2,8 +2,9 @@
 
 use crate::balance::Balance;
 use crate::data::{self, Content, Map};
+use crate::jsmath::pow;
 use crate::state::{self, Affix, Boss, Floor, Item, Mob, State, Uid};
-use crate::util::{or, round};
+use crate::util::{max, or, round};
 use engine::kernel::rng::Rng;
 use serde_json::{json, Value};
 
@@ -48,7 +49,7 @@ impl Db {
         let mut mob_ix = index(&mobs, |m| &m.id);
         // 能收编的职业当部下读同一行（商人、贵族这类只换赎金的不收编）
         for k in &c.kinds {
-            if k.ransom_x.map_or(false, |x| x != 0.0) || mob_ix.contains_key(&k.id) {
+            if k.ransom_x.is_some_and(|x| x != 0.0) || mob_ix.contains_key(&k.id) {
                 continue;
             }
             mob_ix.insert(k.id.clone(), mobs.len());
@@ -140,10 +141,14 @@ impl Db {
 
 /// 一局。
 pub struct Game {
-    pub db: Db,
+    pub db: std::rc::Rc<Db>,
     pub s: State,
     pub rng: Rng,
     fx: Vec<Value>,
+    /// 事件队列（emit 进、dispatch 出）、当前深度、是不是正在排空。
+    pub(crate) ev_q: std::collections::VecDeque<crate::fight::Ev>,
+    pub(crate) ev_depth: u32,
+    pub(crate) draining: bool,
 }
 
 /// 和 JS 的 `rng()` 一样：取高 53 位当 [0,1) 的小数。
@@ -155,10 +160,13 @@ pub fn unit(r: &mut Rng) -> f64 {
 impl Game {
     pub fn new(content: Content, seed: u32) -> Game {
         let mut g = Game {
-            db: Db::new(content),
+            db: std::rc::Rc::new(Db::new(content)),
             s: State::default(),
             rng: Rng::new(1),
             fx: Vec::new(),
+            ev_q: Default::default(),
+            ev_depth: 0,
+            draining: false,
         };
         g.start_new(seed);
         g
@@ -249,13 +257,50 @@ impl Game {
     pub fn find_boss(&self, uid: Uid) -> Option<usize> {
         self.s.bosses.iter().position(|x| x.uid == uid)
     }
+    pub fn item_ref(&self, uid: Uid) -> Option<&Item> {
+        self.s.items.iter().find(|x| x.uid == uid)
+    }
+    pub fn item_mut(&mut self, uid: Uid) -> Option<&mut Item> {
+        self.s.items.iter_mut().find(|x| x.uid == uid)
+    }
+    /// JS 的 findMob：部下，或部队里多出来的人。
+    pub fn mob_ref(&self, uid: Uid) -> Option<&Mob> {
+        self.s.mobs.iter().find(|x| x.uid == uid).or_else(|| {
+            self.s
+                .bodies
+                .as_ref()
+                .and_then(|b| b.iter().find(|x| x.uid == uid))
+        })
+    }
+    pub fn mob_mut(&mut self, uid: Uid) -> Option<&mut Mob> {
+        if let Some(i) = self.s.mobs.iter().position(|x| x.uid == uid) {
+            return Some(&mut self.s.mobs[i]);
+        }
+        self.s
+            .bodies
+            .as_mut()
+            .and_then(|b| b.iter_mut().find(|x| x.uid == uid))
+    }
+    pub fn boss_ref(&self, uid: Uid) -> Option<&Boss> {
+        self.s.bosses.iter().find(|x| x.uid == uid)
+    }
+    pub fn boss_mut(&mut self, uid: Uid) -> Option<&mut Boss> {
+        self.s.bosses.iter_mut().find(|x| x.uid == uid)
+    }
+    /// 本体的 uid（部队里多出来的人读本体）。
+    pub fn own_uid(&self, uid: Uid) -> Uid {
+        match self.mob_ref(uid) {
+            Some(m) => self.own_mob(m).uid,
+            None => uid,
+        }
+    }
     pub fn mob_rar(m: &Mob) -> f64 {
         m.rar
     }
 
     // ---------- 数值 ----------
     pub fn ilvl_mul(&self, ilvl: f64) -> f64 {
-        or(self.b().ilvl_mult, 1.0).powf(or(Some(ilvl), 1.0) - 1.0)
+        pow(or(self.b().ilvl_mult, 1.0), or(Some(ilvl), 1.0) - 1.0)
     }
     /// 部下的满值（属性算本体的：部队里多出来的人读本体）。
     pub fn mob_max(&self, m: &Mob) -> MobMax {
@@ -264,7 +309,7 @@ impl Game {
         let d = self.db.mob(&o.id);
         let b = self.b();
         let k =
-            b.mob_lv_step.powf(o.lv - 1.0) * rar_mult(b, Self::mob_rar(o)) * self.ilvl_mul(o.ilvl);
+            pow(b.mob_lv_step, o.lv - 1.0) * rar_mult(b, Self::mob_rar(o)) * self.ilvl_mul(o.ilvl);
         let lich = or(fa, 1.0);
         MobMax {
             hp: round(d.hp * k * self.hp_mult()),
@@ -335,7 +380,7 @@ impl Game {
     pub fn boss_max(&self, b: &Boss) -> BossMax {
         let d = self.db.boss(&b.id);
         let bl = self.b();
-        let k = bl.boss_lv_step.powf(b.lv - 1.0);
+        let k = pow(bl.boss_lv_step, b.lv - 1.0);
         let awx = or(self.aw_of(b).and_then(|a| a.pow_x), 1.0);
         let cd0 = d.skill.cd.unwrap_or(f64::NAN);
         BossMax {
@@ -345,7 +390,7 @@ impl Game {
             pow: (1.0 + bl.boss_skill_step * (b.lv - 1.0))
                 * (1.0 + self.bt_k(Some(b), "pow"))
                 * awx,
-            cd: cd0 * 0.95f64.powf(b.lv - 1.0) * (1.0 - self.bt_k(Some(b), "cd")).max(0.3),
+            cd: cd0 * pow(0.95, b.lv - 1.0) * max(0.3, 1.0 - self.bt_k(Some(b), "cd")),
         }
     }
 
@@ -400,7 +445,7 @@ impl Game {
     pub fn give_lord(&mut self, fi: usize, id: Option<&str>) {
         let Some(id) = id else { return };
         if !self.db.bosses.contains_key(id)
-            || self.s.floors.get(fi).map_or(true, |f| f.boss.is_some())
+            || self.s.floors.get(fi).is_none_or(|f| f.boss.is_some())
         {
             return;
         }
