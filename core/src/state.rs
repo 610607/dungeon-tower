@@ -2,6 +2,7 @@
 //! JS 里用到才建的字段（`S.x ??= …`）在这里是 Option，没建时不写进存档。
 
 use crate::data::Map;
+use crate::fx::Fx;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -12,9 +13,9 @@ pub type Uid = u32;
 #[serde(default, rename_all = "camelCase")]
 pub struct Affix {
     pub id: String,
-    pub v: f64,
+    pub v: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub t: Option<f64>,
+    pub t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub innate: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -34,8 +35,8 @@ pub struct Affix {
 pub struct Glyph {
     pub uid: Uid,
     pub id: String,
-    pub v: f64,
-    pub t: f64,
+    pub v: Fx,
+    pub t: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub k: Option<String>,
     #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
@@ -45,30 +46,30 @@ pub struct Glyph {
 }
 
 /// 战绩（每样东西的计数，键如 strike、f:down、rx:fumble）。
-pub type Rec = Map<f64>;
+pub type Rec = Map<Fx>;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Item {
     pub uid: Uid,
     pub id: String,
-    pub rar: f64,
-    pub enh: f64,
+    pub rar: Fx,
+    pub enh: Fx,
     pub affixes: Vec<Affix>,
-    pub trig: f64,
-    pub earned: f64,
-    pub bonus: f64,
+    pub trig: Fx,
+    pub earned: Fx,
+    pub bonus: Fx,
     pub lock: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ilvl: Option<f64>,
+    pub ilvl: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sockets: Option<f64>,
+    pub sockets: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub word: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub cd_t: Option<f64>,
+    pub cd_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub every_t: Option<f64>,
+    pub every_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rec: Option<Rec>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,35 +85,35 @@ pub struct Item {
 pub struct Mob {
     pub uid: Uid,
     pub id: String,
-    pub lv: f64,
-    pub xp: f64,
-    pub rar: f64,
-    pub star: f64,
-    pub ilvl: f64,
+    pub lv: Fx,
+    pub xp: Fx,
+    pub rar: Fx,
+    pub star: Fx,
+    pub ilvl: Fx,
     pub affixes: Vec<Affix>,
-    pub hp: f64,
-    pub revive: f64,
-    pub atk_t: f64,
-    pub hits: f64,
-    pub earned: f64,
+    pub hp: Fx,
+    pub revive: Fx,
+    pub atk_t: Fx,
+    pub hits: Fx,
+    pub earned: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sockets: Option<f64>,
+    pub sockets: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub word: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub revive_max: Option<f64>,
+    pub revive_max: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub floor_aspd_x: Option<f64>,
+    pub floor_aspd_x: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub act_t: Option<Map<f64>>,
+    pub act_t: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub haste_t: Option<f64>,
+    pub haste_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub haste_x: Option<f64>,
+    pub haste_x: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub nm: Option<f64>,
+    pub nm: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visitor_id: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -130,33 +131,33 @@ pub struct Mob {
 pub struct Boss {
     pub uid: Uid,
     pub id: String,
-    pub lv: f64,
-    pub souls: f64,
-    pub hp: f64,
-    pub revive: f64,
-    pub atk_t: f64,
-    pub cd: f64,
-    pub earned: f64,
+    pub lv: Fx,
+    pub souls: Fx,
+    pub hp: Fx,
+    pub revive: Fx,
+    pub atk_t: Fx,
+    pub cd: Fx,
+    pub earned: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub xp: Option<f64>,
+    pub xp: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tal: Option<Map<f64>>,
+    pub tal: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub aw: Option<f64>,
+    pub aw: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rec: Option<Rec>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposed: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub revive_max: Option<f64>,
+    pub revive_max: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub act_t: Option<Map<f64>>,
+    pub act_t: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub haste_t: Option<f64>,
+    pub haste_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub haste_x: Option<f64>,
+    pub haste_x: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub nm: Option<f64>,
+    pub nm: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visitor_id: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -169,13 +170,13 @@ pub struct Boss {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Floor {
-    pub depth: f64,
+    pub depth: Fx,
     pub items: Vec<Option<Uid>>,
     pub mobs: Vec<Option<Uid>>,
     pub boss: Option<Uid>,
-    pub item_buys: f64,
-    pub mob_buys: f64,
-    pub remains: f64,
+    pub item_buys: Fx,
+    pub mob_buys: Fx,
+    pub remains: Fx,
 }
 
 /// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。
@@ -237,8 +238,8 @@ pub struct Status {
 impl Status {
     /// 几层（有无的是 0 或 1）。
     #[inline]
-    pub fn n(&self, t: u32) -> f64 {
-        self.bag.n(t) as f64
+    pub fn n(&self, t: u32) -> Fx {
+        Fx::from(self.bag.n(t))
     }
     #[inline]
     pub fn on(&self, t: u32) -> bool {
@@ -246,9 +247,9 @@ impl Status {
     }
     /// 设成几层（层数总是整数）。
     #[inline]
-    pub fn set(&mut self, t: u32, n: f64) {
-        debug_assert!(n.fract() == 0.0, "层数不是整数：{n}");
-        self.bag.set(&TagRule, t, n as i32);
+    pub fn set(&mut self, t: u32, n: Fx) {
+        debug_assert!(n.fract() == Fx::ZERO, "层数不是整数：{n}");
+        self.bag.set(&TagRule, t, (n).to_i64() as i32);
     }
     #[inline]
     pub fn flag(&mut self, t: u32, on: bool) {
@@ -260,17 +261,17 @@ impl Status {
         self.bag.page(&Paging(pages), &from);
     }
     /// 读一个键：层数或有无，都换成数（有 = 1）。
-    pub fn num(&self, key: &str) -> f64 {
+    pub fn num(&self, key: &str) -> Fx {
         match tag::of(key) {
             Some(t) => self.n(t),
             None => match self.more.get(key) {
-                Some(Value::Bool(b)) => *b as u8 as f64,
-                Some(Value::Number(n)) => n.as_f64().unwrap_or(0.0),
-                _ => 0.0,
+                Some(Value::Bool(b)) => Fx::from(*b as u8),
+                Some(Value::Number(n)) => Fx::from_f64(n.as_f64().unwrap_or(0.0)),
+                _ => Fx::ZERO,
             },
         }
     }
-    pub fn set_num(&mut self, key: &str, n: f64) {
+    pub fn set_num(&mut self, key: &str, n: Fx) {
         match tag::of(key) {
             Some(t) => self.set(t, n),
             None => {
@@ -314,7 +315,7 @@ impl<'de> Deserialize<'de> for Status {
         for (k, v) in raw {
             match (tag::of(&k), &v) {
                 (Some(t), Value::Bool(b)) => st.flag(t, *b),
-                (Some(t), Value::Number(n)) => st.set(t, n.as_f64().unwrap_or(0.0)),
+                (Some(t), Value::Number(n)) => st.set(t, Fx::from_f64(n.as_f64().unwrap_or(0.0))),
                 (Some(_), _) => {}
                 (None, _) => {
                     st.more.insert(k, v);
@@ -332,7 +333,7 @@ pub struct Purse {
     pub uid: Uid,
     pub fi: usize,
     pub si: Option<usize>,
-    pub value: f64,
+    pub value: Fx,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -344,57 +345,57 @@ pub struct Visitor {
     pub is_raid: bool,
     pub region: String,
     pub elite: bool,
-    pub rar: f64,
+    pub rar: Fx,
     pub leader: bool,
-    pub nm: Option<f64>,
+    pub nm: Option<Fx>,
     pub treasure: bool,
-    pub hp_max: f64,
-    pub hp: f64,
-    pub sp_max: f64,
-    pub sp: f64,
-    pub atk: f64,
-    pub aspd: f64,
-    pub armor: f64,
-    pub armor_pct: f64,
+    pub hp_max: Fx,
+    pub hp: Fx,
+    pub sp_max: Fx,
+    pub sp: Fx,
+    pub atk: Fx,
+    pub aspd: Fx,
+    pub armor: Fx,
+    pub armor_pct: Fx,
     pub traits: Vec<String>,
-    pub act_t: Map<f64>,
-    pub bounty: f64,
+    pub act_t: Map<Fx>,
+    pub bounty: Fx,
     pub st: Status,
-    pub base: f64,
-    pub mult: f64,
-    pub trig: f64,
-    pub rx: Map<f64>,
-    pub rx_n: f64,
-    pub rx_tot: f64,
+    pub base: Fx,
+    pub mult: Fx,
+    pub trig: Fx,
+    pub rx: Map<Fx>,
+    pub rx_n: Fx,
+    pub rx_tot: Fx,
     pub credit: Vec<String>,
-    pub res_n: f64,
-    pub mult_got: Map<f64>,
+    pub res_n: Fx,
+    pub mult_got: Map<Fx>,
     pub fi: usize,
-    pub progress: f64,
+    pub progress: Fx,
     pub entered: bool,
     pub state: String,
-    pub fight_t: f64,
-    pub atk_t: f64,
-    pub tick_t: f64,
+    pub fight_t: Fx,
+    pub atk_t: Fx,
+    pub tick_t: Fx,
     pub done: bool,
     pub end: Option<String>,
-    pub gained: f64,
+    pub gained: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dp: Option<Map<f64>>,
+    pub dp: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub purse: Option<Purse>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seen: Option<Vec<Uid>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub held: Option<f64>,
+    pub held: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub t0: Option<f64>,
+    pub t0: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kill_by: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub haste_t: Option<f64>,
+    pub haste_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub haste_x: Option<f64>,
+    pub haste_x: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backed: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -413,7 +414,7 @@ pub struct Party {
     pub defenders: Vec<Uid>,
     pub vids: Vec<Uid>,
     pub done: bool,
-    pub spawn_at: f64,
+    pub spawn_at: Fx,
 }
 
 /// 背包里的宝箱。
@@ -423,7 +424,7 @@ pub struct Pack {
     pub region: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raid: Option<bool>,
-    pub tier: f64,
+    pub tier: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hunt: Option<String>,
 }
@@ -431,17 +432,17 @@ pub struct Pack {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Recent {
-    pub t: f64,
-    pub m: f64,
+    pub t: Fx,
+    pub m: Fx,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RecentParty {
-    pub t: f64,
+    pub t: Fx,
     pub ok: bool,
-    pub packs: f64,
-    pub clear_s: f64,
+    pub packs: Fx,
+    pub clear_s: Fx,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -458,35 +459,35 @@ pub struct Captive {
     pub id: Uid,
     pub visitor_id: Uid,
     pub kind: String,
-    pub rar: f64,
-    pub nm: Option<f64>,
-    pub ilvl: f64,
-    pub bounty: f64,
+    pub rar: Fx,
+    pub nm: Option<Fx>,
+    pub ilvl: Fx,
+    pub bounty: Fx,
     pub region: String,
     pub leader: bool,
-    pub lv: f64,
+    pub lv: Fx,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AutoReg {
-    pub t: f64,
-    pub retry: Map<f64>,
+    pub t: Fx,
+    pub retry: Map<Fx>,
 }
 
 /// 整个局面。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct State {
-    pub version: f64,
+    pub version: Fx,
     pub seed: u32,
-    pub time: f64,
+    pub time: Fx,
     pub uid_seq: Uid,
     pub vid_seq: Uid,
     pub pid_seq: Uid,
-    pub magic: f64,
-    pub total_magic: f64,
-    pub dust: f64,
+    pub magic: Fx,
+    pub total_magic: Fx,
+    pub dust: Fx,
     pub region: String,
     pub open: Vec<String>,
     pub visited: Vec<String>,
@@ -497,74 +498,74 @@ pub struct State {
     pub bosses: Vec<Boss>,
     pub skills: Vec<String>,
     pub slots: Vec<Option<String>>,
-    pub skill_cd: Vec<f64>,
-    pub runes: Map<f64>,
+    pub skill_cd: Vec<Fx>,
+    pub runes: Map<Fx>,
     pub auto_open_on: bool,
     pub auto_scrap_on: bool,
-    pub no_pack_stops: f64,
+    pub no_pack_stops: Fx,
     pub recent_parties: Vec<RecentParty>,
     pub auto_feed: Vec<Value>,
-    pub packs_per_min_avg: f64,
+    pub packs_per_min_avg: Fx,
     pub visitors: Vec<Visitor>,
     pub parties: Vec<Party>,
-    pub spawn_t: f64,
-    pub pack_cd: Map<f64>,
-    pub raid_cd: Map<f64>,
+    pub spawn_t: Fx,
+    pub pack_cd: Map<Fx>,
+    pub raid_cd: Map<Fx>,
     pub packs: Vec<Pack>,
     pub raid: Option<Raid>,
-    pub goals: Map<Map<f64>>,
-    pub revive_lv: f64,
-    pub digs: f64,
+    pub goals: Map<Map<Fx>>,
+    pub revive_lv: Fx,
+    pub digs: Fx,
     pub recent: Vec<Recent>,
-    pub mps_avg: f64,
-    pub last_seen: f64,
-    pub kills: f64,
-    pub flees: f64,
-    pub escapes: f64,
-    pub parties_stopped: f64,
-    pub parties_lost: f64,
-    pub packs_got: f64,
+    pub mps_avg: Fx,
+    pub last_seen: Fx,
+    pub kills: Fx,
+    pub flees: Fx,
+    pub escapes: Fx,
+    pub parties_stopped: Fx,
+    pub parties_lost: Fx,
+    pub packs_got: Fx,
     pub log: Vec<Value>,
     pub glyphs: Vec<Glyph>,
     // ---- 用到才建 ----
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub stat: Option<Map<f64>>,
+    pub stat: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub ev_n: Option<Map<f64>>,
+    pub ev_n: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub chain_cut: Option<f64>,
+    pub chain_cut: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub heat: Option<Map<f64>>,
+    pub heat: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub heat_max: Option<Map<f64>>,
+    pub heat_max: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub heat_run: Option<f64>,
+    pub heat_run: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_heat: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ladder: Option<Map<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub boss_pt_bonus: Option<f64>,
+    pub boss_pt_bonus: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub souls: Option<f64>,
+    pub souls: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub pack_t: Option<Map<f64>>,
+    pub pack_t: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pack_up: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub streak: Option<f64>,
+    pub streak: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub wood_run: Option<f64>,
+    pub wood_run: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub no_gold: Option<f64>,
+    pub no_gold: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub stops_in: Option<Map<f64>>,
+    pub stops_in: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub feats: Option<Map<f64>>,
+    pub feats: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub feat_t: Option<f64>,
+    pub feat_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub auto_t: Option<f64>,
+    pub auto_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_off: Option<Map<bool>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -580,15 +581,15 @@ pub struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offline: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub auto_scrap_rar: Option<f64>,
+    pub auto_scrap_rar: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub packs_lost: Option<f64>,
+    pub packs_lost: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hunt_targets: Option<Map<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub hunt_misses: Option<Map<Map<f64>>>,
+    pub hunt_misses: Option<Map<Map<Fx>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub finds: Option<Map<Map<f64>>>,
+    pub finds: Option<Map<Map<Fx>>>,
     /// 教学提示看过哪几条（界面的记号，跟存档走）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coach: Option<Map<Value>>,

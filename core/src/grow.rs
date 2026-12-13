@@ -2,9 +2,10 @@
 //! 照 engine.js 的“词缀档位”到“城主符文树购买”几段写回。
 
 use crate::fight::at;
+use crate::fx::{fx, Fx};
 use crate::game::Game;
-use crate::jsmath::pow;
 use crate::state::{Affix, Glyph, Item, Mob, Pack, Raid, Uid};
+use crate::util::pow;
 use crate::util::{max, min, nn, or, round};
 use serde_json::{json, Value};
 use std::cmp::Ordering;
@@ -33,18 +34,18 @@ pub struct Fill {
 }
 
 /// JS 比较函数返回的数：负的排前面，0 和 NaN 不动。
-pub fn jcmp(x: f64) -> Ordering {
-    if x < 0.0 {
+pub fn jcmp(x: Fx) -> Ordering {
+    if x < Fx::ZERO {
         Ordering::Less
-    } else if x > 0.0 {
+    } else if x > Fx::ZERO {
         Ordering::Greater
     } else {
         Ordering::Equal
     }
 }
 /// JS 的 `a || b`（比较函数里串起来）：a 是 0 或 NaN 就看 b。
-fn jor(a: f64, b: impl FnOnce() -> f64) -> f64 {
-    if a != 0.0 && !a.is_nan() {
+fn jor(a: Fx, b: impl FnOnce() -> Fx) -> Fx {
+    if a != Fx::ZERO && !a.is_nan() {
         a
     } else {
         b()
@@ -101,19 +102,19 @@ impl Game {
     }
 
     // ---------- 符文（词缀） ----------
-    pub fn tier_max(&self) -> f64 {
-        or(self.b().tier_max, 7.0)
+    pub fn tier_max(&self) -> Fx {
+        or(self.b().tier_max, fx(7.0))
     }
-    pub fn tier_for(&mut self, rid: Option<&str>, rar: f64, raid: bool) -> f64 {
+    pub fn tier_for(&mut self, rid: Option<&str>, rar: Fx, raid: bool) -> Fx {
         let rid = rid
             .map(str::to_string)
             .unwrap_or_else(|| self.s.region.clone());
-        let mut t = self.region_idx(&rid) + 1.0;
-        if rar >= 2.0 && self.rand() < 0.5 {
-            t += 1.0;
+        let mut t = self.region_idx(&rid) + Fx::ONE;
+        if rar >= fx(2.0) && self.rand() < fx(0.5) {
+            t += Fx::ONE;
         }
         if raid {
-            t += 1.0;
+            t += Fx::ONE;
         }
         min(self.tier_max(), t)
     }
@@ -128,7 +129,7 @@ impl Game {
             Gear::Mob(_) => false,
         }
     }
-    pub fn sockets_of(&self, g: Gear) -> f64 {
+    pub fn sockets_of(&self, g: Gear) -> Fx {
         let b = self.b();
         let (own, base, rune) = match g {
             Gear::Item(u) => {
@@ -136,10 +137,10 @@ impl Game {
                 let tab = b
                     .item_sockets
                     .clone()
-                    .unwrap_or_else(|| vec![0.0, 1.0, 2.0, 3.0]);
+                    .unwrap_or_else(|| vec![Fx::ZERO, Fx::ONE, fx(2.0), fx(3.0)]);
                 (
                     it.sockets,
-                    tab.get(it.rar as usize).copied().unwrap_or(f64::NAN),
+                    tab.get((it.rar).to_usize()).copied().unwrap_or(Fx::NAN),
                     "sock_item",
                 )
             }
@@ -148,21 +149,23 @@ impl Game {
                 let tab = b
                     .mob_sockets
                     .clone()
-                    .unwrap_or_else(|| vec![0.0, 1.0, 1.0, 2.0]);
+                    .unwrap_or_else(|| vec![Fx::ZERO, Fx::ONE, Fx::ONE, fx(2.0)]);
                 (
                     m.sockets,
-                    tab.get(m.rar as usize).copied().unwrap_or(f64::NAN),
+                    tab.get((m.rar).to_usize()).copied().unwrap_or(Fx::NAN),
                     "sock_mob",
                 )
             }
         };
-        own.unwrap_or(if self.is_unique(g) { 1.0 } else { base }) + self.rune_lv(rune)
+        own.unwrap_or(if self.is_unique(g) { Fx::ONE } else { base }) + self.rune_lv(rune)
     }
-    pub fn used_sockets(&self, g: Gear) -> f64 {
-        self.gear_affixes(g)
-            .iter()
-            .filter(|a| self.is_socket(a))
-            .count() as f64
+    pub fn used_sockets(&self, g: Gear) -> Fx {
+        Fx::from(
+            self.gear_affixes(g)
+                .iter()
+                .filter(|a| self.is_socket(a))
+                .count(),
+        )
     }
     fn word_of(&self, g: Gear) -> Option<String> {
         let Gear::Item(_) = g else { return None };
@@ -220,7 +223,7 @@ impl Game {
             ref_: gl.ref_.clone(),
             lock: gl.lock,
         };
-        let pos = self.used_sockets(g) as usize;
+        let pos = (self.used_sockets(g)).to_usize();
         self.gear_affixes_mut(g).insert(pos, a);
         self.refresh_word(g);
         self.push_fx(json!({ "type": "socket", "kind": kind, "uid": gear_uid, "glyph": gl.id }));
@@ -239,7 +242,7 @@ impl Game {
             uid,
             id: a.id.clone(),
             v: a.v,
-            t: nn(a.t, f64::NAN),
+            t: nn(a.t, Fx::NAN),
             k: a.k.clone(),
             ref_: a.ref_.clone(),
             lock: a.lock,
@@ -287,9 +290,9 @@ impl Game {
         }
         self.s.glyphs.retain(|x| !others.contains(&x.uid));
         let gi = self.find_glyph(uid).unwrap();
-        let t = self.s.glyphs[gi].t + 1.0;
+        let t = self.s.glyphs[gi].t + Fx::ONE;
         let id = self.s.glyphs[gi].id.clone();
-        let v = self.roll_v(&id, 0.0, t);
+        let v = self.roll_v(&id, Fx::ZERO, t);
         let gl = &mut self.s.glyphs[gi];
         gl.t = t;
         gl.v = v;
@@ -311,17 +314,17 @@ impl Game {
         let pool: Vec<&crate::data::Affix> =
             db.c.affixes
                 .iter()
-                .filter(|a| or(a.lv, 1.0) <= lv && self.glyph_gate_ok(a))
+                .filter(|a| or(a.lv, Fx::ONE) <= lv && self.glyph_gate_ok(a))
                 .collect();
         if pool.is_empty() {
             return None;
         }
-        let ws: Vec<f64> = pool
+        let ws: Vec<Fx> = pool
             .iter()
-            .map(|a| w.get(&a.id).copied().unwrap_or(1.0))
+            .map(|a| w.get(&a.id).copied().unwrap_or(Fx::ONE))
             .collect();
         let a = pool[self.wpick(&ws)];
-        let tier = self.tier_for(Some(rid), 1.0, raid);
+        let tier = self.tier_for(Some(rid), Fx::ONE, raid);
         let mut gl = self.new_glyph(&a.id, tier);
         if a.slot == "pair" {
             let (k, r) = self.pair_ref(rid);
@@ -335,7 +338,7 @@ impl Game {
     /// 配合符文：点名本区掉落池里的一只小怪或一件道具。
     fn pair_ref(&mut self, rid: &str) -> (String, Option<String>) {
         let db = self.db.clone();
-        let opts: Vec<&(String, Option<String>, f64)> = db
+        let opts: Vec<&(String, Option<String>, Fx)> = db
             .region(rid)
             .pool
             .iter()
@@ -358,7 +361,7 @@ impl Game {
     }
 
     // ---------- 掉落 ----------
-    fn roll_rar(&mut self, raid: bool, kind: &str) -> f64 {
+    fn roll_rar(&mut self, raid: bool, kind: &str) -> Fx {
         let b = self.b();
         let w = if kind == "mob" {
             (if raid {
@@ -379,14 +382,14 @@ impl Game {
             b.rarity_w.clone()
         }
         .unwrap_or_default();
-        let mut r = self.rand() * w.iter().fold(0.0, |a, x| a + x);
+        let mut r = self.rand() * w.iter().fold(Fx::ZERO, |a, x| a + x);
         for (i, x) in w.iter().enumerate() {
             r -= x;
-            if r <= 0.0 {
-                return i as f64;
+            if r <= Fx::ZERO {
+                return Fx::from(i);
             }
         }
-        0.0
+        Fx::ZERO
     }
     fn roll_item(&mut self, id: &str, raid: bool, rid: &str) -> Item {
         let uniq = self
@@ -396,7 +399,7 @@ impl Game {
             .as_ref()
             .is_some_and(|s| !s.is_empty());
         let rar = if uniq {
-            3.0
+            fx(3.0)
         } else {
             self.roll_rar(raid, "item")
         };
@@ -414,29 +417,29 @@ impl Game {
         self.s.mobs.last_mut().unwrap().hp = hp;
         uid
     }
-    pub fn alch_mult(&self) -> f64 {
+    pub fn alch_mult(&self) -> Fx {
         self.rune_k("greed_alch")
     }
-    pub fn scrap_value(&self, it: &Item) -> f64 {
+    pub fn scrap_value(&self, it: &Item) -> Fx {
         let b = self.b();
         round(
             at(&b.dust_rarity, it.rar)
-                * (1.0 + min(it.enh, b.item_enh_magic_max))
-                * (1.0 + self.region_idx(&self.s.region))
+                * (Fx::ONE + min(it.enh, b.item_enh_magic_max))
+                * (Fx::ONE + self.region_idx(&self.s.region))
                 * self.alch_mult(),
         )
     }
-    pub fn scrap_magic(&self, it: &Item) -> f64 {
-        let base = or(Some(at(&self.b().alch_magic_base, it.rar)), 10.0);
-        round(base * (1.0 + self.region_idx(&self.s.region) * 0.6) * self.alch_mult())
+    pub fn scrap_magic(&self, it: &Item) -> Fx {
+        let base = or(Some(at(&self.b().alch_magic_base, it.rar)), fx(10.0));
+        round(base * (Fx::ONE + self.region_idx(&self.s.region) * fx(0.6)) * self.alch_mult())
     }
-    pub fn scrap_mob_value(&self, m: &Mob) -> f64 {
-        round(2.0 * m.lv * (m.rar + 1.0) * self.alch_mult())
+    pub fn scrap_mob_value(&self, m: &Mob) -> Fx {
+        round(fx(2.0) * m.lv * (m.rar + Fx::ONE) * self.alch_mult())
     }
-    pub fn scrap_mob_magic(&self, m: &Mob) -> f64 {
-        round(12.0 * m.lv * (m.rar + 1.0) * self.alch_mult())
+    pub fn scrap_mob_magic(&self, m: &Mob) -> Fx {
+        round(fx(12.0) * m.lv * (m.rar + Fx::ONE) * self.alch_mult())
     }
-    pub fn scrap_mob(&mut self, uid: Uid) -> Option<(f64, f64)> {
+    pub fn scrap_mob(&mut self, uid: Uid) -> Option<(Fx, Fx)> {
         let i = self.s.mobs.iter().position(|m| m.uid == uid)?;
         if self.s.mobs[i].lock == Some(true) || self.place_of("mob", uid).is_some() {
             return None;
@@ -450,13 +453,13 @@ impl Game {
         self.s.total_magic += mg;
         Some((d, mg))
     }
-    pub fn auto_scrap_cap(&self) -> f64 {
-        self.rune_lv("auto_scrap") - 1.0
+    pub fn auto_scrap_cap(&self) -> Fx {
+        self.rune_lv("auto_scrap") - Fx::ONE
     }
-    pub fn auto_scrap_max(&self) -> f64 {
+    pub fn auto_scrap_max(&self) -> Fx {
         let cap = self.auto_scrap_cap();
-        if !self.s.auto_scrap_on || cap < 0.0 {
-            return -1.0;
+        if !self.s.auto_scrap_on || cap < Fx::ZERO {
+            return -Fx::ONE;
         }
         min(cap, self.s.auto_scrap_rar.unwrap_or(cap))
     }
@@ -475,10 +478,10 @@ impl Game {
         let r = db.region(&pk.region);
         let raid = pk.raid == Some(true);
         let mut got: Vec<Value> = vec![];
-        let tier = or(Some(pk.tier), 0.0);
-        self.st(&format!("pack:tier{tier}"), 1.0);
+        let tier = or(Some(pk.tier), Fx::ZERO);
+        self.st(&format!("pack:tier{tier}"), Fx::ONE);
         if is_auto {
-            self.st("pack:auto", 1.0);
+            self.st("pack:auto", Fx::ONE);
         }
         let picks = at(&b.pack_tier_picks, tier);
         let hunt = pk.hunt.clone().unwrap_or_default();
@@ -503,9 +506,9 @@ impl Game {
             .and_then(|m| m.get(&pk.region))
             .and_then(|m| m.get(&hunt))
             .copied()
-            .map_or(0.0, |x| or(Some(x), 0.0));
+            .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO));
         let scrap_max = self.auto_scrap_max();
-        let (mut sn, mut sd, mut sm) = (0.0, 0.0, 0.0);
+        let (mut sn, mut sd, mut sm) = (Fx::ZERO, Fx::ZERO, Fx::ZERO);
         let glyph_here = |g: &mut Game, got: &mut Vec<Value>| {
             if let Some(u) = g.roll_glyph(&pk.region, raid) {
                 let gl = &g.s.glyphs[g.find_glyph(u).unwrap()];
@@ -515,52 +518,52 @@ impl Game {
         if raid {
             glyph_here(self, &mut got);
         }
-        let mut i = 0.0;
+        let mut i = Fx::ZERO;
         while i < picks {
-            let last = i == picks - 1.0;
-            if !raid && !(target.is_some() && last) && self.rand() < nn(b.glyph_p, 0.3) {
+            let last = i == picks - Fx::ONE;
+            if !raid && !(target.is_some() && last) && self.rand() < nn(b.glyph_p, fx(0.3)) {
                 glyph_here(self, &mut got);
-                i += 1.0;
+                i += Fx::ONE;
                 continue;
             }
-            let ws: Vec<f64> = r.pool.iter().map(|e| e.2).collect();
+            let ws: Vec<Fx> = r.pool.iter().map(|e| e.2).collect();
             let mut e = r.pool[self.wpick(&ws)].clone();
             if let Some(t) = &target {
-                if !found && last && (misses >= 2.0 || self.rand() < 0.35) {
+                if !found && last && (misses >= fx(2.0) || self.rand() < fx(0.35)) {
                     e = t.clone();
                 }
             }
-            if raid && i == 0.0 {
+            if raid && i == Fx::ZERO {
                 e = (
                     "boss".into(),
                     Some(r.raid_boss[self.below(r.raid_boss.len())].clone()),
-                    1.0,
+                    Fx::ONE,
                 );
             }
             if raid
-                && i == 1.0
+                && i == Fx::ONE
                 && r.unique.as_ref().is_some_and(|s| !s.is_empty())
                 && self.rand() < b.unique_chance
             {
-                e = ("item".into(), r.unique.clone(), 1.0);
+                e = ("item".into(), r.unique.clone(), Fx::ONE);
             }
             let (kind, id) = (e.0.clone(), e.1.clone().unwrap_or_default());
-            self.st(&format!("pick:{kind}"), 1.0);
+            self.st(&format!("pick:{kind}"), Fx::ONE);
             let hit = target.is_some() && format!("{kind}:{id}") == hunt;
             match kind.as_str() {
                 "item" => {
-                    let mut it = self.roll_item(&id, raid || tier >= 2.0, &pk.region);
-                    self.st(&format!("drop:item:{}", it.rar), 1.0);
+                    let mut it = self.roll_item(&id, raid || tier >= fx(2.0), &pk.region);
+                    self.st(&format!("drop:item:{}", it.rar), Fx::ONE);
                     let uniq = db.item(&id).unique.as_ref().is_some_and(|s| !s.is_empty());
-                    if scrap_max >= 0.0 && it.rar <= scrap_max && !uniq && !hit {
+                    if scrap_max >= Fx::ZERO && it.rar <= scrap_max && !uniq && !hit {
                         let (d, mg) = (self.scrap_value(&it), self.scrap_magic(&it));
                         self.s.dust += d;
                         self.s.magic += mg;
                         self.s.total_magic += mg;
-                        sn += 1.0;
+                        sn += Fx::ONE;
                         sd += d;
                         sm += mg;
-                        self.st("autoscrap", 1.0);
+                        self.st("autoscrap", Fx::ONE);
                         got.push(json!({ "kind": "scrapped", "id": id, "rar": it.rar, "dust": d, "magic": mg }));
                     } else {
                         it.is_new =
@@ -573,12 +576,12 @@ impl Game {
                     todo!("部队（mob_roster）现在的数据没开")
                 }
                 "mob" => {
-                    let u = self.roll_mob(&id, raid || tier >= 2.0, &pk.region);
+                    let u = self.roll_mob(&id, raid || tier >= fx(2.0), &pk.region);
                     let rar = self.mob_ref(u).unwrap().rar;
-                    self.st(&format!("drop:mob:{rar}"), 1.0);
-                    if scrap_max >= 0.0 && rar <= scrap_max && !hit {
-                        let (d, mg) = self.scrap_mob(u).unwrap_or((0.0, 0.0));
-                        sn += 1.0;
+                    self.st(&format!("drop:mob:{rar}"), Fx::ONE);
+                    if scrap_max >= Fx::ZERO && rar <= scrap_max && !hit {
+                        let (d, mg) = self.scrap_mob(u).unwrap_or((Fx::ZERO, Fx::ZERO));
+                        sn += Fx::ONE;
                         sd += d;
                         sm += mg;
                         got.push(json!({ "kind": "scrapped", "mob": true, "id": id, "rar": rar, "dust": d, "magic": mg }));
@@ -602,8 +605,8 @@ impl Game {
                 }
                 "boss" if b.boss_roster && self.s.bosses.iter().any(|x| x.id == id) => {
                     let bu = self.s.bosses.iter().find(|x| x.id == id).unwrap().uid;
-                    let n = nn(b.boss_feed_souls, f64::NAN);
-                    self.s.souls = Some(or(self.s.souls, 0.0) + n);
+                    let n = nn(b.boss_feed_souls, Fx::NAN);
+                    self.s.souls = Some(or(self.s.souls, Fx::ZERO) + n);
                     got.push(json!({ "kind": "soul", "uid": bu, "id": id, "n": n }));
                 }
                 "boss" => {
@@ -618,10 +621,10 @@ impl Game {
                     if !self.s.bosses.is_empty() {
                         let bi = self.below(self.s.bosses.len());
                         let (bu, bid) = (self.s.bosses[bi].uid, self.s.bosses[bi].id.clone());
-                        self.s.souls = Some(or(self.s.souls, 0.0) + 1.0);
+                        self.s.souls = Some(or(self.s.souls, Fx::ZERO) + Fx::ONE);
                         got.push(json!({ "kind": kind, "uid": bu, "id": bid, "n": 1 }));
                     } else {
-                        self.s.dust += 5.0;
+                        self.s.dust += fx(5.0);
                         got.push(json!({ "kind": "dust", "n": 5 }));
                     }
                 }
@@ -630,7 +633,7 @@ impl Game {
                         self.s.skills.push(id.clone());
                         got.push(json!({ "kind": kind, "id": id }));
                     } else {
-                        self.s.dust += 4.0;
+                        self.s.dust += fx(4.0);
                         got.push(json!({ "kind": "dust", "n": 4 }));
                     }
                 }
@@ -639,7 +642,11 @@ impl Game {
             if kind == "mob" || kind == "item" {
                 let key = format!("{kind}:{id}");
                 let finds = self.s.finds.as_mut().unwrap().get_mut(&pk.region).unwrap();
-                let n = finds.get(&key).copied().map_or(0.0, |x| or(Some(x), 0.0)) + 1.0;
+                let n = finds
+                    .get(&key)
+                    .copied()
+                    .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
+                    + Fx::ONE;
                 finds.insert(key.clone(), n);
                 if target.is_some() && key == hunt {
                     found = true;
@@ -648,7 +655,7 @@ impl Game {
                     }
                 }
             }
-            i += 1.0;
+            i += Fx::ONE;
         }
         if target.is_some() {
             let tr = self
@@ -657,10 +664,13 @@ impl Game {
                 .get_or_insert_with(Default::default)
                 .entry(pk.region.clone())
                 .or_default();
-            tr.insert(hunt.clone(), if found { 0.0 } else { misses + 1.0 });
+            tr.insert(
+                hunt.clone(),
+                if found { Fx::ZERO } else { misses + Fx::ONE },
+            );
         }
-        let dust = at(&b.pack_tier_dust, tier) * (1.0 + self.region_idx(&pk.region));
-        if dust != 0.0 && !dust.is_nan() {
+        let dust = at(&b.pack_tier_dust, tier) * (Fx::ONE + self.region_idx(&pk.region));
+        if dust != Fx::ZERO && !dust.is_nan() {
             self.s.dust += dust;
             got.push(json!({ "kind": "dust", "n": dust }));
         }
@@ -754,30 +764,30 @@ impl Game {
         out
     }
     /// 统一强度：一键上阵、“比现役强”都用它。
-    pub fn power(&self, kind: &str, uid: Uid) -> f64 {
+    pub fn power(&self, kind: &str, uid: Uid) -> Fx {
         match kind {
             "item" => {
                 let o = self.item_ref(uid).unwrap();
-                let af = 1.0
+                let af = Fx::ONE
                     + o.affixes
                         .iter()
                         .filter(|a| a.innate != Some(true))
-                        .fold(0.0, |n, a| n + 0.4 * self.tier_k(nn(a.t, f64::NAN)));
+                        .fold(Fx::ZERO, |n, a| n + fx(0.4) * self.tier_k(nn(a.t, Fx::NAN)));
                 let uniq = self
                     .db
                     .item(&o.id)
                     .unique
                     .as_ref()
                     .is_some_and(|s| !s.is_empty());
-                self.item_sc(o) * af * if uniq { 1.5 } else { 1.0 }
+                self.item_sc(o) * af * if uniq { fx(1.5) } else { Fx::ONE }
             }
             "mob" => {
                 let o = self.mob_ref(uid).unwrap();
-                let af = 1.0
+                let af = Fx::ONE
                     + o.affixes
                         .iter()
                         .filter(|a| a.innate != Some(true))
-                        .fold(0.0, |n, a| n + 0.4 * self.tier_k(nn(a.t, f64::NAN)));
+                        .fold(Fx::ZERO, |n, a| n + fx(0.4) * self.tier_k(nn(a.t, Fx::NAN)));
                 let m = self.mob_max(o);
                 (m.hp * m.atk).sqrt() * af
             }
@@ -795,7 +805,7 @@ impl Game {
         }
     }
     fn sort_by_power(&self, kind: &str, l: &mut [Uid]) {
-        let p: Vec<(Uid, f64)> = l.iter().map(|&u| (u, self.power(kind, u))).collect();
+        let p: Vec<(Uid, Fx)> = l.iter().map(|&u| (u, self.power(kind, u))).collect();
         let mut idx: Vec<usize> = (0..l.len()).collect();
         idx.sort_by(|&a, &b| jcmp(p[b].1 - p[a].1));
         let sorted: Vec<Uid> = idx.iter().map(|&i| p[i].0).collect();
@@ -832,7 +842,7 @@ impl Game {
             .filter(|&u| self.place_of(kind, u).is_none() && !used.contains(&u))
             .collect();
         self.sort_by_power(kind, &mut idle);
-        let mut placed: Vec<(usize, usize, f64)> = vec![];
+        let mut placed: Vec<(usize, usize, Fx)> = vec![];
         for (fi, f) in self.s.floors.iter().enumerate() {
             let row = if kind == "item" { &f.items } else { &f.mobs };
             for (si, u) in row.iter().enumerate() {
@@ -849,7 +859,7 @@ impl Game {
         placed.sort_by(|a, b| jcmp(a.2 - b.2));
         let mut plan = vec![];
         for i in 0..idle.len().min(placed.len()) {
-            if self.power(kind, idle[i]) <= placed[i].2 * 1.02 {
+            if self.power(kind, idle[i]) <= placed[i].2 * fx(1.02) {
                 break;
             }
             plan.push(Fill {
@@ -895,14 +905,14 @@ impl Game {
     }
 
     // ---------- 合成 ----------
-    pub fn cube_need(&self, kind: &str) -> f64 {
+    pub fn cube_need(&self, kind: &str) -> Fx {
         if kind == "mob" {
-            or(self.b().cube_merge_mob, 3.0)
+            or(self.b().cube_merge_mob, fx(3.0))
         } else {
-            or(self.b().cube_merge_n, 5.0)
+            or(self.b().cube_merge_n, fx(5.0))
         }
     }
-    pub fn cube_mergeable(&self, rar: f64, kind: &str) -> Vec<Uid> {
+    pub fn cube_mergeable(&self, rar: Fx, kind: &str) -> Vec<Uid> {
         if !(0.0..3.0).contains(&rar) {
             return vec![];
         }
@@ -919,9 +929,10 @@ impl Game {
                 })
                 .collect();
             l.sort_by(|a, b| {
-                jcmp(jor(or(Some(a.ilvl), 1.0) - or(Some(b.ilvl), 1.0), || {
-                    a.lv - b.lv
-                }))
+                jcmp(jor(
+                    or(Some(a.ilvl), Fx::ONE) - or(Some(b.ilvl), Fx::ONE),
+                    || a.lv - b.lv,
+                ))
             });
             return l.iter().map(|x| x.uid).collect();
         }
@@ -941,10 +952,14 @@ impl Game {
                     && self.place_of("item", x.uid).is_none()
             })
             .collect();
-        l.sort_by(|a, b| jcmp(jor(or(a.ilvl, 1.0) - or(b.ilvl, 1.0), || a.enh - b.enh)));
+        l.sort_by(|a, b| {
+            jcmp(jor(or(a.ilvl, Fx::ONE) - or(b.ilvl, Fx::ONE), || {
+                a.enh - b.enh
+            }))
+        });
         l.iter().map(|x| x.uid).collect()
     }
-    pub fn cube_odds(&self, kind: &str) -> Vec<(String, f64)> {
+    pub fn cube_odds(&self, kind: &str) -> Vec<(String, Fx)> {
         let db = &self.db;
         let r = db.region(&self.s.region);
         let hunt = self
@@ -953,7 +968,7 @@ impl Game {
             .as_ref()
             .and_then(|h| h.get(&self.s.region).cloned())
             .unwrap_or_default();
-        let mut by: crate::data::Map<f64> = Default::default();
+        let mut by: crate::data::Map<Fx> = Default::default();
         for e in &r.pool {
             if e.0 != kind {
                 continue;
@@ -964,40 +979,40 @@ impl Game {
             }
             let w = e.2
                 * if hunt == format!("{}:{}", e.0, id) {
-                    2.0
+                    fx(2.0)
                 } else {
-                    1.0
+                    Fx::ONE
                 };
-            *by.entry(id).or_insert(0.0) += w;
+            *by.entry(id).or_insert(Fx::ZERO) += w;
         }
-        let tot = or(Some(by.values().fold(0.0, |a, w| a + w)), 1.0);
-        let mut odds: Vec<(String, f64)> = by.into_iter().map(|(id, w)| (id, w / tot)).collect();
+        let tot = or(Some(by.values().fold(Fx::ZERO, |a, w| a + w)), Fx::ONE);
+        let mut odds: Vec<(String, Fx)> = by.into_iter().map(|(id, w)| (id, w / tot)).collect();
         odds.sort_by(|a, b| jcmp(b.1 - a.1));
         odds
     }
     /// 合成一次：`{ ok, kind, uid, id, rar }`；合不了 None。
-    pub fn cube_merge(&mut self, rar: f64, kind: &str) -> Option<Value> {
+    pub fn cube_merge(&mut self, rar: Fx, kind: &str) -> Option<Value> {
         let need = self.cube_need(kind);
         let list = self.cube_mergeable(rar, kind);
-        if !self.feat_open("merge") || (list.len() as f64) < need {
+        if !self.feat_open("merge") || Fx::from(list.len()) < need {
             return None;
         }
         let odds = self.cube_odds(kind);
         if odds.is_empty() {
             return None;
         }
-        let eat: Vec<Uid> = list.into_iter().take(need as usize).collect();
+        let eat: Vec<Uid> = list.into_iter().take((need).to_usize()).collect();
         let ilvl = eat
             .iter()
             .map(|&u| {
                 if kind == "mob" {
-                    or(Some(self.mob_ref(u).unwrap().ilvl), 1.0)
+                    or(Some(self.mob_ref(u).unwrap().ilvl), Fx::ONE)
                 } else {
-                    or(self.item_ref(u).unwrap().ilvl, 1.0)
+                    or(self.item_ref(u).unwrap().ilvl, Fx::ONE)
                 }
             })
-            .fold(f64::NEG_INFINITY, max);
-        let ws: Vec<f64> = odds.iter().map(|o| o.1).collect();
+            .fold(Fx::NEG_INFINITY, max);
+        let ws: Vec<Fx> = odds.iter().map(|o| o.1).collect();
         let id = odds[self.wpick(&ws)].0.clone();
         for &u in &eat {
             self.free_glyphs(if kind == "mob" {
@@ -1010,10 +1025,10 @@ impl Game {
         if kind == "mob" {
             let lv = eat
                 .iter()
-                .map(|&u| or(Some(self.mob_ref(u).unwrap().lv), 1.0))
-                .fold(f64::NEG_INFINITY, max);
+                .map(|&u| or(Some(self.mob_ref(u).unwrap().lv), Fx::ONE))
+                .fold(Fx::NEG_INFINITY, max);
             self.s.mobs.retain(|x| !eat.contains(&x.uid));
-            let mut m = self.new_mob(&id, rar + 1.0, vec![]);
+            let mut m = self.new_mob(&id, rar + Fx::ONE, vec![]);
             m.ilvl = ilvl;
             m.lv = lv;
             out = m.uid;
@@ -1024,15 +1039,15 @@ impl Game {
             m.is_new = Some(true);
         } else {
             self.s.items.retain(|x| !eat.contains(&x.uid));
-            let mut it = self.new_item(&id, rar + 1.0, vec![]);
+            let mut it = self.new_item(&id, rar + Fx::ONE, vec![]);
             it.ilvl = Some(ilvl);
             it.is_new = Some(true);
             out = it.uid;
             self.s.items.push(it);
         }
-        self.st(&format!("cube:{kind}:{}", rar + 1.0), 1.0);
+        self.st(&format!("cube:{kind}:{}", rar + Fx::ONE), Fx::ONE);
         self.push_fx(json!({ "type": "levelup", "kind": kind, "uid": out }));
-        Some(json!({ "ok": true, "kind": kind, "uid": out, "id": id, "rar": rar + 1.0 }))
+        Some(json!({ "ok": true, "kind": kind, "uid": out, "id": id, "rar": rar + Fx::ONE }))
     }
     /// 一键：能合的都合。返回每次合成的结果。
     pub fn merge_all(&mut self) -> Vec<Value> {
@@ -1041,8 +1056,8 @@ impl Game {
             let mut did = false;
             for kind in ["item", "mob"] {
                 for r in 0..3 {
-                    let r = r as f64;
-                    if self.cube_mergeable(r, kind).len() as f64 >= self.cube_need(kind) {
+                    let r = Fx::from(r);
+                    if Fx::from(self.cube_mergeable(r, kind).len()) >= self.cube_need(kind) {
                         if let Some(m) = self.cube_merge(r, kind) {
                             made.push(m);
                             did = true;
@@ -1058,15 +1073,15 @@ impl Game {
     }
 
     // ---------- 首领 ----------
-    pub fn feed_value(&self, lv: f64) -> f64 {
-        nn(self.b().boss_feed_souls, f64::NAN) + lv - 1.0
+    pub fn feed_value(&self, lv: Fx) -> Fx {
+        nn(self.b().boss_feed_souls, Fx::NAN) + lv - Fx::ONE
     }
     pub fn feed_boss(&mut self, uid: Uid) -> bool {
         let Some(b) = self.boss_ref(uid) else {
             return false;
         };
         let bid = b.id.clone();
-        let mut food: Vec<(Uid, f64)> = self
+        let mut food: Vec<(Uid, Fx)> = self
             .s
             .bosses
             .iter()
@@ -1091,14 +1106,14 @@ impl Game {
         let Some(b) = self.boss_ref(uid) else {
             return false;
         };
-        let need = if b.lv >= mx { f64::INFINITY } else { b.lv };
+        let need = if b.lv >= mx { Fx::MAX } else { b.lv };
         if b.souls < need {
             return false;
         }
         let b = self.boss_mut(uid).unwrap();
         b.souls -= need;
-        b.lv += 1.0;
-        if b.revive <= 0.0 {
+        b.lv += Fx::ONE;
+        if b.revive <= Fx::ZERO {
             let hp = self.boss_max(self.boss_ref(uid).unwrap()).hp;
             self.boss_mut(uid).unwrap().hp = hp;
         }
@@ -1116,13 +1131,13 @@ impl Game {
             if let Some(j) = self.s.slots.iter().position(|s| s.as_deref() == Some(id)) {
                 self.s.slots[j] = self.s.slots[i].clone();
                 self.s.skill_cd[j] = match self.s.slots[j].clone() {
-                    Some(s) => cd_of(self, &s) * 0.5,
-                    None => 0.0,
+                    Some(s) => cd_of(self, &s) * fx(0.5),
+                    None => Fx::ZERO,
                 };
             }
         }
         self.s.slots[i] = id.map(str::to_string);
-        self.s.skill_cd[i] = id.map_or(0.0, |s| cd_of(self, s) * 0.5);
+        self.s.skill_cd[i] = id.map_or(Fx::ZERO, |s| cd_of(self, s) * fx(0.5));
         true
     }
 
@@ -1161,7 +1176,7 @@ impl Game {
             .or_else(|| nodes.iter().find(|r| self.node_lv(&r.id) < r.max))
             .map(|r| r.id.clone())
     }
-    pub fn rune_cost(&self, id: &str) -> Option<f64> {
+    pub fn rune_cost(&self, id: &str) -> Option<Fx> {
         let id = self.node_of(id)?;
         let r = self.db.rune(&id)?;
         let lv = self.node_lv(&id);
@@ -1169,10 +1184,10 @@ impl Game {
             return None;
         }
         let c = match &r.costs {
-            Some(cs) => cs.get(lv as usize).copied()?,
-            None => round(nn(r.base, f64::NAN) * pow(nn(r.mult, f64::NAN), lv)),
+            Some(cs) => cs.get((lv).to_usize()).copied()?,
+            None => round(nn(r.base, Fx::NAN) * pow(nn(r.mult, Fx::NAN), lv)),
         };
-        Some(round(c * nn(self.b().rune_cost_k, 1.0)))
+        Some(round(c * nn(self.b().rune_cost_k, Fx::ONE)))
     }
     pub fn can_buy_rune(&self, id: &str) -> bool {
         let Some(id) = self.node_of(id) else {
@@ -1192,16 +1207,16 @@ impl Game {
         let stat = self.stat_of(&id);
         let old_hp = self.hp_mult();
         self.s.magic -= cost;
-        let lv = self.node_lv(&id) + 1.0;
+        let lv = self.node_lv(&id) + Fx::ONE;
         self.s.runes.insert(id.clone(), lv);
         let b = self.db.c.balance.clone();
         match stat.as_str() {
             "slot_cap" => {
                 for fl in self.s.floors.iter_mut() {
-                    if (fl.items.len() as f64) < b.item_slot_cap {
+                    if Fx::from(fl.items.len()) < b.item_slot_cap {
                         fl.items.push(None);
                     }
-                    if (fl.mobs.len() as f64) < b.mob_slot_cap {
+                    if Fx::from(fl.mobs.len()) < b.mob_slot_cap {
                         fl.mobs.push(None);
                     }
                 }
@@ -1209,15 +1224,17 @@ impl Game {
             }
             "dig_b2" | "dig_b3" => {
                 let target = if stat == "dig_b2" { 2 } else { 3 };
-                let ni = min(
+                let ni = (min(
                     b.item_slot_cap,
                     b.first_item_slots + self.rune_lv("slot_cap"),
-                ) as usize;
-                let nm = min(b.mob_slot_cap, b.first_mob_slots + self.rune_lv("slot_cap")) as usize;
+                ))
+                .to_usize();
+                let nm =
+                    (min(b.mob_slot_cap, b.first_mob_slots + self.rune_lv("slot_cap"))).to_usize();
                 while self.s.floors.len() < target {
-                    let d = self.s.floors.len() as f64 + 1.0;
+                    let d = Fx::from(self.s.floors.len()) + Fx::ONE;
                     self.s.floors.push(Self::new_floor(d, ni, nm));
-                    self.s.digs = self.s.floors.len() as f64 - 1.0;
+                    self.s.digs = Fx::from(self.s.floors.len()) - Fx::ONE;
                     let fi = self.s.floors.len() - 1;
                     let lord = self.db.c.start.dig_bosses.get(fi - 1).cloned();
                     self.give_lord(fi, lord.as_deref());
@@ -1225,24 +1242,27 @@ impl Game {
                 }
             }
             "skill_slot" => {
-                let n = b.skill_slot_costs.as_ref().map_or(0.0, |c| c.len() as f64);
-                let target = min(n, 1.0 + self.rune_lv("skill_slot")) as usize;
+                let n = b
+                    .skill_slot_costs
+                    .as_ref()
+                    .map_or(Fx::ZERO, |c| Fx::from(c.len()));
+                let target = (min(n, Fx::ONE + self.rune_lv("skill_slot"))).to_usize();
                 while self.s.slots.len() < target {
                     self.s.slots.push(None);
-                    self.s.skill_cd.push(1.0);
+                    self.s.skill_cd.push(Fx::ONE);
                 }
             }
             "legion_hp" => {
                 let ratio = self.hp_mult() / old_hp;
                 for i in 0..self.s.mobs.len() {
-                    if self.s.mobs[i].revive <= 0.0 {
+                    if self.s.mobs[i].revive <= Fx::ZERO {
                         let mx = self.mob_max(&self.s.mobs[i]).hp;
                         let m = &mut self.s.mobs[i];
                         m.hp = min(mx, round(m.hp * ratio));
                     }
                 }
                 for i in 0..self.s.bosses.len() {
-                    if self.s.bosses[i].revive <= 0.0 {
+                    if self.s.bosses[i].revive <= Fx::ZERO {
                         let mx = self.boss_max(&self.s.bosses[i]).hp;
                         let x = &mut self.s.bosses[i];
                         x.hp = min(mx, round(x.hp * ratio));
@@ -1270,16 +1290,16 @@ impl Game {
         }
         self.s.parties.clear();
         self.s.visitors.clear();
-        self.s.spawn_t = 1.5;
+        self.s.spawn_t = fx(1.5);
         self.push_fx(json!({ "type": "region", "id": id }));
         true
     }
     pub fn raid_ready(&self) -> bool {
         let rid = &self.s.region;
         self.s.raid.is_none()
-            && or(self.s.raid_cd.get(rid).copied(), 0.0) <= 0.0
+            && or(self.s.raid_cd.get(rid).copied(), Fx::ZERO) <= Fx::ZERO
             && self.heat_max_of(rid) >= self.b().raid_gate
-            && self.stops_in(rid) >= or(self.db.region(rid).raid_stops, 0.0)
+            && self.stops_in(rid) >= or(self.db.region(rid).raid_stops, Fx::ZERO)
     }
     pub fn start_raid(&mut self) -> bool {
         if !self.raid_ready() {
@@ -1357,23 +1377,23 @@ impl Game {
             let rate = self.stop_rate();
             let mut to = None;
             if let Some(i) = i {
-                if t - a.t > nn(b.auto_region_back_s, 180.0) && rate < 50.0 && i > 0 {
+                if t - a.t > nn(b.auto_region_back_s, fx(180.0)) && rate < fx(50.0) && i > 0 {
                     let r = self.s.region.clone();
                     self.s
                         .auto_reg
                         .as_mut()
                         .unwrap()
                         .retry
-                        .insert(r, t + nn(b.auto_region_retry_s, 300.0));
+                        .insert(r, t + nn(b.auto_region_retry_s, fx(300.0)));
                     to = Some(order[i - 1].clone());
-                } else if t - a.t > nn(b.auto_region_fwd_s, 60.0)
-                    && rate >= 85.0
+                } else if t - a.t > nn(b.auto_region_fwd_s, fx(60.0))
+                    && rate >= fx(85.0)
                     && i + 1 < order.len()
                     && t >= a
                         .retry
                         .get(&order[i + 1])
                         .copied()
-                        .map_or(0.0, |x| or(Some(x), 0.0))
+                        .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
                 {
                     to = Some(order[i + 1].clone());
                 }
@@ -1396,7 +1416,7 @@ impl Game {
             let order: Vec<Option<Uid>> = f.items.iter().chain(f.mobs.iter()).copied().collect();
             for u in order.into_iter().flatten() {
                 let Some(g) = self.find_gear(u) else { continue };
-                let mut gls: Vec<(Uid, f64)> = self.s.glyphs.iter().map(|x| (x.uid, x.t)).collect();
+                let mut gls: Vec<(Uid, Fx)> = self.s.glyphs.iter().map(|x| (x.uid, x.t)).collect();
                 gls.sort_by(|a, b| jcmp(b.1 - a.1));
                 for (gu, _) in gls {
                     if self.used_sockets(g) >= self.sockets_of(g) {

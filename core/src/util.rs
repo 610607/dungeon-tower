@@ -1,71 +1,65 @@
-//! 和 JS 一样的取整和小工具。
+//! 和 JS 一样的取整和小工具（定点数，见 `fx`）。
+
+use crate::fx::Fx;
 
 /// JS 的 `Math.round`：一半往正无穷进。
 #[inline]
-pub fn round(x: f64) -> f64 {
-    let f = x.floor();
-    if x - f >= 0.5 {
-        f + 1.0
-    } else {
-        f
-    }
+pub fn round(x: Fx) -> Fx {
+    x.round()
 }
 
-/// JS 里的 `r2`：保留两位小数。
+/// JS 里的 `r2`：保留两位小数（一半往正无穷进）。
 #[inline]
-pub fn r2(x: f64) -> f64 {
-    round(x * 100.0) / 100.0
+pub fn r2(x: Fx) -> Fx {
+    if x.is_nan() {
+        return x;
+    }
+    Fx((x.0 + 50).div_euclid(100) * 100)
 }
 
 /// JS 的 `x || d`（数）：0、NaN 当没有。
 #[inline]
-pub fn or(x: Option<f64>, d: f64) -> f64 {
+pub fn or(x: Option<Fx>, d: Fx) -> Fx {
     match x {
-        Some(v) if v != 0.0 && !v.is_nan() => v,
+        Some(v) if v.0 != 0 && !v.is_nan() => v,
         _ => d,
     }
 }
 
 /// JS 的 `x ?? d`。
 #[inline]
-pub fn nn(x: Option<f64>, d: f64) -> f64 {
+pub fn nn(x: Option<Fx>, d: Fx) -> Fx {
     x.unwrap_or(d)
 }
 
-/// JS 的 `Math.max(a, b)`：有 NaN 就是 NaN（Rust 的 `f64::max` 会丢掉 NaN）。
+/// JS 的 `Math.max(a, b)`：有 NaN 就是 NaN。
 #[inline]
-pub fn max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a > b {
-        a
-    } else {
-        b
-    }
+pub fn max(a: Fx, b: Fx) -> Fx {
+    a.max(b)
 }
 
 /// JS 的 `Math.min(a, b)`。
 #[inline]
-pub fn min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else if a < b {
-        a
-    } else {
-        b
-    }
+pub fn min(a: Fx, b: Fx) -> Fx {
+    a.min(b)
+}
+
+/// JS 的 `Math.pow`（定点）。
+#[inline]
+pub fn pow(a: Fx, b: Fx) -> Fx {
+    a.pow(b)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fx::fx;
 
     #[test]
     fn round_like_js() {
-        assert_eq!(round(2.5), 3.0);
-        assert_eq!(round(-2.5), -2.0);
-        assert_eq!(round(0.49999999999999994), 0.0);
-        assert_eq!(round(-0.4), 0.0);
-        assert_eq!(r2(1.005), 1.0); // 1.005*100 = 100.49999999999999
+        assert_eq!(round(fx(2.5)), fx(3.0));
+        assert_eq!(round(fx(-2.5)), fx(-2.0));
+        assert_eq!(round(fx(-0.4)), Fx::ZERO);
+        assert_eq!(r2(fx(1.005)), fx(1.01));
     }
 }

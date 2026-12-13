@@ -4,9 +4,10 @@
 //! 部下、道具、首领用 uid。
 
 use crate::data::{self, Need, Op, Say};
+use crate::fx::{fx, Fx};
 use crate::game::Game;
-use crate::jsmath::pow;
 use crate::state::{tag, Purse, Status, TagRule, Uid};
+use crate::util::pow;
 use crate::util::{max, min, nn, or, r2, round};
 use engine::rules::band;
 use serde_json::{json, Value};
@@ -47,11 +48,11 @@ pub enum Who {
 pub struct Ctx {
     pub v: Tg,
     pub fi: usize,
-    pub sc: f64,
-    pub unit: Option<f64>,
-    pub pk: Option<f64>,
-    pub gsc: Option<f64>,
-    pub wt: Option<f64>,
+    pub sc: Fx,
+    pub unit: Option<Fx>,
+    pub pk: Option<Fx>,
+    pub gsc: Option<Fx>,
+    pub wt: Option<Fx>,
     pub rep: Option<&'static str>,
     pub item: Option<Uid>,
     pub src: Src,
@@ -60,7 +61,7 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn new(v: usize, fi: usize, sc: f64, src: Src) -> Ctx {
+    pub fn new(v: usize, fi: usize, sc: Fx, src: Src) -> Ctx {
         Ctx {
             v: Tg::V(v),
             fi,
@@ -122,11 +123,11 @@ fn is_money(e: &str) -> bool {
 }
 
 /// JS 的 `arr[i]`（数）：越界是 undefined，算数时成 NaN。
-pub fn at(v: &Option<Vec<f64>>, i: f64) -> f64 {
+pub fn at(v: &Option<Vec<Fx>>, i: Fx) -> Fx {
     v.as_ref()
-        .and_then(|v| v.get(i as usize))
+        .and_then(|v| v.get((i).to_usize()))
         .copied()
-        .unwrap_or(f64::NAN)
+        .unwrap_or(Fx::NAN)
 }
 
 /// `src.kind + ":" + src.uid`：uid 没有时 JS 拼出来是 undefined。
@@ -169,60 +170,64 @@ impl Game {
     pub fn pick_idx(&mut self, n: usize) -> usize {
         self.below(n)
     }
-    pub fn heat_of(&self, rid: &str) -> f64 {
+    pub fn heat_of(&self, rid: &str) -> Fx {
         self.s
             .heat
             .as_ref()
             .and_then(|h| h.get(rid).copied())
-            .map_or(0.0, |x| or(Some(x), 0.0))
+            .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
-    pub fn heat_max_of(&self, rid: &str) -> f64 {
+    pub fn heat_max_of(&self, rid: &str) -> Fx {
         self.s
             .heat_max
             .as_ref()
             .and_then(|h| h.get(rid).copied())
-            .map_or(0.0, |x| or(Some(x), 0.0))
+            .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
     /// 悬赏过了 heat_soft 级换一套倍数。
-    pub fn heat_pow(&self, base: f64, hi: f64, h: f64) -> f64 {
-        let soft = self.b().heat_soft.unwrap_or(f64::INFINITY);
-        pow(base, min(h, soft)) * pow(hi, max(0.0, h - soft))
+    pub fn heat_pow(&self, base: Fx, hi: Fx, h: Fx) -> Fx {
+        let soft = self.b().heat_soft.unwrap_or(Fx::MAX);
+        pow(base, min(h, soft)) * pow(hi, max(Fx::ZERO, h - soft))
     }
-    pub fn gold(&self, n: f64) -> f64 {
+    pub fn gold(&self, n: Fx) -> Fx {
         let b = self.b();
         round(
-            n * self.db.region(&self.s.region).bounty / 5.0
+            n * self.db.region(&self.s.region).bounty / fx(5.0)
                 * self.heat_pow(b.heat_gold, b.heat_gold_hi, self.heat_of(&self.s.region)),
         )
     }
-    pub fn item_sc(&self, it: &crate::state::Item) -> f64 {
+    pub fn item_sc(&self, it: &crate::state::Item) -> Fx {
         let b = self.b();
         at(&b.item_rarity_mult, it.rar)
-            * (1.0 + b.item_enh_step * it.enh)
-            * self.ilvl_mul(it.ilvl.unwrap_or(0.0))
+            * (Fx::ONE + b.item_enh_step * it.enh)
+            * self.ilvl_mul(it.ilvl.unwrap_or(Fx::ZERO))
     }
-    pub fn magic_mult(&self) -> f64 {
+    pub fn magic_mult(&self) -> Fx {
         self.rune_k("greed_magic")
     }
-    pub fn bounty_bonus(&self) -> f64 {
-        self.rune_k("greed_bounty") - 1.0
+    pub fn bounty_bonus(&self) -> Fx {
+        self.rune_k("greed_bounty") - Fx::ONE
     }
-    pub fn region_idx(&self, rid: &str) -> f64 {
+    pub fn region_idx(&self, rid: &str) -> Fx {
         self.db
             .c
             .regions
             .iter()
             .position(|r| r.id == rid)
-            .map_or(0.0, |i| i as f64)
+            .map_or(Fx::ZERO, |i| Fx::from(i))
     }
-    pub fn ilvl_at(&self, rid: Option<&str>, raid: bool) -> f64 {
+    pub fn ilvl_at(&self, rid: Option<&str>, raid: bool) -> Fx {
         let b = self.b();
         let rid = rid.unwrap_or(&self.s.region);
-        self.region_idx(rid) * or(b.ilvl_per_region, 5.0)
-            + (self.heat_of(rid) * nn(b.ilvl_heat, 1.0)).floor()
-            + if raid { or(b.ilvl_raid, 2.0) } else { 0.0 }
+        self.region_idx(rid) * or(b.ilvl_per_region, fx(5.0))
+            + (self.heat_of(rid) * nn(b.ilvl_heat, Fx::ONE)).floor()
+            + if raid {
+                or(b.ilvl_raid, fx(2.0))
+            } else {
+                Fx::ZERO
+            }
             + round(self.stat_sum("legion_xp"))
-            + 1.0
+            + Fx::ONE
     }
     /// 这个层数标签加满了、内容表又写了满了引出什么，返回那个键。
     fn full_key(&self, vi: usize, id: &str) -> Option<String> {
@@ -233,16 +238,16 @@ impl Game {
     /// 倒下、溃逃：看档位标签（内容表没写这两档时直接看数）。
     pub fn is_dead(&self, vi: usize) -> bool {
         let v = &self.s.visitors[vi];
-        self.db.dead.map_or(v.hp <= 0.0, |t| v.st.on(t))
+        self.db.dead.map_or(v.hp <= Fx::ZERO, |t| v.st.on(t))
     }
     pub fn is_fled(&self, vi: usize) -> bool {
         let v = &self.s.visitors[vi];
-        self.db.fled.map_or(v.sp <= 0.0, |t| v.st.on(t))
+        self.db.fled.map_or(v.sp <= Fx::ZERO, |t| v.st.on(t))
     }
-    fn stack_max(&self, id: &str) -> f64 {
+    fn stack_max(&self, id: &str) -> Fx {
         or(
             self.db.tags.get(id).and_then(|&i| self.db.c.tags[i].max),
-            10.0,
+            fx(10.0),
         )
     }
     fn resisted(&self, vi: usize, tr: &str) -> bool {
@@ -277,7 +282,7 @@ impl Game {
                 let t = &self.db.c.tags[ti];
                 let key = t.key.as_deref().unwrap_or(id);
                 match t.hold.as_deref() {
-                    Some("stack") => v.st.num(key) > 0.0,
+                    Some("stack") => v.st.num(key) > Fx::ZERO,
                     // 档位标签在写血量、体力时就换好了（put），这里只看带没带
                     Some("band") => v.st.on(tag::band(ti)),
                     Some("role") => match key {
@@ -287,21 +292,21 @@ impl Game {
                         "treasure" => v.treasure,
                         _ => false,
                     },
-                    _ => v.st.num(key) != 0.0,
+                    _ => v.st.num(key) != Fx::ZERO,
                 }
             }
         }
     }
-    fn pow_of(&self, ctx: &Ctx) -> f64 {
+    fn pow_of(&self, ctx: &Ctx) -> Fx {
         or(ctx.unit, self.pw())
-            * nn(ctx.pk, 1.0)
+            * nn(ctx.pk, Fx::ONE)
             * if ctx.src.kind == "item" {
                 self.b().item_dmg_k
             } else {
-                1.0
+                Fx::ONE
             }
     }
-    pub fn add_stack(&mut self, vi: usize, id: &str, n: f64, p: f64) {
+    pub fn add_stack(&mut self, vi: usize, id: &str, n: Fx, p: Fx) {
         let mx = self.stack_max(id);
         let p = or(Some(p), self.pw());
         let cur = self.s.visitors[vi].st.num(id);
@@ -309,9 +314,9 @@ impl Game {
         let v = &mut self.s.visitors[vi];
         v.st.set_num(id, min(mx, cur + n));
         let dp = v.dp.get_or_insert_with(Default::default);
-        let was = or(dp.get(id).copied(), 0.0);
+        let was = or(dp.get(id).copied(), Fx::ZERO);
         dp.insert(id.into(), max(was, p));
-        if over <= 0.0 || self.s.visitors[vi].done {
+        if over <= Fx::ZERO || self.s.visitors[vi].done {
             return;
         }
         let db = self.db.clone();
@@ -321,20 +326,20 @@ impl Game {
         if o.gate.as_deref().is_none_or(|g| self.unlocked(g)) {
             let n = self.scare(vi, over * p * o.fear);
             self.st("dmg:rx:sp", n);
-            self.st(&format!("rx:{}", o.id), 1.0);
+            self.st(&format!("rx:{}", o.id), Fx::ONE);
         }
     }
     /// 冒险者血量、体力的唯一写入口：夹在 0 和上限之间再写。
     /// 以后判档、换档位标签都在这里做（时序见引擎 docs/timing.md）。
-    pub fn put(&mut self, vi: usize, q: Pool, now: f64) {
+    pub fn put(&mut self, vi: usize, q: Pool, now: Fx) {
         let v = &mut self.s.visitors[vi];
         let (cur, mx) = match q {
             Pool::Hp => {
-                v.hp = min(v.hp_max, max(0.0, now));
+                v.hp = min(v.hp_max, max(Fx::ZERO, now));
                 (v.hp, v.hp_max)
             }
             Pool::Sp => {
-                v.sp = min(v.sp_max, max(0.0, now));
+                v.sp = min(v.sp_max, max(Fx::ZERO, now));
                 (v.sp, v.sp_max)
             }
         };
@@ -345,7 +350,7 @@ impl Game {
             }
             let v = &mut self.s.visitors[vi];
             let was = band_of(&v.st, b);
-            let now = b.scale.band(cur as i64, mx as i64, was);
+            let now = b.scale.band((cur).to_i64(), (mx).to_i64(), was);
             if self.bands.wrote((id, bi as u16), was, now) {
                 band::swap(&mut v.st.bag, &TagRule, &b.tags, was, now);
             }
@@ -360,7 +365,7 @@ impl Game {
                 Pool::Sp => (v.sp, v.sp_max),
             };
             let was = band_of(&v.st, b);
-            let now = b.scale.band(cur as i64, mx as i64, was);
+            let now = b.scale.band((cur).to_i64(), (mx).to_i64(), was);
             band::swap(&mut v.st.bag, &TagRule, &b.tags, was, now);
         }
     }
@@ -401,38 +406,38 @@ impl Game {
             );
         }
     }
-    pub fn harm(&mut self, vi: usize, n: f64, elem: Option<&str>) -> f64 {
+    pub fn harm(&mut self, vi: usize, n: Fx, elem: Option<&str>) -> Fx {
         let v = &self.s.visitors[vi];
-        if n <= 0.0 || v.done {
-            return 0.0;
+        if n <= Fx::ZERO || v.done {
+            return Fx::ZERO;
         }
         let mut val = n;
         if let Some(e) = elem {
             if v.traits.iter().any(|t| t.strip_prefix("res_") == Some(e)) {
-                val *= 0.5;
+                val *= fx(0.5);
             }
         }
-        if elem == Some("blade") && v.armor_pct != 0.0 {
-            val *= 1.0 - v.armor_pct;
+        if elem == Some("blade") && v.armor_pct != Fx::ZERO {
+            val *= Fx::ONE - v.armor_pct;
         }
-        val = max(1.0, round(val));
+        val = max(Fx::ONE, round(val));
         self.put(vi, Pool::Hp, self.s.visitors[vi].hp - val);
         self.s.visitors[vi].st.flag(tag::HURT, true);
         val
     }
-    pub fn scare(&mut self, vi: usize, n: f64) -> f64 {
+    pub fn scare(&mut self, vi: usize, n: Fx) -> Fx {
         let v = &mut self.s.visitors[vi];
-        if n <= 0.0 || v.done {
-            return 0.0;
+        if n <= Fx::ZERO || v.done {
+            return Fx::ZERO;
         }
-        let val = max(1.0, round(n));
+        let val = max(Fx::ONE, round(n));
         let now = v.sp - val;
         self.put(vi, Pool::Sp, now);
         val
     }
-    fn add_tag(&mut self, ctx: &Ctx, id: &str, n: f64) {
+    fn add_tag(&mut self, ctx: &Ctx, id: &str, n: Fx) {
         let Tg::V(vi) = ctx.v else { return };
-        if self.s.visitors[vi].done || n <= 0.0 {
+        if self.s.visitors[vi].done || n <= Fx::ZERO {
             return;
         }
         let t = self
@@ -459,21 +464,21 @@ impl Game {
         );
     }
     /// 复活本层一只倒下的部下（招魂一类）。
-    pub fn raise_mob(&mut self, fi: usize, n: f64) -> f64 {
+    pub fn raise_mob(&mut self, fi: usize, n: Fx) -> Fx {
         if fi >= self.s.floors.len() {
-            return 0.0;
+            return Fx::ZERO;
         }
-        let mut k = 0.0;
+        let mut k = Fx::ZERO;
         for uid in self.s.floors[fi].mobs.clone().into_iter().flatten() {
             let Some(m) = self.mob_ref(uid) else { continue };
-            if m.revive <= 0.0 || k >= n {
+            if m.revive <= Fx::ZERO || k >= n {
                 continue;
             }
             let hp = self.mob_max(m).hp;
             let m = self.mob_mut(uid).unwrap();
-            m.revive = 0.0;
+            m.revive = Fx::ZERO;
             m.hp = hp;
-            k += 1.0;
+            k += Fx::ONE;
             self.push_fx(json!({ "type": "revive", "fi": fi, "uid": uid }));
             self.emit(
                 "rise",
@@ -483,7 +488,7 @@ impl Game {
                 },
             );
         }
-        self.st("raiseCall", 1.0);
+        self.st("raiseCall", Fx::ONE);
         self.st("raised", k);
         k
     }
@@ -499,14 +504,14 @@ impl Game {
     fn once(&mut self, vi: usize, ctx: &Ctx, k: &str) -> bool {
         let key = format!("{}:{}{}", src_key(&ctx.src), k, ctx.rep.unwrap_or(""));
         let v = &mut self.s.visitors[vi];
-        if v.mult_got.get(&key).is_some_and(|&x| x != 0.0) {
+        if v.mult_got.get(&key).is_some_and(|&x| x != Fx::ZERO) {
             return false;
         }
-        v.mult_got.insert(key, 1.0);
+        v.mult_got.insert(key, Fx::ONE);
         true
     }
 
-    pub fn hit(&mut self, ctx: &Ctx, elem: &str, n: f64) {
+    pub fn hit(&mut self, ctx: &Ctx, elem: &str, n: Fx) {
         let vi = ctx.vi();
         if self.s.visitors[vi].done {
             return;
@@ -516,7 +521,7 @@ impl Game {
         if ctx.src.kind == "item" && (elem == "blade" || elem == "fire" || elem == "dark") {
             n *= self.b().item_dmg_k;
         }
-        let mut dealt = 0.0;
+        let mut dealt = Fx::ZERO;
         let mut full = None;
         match elem {
             "blade" => dealt = self.harm(vi, n, Some("blade")),
@@ -527,15 +532,18 @@ impl Game {
             "fire" => {
                 dealt = self.harm(vi, n, Some("fire"));
                 let p = self.pow_of(ctx);
-                self.add_stack(vi, "burn", 1.0, p);
+                self.add_stack(vi, "burn", Fx::ONE, p);
             }
             "poison" => {
                 if ctx.src.kind == "mob" || ctx.src.kind == "boss" {
                     dealt = self.harm(vi, n, Some("poison"));
                     let p = self.pow_of(ctx);
-                    self.add_stack(vi, "poison", 1.0, p);
+                    self.add_stack(vi, "poison", Fx::ONE, p);
                 } else {
-                    dealt = max(1.0, round(raw / or(ctx.unit, self.pw()) * nn(ctx.wt, 1.0)));
+                    dealt = max(
+                        Fx::ONE,
+                        round(raw / or(ctx.unit, self.pw()) * nn(ctx.wt, Fx::ONE)),
+                    );
                     let p = self.pow_of(ctx);
                     self.add_stack(vi, "poison", dealt, p);
                 }
@@ -544,9 +552,9 @@ impl Game {
             "gold" => {
                 let gk = self.b().gold_k;
                 dealt = if self.once(vi, ctx, "gold") {
-                    round(self.s.visitors[vi].bounty * raw * nn(ctx.gsc, 1.0) * gk)
+                    round(self.s.visitors[vi].bounty * raw * nn(ctx.gsc, Fx::ONE) * gk)
                 } else {
-                    0.0
+                    Fx::ZERO
                 };
                 let v = &mut self.s.visitors[vi];
                 v.base += dealt;
@@ -561,13 +569,13 @@ impl Game {
                 }
             }
             "oil" => {
-                dealt = 0.0;
+                dealt = Fx::ZERO;
                 self.s.visitors[vi].st.flag(tag::OIL, true);
             }
             _ => {}
         }
         self.st(&format!("dmg:{}:{}", ctx.src.kind, elem), dealt);
-        self.st(&format!("n:{}:{}", ctx.src.kind, elem), 1.0);
+        self.st(&format!("n:{}:{}", ctx.src.kind, elem), Fx::ONE);
         self.credit_to(vi, &ctx.src);
         let vid = self.s.visitors[vi].id;
         self.push_fx(json!({ "type": "hit", "fi": ctx.fi, "vid": vid, "elem": elem, "n": dealt, "src": ctx.src.kind, "uid": ctx.src.uid, "si": ctx.src.si }));
@@ -581,17 +589,17 @@ impl Game {
     }
 
     // ---------- 事件 ----------
-    pub fn chain_cap(&self) -> f64 {
-        nn(self.b().chain_cap, 3.0) + self.rune_lv("chain")
+    pub fn chain_cap(&self) -> Fx {
+        nn(self.b().chain_cap, fx(3.0)) + self.rune_lv("chain")
     }
     /// 一件事进连锁（引擎 `bus::Cascade`）；没在办就从头办完。一件事引出的事深一层，
     /// 超过连锁上限不再引出，记一笔截断。
     pub fn emit(&mut self, ev: &str, mut e: Ev) {
         e.ev = ev.into();
-        let cap = self.chain_cap().floor().max(0.0) as u32;
+        let cap = (self.chain_cap().floor().max(Fx::ZERO)).to_i64() as u32;
         self.cas.set_cap(cap);
         if self.cas.emit(e).is_none() {
-            self.s.chain_cut = Some(self.s.chain_cut.unwrap_or(0.0) + 1.0);
+            self.s.chain_cut = Some(self.s.chain_cut.unwrap_or(Fx::ZERO) + Fx::ONE);
             return;
         }
         *self
@@ -599,7 +607,7 @@ impl Game {
             .ev_n
             .get_or_insert_with(Default::default)
             .entry(ev.to_string())
-            .or_insert(0.0) += 1.0;
+            .or_insert(Fx::ZERO) += Fx::ONE;
         if self.cas.busy() {
             return;
         }
@@ -633,24 +641,28 @@ impl Game {
             &e.ev
         };
         if let (Some(vi), Some(ctx)) = (e.v, e.ctx.as_ref()) {
-            let cap =
-                1.0 + if fl_ok && self.floor_has(e.fi, "aftershock") {
-                    1.0
+            let cap = Fx::ONE
+                + if fl_ok && self.floor_has(e.fi, "aftershock") {
+                    Fx::ONE
                 } else {
-                    0.0
-                } + self.rune_lv("rx_echo");
+                    Fx::ZERO
+                }
+                + self.rune_lv("rx_echo");
             if let Some(list) = db.rx_by_on.get(key) {
                 for &ri in list {
                     let r = &db.c.reactions[ri];
                     let v = &self.s.visitors[vi];
                     if v.done
                         || r.gate.as_deref().is_some_and(|g| !self.unlocked(g))
-                        || or(v.rx.get(&r.id).copied(), 0.0) >= cap
+                        || or(v.rx.get(&r.id).copied(), Fx::ZERO) >= cap
                         || !self.has(vi, r.need.as_ref())
                     {
                         continue;
                     }
-                    *self.s.visitors[vi].rx.entry(r.id.clone()).or_insert(0.0) += 1.0;
+                    *self.s.visitors[vi]
+                        .rx
+                        .entry(r.id.clone())
+                        .or_insert(Fx::ZERO) += Fx::ONE;
                     self.fire_rx(ctx, r);
                 }
             }
@@ -663,7 +675,7 @@ impl Game {
         let fi = e.fi;
         for uid in self.s.floors[fi].mobs.clone().into_iter().flatten() {
             let Some(m) = self.mob_ref(uid) else { continue };
-            if m.revive > 0.0 && e.mob != Some(uid) {
+            if m.revive > Fx::ZERO && e.mob != Some(uid) {
                 continue;
             }
             for sy in self.mob_says(&db, uid) {
@@ -693,13 +705,13 @@ impl Game {
                                 .say_w
                                 .as_ref()
                                 .and_then(|m| m.get("pulse").copied()),
-                            1.0,
+                            Fx::ONE,
                         );
                     let here: Vec<usize> = self.here(fi);
                     for vi in here {
                         self.run_item(vi, fi, uid, si, true, Some(wx), None);
                     }
-                    self.st(&format!("when:{}", e.ev), 1.0);
+                    self.st(&format!("when:{}", e.ev), Fx::ONE);
                     self.push_fx(
                         json!({ "type": "item_when", "fi": fi, "si": si, "uid": uid, "at": e.ev }),
                     );
@@ -757,12 +769,12 @@ impl Game {
         if sy.other && me {
             return false;
         }
-        if let Some(nth) = sy.nth.filter(|&n| n != 0.0) {
+        if let Some(nth) = sy.nth.filter(|&n| n != Fx::ZERO) {
             let hits = match o {
-                Who::Mob(u) => self.mob_ref(u).map_or(0.0, |m| m.hits),
-                _ => 0.0,
+                Who::Mob(u) => self.mob_ref(u).map_or(Fx::ZERO, |m| m.hits),
+                _ => Fx::ZERO,
             };
-            if hits == 0.0 || hits % nth != 0.0 {
+            if hits == Fx::ZERO || hits % nth != Fx::ZERO {
                 return false;
             }
         }
@@ -773,11 +785,11 @@ impl Game {
         }
         true
     }
-    fn say_w_at(&self, at: &str, self_: bool) -> f64 {
+    fn say_w_at(&self, at: &str, self_: bool) -> Fx {
         let w = self.b().say_w.as_ref();
         let get = |k: &str| {
             w.and_then(|m| m.get(k).copied())
-                .filter(|&x| x != 0.0 && !x.is_nan())
+                .filter(|&x| x != Fx::ZERO && !x.is_nan())
         };
         (if self_ {
             get(&format!("{at}_self"))
@@ -785,7 +797,7 @@ impl Game {
             None
         })
         .or_else(|| get(at))
-        .unwrap_or(1.0)
+        .unwrap_or(Fx::ONE)
     }
     fn run_say(&mut self, sy: &Say, e: &Rc<Ev>, who: Who, si: Option<usize>) {
         let fi = e.fi;
@@ -834,22 +846,22 @@ impl Game {
             Who::Boss(_) => "boss",
         };
         if tg.is_empty() {
-            self.st(&format!("say0:{kind}:{}", sy.at), 1.0);
+            self.st(&format!("say0:{kind}:{}", sy.at), Fx::ONE);
             return;
         }
-        self.st(&format!("say:{kind}:{}", sy.at), 1.0);
-        self.st(&format!("sayT:{kind}:{}", sy.at), tg.len() as f64);
+        self.st(&format!("say:{kind}:{}", sy.at), Fx::ONE);
+        self.st(&format!("sayT:{kind}:{}", sy.at), Fx::from(tg.len()));
         let mut unit = self.pw();
-        let mut pk = 1.0;
+        let mut pk = Fx::ONE;
         let mut w = self.say_w_at(&sy.at, sy.self_);
         let mut gsc_item = None;
         match who {
             Who::Mob(u) => {
                 let lord = self.s.floors[fi].boss.and_then(|b| self.boss_ref(b));
                 let m = self.mob_ref(u).unwrap();
-                unit = self.mob_max(m).atk * (1.0 + self.bt_k(lord, "mob_atk"));
+                unit = self.mob_max(m).atk * (Fx::ONE + self.bt_k(lord, "mob_atk"));
                 if sy.at == "rise" {
-                    w *= 1.0 + self.bt_k(lord, "rise_x");
+                    w *= Fx::ONE + self.bt_k(lord, "rise_x");
                 }
                 let o = self.own_mob(m);
                 let k = match self.form_id_of(&o.id) {
@@ -859,25 +871,25 @@ impl Game {
                         .forms
                         .iter()
                         .position(|x| x.id == f)
-                        .map_or(0.0, |i| i as f64 + 1.0),
-                    None => 0.0,
+                        .map_or(Fx::ZERO, |i| Fx::from(i) + Fx::ONE),
+                    None => Fx::ZERO,
                 };
-                w *= 1.0 + or(self.b().form_step, 0.0) * k;
+                w *= Fx::ONE + or(self.b().form_step, Fx::ZERO) * k;
             }
             Who::Item(u) => {
                 let it = self.item_ref(u).unwrap();
                 pk = self.item_sc(it);
-                gsc_item = Some((pk / self.ilvl_mul(it.ilvl.unwrap_or(0.0))).sqrt());
+                gsc_item = Some((pk / self.ilvl_mul(it.ilvl.unwrap_or(Fx::ZERO))).sqrt());
             }
             Who::Boss(u) => {
                 let bm = self.boss_max(self.boss_ref(u).unwrap());
                 unit = bm.atk * self.b().boss_skill_k;
                 pk = bm.pow;
             }
-            Who::V(_) => w = 1.0,
+            Who::V(_) => w = Fx::ONE,
         }
         let sc = pk * w;
-        let gsc = w * gsc_item.unwrap_or(1.0);
+        let gsc = w * gsc_item.unwrap_or(Fx::ONE);
         let src = Src {
             kind,
             uid: match who {
@@ -941,40 +953,40 @@ impl Game {
             )
         };
         let s = if r.on == "enter" { or(dp_burn, s0) } else { s0 };
-        let mut mult = or(r.mult, 0.0);
+        let mut mult = or(r.mult, Fx::ZERO);
         if r.consume.as_deref() == Some("oil") {
             self.s.visitors[vi].st.flag(tag::OIL, false);
         }
-        if let Some(hp) = r.harm_per.filter(|&x| x != 0.0) {
-            let p = self.s.visitors[vi].st.bag.drain(tag::POISON) as f64;
-            let d = self.harm(vi, p * hp * max(s, or(dp_poison, 0.0)), Some("poison"));
+        if let Some(hp) = r.harm_per.filter(|&x| x != Fx::ZERO) {
+            let p = Fx::from(self.s.visitors[vi].st.bag.drain(tag::POISON));
+            let d = self.harm(vi, p * hp * max(s, or(dp_poison, Fx::ZERO)), Some("poison"));
             self.st("dmg:rx:hp", d);
-            mult += p * or(r.mult_per, 0.0);
+            mult += p * or(r.mult_per, Fx::ZERO);
         }
-        let harm = nn(r.harm, f64::NAN);
-        if r.harm.is_some_and(|x| x != 0.0) {
+        let harm = nn(r.harm, Fx::NAN);
+        if r.harm.is_some_and(|x| x != Fx::ZERO) {
             let d = self.harm(vi, harm * s, None);
             self.st("dmg:rx:hp", d);
         }
-        if r.harm_burn.is_some_and(|x| x != 0.0) {
+        if r.harm_burn.is_some_and(|x| x != Fx::ZERO) {
             let b = self.s.visitors[vi].st.n(tag::BURN);
-            let d = self.harm(vi, (b + or(r.burn, 0.0)) * s, Some("fire"));
+            let d = self.harm(vi, (b + or(r.burn, Fx::ZERO)) * s, Some("fire"));
             self.st("dmg:rx:hp", d);
         }
-        if let Some(b) = r.burn.filter(|&x| x != 0.0) {
+        if let Some(b) = r.burn.filter(|&x| x != Fx::ZERO) {
             self.add_stack(vi, "burn", b, s);
         }
-        if let Some(a) = r.all.filter(|&x| x != 0.0) {
+        if let Some(a) = r.all.filter(|&x| x != Fx::ZERO) {
             for oi in 0..self.s.visitors.len() {
                 let o = &self.s.visitors[oi];
                 if oi != vi && !o.done && o.fi == ctx.fi && o.entered {
                     self.add_stack(oi, "burn", a, s);
-                    let d = self.harm(oi, harm * s * 0.5, Some("fire"));
+                    let d = self.harm(oi, harm * s * fx(0.5), Some("fire"));
                     self.st("dmg:rx:hp", d);
                 }
             }
         }
-        if let Some(a) = r.burn_all.filter(|&x| x != 0.0) {
+        if let Some(a) = r.burn_all.filter(|&x| x != Fx::ZERO) {
             for oi in 0..self.s.visitors.len() {
                 let o = &self.s.visitors[oi];
                 if oi != vi && !o.done && o.fi == ctx.fi && o.entered {
@@ -982,7 +994,7 @@ impl Game {
                 }
             }
         }
-        if let Some(f) = r.fear.filter(|&x| x != 0.0) {
+        if let Some(f) = r.fear.filter(|&x| x != Fx::ZERO) {
             let d = self.scare(vi, f * s);
             self.st("dmg:rx:sp", d);
         }
@@ -990,26 +1002,26 @@ impl Game {
         let boss = if fl_ok { self.live_boss(ctx.fi) } else { None };
         if let Some(bu) = boss {
             let b = self.boss_ref(bu).unwrap();
-            let tier = self.aw_tier(b) as f64;
-            let fear = r.fear.is_some_and(|x| x != 0.0);
+            let tier = Fx::from(self.aw_tier(b));
+            let fear = r.fear.is_some_and(|x| x != Fx::ZERO);
             for x in &self.db.boss(&b.id).rx_bonus {
                 if x.on.as_deref().is_some_and(|o| o == r.on) || (x.fear && fear) {
-                    mult += x.mult * (1.0 + or(self.b().rx_bonus_aw, 0.0) * tier);
+                    mult += x.mult * (Fx::ONE + or(self.b().rx_bonus_aw, Fx::ZERO) * tier);
                 }
             }
         }
         let gk = self.b().gold_k;
         {
             let v = &mut self.s.visitors[vi];
-            v.base += round(v.bounty * or(r.base, 0.0) * gk);
+            v.base += round(v.bounty * or(r.base, Fx::ZERO) * gk);
             v.mult += mult;
-            v.rx_n += 1.0;
-            v.rx_tot = or(Some(v.rx_tot), 0.0) + 1.0;
+            v.rx_n += Fx::ONE;
+            v.rx_tot = or(Some(v.rx_tot), Fx::ZERO) + Fx::ONE;
         }
         if fl_ok {
             self.record_rx(ctx.fi, &r.id);
         }
-        self.st(&format!("rx:{}", r.id), 1.0);
+        self.st(&format!("rx:{}", r.id), Fx::ONE);
         if fl_ok {
             for uid in self.s.floors[ctx.fi].items.clone().into_iter().flatten() {
                 let Some(it) = self.item_ref(uid) else {
@@ -1019,14 +1031,14 @@ impl Game {
                     if g.on == r.id {
                         let gv = g.v;
                         let it = self.item_mut(uid).unwrap();
-                        it.bonus = r2(or(Some(it.bonus), 0.0) + gv);
+                        it.bonus = r2(or(Some(it.bonus), Fx::ZERO) + gv);
                     }
                 }
             }
         }
         self.credit_to(vi, &ctx.src);
         let purse = self.s.visitors[vi].purse.clone();
-        let mut spill = 0.0;
+        let mut spill = Fx::ZERO;
         if let (true, Some(item), Some(p)) = (r.id == "fumble", ctx.item, purse.as_ref()) {
             if p.uid != item {
                 let v = &mut self.s.visitors[vi];
@@ -1039,9 +1051,9 @@ impl Game {
                 self.s.recent.push(crate::state::Recent { t, m: spill });
                 let has_source = self.item_ref(p.uid).is_some();
                 let assisted = if has_source {
-                    (spill / 2.0).floor()
+                    (spill / fx(2.0)).floor()
                 } else {
-                    0.0
+                    Fx::ZERO
                 };
                 if let Some(src) = self.item_mut(p.uid) {
                     src.earned += assisted;
@@ -1052,7 +1064,7 @@ impl Game {
             }
         }
         let vid = self.s.visitors[vi].id;
-        let sp = spill != 0.0;
+        let sp = spill != Fx::ZERO;
         self.push_fx(json!({ "type": "react", "fi": ctx.fi, "vid": vid, "rid": r.id, "mult": r2(mult), "spill": spill,
             "fromFi": if sp { purse.as_ref().map(|p| json!(p.fi)) } else { None }, "fromSlot": if sp { purse.as_ref().map(|p| json!(p.si)) } else { None } }));
         if fl_ok {
@@ -1061,12 +1073,12 @@ impl Game {
                 let Some(u) = *u else { continue };
                 if self.item_ref(u).is_none()
                     || !self.item_has_sp(u, "resonance")
-                    || self.s.visitors[vi].res_n >= 3.0
+                    || self.s.visitors[vi].res_n >= fx(3.0)
                     || self.s.visitors[vi].done
                 {
                     continue;
                 }
-                self.s.visitors[vi].res_n += 1.0;
+                self.s.visitors[vi].res_n += Fx::ONE;
                 self.run_item(vi, ctx.fi, u, si, true, None, None);
             }
         }
@@ -1095,13 +1107,13 @@ impl Game {
                 if let (Some(ev), Some(e)) = (&op.emit, &ctx.e) {
                     self.emit(ev, (**e).clone());
                 }
-                if let Some(n) = op.raise.filter(|&x| x != 0.0) {
+                if let Some(n) = op.raise.filter(|&x| x != Fx::ZERO) {
                     self.raise_mob(ctx.fi, n);
                 }
                 continue;
             };
             if let Some(h) = &op.hit {
-                if let Some(pct) = op.pct.filter(|&x| x != 0.0) {
+                if let Some(pct) = op.pct.filter(|&x| x != Fx::ZERO) {
                     let rf = if h == "dark" {
                         self.db.ref_sp
                     } else {
@@ -1109,31 +1121,37 @@ impl Game {
                     } * self.pw();
                     self.hit(ctx, h, rf * pct / ctx.sc);
                 } else {
-                    let k = if is_money(h) { 1.0 } else { or(ctx.unit, 1.0) };
-                    self.hit(ctx, h, nn(op.n, f64::NAN) * k);
+                    let k = if is_money(h) {
+                        Fx::ONE
+                    } else {
+                        or(ctx.unit, Fx::ONE)
+                    };
+                    self.hit(ctx, h, nn(op.n, Fx::NAN) * k);
                 }
                 continue;
             }
-            if op.base_x.is_some_and(|x| x != 0.0) && self.once(vi, ctx, "bx") {
+            if op.base_x.is_some_and(|x| x != Fx::ZERO) && self.once(vi, ctx, "bx") {
                 let v = &mut self.s.visitors[vi];
                 v.base = round(v.base * op.base_x.unwrap());
                 self.credit_to(vi, &ctx.src);
             }
-            if let Some(b) = op.base.filter(|&x| x != 0.0) {
+            if let Some(b) = op.base.filter(|&x| x != Fx::ZERO) {
                 let g = self.gold(b * ctx.sc);
                 self.s.visitors[vi].base += g;
             }
-            if let Some(m) = op.mult.filter(|&x| x != 0.0) {
+            if let Some(m) = op.mult.filter(|&x| x != Fx::ZERO) {
                 let key = format!("{}{}", src_key(&ctx.src), ctx.rep.unwrap_or(""));
                 let v = &mut self.s.visitors[vi];
-                if !v.mult_got.get(&key).is_some_and(|&x| x != 0.0) {
-                    v.mult_got.insert(key, 1.0);
-                    v.mult += m * nn(ctx.gsc, 1.0);
+                if !v.mult_got.get(&key).is_some_and(|&x| x != Fx::ZERO) {
+                    v.mult_got.insert(key, Fx::ONE);
+                    v.mult += m * nn(ctx.gsc, Fx::ONE);
                     self.credit_to(vi, &ctx.src);
                 }
             }
             if let (Some(bk), Some(iu)) = (&op.bonus, ctx.item) {
-                let b = self.item_ref(iu).map_or(0.0, |it| or(Some(it.bonus), 0.0));
+                let b = self
+                    .item_ref(iu)
+                    .map_or(Fx::ZERO, |it| or(Some(it.bonus), Fx::ZERO));
                 match bk.as_str() {
                     "base" => {
                         let g = self.gold(b);
@@ -1147,32 +1165,32 @@ impl Game {
                     _ => {}
                 }
             }
-            if let Some(m) = op.mult_per_burn.filter(|&x| x != 0.0) {
-                if self.s.visitors[vi].st.n(tag::BURN) != 0.0 && self.once(vi, ctx, "mpb") {
+            if let Some(m) = op.mult_per_burn.filter(|&x| x != Fx::ZERO) {
+                if self.s.visitors[vi].st.n(tag::BURN) != Fx::ZERO && self.once(vi, ctx, "mpb") {
                     let v = &mut self.s.visitors[vi];
-                    v.mult += m * v.st.n(tag::BURN) * nn(ctx.gsc, 1.0);
+                    v.mult += m * v.st.n(tag::BURN) * nn(ctx.gsc, Fx::ONE);
                     self.credit_to(vi, &ctx.src);
                 }
             }
-            if let Some(f) = op.fear_per_burn.filter(|&x| x != 0.0) {
+            if let Some(f) = op.fear_per_burn.filter(|&x| x != Fx::ZERO) {
                 let n = self.s.visitors[vi].st.n(tag::BURN) * f * ctx.sc * self.pw();
                 self.scare(vi, n);
                 self.react(ctx, "dark");
             }
-            if let Some(d) = op.double_poison.filter(|&x| x != 0.0) {
+            if let Some(d) = op.double_poison.filter(|&x| x != Fx::ZERO) {
                 let n = min(d, self.s.visitors[vi].st.n(tag::POISON));
                 let p = self.pow_of(ctx);
                 self.add_stack(vi, "poison", n, p);
             }
             if let Some(t) = &op.tag {
-                let n = max(1.0, round(or(op.n, 1.0) * nn(ctx.wt, 1.0)));
+                let n = max(Fx::ONE, round(or(op.n, Fx::ONE) * nn(ctx.wt, Fx::ONE)));
                 self.add_tag(ctx, t, n);
             }
             if let (Some(ev), Some(e)) = (&op.emit, &ctx.e) {
                 self.emit(ev, (**e).clone());
             }
             if let Some(h) = &op.heal {
-                let n = or(op.n, 0.1);
+                let n = or(op.n, fx(0.1));
                 let v = &self.s.visitors[vi];
                 if h == "sp" {
                     let now = v.sp + round(v.sp_max * n);
@@ -1189,10 +1207,10 @@ impl Game {
                     },
                 );
             }
-            if let Some(n) = op.raise.filter(|&x| x != 0.0) {
+            if let Some(n) = op.raise.filter(|&x| x != Fx::ZERO) {
                 self.raise_mob(ctx.fi, n);
             }
-            if let Some(w) = op.items_again.filter(|&x| x != 0.0) {
+            if let Some(w) = op.items_again.filter(|&x| x != Fx::ZERO) {
                 self.items_fx(vi, ctx.fi, true, Some("+"), Some(w));
             }
         }
@@ -1230,7 +1248,7 @@ impl Game {
             own
         }
     }
-    fn holder_add(&mut self, h: &Holder, k: &str, n: f64) {
+    fn holder_add(&mut self, h: &Holder, k: &str, n: Fx) {
         let rec = match h {
             Holder::Kind(id) => self
                 .s
@@ -1247,9 +1265,9 @@ impl Game {
                 None => return,
             },
         };
-        *rec.entry(k.into()).or_insert(0.0) += n;
+        *rec.entry(k.into()).or_insert(Fx::ZERO) += n;
     }
-    pub fn rec_add(&mut self, w: Who, k: &str, n: f64) {
+    pub fn rec_add(&mut self, w: Who, k: &str, n: Fx) {
         if let Some(h) = self.holder_of(w) {
             self.holder_add(&h, k, n);
         }
@@ -1266,14 +1284,14 @@ impl Game {
             let o = self.own_mob(m);
             let (oid, ou) = (o.id.clone(), o.uid);
             if e.mob == Some(uid) {
-                self.rec_add(Who::Mob(ou), key, 1.0);
+                self.rec_add(Who::Mob(ou), key, Fx::ONE);
             } else if !seen.contains(&oid) {
-                self.rec_add(Who::Mob(ou), &format!("f:{key}"), 1.0);
+                self.rec_add(Who::Mob(ou), &format!("f:{key}"), Fx::ONE);
             }
             seen.push(oid);
         }
         for uid in self.s.floors[fi].items.clone().into_iter().flatten() {
-            self.rec_add(Who::Item(uid), &format!("f:{key}"), 1.0);
+            self.rec_add(Who::Item(uid), &format!("f:{key}"), Fx::ONE);
         }
         if let Some(b) = self.s.floors[fi].boss {
             if self.boss_ref(b).is_some() {
@@ -1282,22 +1300,22 @@ impl Game {
                 } else {
                     format!("f:{key}")
                 };
-                self.rec_add(Who::Boss(b), &k, 1.0);
+                self.rec_add(Who::Boss(b), &k, Fx::ONE);
             }
         }
         if key == "down" || key == "flee" {
             let on: Vec<Uid> = self.s.floors.iter().filter_map(|f| f.boss).collect();
             let (mx, bench) = (self.b().boss_lv_max, self.b().boss_xp_bench);
-            let need_k = or(self.b().boss_xp_lv, 25.0);
+            let need_k = or(self.b().boss_xp_lv, fx(25.0));
             let mut ups = vec![];
             for x in self.s.bosses.iter_mut() {
                 if x.lv >= mx {
                     continue;
                 }
-                x.xp = Some(or(x.xp, 0.0) + if on.contains(&x.uid) { 1.0 } else { bench });
+                x.xp = Some(or(x.xp, Fx::ZERO) + if on.contains(&x.uid) { Fx::ONE } else { bench });
                 if x.xp.unwrap() >= need_k * x.lv {
-                    x.xp = Some(0.0);
-                    x.lv += 1.0;
+                    x.xp = Some(Fx::ZERO);
+                    x.lv += Fx::ONE;
                     ups.push(x.uid);
                 }
             }
@@ -1321,7 +1339,7 @@ impl Game {
         }
         let k = format!("rx:{id}");
         for h in hs {
-            self.holder_add(&h, &k, 1.0);
+            self.holder_add(&h, &k, Fx::ONE);
         }
     }
 
@@ -1341,9 +1359,12 @@ impl Game {
         let r = o.rar;
         let inn = &db.mob(&o.id).innate;
         if self.b().innate_stack {
-            inn.iter().take(r.max(0.0) as usize).flatten().collect()
-        } else if r > 0.0 {
-            inn.get(r as usize - 1)
+            inn.iter()
+                .take((r.max(Fx::ZERO)).to_usize())
+                .flatten()
+                .collect()
+        } else if r > Fx::ZERO {
+            inn.get((r).to_usize() - 1)
                 .map(|l| l.iter().collect())
                 .unwrap_or_default()
         } else {
@@ -1356,7 +1377,7 @@ impl Game {
         };
         let o = self.own_mob(m);
         let form = self.form_of(db, &o.id);
-        if self.b().n_mob_say == Some(false) && o.rar == 0.0 && form.is_none() {
+        if self.b().n_mob_say == Some(false) && o.rar == Fx::ZERO && form.is_none() {
             return vec![];
         }
         let base: Vec<&Say> = match form.and_then(|f| f.say.as_ref()) {
@@ -1376,7 +1397,7 @@ impl Game {
             Some(s) => s.iter().collect(),
             None => d.say.iter().collect(),
         };
-        if Self::bt_lv(Some(b), "skill2") > 0.0 {
+        if Self::bt_lv(Some(b), "skill2") > Fx::ZERO {
             out.extend(d.skill2.say.iter());
         }
         out
@@ -1401,7 +1422,7 @@ impl Game {
         if a.k.as_deref() == Some("mob") {
             fl.mobs.iter().flatten().any(|&u| {
                 self.mob_ref(u)
-                    .is_some_and(|m| Some(m.id.as_str()) == r && m.revive <= 0.0)
+                    .is_some_and(|m| Some(m.id.as_str()) == r && m.revive <= Fx::ZERO)
             })
         } else {
             fl.items
@@ -1410,8 +1431,8 @@ impl Game {
                 .any(|&u| self.item_ref(u).is_some_and(|x| Some(x.id.as_str()) == r))
         }
     }
-    fn cond_sc(&mut self, vi: usize, fi: usize, affixes: &[crate::state::Affix]) -> f64 {
-        let mut sc = 1.0;
+    fn cond_sc(&mut self, vi: usize, fi: usize, affixes: &[crate::state::Affix]) -> Fx {
+        let mut sc = Fx::ONE;
         let mut n = 0;
         for a in affixes {
             let aa = self.db.affix(&a.id);
@@ -1423,8 +1444,8 @@ impl Game {
             }
         }
         if n >= 2 && self.unlocked("syn_and") {
-            sc *= nn(self.b().syn_and_x, 1.5);
-            self.st("syn:and", 1.0);
+            sc *= nn(self.b().syn_and_x, fx(1.5));
+            self.st("syn:and", Fx::ONE);
         }
         sc
     }
@@ -1437,7 +1458,7 @@ impl Game {
         uid: Uid,
         si: usize,
         again: bool,
-        wx: Option<f64>,
+        wx: Option<Fx>,
         rep: Option<&'static str>,
     ) {
         let db = self.db.clone();
@@ -1447,7 +1468,7 @@ impl Game {
         sc *= self.cond_sc(vi, fi, &it.affixes);
         let base = self.item_sc(&it);
         let cond = sc / base;
-        let wx = or(wx, 1.0);
+        let wx = or(wx, Fx::ONE);
         sc *= wx;
         let ctx = Ctx {
             v: Tg::V(vi),
@@ -1455,7 +1476,7 @@ impl Game {
             sc,
             unit: Some(self.pw()),
             pk: Some(base),
-            gsc: Some((base / self.ilvl_mul(it.ilvl.unwrap_or(0.0))).sqrt() * cond * wx),
+            gsc: Some((base / self.ilvl_mul(it.ilvl.unwrap_or(Fx::ZERO))).sqrt() * cond * wx),
             wt: Some(wx),
             rep,
             item: Some(uid),
@@ -1467,7 +1488,7 @@ impl Game {
             gilded: Self::has_sp(&it.affixes, &it.word, "gilded"),
             e: None,
         };
-        self.item_mut(uid).unwrap().trig += 1.0;
+        self.item_mut(uid).unwrap().trig += Fx::ONE;
         self.s.visitors[vi]
             .seen
             .get_or_insert_with(Vec::new)
@@ -1482,7 +1503,7 @@ impl Game {
                     .as_ref()
                     .and_then(|o| o.hit.clone())
                     .unwrap_or_default();
-                let k = if is_money(&h) { 1.0 } else { self.pw() };
+                let k = if is_money(&h) { Fx::ONE } else { self.pw() };
                 self.hit(&ctx, &h, a.v * k);
             }
         }
@@ -1503,8 +1524,12 @@ impl Game {
         }
         self.check_end(vi, fi);
     }
-    pub fn item_cd(&self, id: &str) -> f64 {
-        self.db.item(id).cd.or(self.b().item_cd_s).unwrap_or(0.0)
+    pub fn item_cd(&self, id: &str) -> Fx {
+        self.db
+            .item(id)
+            .cd
+            .or(self.b().item_cd_s)
+            .unwrap_or(Fx::ZERO)
     }
     fn items_fx(
         &mut self,
@@ -1512,7 +1537,7 @@ impl Game {
         fi: usize,
         again: bool,
         rep: Option<&'static str>,
-        wx: Option<f64>,
+        wx: Option<Fx>,
     ) {
         let mut skipped = false;
         let items = self.s.floors[fi].items.clone();
@@ -1527,22 +1552,22 @@ impl Game {
                 self.push_fx(json!({ "type": "skip", "fi": fi, "si": si, "vid": vid }));
                 continue;
             }
-            self.run_item(vi, fi, u, si, again, Some(or(wx, 1.0)), rep);
+            self.run_item(vi, fi, u, si, again, Some(or(wx, Fx::ONE)), rep);
         }
     }
     /// 道具是定时的群体效果：冷却好了、本层有人，就对本层所有人出手一次；带“每隔”的另有计时器。
-    fn item_timers(&mut self, fi: usize, dt: f64) {
+    fn item_timers(&mut self, fi: usize, dt: Fx) {
         let db = self.db.clone();
         let here = self.here(fi);
         let items = self.s.floors[fi].items.clone();
         for (si, u) in items.iter().enumerate() {
             let Some(u) = *u else { continue };
             let Some(it) = self.item_mut(u) else { continue };
-            if let Some(c) = it.cd_t.filter(|&c| c > 0.0) {
-                it.cd_t = Some(max(0.0, c - dt));
+            if let Some(c) = it.cd_t.filter(|&c| c > Fx::ZERO) {
+                it.cd_t = Some(max(Fx::ZERO, c - dt));
             }
             let id = it.id.clone();
-            let cooling = it.cd_t.is_some_and(|c| c > 0.0);
+            let cooling = it.cd_t.is_some_and(|c| c > Fx::ZERO);
             let d = db.item(&id);
             if d.fx.is_none()
                 && d.say.iter().any(|x| x.at == "pulse")
@@ -1592,7 +1617,7 @@ impl Game {
             };
             let t = it.every_t.unwrap_or(av) - dt;
             it.every_t = Some(t);
-            if t > 0.0 {
+            if t > Fx::ZERO {
                 continue;
             }
             it.every_t = Some(av);
@@ -1619,14 +1644,14 @@ impl Game {
         {
             let v = &mut self.s.visitors[vi];
             v.rx = Default::default();
-            v.res_n = 0.0;
+            v.res_n = Fx::ZERO;
             v.mult_got = Default::default();
             v.entered = true;
             if v.t0.is_none() {
                 v.t0 = Some(t);
             }
         }
-        let ctx = Ctx::new(vi, fi, 1.0, Src::new("enter", 0));
+        let ctx = Ctx::new(vi, fi, Fx::ONE, Src::new("enter", 0));
         self.emit(
             "enter",
             Ev {
@@ -1635,9 +1660,9 @@ impl Game {
                 ..Ev::at(fi)
             },
         );
-        if self.s.floors[fi].remains > 0.0 {
-            self.s.floors[fi].remains -= 1.0;
-            let n = self.s.visitors[vi].hp_max * 0.1;
+        if self.s.floors[fi].remains > Fx::ZERO {
+            self.s.floors[fi].remains -= Fx::ONE;
+            let n = self.s.visitors[vi].hp_max * fx(0.1);
             self.harm(vi, n, None);
             let vid = self.s.visitors[vi].id;
             self.push_fx(json!({ "type": "remains", "fi": fi, "vid": vid }));
@@ -1647,27 +1672,24 @@ impl Game {
         }
         self.check_end(vi, fi);
     }
-    pub fn goal_tier(&self, rid: &str, kind: &str) -> f64 {
+    pub fn goal_tier(&self, rid: &str, kind: &str) -> Fx {
         let n = self
             .s
             .goals
             .get(rid)
             .and_then(|g| g.get(kind).copied())
-            .map_or(0.0, |x| or(Some(x), 0.0));
-        self.b()
-            .goal_tiers
-            .as_ref()
-            .map_or(0.0, |t| t.iter().filter(|&&x| n >= x).count() as f64)
+            .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO));
+        self.b().goal_tiers.as_ref().map_or(Fx::ZERO, |t| {
+            Fx::from(t.iter().filter(|&&x| n >= x).count())
+        })
     }
-    pub fn goal_bonus(&self, rid: &str) -> f64 {
-        let mut t = 0.0;
+    pub fn goal_bonus(&self, rid: &str) -> Fx {
+        let mut t = Fx::ZERO;
         if let Some(g) = self.s.goals.get(rid) {
             for n in g.values() {
-                t += self
-                    .b()
-                    .goal_tiers
-                    .as_ref()
-                    .map_or(0.0, |ts| ts.iter().filter(|&&x| *n >= x).count() as f64);
+                t += self.b().goal_tiers.as_ref().map_or(Fx::ZERO, |ts| {
+                    Fx::from(ts.iter().filter(|&&x| *n >= x).count())
+                });
             }
         }
         t * self.b().goal_bonus
@@ -1680,14 +1702,14 @@ impl Game {
         let (dead, fled) = (self.is_dead(vi), self.is_fled(vi));
         let (mut end, fin) = {
             let v = &self.s.visitors[vi];
-            if (dead && v.sp * 4.0 <= v.sp_max) || (fled && v.hp * 4.0 <= v.hp_max) {
+            if (dead && v.sp * fx(4.0) <= v.sp_max) || (fled && v.hp * fx(4.0) <= v.hp_max) {
                 ("dual", b.0)
             } else if dead {
                 ("dead", b.1)
             } else if fled {
                 ("fled", b.2)
             } else {
-                ("escaped", 0.0)
+                ("escaped", Fx::ZERO)
             }
         };
         if end != "escaped" && fi < self.s.floors.len() {
@@ -1717,10 +1739,10 @@ impl Game {
             {
                 let r = &db.c.reactions[ri];
                 let v = &mut self.s.visitors[vi];
-                v.base += round(v.bounty * or(r.base, 0.0) * gk);
-                v.mult += or(r.mult, 0.0);
+                v.base += round(v.bounty * or(r.base, Fx::ZERO) * gk);
+                v.mult += or(r.mult, Fx::ZERO);
                 let vid = v.id;
-                self.push_fx(json!({ "type": "react", "fi": fi, "vid": vid, "rid": r.id, "mult": or(r.mult, 0.0) }));
+                self.push_fx(json!({ "type": "react", "fi": fi, "vid": vid, "rid": r.id, "mult": or(r.mult, Fx::ZERO) }));
             }
             if self.capture(vi) {
                 end = "captured";
@@ -1732,23 +1754,24 @@ impl Game {
             v.done = true;
             v.end = Some(end.into());
         }
-        self.st(&format!("end:{end}"), 1.0);
-        self.st(&format!("endfi:{end}:{fi}"), 1.0);
+        self.st(&format!("end:{end}"), Fx::ONE);
+        self.st(&format!("endfi:{end}:{fi}"), Fx::ONE);
         let t0 = or(self.s.visitors[vi].t0, t);
         self.st("life", t - t0);
-        let mut gained = 0.0;
+        let mut gained = Fx::ZERO;
         if end != "escaped" {
             let bl = self.b();
             let v = &self.s.visitors[vi];
-            let cross = 1.0 + bl.cross_rx_step * min(bl.cross_rx_cap, or(Some(v.rx_tot), 0.0));
+            let cross =
+                Fx::ONE + bl.cross_rx_step * min(bl.cross_rx_cap, or(Some(v.rx_tot), Fx::ZERO));
             let full = max(
-                1.0,
+                Fx::ONE,
                 round(
                     (v.bounty + v.base)
-                        * (1.0 + v.mult)
+                        * (Fx::ONE + v.mult)
                         * cross
                         * fin
-                        * (1.0 + self.goal_bonus(&v.region))
+                        * (Fx::ONE + self.goal_bonus(&v.region))
                         * self.magic_mult(),
                 ),
             );
@@ -1758,12 +1781,12 @@ impl Game {
             self.st("inc:multsum", multsum);
             self.st("inc:cross", cross);
             self.st("inc:fin", fin);
-            self.st("inc:n", 1.0);
+            self.st("inc:n", Fx::ONE);
             self.st("inc:full", full);
             gained = if is_raid {
                 full
             } else {
-                max(1.0, round(full * self.b().party_hold_k))
+                max(Fx::ONE, round(full * self.b().party_hold_k))
             };
             self.s.visitors[vi].held = Some(full - gained);
             self.s.magic += gained;
@@ -1780,15 +1803,15 @@ impl Game {
                         let (oid, ou) = (o.id.clone(), o.uid);
                         if !sp.contains(&oid) {
                             sp.push(oid);
-                            self.rec_add(Who::Mob(ou), "part", 1.0);
+                            self.rec_add(Who::Mob(ou), "part", Fx::ONE);
                         }
                     }
                 }
             }
             let share = if credit.is_empty() {
-                0.0
+                Fx::ZERO
             } else {
-                gained / credit.len() as f64
+                gained / Fx::from(credit.len())
             };
             for c in &credit {
                 let (k, u) = c.split_once(':').unwrap();
@@ -1800,7 +1823,7 @@ impl Game {
                     _ => None,
                 };
                 if let Some(e) = e {
-                    *e = round(or(Some(*e), 0.0) + share);
+                    *e = round(or(Some(*e), Fx::ZERO) + share);
                 }
             }
             let (rid, kind) = (
@@ -1814,21 +1837,21 @@ impl Game {
                 .entry(rid.clone())
                 .or_default()
                 .entry(kind.clone())
-                .or_insert(0.0) += 1.0;
+                .or_insert(Fx::ZERO) += Fx::ONE;
             if self.goal_tier(&rid, &kind) > before {
                 self.push_fx(
-                    json!({ "type": "goal", "region": rid, "kind": kind, "tier": before + 1.0 }),
+                    json!({ "type": "goal", "region": rid, "kind": kind, "tier": before + Fx::ONE }),
                 );
             }
             if fled {
-                self.s.flees += 1.0;
+                self.s.flees += Fx::ONE;
             } else {
-                self.s.kills += 1.0;
+                self.s.kills += Fx::ONE;
             }
             if fi < self.s.floors.len() {
                 if dead && self.floor_has(fi, "remains") {
                     let f = &mut self.s.floors[fi];
-                    f.remains = min(3.0, f.remains + 1.0);
+                    f.remains = min(fx(3.0), f.remains + Fx::ONE);
                 }
                 for u in self.s.floors[fi].items.clone().into_iter().flatten() {
                     let Some(it) = self.item_ref(u) else { continue };
@@ -1836,18 +1859,18 @@ impl Game {
                         if (g.on == "dead" && dead) || (g.on == "fled" && fled) {
                             let gv = g.v;
                             let it = self.item_mut(u).unwrap();
-                            it.bonus = r2(or(Some(it.bonus), 0.0) + gv);
+                            it.bonus = r2(or(Some(it.bonus), Fx::ZERO) + gv);
                         }
                     }
                 }
             }
         } else {
-            self.s.escapes += 1.0;
+            self.s.escapes += Fx::ONE;
         }
         self.s.visitors[vi].gained = gained;
         self.raid_snapshot(vi, fi, if end == "escaped" { "pass" } else { "stop" });
         let v = &self.s.visitors[vi];
-        let o = json!({ "type": "settle", "fi": fi, "vid": v.id, "kind": v.kind, "end": end, "gained": gained, "raid": v.is_raid, "mult": r2((1.0 + v.mult) * fin) });
+        let o = json!({ "type": "settle", "fi": fi, "vid": v.id, "kind": v.kind, "end": end, "gained": gained, "raid": v.is_raid, "mult": r2((Fx::ONE + v.mult) * fin) });
         self.push_fx(o);
         if end != "escaped" {
             self.emit(
@@ -1874,11 +1897,11 @@ impl Game {
             .as_ref()
             .is_some_and(|r| !r.is_empty() && self.s.open.contains(r))
     }
-    pub fn jail_cap(&self) -> f64 {
+    pub fn jail_cap(&self) -> Fx {
         if self.capture_open() {
-            or(self.b().jail_cap, 1.0) + self.rune_lv("jail")
+            or(self.b().jail_cap, Fx::ONE) + self.rune_lv("jail")
         } else {
-            0.0
+            Fx::ZERO
         }
     }
     pub fn hero_of(&self, kind: &str) -> Option<&data::Boss> {
@@ -1893,9 +1916,9 @@ impl Game {
         if !self.capture_open() || (v.leader && !self.leader_open()) {
             return false;
         }
-        let n = self.s.jail.get_or_insert_with(Vec::new).len() as f64;
+        let n = Fx::from(self.s.jail.get_or_insert_with(Vec::new).len());
         if n >= self.jail_cap() {
-            self.st("jail_full", 1.0);
+            self.st("jail_full", Fx::ONE);
             let v = &self.s.visitors[vi];
             let o = json!({ "type": "jail_full", "vid": v.id, "kind": v.kind });
             self.push_fx(o);
@@ -1908,11 +1931,11 @@ impl Game {
                 self.b()
                     .leader_lv
                     .as_ref()
-                    .and_then(|l| l.get(self.region_idx(&v.region) as usize).copied()),
-                1.0,
+                    .and_then(|l| l.get((self.region_idx(&v.region)).to_usize()).copied()),
+                Fx::ONE,
             )
         } else {
-            0.0
+            Fx::ZERO
         };
         let ilvl = self.ilvl_at(Some(&v.region), v.is_raid);
         let id = self.s.uid_seq;
@@ -1921,7 +1944,7 @@ impl Game {
             id,
             visitor_id: v.id,
             kind: v.kind.clone(),
-            rar: or(Some(v.rar), 0.0),
+            rar: or(Some(v.rar), Fx::ZERO),
             nm: v.nm,
             ilvl,
             bounty: v.bounty,
@@ -1930,8 +1953,8 @@ impl Game {
             lv,
         };
         self.s.jail.as_mut().unwrap().push(e);
-        self.st("capture", 1.0);
-        self.push_fx(json!({ "type": "capture", "vid": v.id, "kind": v.kind, "rar": or(Some(v.rar), 0.0), "nm": v.nm, "leader": hero }));
+        self.st("capture", Fx::ONE);
+        self.push_fx(json!({ "type": "capture", "vid": v.id, "kind": v.kind, "rar": or(Some(v.rar), Fx::ZERO), "nm": v.nm, "leader": hero }));
         true
     }
     pub fn check_end(&mut self, vi: usize, fi: usize) {
@@ -1950,12 +1973,12 @@ impl Game {
             self.raid_snapshot(vi, fi, "stop");
             let v = &mut self.s.visitors[vi];
             v.backed = Some(true);
-            let now = round(v.sp_max * 0.3);
+            let now = round(v.sp_max * fx(0.3));
             v.fi = fi - 1;
-            v.progress = 0.0;
+            v.progress = Fx::ZERO;
             v.entered = false;
             v.state = "walk".into();
-            v.fight_t = 0.0;
+            v.fight_t = Fx::ZERO;
             let vid = v.id;
             self.put(vi, Pool::Sp, now);
             self.push_fx(json!({ "type": "backtrack", "fi": fi, "vid": vid }));
@@ -1966,10 +1989,10 @@ impl Game {
 }
 
 trait Finish {
-    fn clone_finish(&self) -> (f64, f64, f64);
+    fn clone_finish(&self) -> (Fx, Fx, Fx);
 }
 impl Finish for crate::balance::Balance {
-    fn clone_finish(&self) -> (f64, f64, f64) {
+    fn clone_finish(&self) -> (Fx, Fx, Fx) {
         (
             self.finish_dual_mult,
             self.finish_dead_mult,
@@ -1986,13 +2009,13 @@ impl Game {
             .iter()
             .flatten()
             .copied()
-            .filter(|&u| self.mob_ref(u).is_some_and(|m| m.revive <= 0.0))
+            .filter(|&u| self.mob_ref(u).is_some_and(|m| m.revive <= Fx::ZERO))
             .collect()
     }
     pub fn live_boss(&self, fi: usize) -> Option<Uid> {
         self.s.floors[fi]
             .boss
-            .filter(|&b| self.boss_ref(b).is_some_and(|b| b.revive <= 0.0))
+            .filter(|&b| self.boss_ref(b).is_some_and(|b| b.revive <= Fx::ZERO))
     }
     pub fn floor_clear(&self, fi: usize) -> bool {
         self.live_mobs(fi).is_empty() && self.live_boss(fi).is_none()
@@ -2064,12 +2087,12 @@ impl Game {
             return vec![];
         };
         let r = match u {
-            Unit::V(i) => or(Some(self.s.visitors[i].rar), 0.0),
+            Unit::V(i) => or(Some(self.s.visitors[i].rar), Fx::ZERO),
             Unit::Mob(m) => self.own_mob(self.mob_ref(m).unwrap()).rar,
-            Unit::Boss(_) => 0.0,
+            Unit::Boss(_) => Fx::ZERO,
         };
         let mut out: Vec<&data::Act> = k.act.iter().collect();
-        out.extend(k.innate.iter().take(r.max(0.0) as usize).flatten());
+        out.extend(k.innate.iter().take((r.max(Fx::ZERO)).to_usize()).flatten());
         out
     }
     fn unit_elem(&self, u: Unit) -> String {
@@ -2095,13 +2118,13 @@ impl Game {
             .and_then(|f| f.boss)
             .and_then(|b| self.boss_ref(b))
     }
-    fn unit_atk(&self, u: Unit, fi: usize) -> f64 {
+    fn unit_atk(&self, u: Unit, fi: usize) -> Fx {
         match u {
             Unit::V(i) => self.s.visitors[i].atk,
             Unit::Boss(b) => self.boss_max(self.boss_ref(b).unwrap()).atk,
             Unit::Mob(m) => {
                 self.mob_max(self.mob_ref(m).unwrap()).atk
-                    * (1.0 + self.bt_k(self.lord_of(fi), "mob_atk"))
+                    * (Fx::ONE + self.bt_k(self.lord_of(fi), "mob_atk"))
             }
         }
     }
@@ -2113,11 +2136,11 @@ impl Game {
         v.extend(self.live_boss(fi).map(Unit::Boss));
         v
     }
-    fn unit_hp(&self, u: Unit) -> f64 {
+    fn unit_hp(&self, u: Unit) -> Fx {
         match u {
             Unit::V(i) => self.s.visitors[i].hp,
-            Unit::Mob(m) => self.mob_ref(m).map_or(f64::NAN, |m| m.hp),
-            Unit::Boss(b) => self.boss_ref(b).map_or(f64::NAN, |b| b.hp),
+            Unit::Mob(m) => self.mob_ref(m).map_or(Fx::NAN, |m| m.hp),
+            Unit::Boss(b) => self.boss_ref(b).map_or(Fx::NAN, |b| b.hp),
         }
     }
     /// 稳定排序取生命最高的（同样高取前面的）。
@@ -2170,18 +2193,18 @@ impl Game {
             }],
         }
     }
-    fn max_hp_of(&self, u: Unit) -> f64 {
+    fn max_hp_of(&self, u: Unit) -> Fx {
         match u {
             Unit::V(i) => self.s.visitors[i].hp_max,
             _ if self.is_boss_unit(u) => match u {
                 Unit::Boss(b) => self.boss_max(self.boss_ref(b).unwrap()).hp,
-                _ => f64::NAN,
+                _ => Fx::NAN,
             },
             Unit::Mob(m) => self.mob_max(self.mob_ref(m).unwrap()).hp,
             Unit::Boss(b) => self.boss_max(self.boss_ref(b).unwrap()).hp,
         }
     }
-    fn haste(&mut self, u: Unit, t: f64, x: f64) {
+    fn haste(&mut self, u: Unit, t: Fx, x: Fx) {
         match u {
             Unit::V(i) => {
                 let v = &mut self.s.visitors[i];
@@ -2228,7 +2251,7 @@ impl Game {
                         } else {
                             h.clone()
                         };
-                        let n = atk * or(op.x, 1.0);
+                        let n = atk * or(op.x, Fx::ONE);
                         if tg == o {
                             continue;
                         }
@@ -2242,7 +2265,7 @@ impl Game {
                                     Unit::Mob(u) | Unit::Boss(u) => u,
                                     _ => 0,
                                 };
-                                let mut ctx = Ctx::new(ti, fi, 1.0, Src::new(kind, uid));
+                                let mut ctx = Ctx::new(ti, fi, Fx::ONE, Src::new(kind, uid));
                                 ctx.unit = Some(atk);
                                 self.hit(&ctx, &elem, n);
                                 self.check_end(ti, fi);
@@ -2254,16 +2277,16 @@ impl Game {
                             if let Unit::V(ti) = tg {
                                 let v = &self.s.visitors[ti];
                                 if !v.done {
-                                    let now = v.sp + round(v.sp_max * or(op.n, 0.1));
+                                    let now = v.sp + round(v.sp_max * or(op.n, fx(0.1)));
                                     self.put(ti, Pool::Sp, now);
                                     any = true;
                                 }
                             }
                             continue;
                         }
-                        let amt = round(match op.atk.filter(|&x| x != 0.0) {
+                        let amt = round(match op.atk.filter(|&x| x != Fx::ZERO) {
                             Some(k) => atk * k,
-                            None => self.max_hp_of(tg) * or(op.n, 0.1),
+                            None => self.max_hp_of(tg) * or(op.n, fx(0.1)),
                         });
                         match tg {
                             Unit::V(ti) => {
@@ -2283,30 +2306,35 @@ impl Game {
                             Unit::Mob(m) => {
                                 let mx = self.max_hp_of(tg);
                                 let m = self.mob_mut(m).unwrap();
-                                if m.revive <= 0.0 {
+                                if m.revive <= Fx::ZERO {
                                     m.hp = min(mx, m.hp + amt);
                                 }
                             }
                             Unit::Boss(b) => {
                                 let mx = self.max_hp_of(tg);
                                 let b = self.boss_mut(b).unwrap();
-                                if b.revive <= 0.0 {
+                                if b.revive <= Fx::ZERO {
                                     b.hp = min(mx, b.hp + amt);
                                 }
                             }
                         }
                         any = true;
-                    } else if let Some(hs) = op.haste.filter(|&x| x != 0.0) {
-                        self.haste(tg, or(op.s, 6.0), 1.0 + hs);
+                    } else if let Some(hs) = op.haste.filter(|&x| x != Fx::ZERO) {
+                        self.haste(tg, or(op.s, fx(6.0)), Fx::ONE + hs);
                         any = true;
-                    } else if let (Some(sb), Unit::V(i)) = (op.self_burn.filter(|&x| x != 0.0), o) {
+                    } else if let (Some(sb), Unit::V(i)) =
+                        (op.self_burn.filter(|&x| x != Fx::ZERO), o)
+                    {
                         let p = self.pw();
                         self.add_stack(i, "burn", sb, p);
                     }
                 }
             }
             if any {
-                self.st(&format!("act:{}:{at}", if side_v { "v" } else { "o" }), 1.0);
+                self.st(
+                    &format!("act:{}:{at}", if side_v { "v" } else { "o" }),
+                    Fx::ONE,
+                );
                 if let (Some(id), Unit::V(i)) = (&a.id, o) {
                     let vid = self.s.visitors[i].id;
                     self.push_fx(json!({ "type": "vskill", "fi": fi, "vid": vid, "id": id }));
@@ -2315,24 +2343,24 @@ impl Game {
         }
     }
     /// 每隔几秒的句子：本层有对手才计时。
-    fn tick_acts(&mut self, o: Unit, fi: usize, dt: f64) {
+    fn tick_acts(&mut self, o: Unit, fi: usize, dt: Fx) {
         let db = self.db.clone();
         match o {
             Unit::V(i) => {
                 let v = &mut self.s.visitors[i];
-                if v.haste_t.is_some_and(|t| t > 0.0) {
+                if v.haste_t.is_some_and(|t| t > Fx::ZERO) {
                     v.haste_t = Some(v.haste_t.unwrap() - dt);
                 }
             }
             Unit::Mob(m) => {
                 let m = self.mob_mut(m).unwrap();
-                if m.haste_t.is_some_and(|t| t > 0.0) {
+                if m.haste_t.is_some_and(|t| t > Fx::ZERO) {
                     m.haste_t = Some(m.haste_t.unwrap() - dt);
                 }
             }
             Unit::Boss(b) => {
                 let b = self.boss_mut(b).unwrap();
-                if b.haste_t.is_some_and(|t| t > 0.0) {
+                if b.haste_t.is_some_and(|t| t > Fx::ZERO) {
                     b.haste_t = Some(b.haste_t.unwrap() - dt);
                 }
             }
@@ -2342,7 +2370,7 @@ impl Game {
             if a.at != "every" {
                 continue;
             }
-            let s = nn(a.s, f64::NAN);
+            let s = nn(a.s, Fx::NAN);
             let key = i.to_string();
             let t = {
                 let act_t = match o {
@@ -2358,37 +2386,37 @@ impl Game {
                         .act_t
                         .get_or_insert_with(Default::default),
                 };
-                let t = act_t.get(&key).copied().unwrap_or(s * 0.5) - dt;
+                let t = act_t.get(&key).copied().unwrap_or(s * fx(0.5)) - dt;
                 act_t.insert(key.clone(), t);
-                if t <= 0.0 {
+                if t <= Fx::ZERO {
                     act_t.insert(key, t + s);
                 }
                 t
             };
-            if t <= 0.0 {
+            if t <= Fx::ZERO {
                 self.run_acts(o, fi, "every", Some(a));
             }
         }
     }
-    fn aspd_of(haste_t: Option<f64>, haste_x: Option<f64>, base: f64) -> f64 {
-        if haste_t.is_some_and(|t| t > 0.0) {
-            base / or(haste_x, 1.0)
+    fn aspd_of(haste_t: Option<Fx>, haste_x: Option<Fx>, base: Fx) -> Fx {
+        if haste_t.is_some_and(|t| t > Fx::ZERO) {
+            base / or(haste_x, Fx::ONE)
         } else {
             base
         }
     }
     /// 我方挨打：护甲减物理伤害，抗性减半；倒下后计复活。
-    fn hurt_ours(&mut self, tgt: Unit, n: f64, elem: &str, is_boss: bool, fi: usize, by: usize) {
+    fn hurt_ours(&mut self, tgt: Unit, n: Fx, elem: &str, is_boss: bool, fi: usize, by: usize) {
         let rev = match tgt {
             Unit::Mob(m) => self.mob_ref(m).map(|m| m.revive),
             Unit::Boss(b) => self.boss_ref(b).map(|b| b.revive),
             Unit::V(_) => None,
         };
-        if rev.is_none_or(|r| r > 0.0) {
+        if rev.is_none_or(|r| r > Fx::ZERO) {
             return;
         }
         let db = self.db.clone();
-        let (armor, traits): (Option<f64>, &Vec<String>) = if is_boss {
+        let (armor, traits): (Option<Fx>, &Vec<String>) = if is_boss {
             let d = db.boss(&self.unit_id(tgt));
             (d.armor, &d.traits)
         } else {
@@ -2404,12 +2432,12 @@ impl Game {
         };
         let mut n = n;
         if elem == "blade" {
-            n *= 1.0 - or(Some(at(&self.b().armor_pct, or(armor, 0.0))), 0.0);
+            n *= Fx::ONE - or(Some(at(&self.b().armor_pct, or(armor, Fx::ZERO))), Fx::ZERO);
         }
         if traits.iter().any(|t| t.strip_prefix("res_") == Some(elem)) {
-            n *= 0.5;
+            n *= fx(0.5);
         }
-        let dmg = max(1.0, round(n));
+        let dmg = max(Fx::ONE, round(n));
         let hp = match tgt {
             Unit::Mob(m) => {
                 let m = self.mob_mut(m).unwrap();
@@ -2423,7 +2451,7 @@ impl Game {
             }
             Unit::V(_) => unreachable!(),
         };
-        if hp > 0.0 {
+        if hp > Fx::ZERO {
             return;
         }
         let rm = pow(self.b().revive_lord_step, self.rune_lv("legion_hp"));
@@ -2432,7 +2460,9 @@ impl Game {
                 let bb = self.boss_ref(b).unwrap();
                 (
                     b,
-                    self.b().boss_revive_s * rm * max(0.2, 1.0 - self.bt_k(Some(bb), "revive")),
+                    self.b().boss_revive_s
+                        * rm
+                        * max(fx(0.2), Fx::ONE - self.bt_k(Some(bb), "revive")),
                 )
             }
             Unit::Mob(m) => {
@@ -2441,14 +2471,14 @@ impl Game {
                 let fr = self
                     .form_of(&db, &o.id)
                     .and_then(|f| f.revive)
-                    .filter(|&x| x != 0.0);
-                let k = fr.unwrap_or_else(|| or(db.mob(&mm.id).revive, 1.0));
+                    .filter(|&x| x != Fx::ZERO);
+                let k = fr.unwrap_or_else(|| or(db.mob(&mm.id).revive, Fx::ONE));
                 (
                     m,
                     self.b().mob_revive_s
                         * rm
                         * k
-                        * max(0.2, 1.0 - self.bt_k(self.lord_of(fi), "mob_revive")),
+                        * max(fx(0.2), Fx::ONE - self.bt_k(self.lord_of(fi), "mob_revive")),
                 )
             }
             Unit::V(_) => unreachable!(),
@@ -2456,19 +2486,19 @@ impl Game {
         match tgt {
             Unit::Mob(m) => {
                 let m = self.mob_mut(m).unwrap();
-                m.hp = 0.0;
+                m.hp = Fx::ZERO;
                 m.revive = revive;
                 m.revive_max = Some(revive);
             }
             Unit::Boss(b) => {
                 let b = self.boss_mut(b).unwrap();
-                b.hp = 0.0;
+                b.hp = Fx::ZERO;
                 b.revive = revive;
                 b.revive_max = Some(revive);
             }
             Unit::V(_) => {}
         }
-        self.st(if is_boss { "bossdown" } else { "mobdown" }, 1.0);
+        self.st(if is_boss { "bossdown" } else { "mobdown" }, Fx::ONE);
         self.push_fx(
             json!({ "type": if is_boss { "boss_down" } else { "mob_down" }, "fi": fi, "uid": uid }),
         );
@@ -2510,17 +2540,17 @@ impl Game {
             self.front_visitor(fi)
         };
         let Some(vi) = v else { return };
-        self.mob_mut(mu).unwrap().hits += 1.0;
-        let n = mx.atk * (1.0 + self.bt_k(self.lord_of(fi), "mob_atk"));
+        self.mob_mut(mu).unwrap().hits += Fx::ONE;
+        let n = mx.atk * (Fx::ONE + self.bt_k(self.lord_of(fi), "mob_atk"));
         let src = Src::new("mob", mu);
-        let mut sc = 1.0;
+        let mut sc = Fx::ONE;
         sc *= self.cond_sc(vi, fi, &own_affixes);
         let mut ctx = Ctx::new(vi, fi, sc, src.clone());
         ctx.unit = Some(n);
         self.hit(&ctx, &d.elem, n);
         if self.is_dead(vi) && self.s.visitors[vi].kill_by.is_none_or(|k| k == 0) {
             self.s.visitors[vi].kill_by = Some(mu);
-            self.rec_add(Who::Mob(own_uid), "kill", 1.0);
+            self.rec_add(Who::Mob(own_uid), "kill", Fx::ONE);
         }
         let gk = self.b().mob_glyph_k;
         for a in &own_affixes {
@@ -2534,7 +2564,7 @@ impl Game {
                 let mut c = Ctx::new(vi, fi, sc, src.clone());
                 c.unit = Some(n * gk);
                 c.gsc = Some(sc);
-                let k = if is_money(&h) { 1.0 } else { n * gk };
+                let k = if is_money(&h) { Fx::ONE } else { n * gk };
                 self.hit(&c, &h, a.v * k);
             }
         }
@@ -2548,10 +2578,9 @@ impl Game {
             }
         }
         let hits = self.mob_ref(mu).unwrap().hits;
-        let nth = self
-            .mob_says(&db, mu)
-            .iter()
-            .any(|x| x.at == "strike" && x.nth.is_some_and(|k| k != 0.0 && hits % k == 0.0));
+        let nth = self.mob_says(&db, mu).iter().any(|x| {
+            x.at == "strike" && x.nth.is_some_and(|k| k != Fx::ZERO && hits % k == Fx::ZERO)
+        });
         let vid = self.s.visitors[vi].id;
         self.push_fx(json!({ "type": "mob_atk", "fi": fi, "uid": mu, "vid": vid, "skill": if nth { Some(d.skill.id.clone()) } else { None } }));
         self.emit(
@@ -2563,11 +2592,11 @@ impl Game {
             },
         );
         self.run_acts(Unit::Mob(mu), fi, "strike", None);
-        let nth_k = nn(self.b().syn_ally_nth, 3.0);
+        let nth_k = nn(self.b().syn_ally_nth, fx(3.0));
         if self.unlocked("syn_ally")
             && !echo
             && own_affixes.iter().any(|a| self.is_socket(a))
-            && hits % nth_k == 0.0
+            && hits % nth_k == Fx::ZERO
             && !self.s.visitors[vi].done
         {
             let mates: Vec<Uid> = self.s.floors[fi]
@@ -2575,11 +2604,11 @@ impl Game {
                 .iter()
                 .flatten()
                 .copied()
-                .filter(|&u| u != mu && self.mob_ref(u).is_some_and(|o| o.revive <= 0.0))
+                .filter(|&u| u != mu && self.mob_ref(u).is_some_and(|o| o.revive <= Fx::ZERO))
                 .collect();
             if !mates.is_empty() {
                 let o = mates[self.below(mates.len())];
-                self.st("syn:ally", 1.0);
+                self.st("syn:ally", Fx::ONE);
                 self.push_fx(json!({ "type": "ally_echo", "fi": fi, "uid": mu, "to": o }));
                 self.mob_attack(o, fi, true);
             }
@@ -2593,7 +2622,7 @@ impl Game {
         let b = self.boss_ref(bu).unwrap();
         let elem = self.db.boss(&b.id).elem.clone();
         let atk = self.boss_max(b).atk;
-        let mut ctx = Ctx::new(vi, fi, 1.0, Src::new("boss", bu));
+        let mut ctx = Ctx::new(vi, fi, Fx::ONE, Src::new("boss", bu));
         ctx.unit = Some(atk);
         self.hit(&ctx, &elem, atk);
         let vid = self.s.visitors[vi].id;
@@ -2671,26 +2700,26 @@ impl Game {
             },
         );
         let selfburn = fi < self.s.floors.len()
-            && self.s.visitors[vi].st.n(tag::BURN) > 0.0
+            && self.s.visitors[vi].st.n(tag::BURN) > Fx::ZERO
             && self.floor_has(fi, "selfburn");
         let purify = self.resisted(vi, "purify");
         let v = &mut self.s.visitors[vi];
         let st = &mut v.st;
-        if st.n(tag::POISON) > 0.0 {
-            st.set(tag::POISON, (st.n(tag::POISON) / 2.0).floor());
+        if st.n(tag::POISON) > Fx::ZERO {
+            st.set(tag::POISON, (st.n(tag::POISON) / fx(2.0)).floor());
         }
         if selfburn {
-            st.set(tag::BURN, min(8.0, st.n(tag::BURN) * 2.0));
+            st.set(tag::BURN, min(fx(8.0), st.n(tag::BURN) * fx(2.0)));
         }
         if purify {
-            st.set(tag::BURN, (st.n(tag::BURN) / 2.0).floor());
-            st.set(tag::POISON, (st.n(tag::POISON) / 2.0).floor());
+            st.set(tag::BURN, (st.n(tag::BURN) / fx(2.0)).floor());
+            st.set(tag::POISON, (st.n(tag::POISON) / fx(2.0)).floor());
         }
-        if v.rx_n > 0.0 {
-            v.trig += 1.0;
+        if v.rx_n > Fx::ZERO {
+            v.trig += Fx::ONE;
         }
         v.st.page(&self.db.pages);
-        v.rx_n = 0.0;
+        v.rx_n = Fx::ZERO;
         if v.fi + 1 >= self.s.floors.len() {
             self.settle(vi, fi);
             let vid = self.s.visitors[vi].id;
@@ -2700,32 +2729,32 @@ impl Game {
         self.raid_snapshot(vi, fi, "pass");
         let v = &mut self.s.visitors[vi];
         v.fi += 1;
-        v.progress = 0.0;
+        v.progress = Fx::ZERO;
         v.entered = false;
         v.state = "walk".into();
-        v.fight_t = 0.0;
+        v.fight_t = Fx::ZERO;
         let (vid, nfi) = (v.id, v.fi);
         self.push_fx(json!({ "type": "down", "vid": vid, "fi": nfi }));
     }
 
-    pub fn tick_floor(&mut self, fi: usize, dt: f64) {
+    pub fn tick_floor(&mut self, fi: usize, dt: Fx) {
         let db = self.db.clone();
         let fb2 = self.live_boss(fi).and_then(|b| {
             let b = self.boss_ref(b).unwrap();
-            (Self::bt_lv(Some(b), "skill2") > 0.0).then(|| &db.boss(&b.id).skill2)
+            (Self::bt_lv(Some(b), "skill2") > Fx::ZERO).then(|| &db.boss(&b.id).skill2)
         });
-        let rv = or(fb2.and_then(|s| s.revive_x), 1.0);
-        let fa = or(fb2.and_then(|s| s.aspd_x), 1.0);
+        let rv = or(fb2.and_then(|s| s.revive_x), Fx::ONE);
+        let fa = or(fb2.and_then(|s| s.aspd_x), Fx::ONE);
         let lord = self.s.floors[fi]
             .boss
             .filter(|&b| self.boss_ref(b).is_some());
         for u in self.s.floors[fi].mobs.clone().into_iter().flatten() {
             let Some(m) = self.mob_mut(u) else { continue };
             m.floor_aspd_x = Some(fa);
-            if m.revive > 0.0 {
+            if m.revive > Fx::ZERO {
                 m.revive -= dt * rv;
-                if m.revive <= 0.0 {
-                    m.revive = 0.0;
+                if m.revive <= Fx::ZERO {
+                    m.revive = Fx::ZERO;
                     let hp = self.mob_max(self.mob_ref(u).unwrap()).hp;
                     self.mob_mut(u).unwrap().hp = hp;
                     self.push_fx(json!({ "type": "revive", "fi": fi, "uid": u }));
@@ -2740,11 +2769,11 @@ impl Game {
                 }
             }
         }
-        let m_reg = or(self.b().mob_regen, 0.0)
+        let m_reg = or(self.b().mob_regen, Fx::ZERO)
             + self.bt_k(lord.and_then(|b| self.boss_ref(b)), "mob_regen");
         for u in self.s.floors[fi].mobs.clone().into_iter().flatten() {
             let Some(m) = self.mob_ref(u) else { continue };
-            if m.revive <= 0.0 {
+            if m.revive <= Fx::ZERO {
                 let mx = self.mob_max(m).hp;
                 let m = self.mob_mut(u).unwrap();
                 if m.hp < mx {
@@ -2754,19 +2783,19 @@ impl Game {
         }
         if let Some(bu) = lord {
             let b = self.boss_ref(bu).unwrap();
-            if b.revive <= 0.0 {
+            if b.revive <= Fx::ZERO {
                 let mx = self.boss_max(b).hp;
-                let k = or(self.b().boss_regen, 0.0) + self.bt_k(Some(b), "regen");
+                let k = or(self.b().boss_regen, Fx::ZERO) + self.bt_k(Some(b), "regen");
                 let b = self.boss_mut(bu).unwrap();
                 if b.hp < mx {
                     b.hp = min(mx, b.hp + mx * k * dt);
                 }
             }
             let b = self.boss_mut(bu).unwrap();
-            if b.revive > 0.0 {
+            if b.revive > Fx::ZERO {
                 b.revive -= dt;
-                if b.revive <= 0.0 {
-                    b.revive = 0.0;
+                if b.revive <= Fx::ZERO {
+                    b.revive = Fx::ZERO;
                     let hp = self.boss_max(self.boss_ref(bu).unwrap()).hp;
                     self.boss_mut(bu).unwrap().hp = hp;
                     self.push_fx(json!({ "type": "revive", "fi": fi, "uid": bu, "boss": true }));
@@ -2784,20 +2813,20 @@ impl Game {
         }
         self.item_timers(fi, dt);
         if let Some(bu) = lord {
-            if self.boss_ref(bu).unwrap().revive <= 0.0 {
+            if self.boss_ref(bu).unwrap().revive <= Fx::ZERO {
                 let b = self.boss_mut(bu).unwrap();
                 b.cd -= dt;
-                if b.cd <= 0.0 {
+                if b.cd <= Fx::ZERO {
                     let cd = if self.boss_skill(bu, fi) {
                         self.boss_max(self.boss_ref(bu).unwrap()).cd
                     } else {
-                        1.0
+                        Fx::ONE
                     };
                     self.boss_mut(bu).unwrap().cd = cd;
                 }
             }
         }
-        let exposed = lord.is_some_and(|bu| self.boss_ref(bu).unwrap().revive <= 0.0)
+        let exposed = lord.is_some_and(|bu| self.boss_ref(bu).unwrap().revive <= Fx::ZERO)
             && self.live_mobs(fi).is_empty()
             && !self.fighters(fi).is_empty();
         if exposed {
@@ -2805,7 +2834,7 @@ impl Game {
             if self.boss_ref(bu).unwrap().exposed != Some(true) {
                 self.boss_mut(bu).unwrap().exposed = Some(true);
                 let b = self.boss_ref(bu).unwrap();
-                if let Some(es) = db.boss(&b.id).enter_sp.filter(|&x| x != 0.0) {
+                if let Some(es) = db.boss(&b.id).enter_sp.filter(|&x| x != Fx::ZERO) {
                     let pw = self.boss_max(b).pow;
                     for vi in self.fighters(fi) {
                         let n = self.s.visitors[vi].sp_max * es * pw;
@@ -2824,7 +2853,7 @@ impl Game {
             }
             let b = self.boss_mut(bu).unwrap();
             b.atk_t -= dt;
-            if b.atk_t <= 0.0 {
+            if b.atk_t <= Fx::ZERO {
                 let b = self.boss_ref(bu).unwrap();
                 let a = Self::aspd_of(b.haste_t, b.haste_x, self.boss_max(b).aspd);
                 self.boss_mut(bu).unwrap().atk_t = a;
@@ -2834,7 +2863,7 @@ impl Game {
             self.boss_mut(bu).unwrap().exposed = Some(false);
         }
         if let Some(bu) = lord {
-            if self.boss_ref(bu).unwrap().revive <= 0.0 {
+            if self.boss_ref(bu).unwrap().revive <= Fx::ZERO {
                 self.tick_acts(Unit::Boss(bu), fi, dt);
             }
         }
@@ -2842,7 +2871,7 @@ impl Game {
             self.tick_acts(Unit::Mob(mu), fi, dt);
             let m = self.mob_mut(mu).unwrap();
             m.atk_t -= dt;
-            if m.atk_t <= 0.0 {
+            if m.atk_t <= Fx::ZERO {
                 let m = self.mob_ref(mu).unwrap();
                 let a = Self::aspd_of(m.haste_t, m.haste_x, self.mob_max(m).aspd);
                 self.mob_mut(mu).unwrap().atk_t = a;
@@ -2857,12 +2886,12 @@ impl Game {
             if self.s.visitors[vi].state == "walk" {
                 let v = &mut self.s.visitors[vi];
                 v.progress += dt / walk_s;
-                if !v.entered && v.progress >= 0.35 {
+                if !v.entered && v.progress >= fx(0.35) {
                     self.enter_floor(vi, fi);
                 }
                 let v = &mut self.s.visitors[vi];
-                if !v.done && v.progress >= 1.0 {
-                    v.progress = 1.0;
+                if !v.done && v.progress >= Fx::ONE {
+                    v.progress = Fx::ONE;
                     v.state = "fight".into();
                 }
                 continue;
@@ -2873,28 +2902,31 @@ impl Game {
                 continue;
             }
             self.s.visitors[vi].tick_t -= dt;
-            if self.s.visitors[vi].tick_t <= 0.0 {
+            if self.s.visitors[vi].tick_t <= Fx::ZERO {
                 self.s.visitors[vi].tick_t += tick_s;
                 let pw = self.pw();
                 let rp = if self.resisted(vi, "res_poison") {
-                    0.5
+                    fx(0.5)
                 } else {
-                    1.0
+                    Fx::ONE
                 };
                 let rf = if self.resisted(vi, "res_fire") {
-                    0.5
+                    fx(0.5)
                 } else {
-                    1.0
+                    Fx::ONE
                 };
                 let v = &self.s.visitors[vi];
                 let (poison, burn) = (v.st.n(tag::POISON), v.st.n(tag::BURN));
                 let dot = poison + burn;
-                if dot > 0.0 {
+                if dot > Fx::ZERO {
                     let dp = v.dp.as_ref();
                     let dpp = or(dp.and_then(|d| d.get("poison").copied()), pw);
                     let dpb = or(dp.and_then(|d| d.get("burn").copied()), pw);
-                    let dd = max(1.0, round((poison * dpp * rp + burn * dpb * rf) * dot_k));
-                    let key = if poison != 0.0 {
+                    let dd = max(
+                        Fx::ONE,
+                        round((poison * dpp * rp + burn * dpb * rf) * dot_k),
+                    );
+                    let key = if poison != Fx::ZERO {
                         "dmg:dot:poison"
                     } else {
                         "dmg:dot:burn"
@@ -2916,7 +2948,7 @@ impl Game {
             }
             let v = &mut self.s.visitors[vi];
             v.atk_t -= dt;
-            if v.atk_t <= 0.0 {
+            if v.atk_t <= Fx::ZERO {
                 v.atk_t = Self::aspd_of(v.haste_t, v.haste_x, v.aspd);
                 self.visitor_attack(vi, fi);
             }
@@ -2924,18 +2956,18 @@ impl Game {
     }
 
     /// 城主技能：冷却好了，打本层人最多的那层。
-    pub fn cast_skills(&mut self, dt: f64) {
+    pub fn cast_skills(&mut self, dt: Fx) {
         let db = self.db.clone();
         for i in 0..self.s.slots.len() {
             let Some(id) = self.s.slots[i].clone() else {
                 continue;
             };
-            let cd = self.s.skill_cd.get(i).copied().unwrap_or(0.0) - dt;
+            let cd = self.s.skill_cd.get(i).copied().unwrap_or(Fx::ZERO) - dt;
             if self.s.skill_cd.len() <= i {
-                self.s.skill_cd.resize(i + 1, 0.0);
+                self.s.skill_cd.resize(i + 1, Fx::ZERO);
             }
             self.s.skill_cd[i] = cd;
-            if cd > 0.0 {
+            if cd > Fx::ZERO {
                 continue;
             }
             let mut best: Option<usize> = None;
@@ -2948,12 +2980,12 @@ impl Game {
                 }
             }
             let Some(best) = best else {
-                self.s.skill_cd[i] = 0.0;
+                self.s.skill_cd[i] = Fx::ZERO;
                 continue;
             };
             let d = &db.c.skills[db.skills[&id]];
             for vi in self.here(best) {
-                let mut ctx = Ctx::new(vi, best, 1.0, Src::new("skill", 0));
+                let mut ctx = Ctx::new(vi, best, Fx::ONE, Src::new("skill", 0));
                 ctx.unit = Some(self.pw());
                 self.run_fx(&ctx, &d.fx);
                 self.check_end(vi, best);
@@ -2969,7 +3001,7 @@ impl Game {
                     continue;
                 }
                 for vi in here {
-                    let mut ctx = Ctx::new(vi, fi, 1.0, Src::new("skill", 0));
+                    let mut ctx = Ctx::new(vi, fi, Fx::ONE, Src::new("skill", 0));
                     ctx.unit = Some(self.pw());
                     self.run_fx(&ctx, &d.fx);
                     self.check_end(vi, fi);

@@ -12,7 +12,7 @@ fn main() {
     let mut bot = (a.get(3).map(String::as_str) == Some("bot")).then(tower::bot::Bot::new);
     let t0 = std::time::Instant::now();
     for t in 0..min * 600 {
-        g.step(0.1);
+        g.step(tower::fx::fx(0.1));
         g.drain_fx();
         if let Some(b) = bot.as_mut().filter(|_| t % 150 == 0) {
             b.act(&mut g);

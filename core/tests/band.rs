@@ -17,11 +17,11 @@ fn game(tell: bool) -> tower::Game {
     g
 }
 
-fn bands(g: &tower::Game) -> f64 {
+fn bands(g: &tower::Game) -> tower::fx::Fx {
     g.s.ev_n
         .as_ref()
         .and_then(|m| m.get("band").copied())
-        .unwrap_or(0.0)
+        .unwrap_or(tower::fx::Fx::ZERO)
 }
 
 #[test]
@@ -50,6 +50,6 @@ fn quiet_bands_still_swap_tags() {
     assert_eq!(bands(&g), 0.0);
     assert!(g.has(0, Some(&tower::data::Need::One("maimed".into()))));
     assert!(!g.is_dead(0));
-    g.put(0, tower::fight::Pool::Hp, 0.0);
+    g.put(0, tower::fight::Pool::Hp, tower::fx::Fx::ZERO);
     assert!(g.is_dead(0));
 }

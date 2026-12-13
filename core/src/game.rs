@@ -2,8 +2,9 @@
 
 use crate::balance::Balance;
 use crate::data::{self, Content, Map};
-use crate::jsmath::pow;
+use crate::fx::{fx, Fx};
 use crate::state::{self, Affix, Boss, Floor, Item, Mob, State, Uid};
+use crate::util::pow;
 use crate::util::{max, or, round};
 use engine::kernel::rng::Rng;
 use serde_json::{json, Value};
@@ -29,8 +30,8 @@ pub struct Db {
     pub rx_by_on: Map<Vec<usize>>,
     /// 天赋加成名 → 节点（表里的先后）。
     pub stat_nodes: Map<Vec<usize>>,
-    pub ref_hp: f64,
-    pub ref_sp: f64,
+    pub ref_hp: Fx,
+    pub ref_sp: Fx,
     /// 档位（内容表里 `hold: band` 的标签）：哪个量、几条线、每档挂哪个标签。
     pub bands: Vec<BandDef>,
     /// 翻页时抄层数：（从哪个标签，抄给哪个）。
@@ -72,8 +73,9 @@ fn band_defs(c: &Content) -> Vec<BandDef> {
             continue;
         }
         let at = match (t.below.filter(|x| x.is_finite()), t.at_most) {
-            (Some(below), _) => At::Part(Ratio((below * 10000.0).round() as i64)),
-            (None, Some(n)) => At::Abs(n.round() as i64),
+            // 定点数和引擎的万分比是同一个单位
+            (Some(below), _) => At::Part(Ratio(below.0)),
+            (None, Some(n)) => At::Abs((n.round()).to_i64()),
             _ => continue,
         };
         let pool = match t.of.as_deref() {
@@ -101,12 +103,12 @@ fn band_defs(c: &Content) -> Vec<BandDef> {
 impl Db {
     pub fn new(c: Content) -> Db {
         let b = &c.balance;
-        let side_x = or(b.side_x, 1.0);
+        let side_x = or(b.side_x, Fx::ONE);
         let mut mobs = c.mobs.clone();
         let mut mob_ix = index(&mobs, |m| &m.id);
         // 能收编的职业当部下读同一行（商人、贵族这类只换赎金的不收编）
         for k in &c.kinds {
-            if k.ransom_x.is_some_and(|x| x != 0.0) || mob_ix.contains_key(&k.id) {
+            if k.ransom_x.is_some_and(|x| x != Fx::ZERO) || mob_ix.contains_key(&k.id) {
                 continue;
             }
             mob_ix.insert(k.id.clone(), mobs.len());
@@ -118,7 +120,7 @@ impl Db {
                 sp: k.sp * side_x,
                 atk: k.atk * side_x,
                 aspd: k.aspd,
-                armor: Some(k.armor.unwrap_or(0.0)),
+                armor: Some(k.armor.unwrap_or(Fx::ZERO)),
                 traits: k
                     .traits
                     .iter()
@@ -129,7 +131,7 @@ impl Db {
                     id: k.id.clone(),
                     ..Default::default()
                 },
-                revive: Some(1.0),
+                revive: Some(Fx::ONE),
                 ..Default::default()
             });
         }
@@ -149,9 +151,9 @@ impl Db {
             let stat = r.stat.clone().unwrap_or_else(|| r.id.clone());
             stat_nodes.entry(stat).or_default().push(i);
         }
-        let n = c.kinds.len() as f64;
-        let ref_hp = c.kinds.iter().fold(0.0, |a, k| a + k.hp) / n;
-        let ref_sp = c.kinds.iter().fold(0.0, |a, k| a + k.sp) / n;
+        let n = Fx::from(c.kinds.len());
+        let ref_hp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.hp) / n;
+        let ref_sp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.sp) / n;
         let bands = band_defs(&c);
         let key = |t: &data::Tag| state::tag::of(t.key.as_deref().unwrap_or(&t.id));
         let pages = c
@@ -229,10 +231,10 @@ pub struct Game {
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
 }
 
-/// 和 JS 的 `rng()` 一样：取高 53 位当 [0,1) 的小数。
+/// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
 #[inline]
-pub fn unit(r: &mut Rng) -> f64 {
-    (r.next_u64() >> 11) as f64 / 9007199254740992.0
+pub fn unit(r: &mut Rng) -> Fx {
+    Fx(((r.next_u64() >> 32) * crate::fx::SCALE as u64 >> 32) as i64)
 }
 
 impl Game {
@@ -260,7 +262,7 @@ impl Game {
 
     // ---------- 随机 ----------
     #[inline]
-    pub fn rand(&mut self) -> f64 {
+    pub fn rand(&mut self) -> Fx {
         unit(&mut self.rng)
     }
     #[inline]
@@ -286,44 +288,44 @@ impl Game {
     }
 
     /// JS 的 `ST`：统计计数。
-    pub fn st(&mut self, k: &str, n: f64) {
+    pub fn st(&mut self, k: &str, n: Fx) {
         let o = self.s.stat.get_or_insert_with(Map::default);
-        *o.entry(k.to_string()).or_insert(0.0) += n;
+        *o.entry(k.to_string()).or_insert(Fx::ZERO) += n;
     }
 
     // ---------- 城主天赋 ----------
-    pub fn node_lv(&self, id: &str) -> f64 {
-        self.s.runes.get(id).copied().unwrap_or(0.0)
+    pub fn node_lv(&self, id: &str) -> Fx {
+        self.s.runes.get(id).copied().unwrap_or(Fx::ZERO)
     }
-    pub fn rune_lv(&self, stat: &str) -> f64 {
+    pub fn rune_lv(&self, stat: &str) -> Fx {
         match self.db.stat_nodes.get(stat) {
             Some(ns) => ns
                 .iter()
-                .fold(0.0, |a, &i| a + self.node_lv(&self.db.c.runes[i].id)),
+                .fold(Fx::ZERO, |a, &i| a + self.node_lv(&self.db.c.runes[i].id)),
             None => self.node_lv(stat),
         }
     }
-    pub fn stat_sum(&self, stat: &str) -> f64 {
-        self.db.stat_nodes.get(stat).map_or(0.0, |ns| {
-            ns.iter().fold(0.0, |a, &i| {
+    pub fn stat_sum(&self, stat: &str) -> Fx {
+        self.db.stat_nodes.get(stat).map_or(Fx::ZERO, |ns| {
+            ns.iter().fold(Fx::ZERO, |a, &i| {
                 let r = &self.db.c.runes[i];
-                a + self.node_lv(&r.id) * r.step.unwrap_or(0.0)
+                a + self.node_lv(&r.id) * r.step.unwrap_or(Fx::ZERO)
             })
         })
     }
-    pub fn rune_k(&self, stat: &str) -> f64 {
-        1.0 + self.stat_sum(stat)
+    pub fn rune_k(&self, stat: &str) -> Fx {
+        Fx::ONE + self.stat_sum(stat)
     }
     pub fn unlocked(&self, stat: &str) -> bool {
-        self.rune_lv(stat) > 0.0
+        self.rune_lv(stat) > Fx::ZERO
     }
-    pub fn hp_mult(&self) -> f64 {
+    pub fn hp_mult(&self) -> Fx {
         self.rune_k("legion_hp")
     }
-    pub fn atk_mult(&self) -> f64 {
+    pub fn atk_mult(&self) -> Fx {
         self.rune_k("legion_atk")
     }
-    pub fn pw(&self) -> f64 {
+    pub fn pw(&self) -> Fx {
         crate::util::r2(self.rune_k("legion_trap"))
     }
 
@@ -371,13 +373,16 @@ impl Game {
             None => uid,
         }
     }
-    pub fn mob_rar(m: &Mob) -> f64 {
+    pub fn mob_rar(m: &Mob) -> Fx {
         m.rar
     }
 
     // ---------- 数值 ----------
-    pub fn ilvl_mul(&self, ilvl: f64) -> f64 {
-        pow(or(self.b().ilvl_mult, 1.0), or(Some(ilvl), 1.0) - 1.0)
+    pub fn ilvl_mul(&self, ilvl: Fx) -> Fx {
+        pow(
+            or(self.b().ilvl_mult, Fx::ONE),
+            or(Some(ilvl), Fx::ONE) - Fx::ONE,
+        )
     }
     /// 部下的满值（属性算本体的：部队里多出来的人读本体）。
     pub fn mob_max(&self, m: &Mob) -> MobMax {
@@ -385,12 +390,13 @@ impl Game {
         let o = self.own_mob(m);
         let d = self.db.mob(&o.id);
         let b = self.b();
-        let k =
-            pow(b.mob_lv_step, o.lv - 1.0) * rar_mult(b, Self::mob_rar(o)) * self.ilvl_mul(o.ilvl);
-        let lich = or(fa, 1.0);
+        let k = pow(b.mob_lv_step, o.lv - Fx::ONE)
+            * rar_mult(b, Self::mob_rar(o))
+            * self.ilvl_mul(o.ilvl);
+        let lich = or(fa, Fx::ONE);
         MobMax {
             hp: round(d.hp * k * self.hp_mult()),
-            atk: (round(d.atk * k * self.atk_mult())).max(1.0),
+            atk: (round(d.atk * k * self.atk_mult())).max(Fx::ONE),
             aspd: crate::util::r2(d.aspd * lich),
         }
     }
@@ -401,15 +407,15 @@ impl Game {
             None => m,
         }
     }
-    pub fn bt_lv(b: Option<&Boss>, id: &str) -> f64 {
+    pub fn bt_lv(b: Option<&Boss>, id: &str) -> Fx {
         b.and_then(|b| b.tal.as_ref())
             .and_then(|t| t.get(id).copied())
-            .unwrap_or(0.0)
+            .unwrap_or(Fx::ZERO)
     }
     /// 首领天赋节点（共用两支 + 自己的专属一支）。
-    pub fn bt_step(&self, b: Option<&Boss>, id: &str) -> f64 {
+    pub fn bt_step(&self, b: Option<&Boss>, id: &str) -> Fx {
         if let Some(n) = self.db.c.boss_tree.iter().find(|n| n.id == id) {
-            return n.step.unwrap_or(0.0);
+            return n.step.unwrap_or(Fx::ZERO);
         }
         if let Some(b) = b {
             if self.db.boss(&b.id).own.iter().any(|x| x == id) {
@@ -419,17 +425,17 @@ impl Game {
                     .boss_own
                     .get(id)
                     .and_then(|n| n.step)
-                    .unwrap_or(0.0);
+                    .unwrap_or(Fx::ZERO);
             }
         }
-        0.0
+        Fx::ZERO
     }
-    pub fn bt_k(&self, b: Option<&Boss>, id: &str) -> f64 {
+    pub fn bt_k(&self, b: Option<&Boss>, id: &str) -> Fx {
         let n = Self::bt_lv(b, id);
-        if n != 0.0 {
+        if n != Fx::ZERO {
             n * self.bt_step(b, id)
         } else {
-            0.0
+            Fx::ZERO
         }
     }
     pub fn aw_tier(&self, b: &Boss) -> usize {
@@ -441,7 +447,7 @@ impl Game {
             .filter(|a| b.lv >= a.lv)
             .count();
         if self.b().aw_souls.is_some() {
-            (b.aw.unwrap_or(0.0) as usize).min(reached)
+            b.aw.unwrap_or(Fx::ZERO).to_usize().min(reached)
         } else {
             reached
         }
@@ -457,25 +463,27 @@ impl Game {
     pub fn boss_max(&self, b: &Boss) -> BossMax {
         let d = self.db.boss(&b.id);
         let bl = self.b();
-        let k = pow(bl.boss_lv_step, b.lv - 1.0);
-        let awx = or(self.aw_of(b).and_then(|a| a.pow_x), 1.0);
-        let cd0 = d.skill.cd.unwrap_or(f64::NAN);
+        let k = pow(bl.boss_lv_step, b.lv - Fx::ONE);
+        let awx = or(self.aw_of(b).and_then(|a| a.pow_x), Fx::ONE);
+        let cd0 = d.skill.cd.unwrap_or(Fx::NAN);
         BossMax {
-            hp: round(d.hp * k * self.hp_mult() * (1.0 + self.bt_k(Some(b), "hp"))),
+            hp: round(d.hp * k * self.hp_mult() * (Fx::ONE + self.bt_k(Some(b), "hp"))),
             atk: round(d.atk * k * self.atk_mult()),
             aspd: d.aspd,
-            pow: (1.0 + bl.boss_skill_step * (b.lv - 1.0))
-                * (1.0 + self.bt_k(Some(b), "pow"))
+            pow: (Fx::ONE + bl.boss_skill_step * (b.lv - Fx::ONE))
+                * (Fx::ONE + self.bt_k(Some(b), "pow"))
                 * awx,
-            cd: cd0 * pow(0.95, b.lv - 1.0) * max(0.3, 1.0 - self.bt_k(Some(b), "cd")),
+            cd: cd0
+                * pow(fx(0.95), b.lv - Fx::ONE)
+                * max(fx(0.3), Fx::ONE - self.bt_k(Some(b), "cd")),
         }
     }
 
     // ---------- 开局 ----------
-    pub fn new_item(&mut self, id: &str, rar: f64, affixes: Vec<Affix>) -> Item {
+    pub fn new_item(&mut self, id: &str, rar: Fx, affixes: Vec<Affix>) -> Item {
         let innate = self.db.item(id).innate.iter().map(|x| Affix {
             id: x.clone(),
-            v: 0.0,
+            v: Fx::ZERO,
             innate: Some(true),
             ..Default::default()
         });
@@ -490,15 +498,15 @@ impl Game {
             ..Default::default()
         }
     }
-    pub fn new_mob(&mut self, id: &str, rar: f64, affixes: Vec<Affix>) -> Mob {
+    pub fn new_mob(&mut self, id: &str, rar: Fx, affixes: Vec<Affix>) -> Mob {
         let uid = self.next_uid();
         Mob {
             uid,
             id: id.into(),
-            lv: 1.0,
+            lv: Fx::ONE,
             rar,
-            star: rar + 1.0,
-            ilvl: 1.0,
+            star: rar + Fx::ONE,
+            ilvl: Fx::ONE,
             affixes,
             ..Default::default()
         }
@@ -508,8 +516,8 @@ impl Game {
         Boss {
             uid,
             id: id.into(),
-            lv: 1.0,
-            cd: 2.0,
+            lv: Fx::ONE,
+            cd: fx(2.0),
             ..Default::default()
         }
     }
@@ -532,7 +540,7 @@ impl Game {
         self.s.bosses.push(b);
         self.s.floors[fi].boss = Some(uid);
     }
-    pub fn new_floor(depth: f64, ni: usize, nm: usize) -> Floor {
+    pub fn new_floor(depth: Fx, ni: usize, nm: usize) -> Floor {
         Floor {
             depth,
             items: vec![None; ni],
@@ -546,7 +554,10 @@ impl Game {
         let c = &self.db.c;
         let b = &c.balance;
         let start = c.start.clone();
-        let (ni, nm) = (b.first_item_slots as usize, b.first_mob_slots as usize);
+        let (ni, nm) = (
+            (b.first_item_slots).to_usize(),
+            (b.first_mob_slots).to_usize(),
+        );
         self.s = State {
             version: c.version,
             seed,
@@ -557,13 +568,13 @@ impl Game {
             region: start.region.clone(),
             open: vec![start.region.clone()],
             visited: vec![start.region.clone()],
-            floors: vec![Self::new_floor(1.0, ni, nm)],
+            floors: vec![Self::new_floor(Fx::ONE, ni, nm)],
             skills: start.skills.clone(),
             slots: vec![start.skills.first().cloned()],
-            skill_cd: vec![3.0],
+            skill_cd: vec![fx(3.0)],
             auto_open_on: true,
             auto_scrap_on: true,
-            spawn_t: 0.6,
+            spawn_t: fx(0.6),
             ..Default::default()
         };
         for (id, rar, af) in &start.items {
@@ -579,17 +590,17 @@ impl Game {
         }
         self.s.glyphs = Vec::new();
         let sk = self.b().start_sockets;
-        if !self.s.items.is_empty() && sk != 0.0 {
+        if !self.s.items.is_empty() && sk != Fx::ZERO {
             self.s.items[0].sockets = Some(sk);
         }
         for gid in &start.glyphs {
-            let g = self.new_glyph(gid, 1.0);
+            let g = self.new_glyph(gid, Fx::ONE);
             self.s.glyphs.push(g);
         }
         self.s.floors[0].items = self.s.items.iter().take(ni).map(|x| Some(x.uid)).collect();
-        let start_ilvl = or(self.b().start_mob_ilvl, 1.0);
+        let start_ilvl = or(self.b().start_mob_ilvl, Fx::ONE);
         for id in &start.mobs {
-            let mut m = self.new_mob(id, 0.0, Vec::new());
+            let mut m = self.new_mob(id, Fx::ZERO, Vec::new());
             m.ilvl = start_ilvl;
             m.hp = self.mob_max(&m).hp;
             self.s.mobs.push(m);
@@ -603,26 +614,26 @@ impl Game {
     }
 
     // ---------- 符文（新的一块） ----------
-    pub fn tier_k(&self, t: f64) -> f64 {
-        1.0 + (or(Some(t), 1.0) - 1.0) * or(self.b().tier_step, 0.25)
+    pub fn tier_k(&self, t: Fx) -> Fx {
+        Fx::ONE + (or(Some(t), Fx::ONE) - Fx::ONE) * or(self.b().tier_step, fx(0.25))
     }
-    pub fn roll_v(&mut self, affix: &str, rar: f64, tier: f64) -> f64 {
+    pub fn roll_v(&mut self, affix: &str, rar: Fx, tier: Fx) -> Fx {
         let a = self.db.affix(affix);
         let (lo, hi) = (a.range[0], a.range[1]);
         let slot = a.slot.clone();
-        let t = (self.rand() * 0.7 + rar * 0.1).min(1.0);
+        let t = (self.rand() * fx(0.7) + rar * fx(0.1)).min(Fx::ONE);
         let v = lo + (hi - lo) * t;
         let k = self.tier_k(tier);
         match slot.as_str() {
-            "do" => round(v * k).max(1.0),
-            "if" | "pair" => crate::util::r2(1.0 + (v - 1.0) * k),
-            "when" => crate::util::r2((v / k.sqrt()).max(2.0)),
+            "do" => round(v * k).max(Fx::ONE),
+            "if" | "pair" => crate::util::r2(Fx::ONE + (v - Fx::ONE) * k),
+            "when" => crate::util::r2((v / k.sqrt()).max(fx(2.0))),
             _ => crate::util::r2(v * k.sqrt()),
         }
     }
-    pub fn new_glyph(&mut self, affix: &str, tier: f64) -> state::Glyph {
+    pub fn new_glyph(&mut self, affix: &str, tier: Fx) -> state::Glyph {
         let uid = self.next_uid();
-        let v = self.roll_v(affix, 0.0, tier);
+        let v = self.roll_v(affix, Fx::ZERO, tier);
         state::Glyph {
             uid,
             id: affix.into(),
@@ -639,25 +650,25 @@ impl Game {
 }
 
 /// 稀有度倍数（普通、精良、稀有、传说）。
-pub fn rar_mult(b: &Balance, rar: f64) -> f64 {
+pub fn rar_mult(b: &Balance, rar: Fx) -> Fx {
     b.item_rarity_mult
         .as_ref()
-        .and_then(|v| v.get(rar as usize).copied())
-        .unwrap_or(f64::NAN)
+        .and_then(|v| v.get((rar).to_usize()).copied())
+        .unwrap_or(Fx::NAN)
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct MobMax {
-    pub hp: f64,
-    pub atk: f64,
-    pub aspd: f64,
+    pub hp: Fx,
+    pub atk: Fx,
+    pub aspd: Fx,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct BossMax {
-    pub hp: f64,
-    pub atk: f64,
-    pub aspd: f64,
-    pub pow: f64,
-    pub cd: f64,
+    pub hp: Fx,
+    pub atk: Fx,
+    pub aspd: Fx,
+    pub pow: Fx,
+    pub cd: Fx,
 }
