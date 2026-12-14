@@ -56,6 +56,8 @@ jobs:
       # 界面巡检（出界、截断、小目标，和 playtest/ui-audit.json 比）和流畅度预算（CPU 降速 4 倍），#139
       - run: node playtest/ui-audit.js
       - run: node playtest/ui-perf.js
+      # 部件库：部件和老的拼字符串函数画出来一致，预览页 ?kit 不报错
+      - run: node playtest/kit-check.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest

@@ -1,0 +1,37 @@
+# 界面部件库（web/kit）
+
+#139 第 3 步（设计者 12-14：界面模块化用 Preact + htm，“像之前一样做到模块化”）。照老仓库 `idle-prototype` 的 `docs/ui-kit.md` 的做法：先拆出基本部件，页面以后只从这里拿。
+
+- 运行库：`web/vendor/htm-preact.umd.js`（htm 自带 Preact 10 和 hooks，全局名 `htmPreact`），不走 npm 构建，`web/build.py` 直接嵌进页面。版本和许可见 `web/vendor/README.md`。
+- 部件：`web/kit/kit.js`，和页面在同一个闭包里，直接用 `html`、`mount`、`useState` 等。
+- 预览页：试玩页地址后加 `?kit`（本地 `dist/index.html?kit`，试玩页链接后加 `&kit`）。用当前存档里的真东西，每个部件和它的几种样子摆一份。
+- 检查：`node playtest/kit-check.js`。每个部件和对应的老函数（`cellHtml`、`glyphCell`、`sprite`、`meter`、`tierBtn`、目标页一行）在同样的输入下画出来的 DOM 一致，预览页不报错。自动检查也跑。
+
+## 规矩
+
+1. 新界面先从 `kit/` 拿部件；没有的先加进 `kit.js`、在预览页摆一份，再用。不在页面里散写一套。
+2. 部件只拼 `web/ui/*.css` 里已有的类，不带自己的颜色。要改样子，改那个类，所有用到的地方一起变。改样子是设计决定，先问设计者。
+3. 文字照旧走 `t()`，部件不带文字，由用的地方传进来。
+4. 数和结论从核心来（`docs/view-api.md`），界面状态在 `ui`（`web/ui/store.js`）。部件里不算游戏规则。
+5. 换用部件是重构：外观和行为不变。有老函数对应的部件，加进 `preview.js` 的 `kitCheck` 对照。
+
+## 部件
+
+| 部件 | 类 | 对应的老函数 | 用途 |
+|---|---|---|---|
+| `Sprite` | `.art-icon` | `sprite()` | 图集里的一张小图 |
+| `Meter` | `.xp-line` | `meter()` | 细进度条 |
+| `Cell` | `.cell`（`sel` `dim` `dead`，`c-item` `c-mob` `c-boss`，`r0`–`r5`） | `cellHtml()` | 一件道具、部下、层主的格子；`mark` 给 ↑ ↓ 新 要用，`tag` 层签，`sock` 符文孔，`count` 叠放 |
+| `GlyphCell` | `.cell.gl` | `glyphCell()` | 一块符文 |
+| `Btn` | `button`（`sm` `gold` `main` `wide`） | — | 按钮 |
+| `Tier` | `button.on` `.ready` | `tierBtn()` | 一排档位里选一个 |
+| `Toggle` | `.tog` | — | 开关 |
+| `Tabs` | `.wk-tabs` | — | 分页签，`dot` 给红点 |
+| `Chip` | `.dc-chip.rarN` | — | 稀有度牌 |
+| `Milestone` | `.milestone`（`go`） | 目标页的一行 | 图标 + 一句话 + 进度 |
+| `Section` | `.milestones` | — | 带标题的一块 |
+| `Empty` | `.dk-none` | — | “没有……” |
+
+## 换用进度
+
+第 4 步起逐块换：先左栏本层布置，再逐页（目标、合成、天赋、图鉴、连锁、地区），最后画布缓存。每换一块，用 `playtest/ui-audit.js` 和换前对照。

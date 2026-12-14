@@ -1,0 +1,73 @@
+  // ---------- 部件预览页（地址后加 ?kit）和对照检查 ----------
+  // 每个部件和它的几种样子摆在一页上，用当前存档里的真东西。改部件先在这里看。
+
+  // 拿当前存档里每一类、每档稀有度各一件做样本
+  function kitSamples() {
+    const st = S(), pick = (kind, list) => {
+      const seen = new Map();
+      for (const o of list) { const r = rarOf(kind, o); if (!seen.has(r)) seen.set(r, o); }
+      return [...seen.values()].sort((a, b) => rarOf(kind, a) - rarOf(kind, b));
+    };
+    return { item: pick("item", st.items), mob: pick("mob", st.mobs), boss: st.bosses.slice(0, 3), glyph: glyphs().slice(0, 4) };
+  }
+  const CELL_OPTS = [{}, { sel: true }, { dim: true }, { mark: "up" }, { mark: "down" }, { mark: "new" }, { mark: "use" }, { tag: "B2" }, { sock: true }, { count: 3 }, { nodrag: true }];
+
+  function KitPreview() {
+    const sm = kitSamples(), [tab, setTab] = useState("store"), [tier, setTier] = useState(1), [tog, setTog] = useState(false);
+    const box = (title, body) => html`<${Section} cls="milestones kit-sec" title=${title}>${body}</${Section}>`;
+    return html`<div class="kit-page">
+      <h2>部件预览（web/kit）</h2>
+      ${box("Cell：一件东西的格子", ["item", "mob", "boss"].map(k => html`<div class="dk-grid kit-row">${sm[k].map(o => html`<${Cell} kind=${k} o=${o} nodrag />`)}</div>`))}
+      ${box("Cell 的样子：选中、压暗、↑↓、新、要用、层签、符文孔、叠放", html`<div class="dk-grid kit-row">${sm.item[0] ? CELL_OPTS.map(op => html`<${Cell} kind="item" o=${sm.item[sm.item.length - 1]} ...${op} />`) : null}</div>`)}
+      ${box("GlyphCell：符文", html`<div class="dk-grid kit-row">${sm.glyph.map((gl, i) => html`<${GlyphCell} gl=${gl} sel=${i === 0} star=${i === 1} count=${i === 2 ? 2 : 1} />`)}</div>`)}
+      ${box("Btn：按钮", html`<div class="row-btns kit-row"><${Btn}>一般</${Btn}><${Btn} tone="sm">小</${Btn}><${Btn} tone="gold">金色</${Btn}><${Btn} tone="sm gold">小金色</${Btn}><${Btn} tone="main gold">大按钮</${Btn}><${Btn} disabled>不能点</${Btn}></div>`)}
+      ${box("Tabs：分页签", html`<${Tabs} items=${[{ id: "store", label: t("wk_tab_store") }, { id: "cube", label: t("wk_tab_cube"), dot: true }, { id: "scrap", label: t("wk_tab_scrap") }]} value=${tab} attr="data-kit-tab" onClick=${e => e.target.dataset.kitTab && setTab(e.target.dataset.kitTab)} />`)}
+      ${box("Tier：档位、Toggle：开关", html`<div class="cb-tiers kit-row" onClick=${e => e.target.dataset.kitTier && setTier(+e.target.dataset.kitTier)}>${[0, 1, 2].map(r => html`<${Tier} on=${tier === r} ready=${r === 2} data-kit-tier=${r}>${LOC.rar[r]}</${Tier}>`)}</div><div class="kit-row"><${Toggle} on=${tog} onClick=${() => setTog(!tog)}>${t("wk_unl")}</${Toggle}></div>`)}
+      ${box("Chip：稀有度牌", html`<div class="kit-row">${LOC.rar.map((n, r) => html`<${Chip} rar=${r}>${n}</${Chip}>`)}</div>`)}
+      ${box("Meter、Milestone：进度、目标页一行", html`<${Milestone} icon="chest.3" text="没有进度的一行" /><${Milestone} icon="chest.3" text="有进度的一行" value=${3} max=${8} /><${Milestone} icon="icon.t.dig_b2" text="点了去别页" value=${8} max=${8} data-goto="region" />`)}
+      ${box("Empty：空", html`<${Empty}>${t("dk_none")}</${Empty}>`)}
+    </div>`;
+  }
+  function openKit() {
+    ui.paused = true;
+    const host = document.createElement("div"); host.id = "kit"; document.body.appendChild(host);
+    mount(html`<${KitPreview} />`, host);
+  }
+
+  // 对照：部件画出来的和老的拼字符串函数画出来的，比 DOM（属性不论先后，style 按浏览器读出来的比）
+  function sameDom(a, b) {
+    if (a.nodeType !== b.nodeType) return "节点类型";
+    if (a.nodeType === 3) return a.data === b.data ? "" : `文字 “${a.data}” ≠ “${b.data}”`;
+    if (a.tagName !== b.tagName) return `标签 ${a.tagName} ≠ ${b.tagName}`;
+    const names = el => [...el.attributes].map(x => x.name).filter(n => n !== "style").sort().join(",");
+    if (names(a) !== names(b)) return `${a.tagName} 属性 ${names(a)} ≠ ${names(b)}`;
+    for (const x of a.attributes) if (x.name !== "style" && x.value !== b.getAttribute(x.name)) return `${a.tagName} ${x.name}=“${x.value}” ≠ “${b.getAttribute(x.name)}”`;
+    if ((a.style?.cssText || "") !== (b.style?.cssText || "")) return `${a.tagName} style ${a.style.cssText} ≠ ${b.style.cssText}`;
+    const ca = [...a.childNodes].filter(n => n.nodeType !== 3 || n.data.trim()), cb = [...b.childNodes].filter(n => n.nodeType !== 3 || n.data.trim());
+    if (ca.length !== cb.length) return `${a.tagName}.${a.className} 子节点 ${ca.length} ≠ ${cb.length}`;
+    for (let i = 0; i < ca.length; i++) { const d = sameDom(ca[i], cb[i]); if (d) return d; }
+    return "";
+  }
+  function kitCheck() {
+    const sm = kitSamples(), bad = [];
+    let n = 0;
+    const cmp = (label, vnode, str) => {
+      const a = document.createElement("div"), b = document.createElement("div");
+      mount(vnode, a); b.innerHTML = str; a.normalize(); b.normalize(); n++;  // 相邻文字并成一段再比
+      const d = sameDom(a, b); if (d) bad.push(label + "：" + d);
+    };
+    for (const [k, s] of [["chest.3", 32], ["icon.t.dig_b2", 18], ["chest.1", 48]]) cmp("Sprite " + k, html`<${Sprite} k=${k} size=${s} />`, sprite(k, s));
+    for (const [v, m] of [[0, 0], [3, 8], [9, 8], [-1, 5]]) cmp(`Meter ${v}/${m}`, html`<${Meter} value=${v} max=${m} />`, meter(v, m));
+    for (const k of ["item", "mob", "boss"]) for (const o of sm[k]) for (const op of CELL_OPTS.concat([{ slot: `${k}:0:0`, sel: false }, { slot: `${k}:0:1`, sel: true }])) {
+      cmp(`Cell ${k} ${o.uid} ${JSON.stringify(op)}`, html`<${Cell} kind=${k} o=${o} ...${op} />`, cellHtml(k, o, op));
+    }
+    for (const gl of sm.glyph) for (const op of [{}, { sel: true }, { gi: 2 }, { star: true }, { count: 3 }]) cmp(`GlyphCell ${gl.uid} ${JSON.stringify(op)}`, html`<${GlyphCell} gl=${gl} ...${op} />`, glyphCell(gl, op));
+    for (const [on, ready] of [[false, false], [true, false], [false, true], [true, true]]) cmp(`Tier ${on} ${ready}`, html`<${Tier} on=${on} ready=${ready} data-sr="1">x</${Tier}>`, tierBtn(on, 'data-sr="1"', "x", ready));
+    for (const [v, m, go] of [[0, 0, ""], [3, 8, ""], [8, 8, 'data-goto="region"']]) {
+      const at = go ? { "data-goto": "region" } : {};
+      const progress = m ? `<strong>${nf(v)} / ${nf(m)}</strong>${meter(v, m)}` : "";
+      cmp(`Milestone ${v}/${m} ${go}`, html`<${Milestone} icon="chest.3" text="行" value=${v} max=${m} ...${at} />`, `<div class="milestone${go ? " go" : ""}" ${go}>${sprite("chest.3", 32)}<span>行</span>${progress}</div>`);
+    }
+    return { n, bad };
+  }
+  window.__kitCheck = kitCheck;
