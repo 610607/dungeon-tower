@@ -1,5 +1,5 @@
   // ---------- 地城页：槽区（钉住）+ 仓库格子（只这里滚）+ 对比栏 ----------
-  let pick = null, dkKind = "hunt", onlyBetter = null, lastBetter = false, dkDetail = false;
+  let pick = null, dkKind = "mob", onlyBetter = null, lastBetter = false, dkDetail = false;
   const slotOcc = (k, fi, si) => { const fl = S().floors[fi]; return !fl ? null : k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[si]; };
   const UP = 1.02;
   function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
@@ -29,7 +29,7 @@
     if (slotSel && (slotSel.fi !== fi || slotSel.fi >= st.floors.length)) slotSel = null;
     if (pick && (pick.kind !== dkKind || !findAny(pick.kind, pick.uid) || G.placeOf(pick.kind, pick.uid)?.fi === fi)) pick = null;
     if (pick && pick.auto != null && pick.auto !== fi) pick = null;  // 自动选的那件只管它那一层
-    if (dkAuto) { dkAuto = false; if (!slotSel && !pick && !autoPick(fi)) dkKind = "hunt"; }
+    if (dkAuto) { dkAuto = false; if (!slotSel && !pick && !autoPick(fi)) dkKind = "mob"; }
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
     const lb = fl.boss && G.findBoss(fl.boss);
     const title = t("floor", { n: fl.depth });
