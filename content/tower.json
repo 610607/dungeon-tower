@@ -252,7 +252,7 @@
   "tier_max": 7,
   "tier_step": 0.25,
   "carve_dust": 20,
-  "ilvl_mult": 1.04,
+  "ilvl_mult": 1.07,
   "ilvl_per_region": 10,
   "ilvl_raid": 1,
   "ilvl_heat": 1,
@@ -1630,7 +1630,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    300000
+    30000
    ],
    "step": 1,
    "pos": [
@@ -1643,7 +1643,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    150000
+    4000
    ],
    "step": 1,
    "pos": [
@@ -1657,7 +1657,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    2100000
+    120000
    ],
    "step": 1,
    "pos": [
@@ -1673,7 +1673,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    2400000
+    200000
    ],
    "step": 1,
    "pos": [
@@ -1722,7 +1722,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    4100000
+    250000
    ],
    "step": 1,
    "pos": [
@@ -1738,7 +1738,7 @@
    "branch": "expand",
    "max": 1,
    "costs": [
-    4800000
+    100000
    ],
    "step": 1,
    "pos": [
@@ -2912,7 +2912,7 @@
   },
   {
    "id": "outpost",
-   "scale": 400,
+   "scale": 350,
    "bounty": 1200,
    "party": [
     2,
