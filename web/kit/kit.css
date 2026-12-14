@@ -1,0 +1,8 @@
+/* 部件预览页（?kit）自己的排版；部件本身的样子都在 web/ui/*.css */
+#kit { position:fixed; inset:0; z-index:9000; overflow:auto; background:var(--bg, #2b2e63); padding:16px; }
+.kit-page { max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+.kit-page h2 { margin:0 0 4px; }
+.kit-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0; }
+.kit-row.dk-grid { display:grid; }
+#kit .milestones.kit-sec { display:block; }
+#kit .kit-row.dk-grid { grid-template-columns:repeat(auto-fill, 64px); justify-content:start; }

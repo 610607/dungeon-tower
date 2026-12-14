@@ -90,6 +90,14 @@ import re
 UI_KEYS = re.findall(r"^      (\w+):", component("store.js"), re.M)
 stage_js = re.sub(r"(?<![\w.$'\"])(" + "|".join(UI_KEYS) + r")\b(?!\s*:)", r"ui.\1", read(runtime["stage.js"]))
 scripts += "\n" + stage_js
+# 部件库（#139 第 3 步）：web/kit/，用 web/vendor/ 里的 Preact + htm
+def kit(name):
+    with open(os.path.join(ROOT, "web", "kit", name), encoding="utf-8") as f:
+        return f.read()
+scripts += "\n" + kit("kit.js") + "\n" + kit("preview.js")
+styles += "\n" + kit("kit.css")
+with open(os.path.join(ROOT, "web", "vendor", "htm-preact.umd.js"), encoding="utf-8") as f:
+    htm_preact = f.read()
 if company:
     scripts = read(preview / "start.js") + scripts
 height = max(y + h for group in libm.values() for x, y, w, h in group)
@@ -103,6 +111,7 @@ out = (
        .replace("__SKINS__", "")
        .replace("__COMPONENTS__", bundle("targets sparks", ".js"))
        .replace("__STORE__", component("store.js"))
+       .replace("__HTM_PREACT__", htm_preact)
        .replace("__ENGINE__", engine_js)
        .replace("__WORKSHOP__", "six48")
        .replace("__PARTY_CODE__", "\n".join(party_code))

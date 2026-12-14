@@ -53,6 +53,9 @@ __STYLE__
 __ENGINE__
 </script>
 <script>
+__HTM_PREACT__
+</script>
+<script>
 // 先解压、载入规则（wasm），再开局
 new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
   .then(b => TowerEngine.init(b)).then(() => {
@@ -184,6 +187,7 @@ __PAGES__
       $("modal").classList.add("on");
     }
   } catch (e) {}
+  if (new URLSearchParams(location.search).has("kit")) openKit();
   requestAnimationFrame(loop);
 });
 </script>
