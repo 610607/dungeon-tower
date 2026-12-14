@@ -14,6 +14,8 @@ RULES = dict(
     pay=2,           # 反应的钱按哪个强度的行情算（不跟来的人变强而涨，免得打不过也越赚越多）
     once=True,       # 同一个人、同一层、同一种反应只算一次钱和倍率（重复触发照样有效果）
     mult=0.25,       # 每算一次，这个人的结局倍率加多少
+    escape_keep=0,   # 打穿底层走出去的人，身后那堆赏金留下几成
+    carry=0.5,       # 下一层时燃烧和恐惧带下去几成
     escape_loss=0,   # 冒险者带着财宝走出去，每份财宝扣多少
     depth=0.5,       # 每深一层赏金加成
     sac_k=4.0,       # 献祭：剩余生命 × 这个数，平分给在场冒险者
@@ -172,12 +174,12 @@ def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
                     b, p, f, o = max(a.burn for a in go), max(a.poison for a in go), max(a.fear for a in go), any(a.oil for a in go)
                     for a in go: a.burn, a.poison, a.fear, a.oil = b, p, f, o
                 else:
-                    for a in go: a.burn //= 2; a.fear //= 2
+                    for a in go: a.burn = int(a.burn * R['carry']); a.fear = int(a.fear * R['carry'])
                 break
     outs = {}
     for a in adv:
         outs[a.out] = outs.get(a.out, 0) + 1
-        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, 0)
+        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep'])
         st['gold'] += 10 * hard * (1 + 0.2 * a.gold) * (1 + R['depth'] * a.floor) * (1 + a.mult) * k
         if a.out == '逃脱': st['gold'] -= R['escape_loss'] * hard * a.gold
     st['outs'] = outs
