@@ -34,6 +34,7 @@
 | [09-progression.md](09-progression.md) | 地区、难度档、冒险者 |
 | [10-acceptance.md](10-acceptance.md) | 验收：改完玩法用什么判定行不行 |
 | [11-open.md](11-open.md) | 待定问题和实施分批 |
+| [15-growth.md](15-growth.md) | 每档的成长来源：现在差多少、TBH 后几档怎么排、补法和时间表（建议） |
 | [12-sources.md](12-sources.md) | 写法参考了哪些资料 |
 | [13-spire.md](13-spire.md) | 照杀戮尖塔的七条，后续设计要对照 |
 
@@ -101,6 +102,8 @@ python3 docs/design/tools/coverage.py          # 反应和流派的覆盖表，�
 python3 docs/design/tools/coverage.py --plan 1 # 算上第一批建议
 node docs/design/tools/longrun.js 120 7        # 长局机器人：120 小时，种子 7
 python3 docs/design/tools/curves.py            # 重画 charts/*.png
+node docs/design/tools/growth_probe.js 120 7    # 长局机器人 + 每样成长来源的倍数，写 data/growth/
+python3 docs/design/tools/growth.py            # 每档成长的读数表和 charts/growth-*.png
 ```
 
 ## 怎么改
