@@ -73,7 +73,7 @@
     }
     return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   };
-  // 稀有起本种固定一句，史诗、传说再随机加（设计者 12-14）
+  // 精良起本种固定一句，稀有、传说再随机加（设计者 12-14）
   function itemInnate(it) {
     const d = G.ITEMS[it.id], r = rarOf("item", it);
     const lines = [...(r >= 1 ? d.rare || [] : []), ...(it.xs || []).map(k => (DATA.item_extra || [])[k]).filter(Boolean)];

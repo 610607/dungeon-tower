@@ -251,7 +251,7 @@ pub struct Item {
     pub say: Vec<Say>,
     pub unique: Option<Id>,
     pub innate: Vec<Id>,
-    /// 稀有及以上自带的句子（每种固定，设计者 12-14）。
+    /// 精良及以上自带的句子（每种固定，设计者 12-14）。
     pub rare: Vec<Say>,
     pub cd: Option<Fx>,
     pub grow: Option<Grow>,

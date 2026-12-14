@@ -1522,7 +1522,7 @@ impl Game {
         out.extend(self.mob_innate(db, o));
         out
     }
-    /// 道具的句子：底版、稀有起本种固定的、史诗起随机加的。
+    /// 道具的句子：底版、精良起本种固定的、稀有起随机加的。
     pub fn item_says<'a>(db: &'a crate::game::Db, it: &crate::state::Item) -> Vec<&'a Say> {
         let d = db.item(&it.id);
         let mut out: Vec<&Say> = d.say.iter().collect();
