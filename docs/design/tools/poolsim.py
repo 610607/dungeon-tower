@@ -3,14 +3,16 @@
 时间按拍（一拍 3 秒）。全部确定，没有随机。"""
 import sys, csv
 
-def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=4, N_M=4, TRIG=6, SCALE=0.15, DOOR=6):
-    """R 复活要几拍；S 停留几拍；build: tank(免疫火、无触发) / cycle(不免疫、倒下和登场有触发) / wrong(不免疫、无触发)
+def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=4, N_M=4, TRIG=6, SCALE=0.15, DOOR=6, BYHP=False):
+    """R 复活要几拍；S 停留几拍；build: tank(免疫火、无触发) / sac(免疫火；每 2 拍主动献祭一个站着的部下，奖励按它的生命上限算) / cycle(不免疫、倒下和登场有触发) / wrong(不免疫、无触发)
     fix: None / 'door'(有守军站着先打守军；没人站着才开门，每拍每个活着的冒险者推进 1，推满 DOOR 就离层) / 'weaker'(同一队里每复活一次生命减半) / 'leave'(场上没人站着就立刻离层) / 'morale'(每打倒一个，冒险者回士气)"""
     adv = [dict(hp=A_HP, burn=0) for _ in range(N_A)]
     mob = [dict(hp=M_HP, burn=0, down=0, revs=0) for _ in range(N_M)]
-    immune = build == 'tank'
-    trig = build == 'cycle'
+    immune = build in ('tank', 'sac')
+    trig = build in ('cycle', 'sac')
+    if build == 'sac': BYHP = True
     dmg = 0.0; downs = 0; rises = 0; up = 0; beats = 0; morale = 0; door = 0
+    if BYHP: TRIG = TRIG * M_HP / 40                    # 倒下和登场的奖励按单位的生命上限算
     def hit_all(x):
         nonlocal dmg
         mult = 1 + (SCALE * downs if trig else 0)      # 条件位：每有一个单位倒下增强
@@ -53,6 +55,10 @@ def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=
                 tg = next((m for m in alive if m['hp'] > 0), None)
                 if tg: tg['hp'] -= A_ATK
                 elif fix == 'door': door += 1
+        # 献祭：不看生命，按节拍
+        if build == 'sac' and t % 2 == 1:
+            tg = next((m for m in alive if m['hp'] > 0), None)
+            if tg: tg['hp'] = 0
         # 倒下
         for m in alive:
             if m['hp'] <= 0:
