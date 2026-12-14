@@ -32,7 +32,6 @@
     }
     return h + `</div>`;
   }
-  let runeSel = null;
   const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
   // 同一种加成拆成好几个节点时，名字后面带段号
   function runeName(id) {
@@ -44,9 +43,9 @@
     const st = S(), nodes = (DATA.runes || []).filter(r => G.runeOpen(r.id));
     const totalLv = nodes.reduce((a, r) => a + G.nodeLv(r.id), 0);
     const stOf = id => { const r = nodes.find(x => x.id === id); return G.nodeLv(id) >= r.max ? "max" : !G.runeReqOk(id) || !G.runeOpen(id) ? "locked" : G.canBuyRune(id) ? "can" : "open"; };
-    if (!runeSel || !nodes.some(r => r.id === runeSel)) runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;
-    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, cost: G.runeCost, attr: "data-tnode", gap: 1.5, sel: runeSel, root: icon("icon.t.root") });
-    const r = nodes.find(x => x.id === runeSel), stat = G.statOf(r.id), lv = G.nodeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
+    if (!ui.runeSel || !nodes.some(r => r.id === ui.runeSel)) ui.runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;
+    const tree = treeHtml(nodes, { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, cost: G.runeCost, attr: "data-tnode", gap: 1.5, sel: ui.runeSel, root: icon("icon.t.root") });
+    const r = nodes.find(x => x.id === ui.runeSel), stat = G.statOf(r.id), lv = G.nodeLv(r.id), cost = G.runeCost(r.id), reqOk = G.runeReqOk(r.id), can = G.canBuyRune(r.id), max = lv >= r.max;
     const reqs = !reqOk && r.req ? Object.entries(r.req).filter(([k, n]) => G.nodeLv(k) < n).map(([k, n]) => t("rune_req", { name: runeName(k), n })).join(" · ") : "";
     const kNow = 1 + G.statSum(stat), tot = G.runeLv(stat), totMax = G.statMax(stat);
     const desc = t("rune_desc." + stat, { p: Math.round((r.step || 0) * 100), n: r.step || 1, k: r2(kNow), s: Math.round(G.statSum(stat) * 100) });
@@ -58,21 +57,20 @@
       <div class="tpage"><div class="twrap">${tree}</div>${det}</div>`;
   }
   // 首领天赋：弹窗里一棵小树
-  let btUid = null, btSel = null;
-  function openBossTree(uid) { btUid = uid; btSel = null; renderBossTree(); $("modal").classList.add("on"); }
+  function openBossTree(uid) { ui.btUid = uid; ui.btSel = null; renderBossTree(); $("modal").classList.add("on"); }
   function renderBossTree() {
-    const b = G.findBoss(btUid); if (!b) return;
+    const b = G.findBoss(ui.btUid); if (!b) return;
     const nodes = G.bossTree(b), pts = G.bossTalPoints(b);
     const stOf = id => G.btLv(b, id) >= G.btNode(b, id).max ? "max" : !G.bossTalReqOk(b, id) ? "locked" : G.canBossTal(b, id) ? "can" : "open";
-    if (!btSel) btSel = (nodes.find(n => stOf(n.id) === "can") || nodes[0]).id;
-    const tree = treeHtml(nodes, { lv: id => G.btLv(b, id), st: stOf, ic: id => "icon.bt." + id, name: id => t("btal." + id), attr: "data-bnode", gap: 1.35, sel: btSel, root: `<div class="art-icon" style="${artStyle(portraitOf("boss", b), PHONE() ? 32 : 40)}"></div>` });
-    if (!G.btNode(b, btSel)) btSel = nodes[0].id;
-    const n = G.btNode(b, btSel), lv = G.btLv(b, btSel), can = G.canBossTal(b, btSel);
-    const reqs = !G.bossTalReqOk(b, btSel) ? Object.entries(n.req || {}).map(([k, m]) => t("rune_req", { name: t("btal." + k), n: m })).join(" · ") : "";
-    const sk = btSel === "skill2" ? t("boss_skill2." + G.BOSSES[b.id].skill2.id) : "";
-    const det = `<div class="tdet b-${n.branch}"><div class="tdet-h">${icon("icon.bt." + btSel)}<div><b>${t("btal." + btSel)}</b><div class="small">${t("btal_branch." + n.branch)} · ${t("rune_lv", { n: lv, m: n.max })}</div></div></div>
-      <div class="tdet-d">${t("btal_desc." + btSel, { p: Math.round(n.step * 100), s: sk })}</div>${reqs ? `<div class="tdet-req">${reqs}</div>` : ""}
-      <div class="tdet-f">${lv >= n.max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-btal="${btSel}" ${can ? "" : "disabled"}>${pts ? t("btal_buy") : t("btal_nopt")}</button>`}</div></div>`;
+    if (!ui.btSel) ui.btSel = (nodes.find(n => stOf(n.id) === "can") || nodes[0]).id;
+    const tree = treeHtml(nodes, { lv: id => G.btLv(b, id), st: stOf, ic: id => "icon.bt." + id, name: id => t("btal." + id), attr: "data-bnode", gap: 1.35, sel: ui.btSel, root: `<div class="art-icon" style="${artStyle(portraitOf("boss", b), PHONE() ? 32 : 40)}"></div>` });
+    if (!G.btNode(b, ui.btSel)) ui.btSel = nodes[0].id;
+    const n = G.btNode(b, ui.btSel), lv = G.btLv(b, ui.btSel), can = G.canBossTal(b, ui.btSel);
+    const reqs = !G.bossTalReqOk(b, ui.btSel) ? Object.entries(n.req || {}).map(([k, m]) => t("rune_req", { name: t("btal." + k), n: m })).join(" · ") : "";
+    const sk = ui.btSel === "skill2" ? t("boss_skill2." + G.BOSSES[b.id].skill2.id) : "";
+    const det = `<div class="tdet b-${n.branch}"><div class="tdet-h">${icon("icon.bt." + ui.btSel)}<div><b>${t("btal." + ui.btSel)}</b><div class="small">${t("btal_branch." + n.branch)} · ${t("rune_lv", { n: lv, m: n.max })}</div></div></div>
+      <div class="tdet-d">${t("btal_desc." + ui.btSel, { p: Math.round(n.step * 100), s: sk })}</div>${reqs ? `<div class="tdet-req">${reqs}</div>` : ""}
+      <div class="tdet-f">${lv >= n.max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-btal="${ui.btSel}" ${can ? "" : "disabled"}>${pts ? t("btal_buy") : t("btal_nopt")}</button>`}</div></div>`;
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("btal_t", { name: nameOf("boss", b), lv: b.lv })}</h2><button class="sm" data-close="1">✕</button></div>
       <div class="small" style="margin:-4px 0 8px">${t("btal_pts", { n: pts })} · ${t("souls_pool", { n: S().souls || 0 })}
       <button class="sm" data-btreset="1">${t("btal_reset")}</button></div>

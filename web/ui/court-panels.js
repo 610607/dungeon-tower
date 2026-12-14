@@ -17,7 +17,7 @@
       const unit = uid && findAny(kind, uid);
       if (!unit) return;
       const key = artOf(kind, unit, true);
-      const active = slotSel?.fi === fi && slotSel.kind === kind && slotSel.si === si;
+      const active = ui.slotSel?.fi === fi && ui.slotSel.kind === kind && ui.slotSel.si === si;
       actors.push(`<button class="stand${unit.revive > 0 ? " fallen" : ""}" data-stand="${kind}:${fi}:${si}"
         aria-label="${nameOf(kind,unit)}" aria-pressed="${active}">${sprite(key,48)}</button>`);
     });
@@ -82,7 +82,7 @@
   // 目标页（设计者 12-14：从层主页下面搬出来，单独一页，随时点得到）：主线和当前层在前，其它层跟在后面
   function pageGoal() {
     const st = S();
-    return `<div class="goal-page">${milestones(st.floors[activeFi])}${st.floors.map((fl, fi) => fi === activeFi ? "" : milestones(fl, true)).join("")}</div>`;
+    return `<div class="goal-page">${milestones(st.floors[ui.activeFi])}${st.floors.map((fl, fi) => fi === ui.activeFi ? "" : milestones(fl, true)).join("")}</div>`;
   }
   function reserveTabs(active, counts, filter, better) {
     const tabs = ["hunt", "mob", "item", "boss"].map(k => {

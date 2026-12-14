@@ -46,10 +46,10 @@
     const raidDot = G.raidReady() && !st.cleared.includes(st.region);
     const awN = st.bosses.filter(b => { const c = G.awCost(b); return (c != null && (st.souls || 0) >= c) || (G.placeOf("boss", b.uid) && G.bossTalPoints(b) > 0); }).length;
     // 页签按功能开关露出（#646）：没开的不画，开着的页被收回时回本层
-    if (TAB_FEAT[tab] && !G.featOpen(TAB_FEAT[tab])) tab = "here";
-    newTabs.delete(tab);
-    if (tab === "rune") dotSeen.rune = rBuy; else if (dotSeen.rune > rBuy) dotSeen.rune = rBuy;
-    if (tab === "team") dotSeen.team = awN; else if (dotSeen.team > awN) dotSeen.team = awN;
+    if (TAB_FEAT[ui.tab] && !G.featOpen(TAB_FEAT[ui.tab])) ui.tab = "here";
+    newTabs.delete(ui.tab);
+    if (ui.tab === "rune") dotSeen.rune = rBuy; else if (dotSeen.rune > rBuy) dotSeen.rune = rBuy;
+    if (ui.tab === "team") dotSeen.team = awN; else if (dotSeen.team > awN) dotSeen.team = awN;
     for (const b of $("page-nav").querySelectorAll(".tab")) {
       const w = b.dataset.w;
       const off = !!TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w]);
@@ -61,29 +61,29 @@
       // 合成没开之前这页只是仓库，叫仓库
       const html = t(w === "bag" && !G.featOpen("merge") ? "tab_store" : TAB_LABEL[w]) + bdg;
       if (b.innerHTML !== html) b.innerHTML = html;
-      b.classList.toggle("on", w === tab);
+      b.classList.toggle("on", w === ui.tab);
     }
-    $("coach").hidden = tab !== "here";
+    $("coach").hidden = ui.tab !== "here";
     renderFloorPane();
-    if (tab === "team" && document.activeElement?.matches("select[data-wearer]")) return;
-    if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
-    if (tab === "set" && lastTab === "set") return;
-    $("page-body").dataset.page = tab;
-    $("page-body").classList.toggle("fixed", tab === "here" || tab === "bag");
-    if (tab === "here") deployN = G.deployCount();
-    const html = pages[tab]();
+    if (ui.tab === "team" && document.activeElement?.matches("select[data-wearer]")) return;
+    if (ui.tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
+    if (ui.tab === "set" && lastTab === "set") return;
+    $("page-body").dataset.page = ui.tab;
+    $("page-body").classList.toggle("fixed", ui.tab === "here" || ui.tab === "bag");
+    if (ui.tab === "here") deployN = G.deployCount();
+    const html = pages[ui.tab]();
     // 天赋页：金币一变整页就重画，会打断手指拖树。同页时只换变了的那几块，手正按着或刚滚过就先不动树
-    if (tab === "rune" && lastTab === "rune" && html !== pageHtml && patchRune(html)) { pageHtml = html; return; }
-    if (html !== pageHtml || lastTab !== tab) {
-      const body = $("page-body"), top = lastTab === tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === tab && g0 ? g0.scrollTop : 0;
+    if (ui.tab === "rune" && lastTab === "rune" && html !== pageHtml && patchRune(html)) { pageHtml = html; return; }
+    if (html !== pageHtml || lastTab !== ui.tab) {
+      const body = $("page-body"), top = lastTab === ui.tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === ui.tab && g0 ? g0.scrollTop : 0;
       const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
       // 合成、分解分页（手机整页在 .wk-body 里滚）：同一分页重画时留住位置
-      const wb0 = lastTab === tab && body.querySelector(".wk-body"), wbAt = wb0 ? [wb0.closest(".wk").dataset.sub, wb0.scrollTop] : null;
+      const wb0 = lastTab === ui.tab && body.querySelector(".wk-body"), wbAt = wb0 ? [wb0.closest(".wk").dataset.sub, wb0.scrollTop] : null;
       // 天赋树在自己的框里滚：同页重画时留住位置，刚进页时把选中的节点滚到中间（首屏不再是空白一角）
       // 看页上原来是不是天赋树（lastTab 有时被清空强制重画，不能拿它判断），点节点、学天赋都不让树挪
-      const tw0 = tab === "rune" && body.querySelector(".twrap"), twAt = tw0 ? [tw0.scrollLeft, tw0.scrollTop] : null;
+      const tw0 = ui.tab === "rune" && body.querySelector(".twrap"), twAt = tw0 ? [tw0.scrollLeft, tw0.scrollTop] : null;
       // 战斗更新会重建编队。保留同一层、同一页的滚动位置。
-      const sameFloor = tab === "here" && lastTab === tab && body.querySelector(".dk")?.dataset.floor === String(activeFi);
+      const sameFloor = ui.tab === "here" && lastTab === ui.tab && body.querySelector(".dk")?.dataset.floor === String(ui.activeFi);
       const offsets = new Map();
       if (sameFloor) {
         for (const selector of [".dk", ".dk.idle .dk-bar", ".dk-grid.shelf", ".dk-sheet"]) {
@@ -102,12 +102,12 @@
       }
       const g1 = $("dk-grid") || $("wk-grid");
       const subSame = !g0?.closest(".wk") || g0.closest(".wk").dataset.sub === g1?.closest(".wk")?.dataset.sub;
-      if (g1 && (tab === "bag" && subSame || sameFloor && g0?.dataset.list === g1.dataset.list)) g1.scrollTop = gTop;
+      if (g1 && (ui.tab === "bag" && subSame || sameFloor && g0?.dataset.list === g1.dataset.list)) g1.scrollTop = gTop;
       markDrop();
       const r1 = document.querySelector(".wk-rows"); if (r1) r1.scrollTop = rTop;
       const wb1 = body.querySelector(".wk-body"); if (wb1 && wbAt && wb1.closest(".wk").dataset.sub === wbAt[0]) wb1.scrollTop = wbAt[1];
       // 图鉴：点了谁，详情滚进来（手机详情在列表下面）
-      if (teamJump && tab === "team") body.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
+      if (teamJump && ui.tab === "team") body.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
       teamJump = false;
       // 手机合成页：背包不满一屏时，详情抽屉跟着往上提，不留一大块空、也不把详情压成一小条
       const wd = PHONE() && body.querySelector(".wk-detail:not(.none)"), wg = wd && body.querySelector("#wk-grid");
@@ -119,9 +119,9 @@
         if (n) { const a = n.getBoundingClientRect(), w = tw1.getBoundingClientRect(); tw1.scrollLeft += a.left - w.left - (w.width - a.width) / 2; tw1.scrollTop += a.top - w.top - (w.height - a.height) / 2; }
       }
       // 手机：选中的格子滚进抽屉上面露出的两行
-      if (tab === "bag" && sel && sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
-      wkLastSel = sel ? sel.uid : 0;
-      pageHtml = html; lastTab = tab;
+      if (ui.tab === "bag" && ui.sel && ui.sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
+      wkLastSel = ui.sel ? ui.sel.uid : 0;
+      pageHtml = html; lastTab = ui.tab;
     }
     glowUids.clear();
   }

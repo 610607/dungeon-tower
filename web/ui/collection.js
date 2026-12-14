@@ -1,8 +1,7 @@
   // ---------- 编队：一种一个头像；点一个看获得方法、进度、样子和每一转的能力 ----------
-  let teamSel = null, teamView = "unit";
   // 图鉴分两页：层主和部下 / 词条（反应、符文组合；未发现的只显示一半，#50 P2）
   function codexSwitch() {
-    return `<div class="seg cx-seg">${[["unit", "cx_units"], ["words", "cx_words"]].map(([k, l]) => `<button class="sm ${teamView === k ? "on" : ""}" data-teamv="${k}">${t(l)}</button>`).join("")}</div>`;
+    return `<div class="seg cx-seg">${[["unit", "cx_units"], ["words", "cx_words"]].map(([k, l]) => `<button class="sm ${ui.teamView === k ? "on" : ""}" data-teamv="${k}">${t(l)}</button>`).join("")}</div>`;
   }
   function pageCodex() {
     const st = S(), stat = st.stat || {}, R = G.DATA.reactions, P = G.DATA.personas || [];
@@ -17,19 +16,19 @@
       <div class="team-h">${t("cx_persona_h")}</div><div class="small dim">${t("cx_persona_tip")}</div><div class="cx-g">${ps}</div></div>`;
   }
   function pageTeam() {
-    if (teamView === "words") return `<div class="team cx-wrap">${codexSwitch()}${pageCodex()}</div>`;
+    if (ui.teamView === "words") return `<div class="team cx-wrap">${codexSwitch()}${pageCodex()}</div>`;
     const st = S();
     const bossIds = [...new Set(st.bosses.map(b => b.id))];
     const owned = id => st.mobs.some(m => m.id === id);
     const mobIds = Object.keys(G.MOBS).filter(id => !G.MOBS[id].from || owned(id));
-    if (!teamSel) teamSel = bossIds.length ? { kind: "boss", id: bossIds[0] } : { kind: "mob", id: mobIds[0] };
+    if (!ui.teamSel) ui.teamSel = bossIds.length ? { kind: "boss", id: bossIds[0] } : { kind: "mob", id: mobIds[0] };
     const head = (kind, id, art, name, on, dim, dot) => `<button class="team-head${on ? " on" : ""}${dim ? " off" : ""}" aria-pressed="${on}" data-team="${kind}:${id}">${dot ? `<span class="bd"></span>` : ""}${sprite(art, 48)}<span class="team-name">${name}</span></button>`;
     const mobArt = id => portraitOf("mob", representative("mob", id) || {id});
     const canNext = id => { const fs = G.MOBS[id].forms || []; const cur = G.formIdOf({ id }); return fs.some(f => G.formOpen({ id }, f)) && !cur; };
-    let h = `<section class="team-list"><div class="team-h">${t("tab_boss")}</div><div class="team-row">${bossIds.map(id => { const b = representative("boss", id); return head("boss", id, portraitOf("boss", b), t("boss." + id), teamSel.kind === "boss" && teamSel.id === id, false, G.awCost(b) != null && (st.souls || 0) >= G.awCost(b)); }).join("")}</div>`;
-    h += `<div class="team-h">${t("tab_mob")}</div><div class="team-row">${mobIds.map(id => head("mob", id, mobArt(id), G.formOf({ id }) ? t("form." + id + "_" + G.formOf({ id }).id) : t("mob." + id), teamSel.kind === "mob" && teamSel.id === id, !owned(id), canNext(id))).join("")}</div>`;
+    let h = `<section class="team-list"><div class="team-h">${t("tab_boss")}</div><div class="team-row">${bossIds.map(id => { const b = representative("boss", id); return head("boss", id, portraitOf("boss", b), t("boss." + id), ui.teamSel.kind === "boss" && ui.teamSel.id === id, false, G.awCost(b) != null && (st.souls || 0) >= G.awCost(b)); }).join("")}</div>`;
+    h += `<div class="team-h">${t("tab_mob")}</div><div class="team-row">${mobIds.map(id => head("mob", id, mobArt(id), G.formOf({ id }) ? t("form." + id + "_" + G.formOf({ id }).id) : t("mob." + id), ui.teamSel.kind === "mob" && ui.teamSel.id === id, !owned(id), canNext(id))).join("")}</div>`;
     h += "</section>";
-    h += teamSel.kind === "boss" ? teamBoss(teamSel.id) : teamMob(teamSel.id);
+    h += ui.teamSel.kind === "boss" ? teamBoss(ui.teamSel.id) : teamMob(ui.teamSel.id);
     // 牢房平时收成一行（头像 + 几个人），点开才列卡片，列表和详情不再被挤到屏外（#645）
     const jail = `<section class="team-jail">${jailHtml()}</section>`;
     return `<div class="team">${codexSwitch() + jail + h}</div>`;
@@ -56,7 +55,7 @@
   const whereFrom = (kind, id) => { const sp = DATA.regions.filter(R => R.pool.some(([k, x]) => k === kind && x === id) || (kind === "boss" && (R.raid_boss || []).includes(id))).map(R => regionName(R.id));
     return (DATA.drop_common || []).some(([k, x]) => k === kind && x === id) ? [t("drop_anywhere") + (sp.length ? t("drop_more_in", { r: sp.join("、") }) : "")] : sp; };
   function representative(kind, id) {
-    const selected = teamSel?.kind === kind && teamSel.uid && findAny(kind, teamSel.uid);
+    const selected = ui.teamSel?.kind === kind && ui.teamSel.uid && findAny(kind, ui.teamSel.uid);
     if (selected && selected.id === id) return selected;
     const score = unit => kind === "boss" ? unit.lv : unit.rar || 0;
     return S()[kindOf[kind]].filter(o => o.id === id).sort((a,b) => score(b)-score(a))[0];

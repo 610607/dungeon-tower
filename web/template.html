@@ -79,7 +79,7 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   // 局内时间比真实时间慢（balance.time_scale，1 倍速 = 局内每秒走 TS 秒）；界面上的秒数一律换成真实秒
   const TS = (DATA.balance && DATA.balance.time_scale) || 1, rt = s => r2(s / TS);
   const secs = s => { s = Math.max(0, Math.ceil(s / TS)); return s >= 60 ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : s + "s"; };
-  const reviveTime = left => secs(left / (dolls.company ? speed : 1));
+  const reviveTime = left => secs(left / (dolls.company ? ui.speed : 1));
   const r2 = x => +(+x).toFixed(2);
 
   // ---------- 开局与存档 ----------
@@ -89,11 +89,11 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
-  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab, bagKind, wkTab, activeFi, rmUser, selectedCrew:dolls.company ? teamSel?.uid : undefined })); } catch (e) {} }
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, bagKind: ui.bagKind, wkTab: ui.wkTab, activeFi: ui.activeFi, rmUser, selectedCrew:dolls.company ? ui.teamSel?.uid : undefined })); } catch (e) {} }
   let resetting = false;
   function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); } catch (e) {} }
   window.__export = () => G.exportSave();
-  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; pick = slotSel = teamSel = null; dkDetail = false; return true; } return false; };
+  window.__import = raw => { if (G.loadSave(raw)) { save(); dirty = true; dkAuto = true; ui.pick = ui.slotSel = ui.teamSel = null; ui.dkDetail = false; return true; } return false; };
   window.__reset = () => { resetting = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); location.reload(); };
   window.__drawer = () => {};
   addEventListener("pagehide", save);
@@ -119,9 +119,8 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   }, true);
   document.addEventListener("click", e => { if (e.isTrusted && performance.now() < pressFix) { pressFix = 0; e.stopPropagation(); e.preventDefault(); } }, true);
 
-  let speed = 1, paused = false, tab = "here", bagKind = "all", filter = "all";
-  let activeFi = 0;
-  let slotSel = null, sel = null, sheetCtx = null, dirty = true, toastTimer = null;
+__STORE__
+  let sheetCtx = null, dirty = true, toastTimer = null;
   let wkNew = new Set(), wkAuto = false, dkAuto = true;
   const glowUids = new Set();
   const PHONE = () => innerWidth <= 760;
@@ -130,8 +129,8 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
 
   function setFloor(fi) {
     const max = Math.max(0, S().floors.length - 1);
-    if (activeFi !== Math.max(0, Math.min(max, fi))) { ghosts.length = beams.length = tags.length = sfx.length = 0; for (const k in vpos) delete vpos[k]; dkAuto = true; }
-    activeFi = Math.max(0, Math.min(max, fi));
+    if (ui.activeFi !== Math.max(0, Math.min(max, fi))) { ghosts.length = beams.length = tags.length = sfx.length = 0; for (const k in vpos) delete vpos[k]; dkAuto = true; }
+    ui.activeFi = Math.max(0, Math.min(max, fi));
     dirty = true;
     saveUi();
   }
@@ -142,8 +141,8 @@ __PAGES__
   let last = performance.now(), acc = 0, slowT = 0, saveT = 0;
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
-    if (!paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
-      acc += dt * speed * TS;
+    if (!ui.paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
+      acc += dt * ui.speed * TS;
       let n = 0;
       while (acc >= 0.1 && n < 40) { G.step(0.1); acc -= 0.1; n++; }
       if (n >= 40) acc = 0;
@@ -155,7 +154,7 @@ __PAGES__
     tickMagic(now);
     slowT += dt; saveT += dt;
     if (dirty && !ptrDown) { dirty = false; renderHUD(); renderPage(); saveUi(); }
-    if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); renderCoach(); if (tab !== "bag") renderPage(); }
+    if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); renderCoach(); if (ui.tab !== "bag") renderPage(); }
     sampleRaid();
     if (saveT > 5) { saveT = 0; save(); }
     requestAnimationFrame(loop);
@@ -165,15 +164,15 @@ __PAGES__
   try {
     const u = JSON.parse(localStorage.getItem(UI_KEY) || "null");
     if (u) {
-      tab = Object.hasOwn(pages,u.tab) ? u.tab : "here";
+      ui.tab = Object.hasOwn(pages,u.tab) ? u.tab : "here";
       if (dolls.company && u.selectedCrew) {
         const unit = G.findMob(u.selectedCrew);
-        if (unit?.visitorId) teamSel = {kind:"mob",id:unit.id,uid:unit.uid};
+        if (unit?.visitorId) ui.teamSel = {kind:"mob",id:unit.id,uid:unit.uid};
       }
       rmUser = !!u.rmUser; RM = RM_SYS || rmUser;
-      bagKind = u.bagKind || bagKind;
-      if (["store", "cube", "scrap"].includes(u.wkTab)) wkTab = u.wkTab;
-      activeFi = Math.min(S().floors.length - 1, u.activeFi || 0);
+      ui.bagKind = u.bagKind || ui.bagKind;
+      if (["store", "cube", "scrap"].includes(u.wkTab)) ui.wkTab = u.wkTab;
+      ui.activeFi = Math.min(S().floors.length - 1, u.activeFi || 0);
     }
   } catch (e) {}
   document.documentElement.classList.toggle("still",RM);

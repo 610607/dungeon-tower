@@ -23,19 +23,19 @@
     if (e.target === $("modal") || (b && b.dataset.close)) { closeModal(); return; }
     if (b && b.hasAttribute("data-review-floor")) {
       closeModal();
-      tab = "here";
+      ui.tab = "here";
       setSel(null);
-      pick = slotSel = null;
-      dkDetail = false;
+      ui.pick = ui.slotSel = null;
+      ui.dkDetail = false;
       setFloor(Number(b.dataset.reviewFloor));
       dkAuto = false;
       return;
     }
     if (b && b.dataset.go) { G.setRegion(b.dataset.go); save(); closeModal(); toast(t("region_now", { name: regionName(b.dataset.go) })); dirty = true; }
-    if (b && b.dataset.bnode) { btSel = b.dataset.bnode; renderBossTree(); }
-    if (b && b.dataset.btal) { if (G.buyBossTal(btUid, b.dataset.btal).ok) { save(); dirty = true; } renderBossTree(); }
-    if (b && b.dataset.btreset) { G.resetBossTal(btUid); save(); dirty = true; renderBossTree(); }
-    if (b && b.dataset.btlv) { if (G.levelBoss(btUid).ok) { save(); dirty = true; } renderBossTree(); }
+    if (b && b.dataset.bnode) { ui.btSel = b.dataset.bnode; renderBossTree(); }
+    if (b && b.dataset.btal) { if (G.buyBossTal(ui.btUid, b.dataset.btal).ok) { save(); dirty = true; } renderBossTree(); }
+    if (b && b.dataset.btreset) { G.resetBossTal(ui.btUid); save(); dirty = true; renderBossTree(); }
+    if (b && b.dataset.btlv) { if (G.levelBoss(ui.btUid).ok) { save(); dirty = true; } renderBossTree(); }
   });
   let raidLog = null, raidSpeed = null, raidFollowFi = -1;
   function sampleRaid() {
@@ -44,7 +44,7 @@
     const fi = Math.min(...rv.map(v => v.fi));
     if (fi !== raidFollowFi) {
       raidFollowFi = fi;
-      if (!sel && activeFi !== fi) setFloor(fi);
+      if (!ui.sel && ui.activeFi !== fi) setFloor(fi);
     }
   }
 

@@ -84,7 +84,12 @@ font_path = os.path.join(ROOT, "web", "fonts", "fp12.woff2")
 import pxframe
 styles += "\n" + pxframe.css()
 styles += "\n" + component("theme.css").replace("__FONT__", "data:font/woff2;base64," + base64.b64encode(open(font_path, "rb").read()).decode())
-scripts += "\n" + read(runtime["stage.js"])
+# 美术包的 stage.js（六人试玩页的钩子）还按旧的全局变量名读写界面状态；界面状态收进 ui 以后（#139），
+# 打包时把这些名字改写成 ui.xxx。美术仓库改成直接写 ui.xxx 以后删掉这段。
+import re
+UI_KEYS = re.findall(r"^      (\w+):", component("store.js"), re.M)
+stage_js = re.sub(r"(?<![\w.$'\"])(" + "|".join(UI_KEYS) + r")\b(?!\s*:)", r"ui.\1", read(runtime["stage.js"]))
+scripts += "\n" + stage_js
 if company:
     scripts = read(preview / "start.js") + scripts
 height = max(y + h for group in libm.values() for x, y, w, h in group)
@@ -97,6 +102,7 @@ out = (
        .replace("__STYLE__", styles)
        .replace("__SKINS__", "")
        .replace("__COMPONENTS__", bundle("targets sparks", ".js"))
+       .replace("__STORE__", component("store.js"))
        .replace("__ENGINE__", engine_js)
        .replace("__WORKSHOP__", "six48")
        .replace("__PARTY_CODE__", "\n".join(party_code))

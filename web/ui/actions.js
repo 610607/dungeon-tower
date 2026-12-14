@@ -1,6 +1,6 @@
   // ---------- 选中与交互 ----------
   function setSel(s) {
-    sel = s; dirty = true;
+    ui.sel = s; dirty = true;
     if (s) G.markSeen(s.uid);
   }
   $("hint").addEventListener("click", e => { if (e.target.closest("[data-cancel]")) setSel(null); });
@@ -17,7 +17,7 @@
   function doTodo(k) {
     if (k === "raid") { const b = document.createElement("button"); b.dataset.raid = "1"; act(b); }
     else if (k === "pack") { if (S().packs.length) openPack(S().packs.length > 1); }
-    else if (k === "rune") { tab = "rune"; dirty = true; saveUi(); }
+    else if (k === "rune") { ui.tab = "rune"; dirty = true; saveUi(); }
     else if (k.startsWith("region:")) { const id = k.slice(7); if (G.setRegion(id).ok) { toast(t("region_now", { name: regionName(id) })); save(); dirty = true; } }
     renderHUD();
   }
@@ -25,7 +25,7 @@
     const d = b.dataset;
     let r = { ok: true };
     if (d.dress) { const [kind,uid] = d.dress.split(":"); openWardrobe(kind, +uid); return; }
-    if (d.tnode) { runeSel = d.tnode; dirty = true; return; }
+    if (d.tnode) { ui.runeSel = d.tnode; dirty = true; return; }
     if (d.btree) { openBossTree(+d.btree); return; }
     if (d.rune) {
       r = G.buyRune(d.rune);
@@ -36,7 +36,7 @@
       // 结果留在台上：先记下这一次会用掉的几件（引擎按同样的顺序取前 N 件）
       const [ck, cr] = d.cube.split(":"), eaten = G.cubeMergeable(+cr, ck).slice(0, G.cubeNeed(ck)).map(o => nameOf(ck, o));
       r = G.cubeMerge(+cr, ck);
-      if (r.ok) { const o = findAny(ck, r.uid); toast(t("cube_merged", { name: nameOf(ck, o), r: LOC.rar[r.rar] })); cubeLast = { kind: ck, uid: r.uid, eaten }; peek = null; }
+      if (r.ok) { const o = findAny(ck, r.uid); toast(t("cube_merged", { name: nameOf(ck, o), r: LOC.rar[r.rar] })); cubeLast = { kind: ck, uid: r.uid, eaten }; ui.peek = null; }
       else toast(t("cube_need", { n: G.cubeNeed(ck), r: LOC.rar[+cr] }));
     } else if (d.cubeall) {
       // 全部合成：只合当前这一档，合到不够数为止
@@ -44,28 +44,28 @@
       let eaten = 0;
       while (G.cubeMergeable(+cr, ck).length >= need && made.length < 200) { const m = G.cubeMerge(+cr, ck); if (!m.ok) break; made.push(m); eaten += need; }
       r = { ok: made.length > 0 };
-      if (r.ok) { const m = made[made.length - 1]; cubeLast = { kind: ck, uid: m.uid, eaten: [t("cb_ate_n", { n: eaten, r: LOC.rar[+cr] })] }; peek = null; toast(t("merged_list", { list: made.slice(0, 4).map(x => LOC.rar[x.rar] + " " + nameOf(x.kind, findAny(x.kind, x.uid) || { id: x.id, rar: x.rar })).join("、") + (made.length > 4 ? t("and_more", { n: made.length }) : "") })); }
+      if (r.ok) { const m = made[made.length - 1]; cubeLast = { kind: ck, uid: m.uid, eaten: [t("cb_ate_n", { n: eaten, r: LOC.rar[+cr] })] }; ui.peek = null; toast(t("merged_list", { list: made.slice(0, 4).map(x => LOC.rar[x.rar] + " " + nameOf(x.kind, findAny(x.kind, x.uid) || { id: x.id, rar: x.rar })).join("、") + (made.length > 4 ? t("and_more", { n: made.length }) : "") })); }
     } else if (d.short) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); const du = $("wk-dust"); if (du) { du.classList.add("dust-red"); setTimeout(() => du.classList.remove("dust-red"), 300); } return; }
-    else if (d.wtab) { wkTab = d.wtab; peek = null; armKey = null; if (wkTab === "store") wkAuto = true; lastTab = null; saveUi(); dirty = true; return; }
-    else if (d.ck) { cubeKind = d.ck; cubeRar = null; peek = null; dirty = true; return; }
-    else if (d.cr != null) { cubeRar = +d.cr; peek = null; dirty = true; return; }
-    else if (d.sk) { scrapKind = d.sk; peek = null; armKey = null; dirty = true; return; }
-    else if (d.sr != null) { scrapRar = +d.sr; peek = null; armKey = null; dirty = true; return; }
+    else if (d.wtab) { ui.wkTab = d.wtab; ui.peek = null; armKey = null; if (ui.wkTab === "store") wkAuto = true; lastTab = null; saveUi(); dirty = true; return; }
+    else if (d.ck) { cubeKind = d.ck; cubeRar = null; ui.peek = null; dirty = true; return; }
+    else if (d.cr != null) { cubeRar = +d.cr; ui.peek = null; dirty = true; return; }
+    else if (d.sk) { scrapKind = d.sk; ui.peek = null; armKey = null; dirty = true; return; }
+    else if (d.sr != null) { scrapRar = +d.sr; ui.peek = null; armKey = null; dirty = true; return; }
     else if (d.fpop) { wkFpop = !wkFpop; dirty = true; return; }
     else if (d.wf) { if (d.wf === "unl") wkUnl = !wkUnl; else if (d.wf === "idle") wkIdle = !wkIdle; else wkOpen = !wkOpen; wkRank = new Map(); dirty = true; return; }
     else if (d.wsort) { wkSort = d.wsort; wkRank = new Map(); dirty = true; return; }
     else if (d.goslot) {
       // 仓库卡“去 Bn”：跳到层主页选中它的槽，层主页给“回仓库”
-      const [k, fi, si] = d.goslot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); tab = "here"; dkKind = k; pick = null; dkDetail = PHONE(); dkAuto = false; wkBack = true; lastTab = null; saveUi(); dirty = true; return;
+      const [k, fi, si] = d.goslot.split(":"); ui.slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); ui.tab = "here"; ui.dkKind = k; ui.pick = null; ui.dkDetail = PHONE(); dkAuto = false; wkBack = true; lastTab = null; saveUi(); dirty = true; return;
     }
-    else if (d.wkback) { wkBack = false; tab = "bag"; wkTab = "store"; lastTab = null; saveUi(); dirty = true; return; }
-    else if (d.peekx) { peek = null; dirty = true; return; }
+    else if (d.wkback) { wkBack = false; ui.tab = "bag"; ui.wkTab = "store"; lastTab = null; saveUi(); dirty = true; return; }
+    else if (d.peekx) { ui.peek = null; dirty = true; return; }
     else if (d.ascrap != null) { const x = +d.ascrap; r = x < 0 ? G.setAutoScrap(false) : G.setAutoScrap(true, x); }
     else if (d.equip) {
       const [k, u, fi, si] = d.equip.split(":"), o = findAny(k, +u);
       if (!o || G.placeOf(k, +u)) return;
-      place(k, +u, +fi, +si); tab = "here"; setFloor(+fi); dkKind = k; dkAuto = false; dkDetail = false; pick = null; onlyBetter = null;
-      slotSel = { kind: k, fi: +fi, si: +si }; lastTab = null; saveUi(); dirty = true; return;
+      place(k, +u, +fi, +si); ui.tab = "here"; setFloor(+fi); ui.dkKind = k; dkAuto = false; ui.dkDetail = false; ui.pick = null; ui.onlyBetter = null;
+      ui.slotSel = { kind: k, fi: +fi, si: +si }; lastTab = null; saveUi(); dirty = true; return;
     }
     else if (d.unl) wkUnl = !wkUnl;
     else if (d.merge) r = G.merge(+d.merge);
@@ -76,14 +76,14 @@
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.lvb) r = G.levelBoss(+d.lvb);
-    else if (d.recruit) { r = G.recruit(+d.recruit); if (r.ok && r.kind !== "soul") teamSel = { kind: r.kind, uid: r.uid, id: (r.kind === "boss" ? G.findBoss(r.uid) : G.findMob(r.uid)).id }; }
+    else if (d.recruit) { r = G.recruit(+d.recruit); if (r.ok && r.kind !== "soul") ui.teamSel = { kind: r.kind, uid: r.uid, id: (r.kind === "boss" ? G.findBoss(r.uid) : G.findMob(r.uid)).id }; }
     else if (d.release) r = G.release(+d.release);
     else if (d.awk) { const b0 = G.findBoss(+d.awk), a0 = b0 && artOf("boss", b0), s0 = b0 && bossText(b0).skill; r = G.awaken(+d.awk); if (r.ok) awakenPop(b0, a0, s0); }
-    else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); sel = null; } }
+    else if (d.gscrap) { r = G.scrapGlyph(+d.gscrap); if (r.ok) { toast(t("gl_scrapped", { n: r.dust })); ui.sel = null; } }
     else if (d.ilvl) { r = G.raiseIlvl(+d.ilvl); if (r.ok) { toast(t("ilvl_done", { n: G.ilvlTarget() })); if (!(S().coach && S().coach.ilvl)) G.setCoach("ilvl"); } }
-    else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); revealForm = r.ok && !RM && tab === "team"; }
-    else if (d.teamv) { teamView = d.teamv; dirty = true; return; }
-    else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
+    else if (d.form != null) { const [u, id] = d.form.split(":"); r = G.setForm(isNaN(+u) ? u : +u, id || null); revealForm = r.ok && !RM && ui.tab === "team"; }
+    else if (d.teamv) { ui.teamView = d.teamv; dirty = true; return; }
+    else if (d.team) { const [k, id] = d.team.split(":"); ui.teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
     else if (d.jailtog) { jailOpen = !jailOpen; dirty = true; return; }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
     else if (d.lsock) { const [gu, lu, k] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu, k); if (r.ok) toast(t("qs_done", { name: affixFace(gl) })); }
@@ -95,38 +95,38 @@
     else if (d.scrapall != null) {
       const key = "sa:" + scrapKind + ":" + d.scrapall;
       if (+d.scrapall >= 2 && !armed(key)) { arm(key); return; }
-      armKey = null; peek = null; r = G.scrapAll(+d.scrapall, scrapKind === "all" ? undefined : scrapKind); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
-    else if (d.filter) filter = d.filter;
-    else if (d.bk) { bagKind = d.bk; filter = "all"; gpick = false; if (sel && (sel.kind === "glyph") !== (bagKind === "glyph")) sel = null; }
-    else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); wkBack = true; slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; pick = null; dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
-    else if (d.slot) { const [k, fi, si] = d.slot.split(":"); slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); tab = "here"; dkKind = k; dirty = true; return; }
+      armKey = null; ui.peek = null; r = G.scrapAll(+d.scrapall, scrapKind === "all" ? undefined : scrapKind); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
+    else if (d.filter) ui.filter = d.filter;
+    else if (d.bk) { ui.bagKind = d.bk; ui.filter = "all"; gpick = false; if (ui.sel && (ui.sel.kind === "glyph") !== (ui.bagKind === "glyph")) ui.sel = null; }
+    else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); wkBack = true; ui.slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); ui.tab = "here"; ui.dkKind = k; ui.pick = null; ui.dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
+    else if (d.slot) { const [k, fi, si] = d.slot.split(":"); ui.slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); ui.tab = "here"; ui.dkKind = k; dirty = true; return; }
     else if (d.feat) { G.setAutoFeat(d.feat, !G.autoOn(d.feat)); lastTab = null; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
     else if (d.rmtog) { rmUser = !rmUser; RM = RM_SYS || rmUser; document.documentElement.classList.toggle("still",RM); saveUi(); lastTab = null; dirty = true; return; }
     else if (d.td) { doTodo(d.td); return; }
-    else if (d.dk) { dkKind = d.dk; onlyBetter = null; if (slotSel && slotSel.kind !== dkKind) slotSel = null; pick = null; dkDetail = false; }
-    else if (d.better) onlyBetter = !lastBetter;
+    else if (d.dk) { ui.dkKind = d.dk; ui.onlyBetter = null; if (ui.slotSel && ui.slotSel.kind !== ui.dkKind) ui.slotSel = null; ui.pick = null; ui.dkDetail = false; }
+    else if (d.better) ui.onlyBetter = !lastBetter;
     else if (d.buy) { const [k, fi] = d.buy.split(":"); r = G.buySlot(+fi, k); if (!r.ok) toast(t("need_magic")); }
     else if (d.do) {
-      const k = slotSel ? slotSel.kind : pick && pick.kind;
-      if (d.do === "detail") { dkDetail = !dkDetail; dirty = true; return; }
-      if (d.do === "forge") { const [kk, u] = d.u.split(":"); tab = "bag"; wkTab = "store"; peek = null; bagKind = "all"; affSel = null; filter = "all"; setSel({ kind: kk, uid: +u }); lastTab = null; saveUi(); return; }
-      if (d.do === "off") { const u = slotOcc(slotSel.kind, slotSel.fi, slotSel.si); if (u) { r = G.uninstall(slotSel.kind, u); toast(t("drop_off")); } }
-      if (d.do === "put" && pick) {
-        const to = slotSel && slotSel.kind === pick.kind ? slotSel : firstEmpty(pick.kind, activeFi);
-        if (to) { place(pick.kind, pick.uid, to.fi, to.si); pick = null; }
+      const k = ui.slotSel ? ui.slotSel.kind : ui.pick && ui.pick.kind;
+      if (d.do === "detail") { ui.dkDetail = !ui.dkDetail; dirty = true; return; }
+      if (d.do === "forge") { const [kk, u] = d.u.split(":"); ui.tab = "bag"; ui.wkTab = "store"; ui.peek = null; ui.bagKind = "all"; affSel = null; ui.filter = "all"; setSel({ kind: kk, uid: +u }); lastTab = null; saveUi(); return; }
+      if (d.do === "off") { const u = slotOcc(ui.slotSel.kind, ui.slotSel.fi, ui.slotSel.si); if (u) { r = G.uninstall(ui.slotSel.kind, u); toast(t("drop_off")); } }
+      if (d.do === "put" && ui.pick) {
+        const to = ui.slotSel && ui.slotSel.kind === ui.pick.kind ? ui.slotSel : firstEmpty(ui.pick.kind, ui.activeFi);
+        if (to) { place(ui.pick.kind, ui.pick.uid, to.fi, to.si); ui.pick = null; }
       }
-      dkDetail = false;
+      ui.dkDetail = false;
     }
     else if (d.exp) { const raw = G.exportSave(), box = $("save-box"); if (box) box.value = raw; try { navigator.clipboard.writeText(raw).then(() => toast(t("save_copied")), () => {}); } catch (e) {} return; }
     else if (d.imp) { const box = $("save-box"); if (box && box.value.trim() && window.__import(box.value.trim())) { toast(t("save_loaded")); lastTab = null; } else toast(t("save_bad")); return; }
-    else if (d.reorder) { if (slotSel && slotSel.kind === "item") place("item", +d.reorder, slotSel.fi, slotSel.si); return; }
-    else if (d.info) { const [k, u] = d.info.split(":"); tab = "bag"; wkTab = "store"; peek = null; bagKind = k; wkUnl = false; lastTab = null; saveUi(); setSel({ kind: k, uid: +u }); return; }
-    else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); return; }
+    else if (d.reorder) { if (ui.slotSel && ui.slotSel.kind === "item") place("item", +d.reorder, ui.slotSel.fi, ui.slotSel.si); return; }
+    else if (d.info) { const [k, u] = d.info.split(":"); ui.tab = "bag"; ui.wkTab = "store"; ui.peek = null; ui.bagKind = k; wkUnl = false; lastTab = null; saveUi(); setSel({ kind: k, uid: +u }); return; }
+    else if (d.put) { const [k, u] = d.put.split(":"); if (ui.slotSel) place(k, +u, ui.slotSel.fi, ui.slotSel.si); return; }
     else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) + 1 })); }
     else if (d.tier != null) { r = G.setTier(+d.tier); if (r.ok) toast(t("tier_set", { name: LOC.tier_name[+d.tier], region: t("region." + S().region) })); }
-    else if (d.raid) { r = G.startRaid(); if (r.ok) { raidSpeed = speed; setSpeed(1); setFloor(0); flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start", { n: 1 })); } }
+    else if (d.raid) { r = G.startRaid(); if (r.ok) { raidSpeed = ui.speed; setSpeed(1); setFloor(0); flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start", { n: 1 })); } }
     else if (d.camp) { r = G.setCamp(d.camp); if (r.ok) toast(t("camp_now", { name: t("camp." + d.camp) })); }
     else if (d.go) { r = G.setRegion(d.go); if (r.ok) toast(t("region_now", { name: regionName(d.go) })); }
     else if (d.regdetail) { openRegions(); return; }
@@ -139,46 +139,46 @@
   function needSure(k, u) { const o = findAny(k, u); return !!o && (rarOf(k, o) >= 2 || G.usedSockets(o) > 0); }
   function onPanelClick(e) {
     // 层主像右上角的专精点：直接开专精，不先选中层主（选中会换布局）
-    const bt = tab === "here" && e.target.closest(".lm-pt[data-btree]");
+    const bt = ui.tab === "here" && e.target.closest(".lm-pt[data-btree]");
     if (bt) { e.stopPropagation(); openBossTree(+bt.dataset.btree); return; }
     const gt = e.target.closest("[data-goto]");
-    if (gt) { if (gt.dataset.need) runeSel = gt.dataset.need; goTab(gt.dataset.goto); return; }
+    if (gt) { if (gt.dataset.need) ui.runeSel = gt.dataset.need; goTab(gt.dataset.goto); return; }
     // 目标页“开掘下一层”：和战斗画面左边的“＋B”同一个按钮（审阅 12-14：进度满了这一行点不动）
     if (e.target.closest("[data-digrow]")) { $("ltabs").querySelector("[data-dig]")?.click(); return; }
     // 连锁页：看这一层 / 把仓库里那件拿去这一层配置（#50）
     const cf = e.target.closest("[data-chainfl]");
     if (cf) { goTab("here"); setFloor(+cf.dataset.chainfl); return; }
     const cg = e.target.closest("[data-chaingo]");
-    if (cg) { const [k, u, fi] = cg.dataset.chaingo.split(":"); goTab("here"); setFloor(+fi); dkKind = k; dkAuto = false; slotSel = null; pick = { kind: k, uid: +u }; dirty = true; return; }
-    const ls = tab === "here" && e.target.closest("[data-lsock]");
+    if (cg) { const [k, u, fi] = cg.dataset.chaingo.split(":"); goTab("here"); setFloor(+fi); ui.dkKind = k; dkAuto = false; ui.slotSel = null; ui.pick = { kind: k, uid: +u }; dirty = true; return; }
+    const ls = ui.tab === "here" && e.target.closest("[data-lsock]");
     if (ls) { act(ls); return; }
-    const cell = tab === "here" && formationCell(e.target);
+    const cell = ui.tab === "here" && formationCell(e.target);
     if (cell) {
       if (cell.dataset.slot) {
-        const [k, fi, si] = cell.dataset.slot.split(":"), same = slotSel && slotSel.kind === k && slotSel.fi === +fi && slotSel.si === +si;
-        if (pick && pick.auto != null) pick = null;  // 自动选的那张不跟着点格位放下去，免得误换
-        if (pick && pick.kind === k && !same && slotOcc(k, +fi, +si) !== pick.uid) { place(k, pick.uid, +fi, +si); pick = null; slotSel = { kind: k, fi: +fi, si: +si }; onlyBetter = null; dkDetail = false; dirty = true; return; }
-        slotSel = same ? null : { kind: k, fi: +fi, si: +si }; onlyBetter = null;
-        if (!same) { dkKind = k; if (pick && pick.kind !== k) pick = null; }
-        dkDetail = false; dirty = true; return;
+        const [k, fi, si] = cell.dataset.slot.split(":"), same = ui.slotSel && ui.slotSel.kind === k && ui.slotSel.fi === +fi && ui.slotSel.si === +si;
+        if (ui.pick && ui.pick.auto != null) ui.pick = null;  // 自动选的那张不跟着点格位放下去，免得误换
+        if (ui.pick && ui.pick.kind === k && !same && slotOcc(k, +fi, +si) !== ui.pick.uid) { place(k, ui.pick.uid, +fi, +si); ui.pick = null; ui.slotSel = { kind: k, fi: +fi, si: +si }; ui.onlyBetter = null; ui.dkDetail = false; dirty = true; return; }
+        ui.slotSel = same ? null : { kind: k, fi: +fi, si: +si }; ui.onlyBetter = null;
+        if (!same) { ui.dkKind = k; if (ui.pick && ui.pick.kind !== k) ui.pick = null; }
+        ui.dkDetail = false; dirty = true; return;
       }
       if (cell.dataset.uid) {
         const u = +cell.dataset.uid, k = cell.dataset.k;
-        pick = pick && pick.uid === u ? null : { kind: k, uid: u };
-        G.markSeen(u); dkDetail = false; dirty = true; return;
+        ui.pick = ui.pick && ui.pick.uid === u ? null : { kind: k, uid: u };
+        G.markSeen(u); ui.dkDetail = false; dirty = true; return;
       }
     }
-    const sk = tab === "bag" && e.target.closest(".cell[data-sock]");
+    const sk = ui.tab === "bag" && e.target.closest(".cell[data-sock]");
     if (sk) {
       const [gu, lu, k] = sk.dataset.sock.split(":").map(Number), r = G.socketGlyph(gu, lu, k);
       if (r.ok) { gpick = false; affSel = k; flash = { uid: gu, ai: k, until: performance.now() + 900, up: "" }; save(); }
       else toast(t("drop_no"));
       dirty = true; return;
     }
-    const wc = tab === "bag" && e.target.closest(".cell[data-uid]");
-    if (wc && wkTab !== "store") { if (wc.dataset.k !== "glyph") { const u = +wc.dataset.uid; peek = peek && peek.uid === u ? null : { kind: wc.dataset.k, uid: u }; dirty = true; } return; }
-    if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; setSel(sel && sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
-    const row = tab === "bag" && e.target.closest("[data-aff]");
+    const wc = ui.tab === "bag" && e.target.closest(".cell[data-uid]");
+    if (wc && ui.wkTab !== "store") { if (wc.dataset.k !== "glyph") { const u = +wc.dataset.uid; ui.peek = ui.peek && ui.peek.uid === u ? null : { kind: wc.dataset.k, uid: u }; dirty = true; } return; }
+    if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; setSel(ui.sel && ui.sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
+    const row = ui.tab === "bag" && e.target.closest("[data-aff]");
     if (row) { affSel = +row.dataset.aff; gpick = false; dirty = true; return; }
     const hb = e.target.closest("[data-huntset]");
     if (hb) { const [rid, k] = hb.dataset.huntset.split("|"); G.setHunt(rid, k); save(); dirty = true; return; }
@@ -186,19 +186,19 @@
   }
   $("page-body").addEventListener("click", onPanelClick);
   // 左栏点了本层的格子：右边换回层主页，好看仓库和详情
-  $("floorpane").addEventListener("click", e => { if (tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { tab = "here"; saveUi(); } }, true);
+  $("floorpane").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { ui.tab = "here"; saveUi(); } }, true);
   $("floorpane").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("click", e => {
     const b = e.target.closest("[data-wearpick]"); if (!b) return;
     const [kind, uid] = b.dataset.wearpick.split(":"), unit = findAny(kind, +uid);
-    if (unit) { teamSel = { kind, id: unit.id, uid: unit.uid }; dirty = true; }
+    if (unit) { ui.teamSel = { kind, id: unit.id, uid: unit.uid }; dirty = true; }
   });
   $("page-body").addEventListener("change", e => {
     const kind = e.target.dataset.wearer;
     if (kind) {
       e.target.blur();
       const unit = findAny(kind, +e.target.value);
-      if (unit) { teamSel = {kind,id:unit.id,uid:unit.uid}; dirty = true; }
+      if (unit) { ui.teamSel = {kind,id:unit.id,uid:unit.uid}; dirty = true; }
       return;
     }
     if (!e.target.matches("select[data-hunt]")) return;
@@ -210,18 +210,18 @@
   });
   function goTab(w) {
     if (TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w])) { toast(featNeedText(TAB_FEAT[w])); return; }
-    tab = w; filter = "all"; lastTab = null; peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
-    if (tab === "bag") enterBag();
-    if (tab === "here") dkAuto = true;
-    if (tab !== "bag") setSel(null);
-    if (tab !== "here") { pick = null; dkDetail = false; }
+    ui.tab = w; ui.filter = "all"; lastTab = null; ui.peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
+    if (ui.tab === "bag") enterBag();
+    if (ui.tab === "here") dkAuto = true;
+    if (ui.tab !== "bag") setSel(null);
+    if (ui.tab !== "here") { ui.pick = null; ui.dkDetail = false; }
     dirty = true; saveUi();
   }
   addEventListener("keydown", e => {
     if (wardrobe.open) return;
-    if (e.code === "Space" && !e.target.closest("button,select")) { e.preventDefault(); paused = !paused; renderHUD(); }
-    if (e.key === "ArrowUp" && !e.target.closest("select")) setFloor(activeFi - 1);
-    if (e.key === "ArrowDown" && !e.target.closest("select")) setFloor(activeFi + 1);
+    if (e.code === "Space" && !e.target.closest("button,select")) { e.preventDefault(); ui.paused = !ui.paused; renderHUD(); }
+    if (e.key === "ArrowUp" && !e.target.closest("select")) setFloor(ui.activeFi - 1);
+    if (e.key === "ArrowDown" && !e.target.closest("select")) setFloor(ui.activeFi + 1);
     if (e.key === "Escape") { setSel(null); closeSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
   });
 
@@ -235,7 +235,7 @@
   // ---------- 天赋长按连升 ----------
   let runeHold = null;
   $("page-body").addEventListener("pointerdown", e => {
-    const b = tab === "rune" && e.target.closest("[data-rune]"); if (!b || b.disabled) return;
+    const b = ui.tab === "rune" && e.target.closest("[data-rune]"); if (!b || b.disabled) return;
     const id = b.dataset.rune, n0 = G.nodeLv(id);
     runeHold = { id, n: 0, t: setTimeout(function tick() {
       if (!runeHold) return;
