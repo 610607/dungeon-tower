@@ -311,6 +311,7 @@ impl Game {
                 self.shelf(f(0).to_usize(), &s(1), si, a(3).as_bool().unwrap_or(false))
             }
             "autoPick" => self.auto_pick(f(0).to_usize()),
+            "goals" => self.goals(f(0).to_usize(), a(1).as_bool().unwrap_or(false)),
             "floorPower" => num(self.floor_power(f(0).to_usize())),
             "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
             "mobSlotCost" => opt(self.mob_slot_cost(f(0).to_usize())),
@@ -445,6 +446,227 @@ impl Game {
             Some(d) => json!({ "id": id, "need": need, "direct": d, "chain": chain }),
             None => Value::Null,
         }
+    }
+
+    /// 目标页的行（主线、层主、部下形态、营地、难度奖励、下一层）。
+    /// 每行 `{icon, key, args, v?, max?, go?, need?}`：icon 是 "chest" / "dig" / {boss: uid} / {mob: uid}；
+    /// args 里的 region、boss、camp、rune、form、rec、ladder 是 id，rev、cd 是秒，由客户端翻成文字。
+    /// only 为真时只列这一层自己的（层主、部下）。
+    pub fn goals(&mut self, fi: usize, only: bool) -> Value {
+        let Some(fl) = self.s.floors.get(fi).cloned() else {
+            return json!([]);
+        };
+        let mut rows: Vec<Value> = vec![];
+        let row = |icon: Value,
+                   key: &str,
+                   args: Value,
+                   v: Option<Fx>,
+                   m: Option<Fx>,
+                   go: Option<&str>| {
+            let mut r = json!({ "icon": icon, "key": key, "args": args });
+            if let (Some(v), Some(m)) = (v, m) {
+                r["v"] = num(v);
+                r["max"] = num(m);
+            }
+            if let Some(g) = go {
+                r["go"] = json!(g);
+            }
+            r
+        };
+        let chest = || json!("chest");
+        // 主线：本区的勇者小队，排第一条，点了去地区页
+        let rid = self.s.region.clone();
+        if !only && !self.s.cleared.iter().any(|x| *x == rid) {
+            let hm = self.heat_max_of(&rid);
+            let need = or(self.db.region(&rid).raid_stops, Fx::ZERO);
+            let got = self.stops_in(&rid);
+            let gate = self.b().raid_gate;
+            if hm < gate {
+                rows.push(row(
+                    chest(),
+                    "goal_main_heat",
+                    json!({ "region": rid, "n": num(gate + Fx::ONE), "s": num(need - got) }),
+                    Some(self.heat_of(&rid)),
+                    Some(gate),
+                    Some("region"),
+                ));
+            } else if got < need {
+                rows.push(row(
+                    chest(),
+                    "goal_main_stops",
+                    json!({ "region": rid, "n": num(need - got) }),
+                    Some(got),
+                    Some(need),
+                    Some("region"),
+                ));
+            } else if self.raid_ready() {
+                rows.push(row(
+                    chest(),
+                    "goal_main_raid",
+                    json!({ "region": rid }),
+                    None,
+                    None,
+                    Some("region"),
+                ));
+            } else if self.s.raid.is_none() {
+                let cd = or(self.s.raid_cd.get(&rid).copied(), Fx::ZERO);
+                rows.push(row(
+                    chest(),
+                    "goal_main_cd",
+                    json!({ "region": rid, "cd": num(cd) }),
+                    None,
+                    None,
+                    Some("region"),
+                ));
+            }
+        }
+        if let Some(b) = fl.boss.and_then(|u| self.boss_ref(u)).cloned() {
+            let icon = json!({ "boss": b.uid });
+            let points = self.boss_tal_points(b.uid);
+            if b.revive > Fx::ZERO {
+                rows.push(row(
+                    icon.clone(),
+                    "dk_sum_boss_dead",
+                    json!({ "rev": num(b.revive) }),
+                    None,
+                    None,
+                    None,
+                ));
+            } else if points > Fx::ZERO {
+                rows.push(row(
+                    icon.clone(),
+                    "lm_pt",
+                    json!({ "n": num(points) }),
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let tier = self
+                .db
+                .boss(&b.id)
+                .aw
+                .iter()
+                .find(|a| b.lv < a.lv)
+                .map(|a| a.lv);
+            if let Some(lv) = tier.filter(|_| self.feat_open("awaken")) {
+                rows.push(row(
+                    icon,
+                    "goal_aw",
+                    json!({ "boss": b.uid }),
+                    Some(b.lv),
+                    Some(lv),
+                    None,
+                ));
+            }
+        }
+        // 部下：每种只列一条，下一个没开的形态
+        let mut seen: Vec<String> = vec![];
+        for uid in fl.mobs.iter().flatten().copied() {
+            let Some(m) = self.mob_ref(uid) else { continue };
+            let id = self.own_mob(m).id.to_string();
+            if seen.contains(&id) {
+                continue;
+            }
+            seen.push(id.clone());
+            let holder = self.holder_of(crate::fight::Who::Mob(uid));
+            let db = self.db.clone();
+            let forms = &db.mob(id.as_str()).forms;
+            let Some(k) = (0..forms.len()).find(|&k| !self.form_open(holder.clone(), &id, k))
+            else {
+                continue;
+            };
+            let Some(need) = &forms[k].need else { continue };
+            let have = holder.map_or(Fx::ZERO, |h| self.rec_read(h, &need.key));
+            rows.push(row(
+                json!({ "mob": uid }),
+                "goal_form",
+                json!({ "form": [id, forms[k].id], "rec": need.key }),
+                Some(min(have, need.n)),
+                Some(need.n),
+                None,
+            ));
+        }
+        if only {
+            return json!(rows);
+        }
+        // 中间的台阶：下一个营地、难度奖励、下一层
+        let hm = self.heat_max_of(&rid);
+        let camp = self
+            .db
+            .region(&rid)
+            .camps
+            .iter()
+            .filter(|c| !self.camp_open(&rid, c.id.clone()))
+            .min_by(|a, b| {
+                or(a.open, Fx::ZERO)
+                    .partial_cmp(&or(b.open, Fx::ZERO))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|c| (c.id.clone(), or(c.open, Fx::ZERO)));
+        if let Some((cid, open)) = camp {
+            rows.push(row(
+                chest(),
+                "goal_camp",
+                json!({ "camp": cid }),
+                Some(hm),
+                Some(open),
+                Some("region"),
+            ));
+        }
+        if let Some((lv, k)) = self.next_ladder(&rid) {
+            rows.push(row(
+                chest(),
+                "goal_ladder",
+                json!({ "ladder": k }),
+                Some(hm),
+                Some(lv),
+                None,
+            ));
+        }
+        let depth = Fx::from(self.s.floors.len() + 1);
+        if let Some(cost) = self.dig_cost() {
+            rows.push(row(
+                json!("dig"),
+                "goal_depth",
+                json!({ "n": num(depth) }),
+                Some(min(cost, self.s.magic)),
+                Some(cost),
+                Some("dig"),
+            ));
+        } else if let Some(lk) = self.dig_lock().as_object().cloned() {
+            // 下一层锁在天赋上：整条链写出来（几步、要学的那个、合计），进度是现在能学的那一步的价钱
+            let chain: Vec<String> = lk["chain"].as_array().map_or(vec![], |a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            });
+            let steps: Vec<Fx> = chain.iter().map(|id| self.step_cost(id)).collect();
+            let c = steps.first().copied().unwrap_or(Fx::ZERO);
+            let total = steps.iter().fold(Fx::ZERO, |a, &x| a + x);
+            let mut r = row(
+                json!("dig"),
+                "dig_chain",
+                json!({ "n": num(depth), "k": chain.len(), "rune": lk["need"], "total": num(total) }),
+                Some(min(c, self.s.magic)),
+                Some(c),
+                Some("rune"),
+            );
+            r["need"] = lk["need"].clone();
+            rows.push(r);
+        }
+        json!(rows)
+    }
+    /// 天赋下一级的价钱（和界面原来读 costs[等级] 一样，没有就 0）
+    fn step_cost(&self, id: &str) -> Fx {
+        self.db
+            .rune(id)
+            .and_then(|r| {
+                r.costs
+                    .as_ref()
+                    .and_then(|c| c.get(self.node_lv(id).to_usize()).copied())
+            })
+            .unwrap_or(Fx::ZERO)
     }
 
     /// 比现役强多少倍才算“更强”（仓库的 ↑、自动选中、只看更强）。

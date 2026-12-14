@@ -45,58 +45,38 @@
     </button>`;
   }
 
-  // 每条只显示一个阶段的进度。觉醒看等级，王座下方看当前级的经验。
+  // 目标页的行由核心算（G.goals，见 docs/view-api.md），这里只把 id 和秒数翻成文字、画出来。
   // only：只列这一层自己的（层主、部下），用在目标页的其它层
+  const GOAL_ICON = { chest: "chest.3", dig: "icon.t.dig_b2" };
+  function goalArgs(a) {
+    const o = { ...a };
+    if (a.region != null) o.region = regionName(a.region);
+    if (a.boss != null) { const b = G.findBoss(a.boss); o.name = b ? nameOf("boss", b) : ""; }
+    if (a.camp != null) o.name = t("camp." + a.camp);
+    if (a.rune != null) o.name = runeName(a.rune);
+    if (a.form) o.form = t("form." + a.form[0] + "_" + a.form[1]);
+    if (a.rec != null) o.what = t("rec." + a.rec.replace(":", "_"));
+    if (a.ladder != null) o.what = t("ladder." + a.ladder);
+    if (a.rev != null) o.s = reviveTime(a.rev);
+    if (a.cd != null) o.s = secs(a.cd);
+    if (a.total != null) o.total = nf(a.total);
+    return o;
+  }
+  function goalIcon(ic) {
+    if (typeof ic === "string") return GOAL_ICON[ic];
+    if (ic.boss != null) return portraitOf("boss", G.findBoss(ic.boss));
+    const m = G.findMob(ic.mob);
+    return portraitOf("mob", G.ownMob(m));
+  }
+  const GOAL_GO = { region: () => `data-goto="region"`, dig: () => `data-digrow="1"`, rune: r => `data-goto="rune" data-need="${r.need}"` };
   function milestones(fl, only) {
-    const st = S(), b = fl.boss && G.findBoss(fl.boss), rows = [];
-    function add(key, text, value, max, attr) {
-      const progress = max ? `<strong>${nf(value)} / ${nf(max)}</strong>${meter(value, max)}` : "";
-      rows.push(`<div class="milestone${attr ? " go" : ""}" ${attr || ""}>${sprite(key, 32)}<span>${text}</span>${progress}</div>`);
-    }
-    // 主线：本区的勇者小队。排第一条，点了去地区页
-    const rid = st.region;
-    if (!only && !st.cleared.includes(rid)) {
-      const region = regionName(rid), hm = G.heatMaxOf(rid), need = G.raidNeed(rid), got = G.stopsIn(rid), go = `data-goto="region"`;
-      if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate + 1, s: need - got }), G.heatOf(rid), B.raid_gate, go);
-      else if (got < need) add("chest.3", t("goal_main_stops", { region, n: need - got }), got, need, go);
-      else if (G.raidReady()) add("chest.3", t("goal_main_raid", { region }), 0, 0, go);
-      else if (!st.raid) add("chest.3", t("goal_main_cd", { region, s: secs(st.raidCd[rid] || 0) }), 0, 0, go);
-    }
-    if (b) {
-      const key = portraitOf("boss", b), points = G.bossTalPoints(b);
-      if (b.revive > 0) add(key, t("dk_sum_boss_dead", { s: reviveTime(b.revive) }));
-      else if (points) add(key, t("lm_pt", { n: points }));
-      const tier = (G.BOSSES[b.id].aw || []).find(a => b.lv < a.lv);
-      if (tier && G.featOpen("awaken")) add(key, t("goal_aw", { name: nameOf("boss", b) }), b.lv, tier.lv);
-    }
-    const seen = new Set();
-    for (const uid of fl.mobs) {
-      const m = uid && G.findMob(uid), o = m && G.ownMob(m);
-      if (!o || seen.has(o.id)) continue;
-      seen.add(o.id);
-      const f = (G.MOBS[o.id].forms || []).find(x => !G.formOpen(o, x));
-      if (!f) continue;
-      const what = t("rec." + f.need.key.replace(":", "_"));
-      add(portraitOf("mob", o), t("goal_form", { form: t("form." + o.id + "_" + f.id), what }),
-        Math.min(G.recOf(o, f.need), f.need.n), f.need.n);
-    }
+    const st = S(), fi = st.floors.indexOf(fl), b = fl.boss && G.findBoss(fl.boss);
+    const rows = G.goals(fi, !!only).map(r => {
+      const progress = r.max ? `<strong>${nf(r.v)} / ${nf(r.max)}</strong>${meter(r.v, r.max)}` : "";
+      const attr = r.go ? GOAL_GO[r.go](r) : "";
+      return `<div class="milestone${attr ? " go" : ""}" ${attr}>${sprite(goalIcon(r.icon), 32)}<span>${t(r.key, goalArgs(r.args))}</span>${progress}</div>`;
+    });
     if (only) return rows.length ? `<section class="milestones"><h3>${t("goal_floor", { n: fl.depth, name: b ? nameOf("boss", b) : t("lm_none") })}</h3>${rows.join("")}</section>` : "";
-    // 630 队要几小时（设计者 12-13 保留），中间的台阶都列进来：下一个营地、难度奖励、下一层
-    const nc = ((G.region().camps) || []).filter(c => !G.campOpen(st.region, c.id)).sort((a, b) => a.open - b.open)[0];
-    if (nc) add("chest.3", t("goal_camp", { name: t("camp." + nc.id) }), G.heatMaxOf(st.region), nc.open, `data-goto="region"`);
-    const ladder = G.nextLadder(st.region);
-    if (ladder) add("chest.3", t("goal_ladder", { what: t("ladder." + ladder.kind) }), G.heatMaxOf(st.region), ladder.lv);
-    const cost = G.digCost();
-    if (cost != null) add("icon.t.dig_b2", t("goal_depth", { n: st.floors.length + 1 }), Math.min(cost, st.magic), cost, `data-digrow="1"`);
-    else {
-      // 下一层锁在天赋上：写出缺的那个天赋，进度是现在能学的那一步的价钱（复试：B3 的前置链藏在天赋树顶上）
-      const lk = digLock();
-      // 复试：先写 1500 后变 21.0k，玩家不知道 B3 到底要多少。整条链写出来：几步、下一步、合计
-      if (lk) {
-        const steps = lk.chain.map(id => G.RUNES[id].costs[G.nodeLv(id)] || 0), c = steps[0], total = steps.reduce((a, x) => a + x, 0);
-        add("icon.t.dig_b2", t("dig_chain", { n: st.floors.length + 1, k: lk.chain.length, name: runeName(lk.need), total: nf(total) }), Math.min(c, st.magic), c, `data-goto="rune" data-need="${lk.need}"`);
-      }
-    }
     return `<section class="milestones"><h3>${t("goal_h")}</h3>${rows.join("") || t("goal_none")}</section>`;
   }
   // 目标页（设计者 12-14：从层主页下面搬出来，单独一页，随时点得到）：主线和当前层在前，其它层跟在后面

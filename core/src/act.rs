@@ -23,7 +23,7 @@ pub struct TalNode {
 
 impl Game {
     // ---------- 战绩（读的时候也建空表，照 JS 的 recHolder） ----------
-    fn rec_read(&mut self, h: Holder, key: &str) -> Fx {
+    pub(crate) fn rec_read(&mut self, h: Holder, key: &str) -> Fx {
         let rec = match h {
             Holder::Kind(id) => self
                 .s
