@@ -104,30 +104,34 @@
   function pairLine(k, o, fi) {
     if (k === "boss") return `<div class="bar-l">${bossText(o).skill}</div>`;
     const a = (o.affixes || []).find(x => x.id === "pair");
-    if (!a) return `<div class="bar-l">${t("cmp_affix", { n: (o.affixes || []).length })}</div>`;
+    if (!a) return `<div class="bar-l">${sockInline(o) || t("cmp_affix", { n: (o.affixes || []).length })}</div>`;
     const on = G.pairOn(fi, a);
     return `<div class="bar-l ${on ? "pair-on" : "pair-off"}">${t("cmp_pair", { text: affixText(a), state: t(on ? "pair_on" : "pair_off") })}</div>`;
   }
   const nmLv = (k, o) => `<b class="rar${rarOf(k, o)}">${nameOf(k, o)}</b> ${k === "boss" ? t("lv", { n: o.lv }) : ilvl(o)}`;
+  // 详情卡（设计者 12-14：点开道具详情不清楚）：头像 + 大号名字 + 战力，下面分“效果 / 属性 / 技能 / 符文孔”几块，按钮在最下
   function readCard(kind, o) {
-    const placed = G.placeOf(kind, o.uid), st = S();
-    let h = `<div class="insp-box"><div class="ih">${icon(portraitOf(kind, o))}<div><b class="rar${rarOf(kind, o)}">${nameOf(kind, o)}</b> <span class="rr">${kind === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(kind, o)] + " · " + ilvl(o)}</span><span class="where ${placed ? "on" : ""}">${placed ? t("where_on", { n: st.floors[placed.fi].depth }) : t("where_bag")}</span></div></div>`;
-    if (kind === "item") h += `<div class="tx">${itemText(o)}${sockInline(o)}</div>` + gearAffixHtml(o, placed, st, true);
-    else if (kind === "mob") { const tx = mobText(o); h += `<div class="tx">${tx.stat}</div><div class="af">◇ ${tx.skill}${sockInline(o)}</div>` + gearAffixHtml(o, placed, st, true); }
-    else { const tx = bossText(o); h += `<div class="tx">${tx.stat}</div><div class="af sp">◇ ${tx.skill}</div>${tx.pas ? `<div class="af">◇ ${tx.pas}</div>` : ""}`; }
+    const placed = G.placeOf(kind, o.uid), st = S(), rar = rarOf(kind, o);
+    const sec = (h, body, cls) => body ? `<div class="dc-sec ${cls || ""}"><h4>${h}</h4>${body}</div>` : "";
+    const sockSec = x => { const nS = G.socketsOf(x); return sec(nS ? t("dc_sock", { n: G.usedSockets(x), m: nS }) : t("dc_affix"), gearAffixHtml(x, placed, st, true), "dc-sock"); };
+    let h = `<div class="insp-box dcard"><div class="dc-head">${icon(portraitOf(kind, o))}<div class="dc-id"><b class="dc-name rar${rar}">${nameOf(kind, o)}</b><div class="dc-meta">${kind === "boss" ? "" : `<span class="dc-chip rar${rar}">${LOC.rar[rar]}</span>`}<span class="dc-chip">${kind === "boss" ? t("lv", { n: o.lv }) : ilvl(o)}</span><span class="where ${placed ? "on" : ""}">${placed ? t("where_on", { n: st.floors[placed.fi].depth }) : t("where_bag")}</span></div></div><div class="dc-pw"><small>${t("dc_power")}</small><b>${nf(Math.round(power(kind, o)))}</b></div></div>`;
+    if (kind === "item") h += sec(t("dc_fx"), `<div class="tx">${itemText(o)}</div>`) + sockSec(o);
+    else if (kind === "mob") { const tx = mobText(o); h += sec(t("dc_stat"), `<div class="tx">${tx.stat}</div>`) + sec(t("dc_skill"), `<div class="tx">${tx.skill}</div>`) + sockSec(o); }
+    else { const tx = bossText(o); h += sec(t("dc_stat"), `<div class="tx">${tx.stat}</div>`) + sec(t("dc_skill"), `<div class="tx">${tx.skill}</div>${tx.pas ? `<div class="tx">${tx.pas}</div>` : ""}`); }
     return h + `<div class="acts">${kind === "item" ? "" : dressButton(kind,kind==="mob" ? G.ownMob(o) : o)}${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("wk_open_store")}</button>`}</div></div>`;
   }
   // 选中后显示对比与操作，空闲时显示本层成长。
   function barHtml(fi) {
     const sk = slotSel, occ = curOf(), pk = pick && findAny(pick.kind, pick.uid);
     const cand = pk && (!sk || pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : pick ? pick.kind : null;
-    if (!sk && !pk) return { main: milestones(S().floors[fi]) };
+    // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
+    if (!sk && !pk) { const lb = S().floors[fi].boss && G.findBoss(S().floors[fi].boss); return { main: !PHONE() && lb ? `<div class="dk-card">${readCard("boss", lb)}</div>` : `<div class="bar-tip">${t("dk_idle_tip")}</div>` }; }
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
     // 桌面右栏下面的卡已经写了这一件的属性，这里不再写一遍（#645）；手机没有卡，照写
-    else if (cand) lines = PHONE() ? `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l">${statLine(k, cand)}</div>` + pairLine(k, cand, fi) : "";
-    else if (occ) lines = PHONE() ? `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l">${statLine(k, occ)}</div>` + pairLine(k, occ, fi) : "";
+    else if (cand) lines = PHONE() ? `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l wrap">${statLine(k, cand)}</div>` + pairLine(k, cand, fi) : "";
+    else if (occ) lines = PHONE() ? `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l wrap">${statLine(k, occ)}</div>` + pairLine(k, occ, fi) : "";
     else lines = `<div class="bar-tip">${t("dk_empty")}</div>`;
     // 预览：装备后本层新增、失效的反应（#50 P1）
     if (cand) lines += chainPreview(fi, k, cand, sk && occ ? occ : null);

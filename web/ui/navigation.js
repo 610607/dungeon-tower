@@ -1,4 +1,4 @@
-  const pages = { here:hereHtml, chain:pageChain, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
+  const pages = { here:hereHtml, goal:pageGoal, chain:pageChain, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
   const dotSeen = {};
   let pageHtml = "", lastTab = null, revealForm = false, teamJump = false;
   let treeBusyUntil = 0, treePan = null, treeSwallow = 0;

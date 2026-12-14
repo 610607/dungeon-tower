@@ -46,7 +46,8 @@
   }
 
   // 每条只显示一个阶段的进度。觉醒看等级，王座下方看当前级的经验。
-  function milestones(fl) {
+  // only：只列这一层自己的（层主、部下），用在目标页的其它层
+  function milestones(fl, only) {
     const st = S(), b = fl.boss && G.findBoss(fl.boss), rows = [];
     function add(key, text, value, max, attr) {
       const progress = max ? `<strong>${nf(value)} / ${nf(max)}</strong>${meter(value, max)}` : "";
@@ -54,7 +55,7 @@
     }
     // 主线：本区的勇者小队。排第一条，点了去地区页
     const rid = st.region;
-    if (!st.cleared.includes(rid)) {
+    if (!only && !st.cleared.includes(rid)) {
       const region = regionName(rid), hm = G.heatMaxOf(rid), need = G.raidNeed(rid), got = G.stopsIn(rid), go = `data-goto="region"`;
       if (hm < B.raid_gate) add("chest.3", t("goal_main_heat", { region, n: B.raid_gate, s: need - got }), G.heatOf(rid), B.raid_gate, go);
       else if (got < need) add("chest.3", t("goal_main_stops", { region, n: need - got }), got, need, go);
@@ -79,6 +80,7 @@
       add(portraitOf("mob", o), t("goal_form", { form: t("form." + o.id + "_" + f.id), what }),
         Math.min(G.recOf(o, f.need), f.need.n), f.need.n);
     }
+    if (only) return rows.length ? `<section class="milestones"><h3>${t("goal_floor", { n: fl.depth, name: b ? nameOf("boss", b) : t("lm_none") })}</h3>${rows.join("")}</section>` : "";
     // 630 队要几小时（设计者 12-13 保留），中间的台阶都列进来：下一个营地、难度奖励、下一层
     const nc = ((G.region().camps) || []).filter(c => !G.campOpen(st.region, c.id)).sort((a, b) => a.open - b.open)[0];
     if (nc) add("chest.3", t("goal_camp", { name: t("camp." + nc.id) }), G.heatMaxOf(st.region), nc.open, `data-goto="region"`);
@@ -91,7 +93,12 @@
       const lk = digLock();
       if (lk) { const c = G.runeCost(lk.need); add("icon.t.dig_b2", t("dig_lock", { n: st.floors.length + 1, name: runeName(lk.direct) }), Math.min(c, st.magic), c, `data-goto="rune" data-need="${lk.need}"`); }
     }
-    return `<section class="milestones"><h3>${t("goal_h")}</h3>${rows.join("") || t("dk_sum_none")}</section>`;
+    return `<section class="milestones"><h3>${t("goal_h")}</h3>${rows.join("") || t("goal_none")}</section>`;
+  }
+  // 目标页（设计者 12-14：从层主页下面搬出来，单独一页，随时点得到）：主线和当前层在前，其它层跟在后面
+  function pageGoal() {
+    const st = S();
+    return `<div class="goal-page">${milestones(st.floors[activeFi])}${st.floors.map((fl, fi) => fi === activeFi ? "" : milestones(fl, true)).join("")}</div>`;
   }
   function reserveTabs(active, counts, filter, better) {
     const tabs = ["hunt", "mob", "item", "boss"].map(k => {

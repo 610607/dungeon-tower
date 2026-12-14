@@ -1,6 +1,6 @@
   // ---------- 拖拽：照地城原型。移动 6px 才算拖，触屏按住 0.3 秒；幽灵跟手；松手出结果字；松手后吞掉这一次点击 ----------
   let drag = null, swallowUntil = 0;
-  const DRAG_PX = 6, HOLD_MS = 300;
+  const DRAG_PX = 6, DRAG_MOUSE_PX = 10, HOLD_MS = 300;
   function cellInfo(c) {
     if (c.dataset.slot) { const [k, fi, si] = c.dataset.slot.split(":"); const u = slotOcc(k, +fi, +si); return u ? { kind: k, uid: u, from: { fi: +fi, si: +si } } : null; }
     if (c.dataset.uid) return { kind: c.dataset.k, uid: +c.dataset.uid, from: null };
@@ -57,6 +57,8 @@
     const d = drag, [x, y] = ghostXY();
     d.ghost.style.display = "none";
     const el = document.elementFromPoint(x, y), slot = el && formationCell(el), toGrid = el && el.closest("#dk-grid");
+    // 松手还在原来那张卡上：是手抖着点了一下，不是拖。照点击算，不吞（设计者 12-14：网页上经常要点几次才生效）
+    if (el && d.el.isConnected && d.el.contains(el)) { endDrag(); return; }
     swallowUntil = performance.now() + 400;
     if (slot?.dataset.slot) {
       const [k, fi, si] = slot.dataset.slot.split(":");
@@ -82,7 +84,7 @@
     if (!drag || e.pointerId !== drag.id) return;
     drag.lx = e.clientX; drag.ly = e.clientY;
     if (!drag.on) {
-      const far = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > DRAG_PX;
+      const far = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > (drag.touch ? DRAG_PX : DRAG_MOUSE_PX);
       if (drag.touch) { if (far) endDrag(); return; }
       if (!far) return;
       startDrag();
