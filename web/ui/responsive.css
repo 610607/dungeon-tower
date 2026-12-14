@@ -101,8 +101,6 @@
   #floorpane .dk { height:auto; min-height:100%; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
   /* 右边层主页：上面筛选，左仓库右详情 */
   #page-body[data-page=here] { overflow:hidden; }
-  /* 提示放左栏底部空处，不压本层标题和战斗画面 */
-  #toast, #toast.portrait { position:fixed; top:auto; bottom:14px; right:auto; left:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); }
   /* 右栏窄了：地区三块改成左两块叠、右边选地区；图鉴详情的技能放到名字下面 */
   #page-body[data-page=region] { overflow-y:auto; }
   #page-body .reg3 { grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-areas:"a c" "b c"; height:auto; align-items:start; }

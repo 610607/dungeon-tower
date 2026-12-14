@@ -143,6 +143,8 @@
     if (bt) { e.stopPropagation(); openBossTree(+bt.dataset.btree); return; }
     const gt = e.target.closest("[data-goto]");
     if (gt) { if (gt.dataset.need) runeSel = gt.dataset.need; goTab(gt.dataset.goto); return; }
+    // 目标页“开掘下一层”：和战斗画面左边的“＋B”同一个按钮（审阅 12-14：进度满了这一行点不动）
+    if (e.target.closest("[data-digrow]")) { $("ltabs").querySelector("[data-dig]")?.click(); return; }
     // 连锁页：看这一层 / 把仓库里那件拿去这一层配置（#50）
     const cf = e.target.closest("[data-chainfl]");
     if (cf) { goTab("here"); setFloor(+cf.dataset.chainfl); return; }
