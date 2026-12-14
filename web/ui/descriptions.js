@@ -73,7 +73,7 @@
     }
     return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   };
-  // 精良起本种固定一句，稀有、传说再随机加（设计者 12-14）
+  // 精良起本种固定一句，稀有起每高一档再随机加一句（设计者 12-14）
   function itemInnate(it) {
     const d = G.ITEMS[it.id], r = rarOf("item", it);
     const lines = [...(r >= 1 ? d.rare || [] : []), ...(it.xs || []).map(k => (DATA.item_extra || [])[k]).filter(Boolean)];
@@ -127,7 +127,7 @@
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
-  const itemKey = it => it.rar >= 3 && LIBM["item." + it.id + ".leg"] ? "item." + it.id + ".leg" : "item." + it.id;
+  const itemKey = it => it.rar >= (B.rar_unique ?? 3) && LIBM["item." + it.id + ".leg"] ? "item." + it.id + ".leg" : "item." + it.id;
   function allyLook(kind, o) {
     if (kind === "mob") return costumeLook(kind, G.ownMob(o));
     if (kind === "boss") return costumeLook(kind, o);
@@ -146,12 +146,12 @@
   }
   const tierLab = n => t("tier_lab", { n: n || 1 });
   const nameOf = (kind, o) => {
-    if (kind === "item" && o.rar >= 3 && LOC.item_leg && LOC.item_leg[o.id]) return LOC.item_leg[o.id];
+    if (kind === "item" && o.rar >= (B.rar_unique ?? 3) && LOC.item_leg && LOC.item_leg[o.id]) return LOC.item_leg[o.id];
     if (kind === "mob") { const f = G.formIdOf(o); if (f) return t("form." + o.id + "_" + f); }
     return t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
   };
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
-  const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(3, (o.star || 1) - 1)) : 3;
+  const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(LOC.rar.length - 1, (o.star || 1) - 1)) : (B.rar_unique ?? 3);
 
   let watched = null;
   function toast(msg, badge) {

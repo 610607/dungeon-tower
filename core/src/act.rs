@@ -214,7 +214,7 @@ impl Game {
             return vec![];
         };
         if !self.b().merge_same
-            || it.rar >= fx(3.0)
+            || it.rar >= self.rar_merge_max()
             || self
                 .db
                 .item(&it.id)
@@ -285,12 +285,14 @@ impl Game {
                 (max(e, x.enh), max(l, or(x.ilvl, Fx::ONE)))
             });
         self.s.items.retain(|x| !others.contains(&x.uid));
-        let it = self.item_mut(uid).unwrap();
+        let mut it = self.item_ref(uid).unwrap().clone();
         it.rar += Fx::ONE;
         it.sockets = None;
         let rar = it.rar;
         it.enh = max(it.enh, enh);
         it.ilvl = Some(max(or(it.ilvl, Fx::ONE), ilvl));
+        self.top_up_xs(&mut it);
+        *self.item_mut(uid).unwrap() = it;
         self.st(&format!("merge:item:{rar}"), Fx::ONE);
         self.push_fx(json!({ "type": "levelup", "kind": "item", "uid": uid }));
         true
@@ -299,7 +301,7 @@ impl Game {
         let Some(m) = self.mob_ref(uid) else {
             return vec![];
         };
-        if !self.b().merge_same || m.rar >= fx(3.0) {
+        if !self.b().merge_same || m.rar >= self.rar_merge_max() {
             return vec![];
         }
         let mut l: Vec<(Uid, Fx, Fx)> = self
@@ -516,7 +518,7 @@ impl Game {
         self.s.auto_scrap_on = on;
         if let Some(r) = max_rar {
             let r = if r.is_finite() { r.trunc() } else { Fx::ZERO };
-            self.s.auto_scrap_rar = Some(max(Fx::ZERO, min(fx(3.0), r)));
+            self.s.auto_scrap_rar = Some(max(Fx::ZERO, min(self.rar_merge_max(), r)));
         }
         self.auto_scrap_max()
     }

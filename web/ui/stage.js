@@ -5,7 +5,7 @@
   const vpos = {}, ipos = {}, readySeen = {};
   const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, banners = [], popGate = {}, ghosts = [], chains = {};
   const mobDeadAt = {}, riseAt = {};
-  const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#f4a626"];
+  const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#e0559b", "#f4a626", "#ff4d4d"];
   const TIER_COL = ["#b0885a", "#d69454", "#9ec4f0", "#ffd559"];
   const SC = 2, BSC = 1;
   const corridor = new Image();

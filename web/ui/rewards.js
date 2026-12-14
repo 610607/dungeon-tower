@@ -2,7 +2,7 @@
   function gotCard(g) {
     if (g.kind === "item") { const it = G.findItem(g.uid); return { art: G.ITEMS[g.id].art, k: t("tab_item"), n: it ? nameOf("item",it) : t("item." + g.id), rar: g.rar, d: it ? itemText(it) : "", badge: `<span class="pb" style="background:#18131c"><span class="rar${g.rar}">${LOC.rar[g.rar]}</span></span>` }; }
     if (g.kind === "mob") { const m = G.findMob(g.uid); return { art: G.MOBS[g.id].art, k: t("tab_mob"), n: m ? nameOf("mob",m) : t("mob." + g.id), rar: g.rar || 0, d: m ? mobText(m).skill : "", badge: (() => { const tot = S().mobs.filter(x => x.id === g.id).length; return g.dup >= 3 ? `<span class="pb up">${t("dup_merge", { n: g.dup })}</span>` : `<span class="pb">${tot > 1 ? t("dup_n", { n: tot }) : t("new")}</span>`; })() }; }
-    if (g.kind === "boss") { const b = G.findBoss(g.uid); return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 3, d: b ? bossText(b).skill : "", badge: `<span class="pb ${g.dup ? "up" : ""}">${g.dup ? t("dup_feed") : t("new")}</span>` }; }
+    if (g.kind === "boss") { const b = G.findBoss(g.uid); return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: B.rar_unique ?? 3, d: b ? bossText(b).skill : "", badge: `<span class="pb ${g.dup ? "up" : ""}">${g.dup ? t("dup_feed") : t("new")}</span>` }; }
     if (g.kind === "glyph") { const gl = findGlyph(g.uid); return { glyph: gl, k: t("tab_glyph"), n: (gl ? affixFace(gl) : t("affix_name." + g.id)) + " " + tierLab(g.t), rar: Math.min(3, Math.floor(((g.t || 1) - 1) / 2)), d: gl ? affixText(gl) : "", badge: "" }; }
     if (g.kind === "soul") return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 2, d: "", badge: `<span class="pb up">${t("got_soul", { n: g.n })}</span>` };
     if (g.kind === "skill") return { art: G.SKILLS[g.id].art, k: t("skill_t"), n: t("skill." + g.id), rar: 2, d: skillText(g.id), badge: `<span class="pb">${t("got_skill")}</span>` };
@@ -51,7 +51,7 @@
     const el = $("offer");
     // 有比身上强的，先选上第一张，直接出“去换上”（不做一键全换，设计者 12-11）
     let picked = shown.findIndex(g => g.up && gear(g)), debut = !RM;
-    const highlight = shown.some(g => g.hunt || g.rar === 3 || g.kind === "boss");
+    const highlight = shown.some(g => g.hunt || g.rar >= 3 || g.kind === "boss");
     const chestTier = r.n ? 3 : Math.min(3, r.tier || 0), openT0 = performance.now();
     // 宝箱落下，开盖后飞出金币。
     const playChest = () => {

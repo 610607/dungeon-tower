@@ -364,7 +364,16 @@ impl Game {
     }
 
     // ---------- 掉落 ----------
-    fn roll_rar(&mut self, raid: bool, kind: &str) -> Fx {
+    fn roll_rar(&mut self, raid: bool, myth: bool, kind: &str) -> Fx {
+        let r = self.roll_rar_w(raid, kind);
+        let top = nn(self.b().rar_myth, Fx::NAN);
+        if !myth && r >= top {
+            top - Fx::ONE
+        } else {
+            r
+        }
+    }
+    fn roll_rar_w(&mut self, raid: bool, kind: &str) -> Fx {
         let b = self.b();
         let w = if kind == "mob" {
             (if raid {
@@ -404,7 +413,7 @@ impl Game {
         let span = (sp[1] - sp[0]).to_usize() + 1;
         max(Fx::ONE, base + sp[0] + Fx::from(self.below(span)))
     }
-    fn roll_item(&mut self, id: &str, raid: bool, rid: &str) -> Item {
+    fn roll_item(&mut self, id: &str, raid: bool, myth: bool, rid: &str) -> Item {
         let uniq = self
             .db
             .item(id)
@@ -412,33 +421,32 @@ impl Game {
             .as_ref()
             .is_some_and(|s| !s.is_empty());
         let rar = if uniq {
-            fx(3.0)
+            self.rar_unique()
         } else {
-            self.roll_rar(raid, "item")
+            self.roll_rar(raid, myth, "item")
         };
         let mut it = self.new_item(id, rar, vec![]);
         it.ilvl = Some(self.roll_ilvl(rid, raid));
-        // 稀有起每高一档从句子池里多抽一条，不重复（精良那条是本种固定的）
-        let pool = self.db.c.item_extra.len();
-        let n = if uniq {
-            0
-        } else {
-            (rar - Fx::ONE).max(Fx::ZERO).to_usize().min(pool)
-        };
-        if n > 0 {
-            let mut xs: Vec<u32> = Vec::new();
-            while xs.len() < n {
-                let k = self.below(pool) as u32;
-                if !xs.contains(&k) {
-                    xs.push(k);
-                }
-            }
-            it.xs = Some(xs);
+        if !uniq {
+            self.top_up_xs(&mut it);
         }
         it
     }
-    fn roll_mob(&mut self, id: &str, raid: bool, rid: &str) -> Uid {
-        let rar = self.roll_rar(raid, "mob");
+    /// 稀有起每高一档从句子池里多抽一条，不重复（精良那条是本种固定的）。合成、三合一升档后也补齐。
+    pub(crate) fn top_up_xs(&mut self, it: &mut Item) {
+        let pool = self.db.c.item_extra.len();
+        let n = (it.rar - Fx::ONE).max(Fx::ZERO).to_usize().min(pool);
+        let mut xs = it.xs.take().unwrap_or_default();
+        while xs.len() < n {
+            let k = self.below(pool) as u32;
+            if !xs.contains(&k) {
+                xs.push(k);
+            }
+        }
+        it.xs = if xs.is_empty() { None } else { Some(xs) };
+    }
+    fn roll_mob(&mut self, id: &str, raid: bool, myth: bool, rid: &str) -> Uid {
+        let rar = self.roll_rar(raid, myth, "mob");
         let mut m = self.new_mob(id, rar, vec![]);
         m.ilvl = self.roll_ilvl(rid, raid);
         let uid = m.uid;
@@ -550,6 +558,8 @@ impl Game {
         let raid = pk.raid == Some(true);
         let mut got: Vec<Value> = vec![];
         let tier = or(Some(pk.tier), Fx::ZERO);
+        // 神话只在金箱（最高档宝箱）和勇者小队里掉
+        let myth = raid || tier >= fx(3.0);
         self.st(&format!("pack:tier{tier}"), Fx::ONE);
         if is_auto {
             self.st("pack:auto", Fx::ONE);
@@ -634,7 +644,7 @@ impl Game {
             let hit = (target.is_some() && format!("{kind}:{id}") == hunt) || self.never_found(&e);
             match kind.as_str() {
                 "item" => {
-                    let mut it = self.roll_item(&id, raid || tier >= fx(2.0), &pk.region);
+                    let mut it = self.roll_item(&id, raid || tier >= fx(2.0), myth, &pk.region);
                     self.st(&format!("drop:item:{}", it.rar), Fx::ONE);
                     let uniq = db.item(&id).unique.as_ref().is_some_and(|s| !s.is_empty());
                     if scrap_max >= Fx::ZERO
@@ -663,7 +673,7 @@ impl Game {
                     todo!("部队（mob_roster）现在的数据没开")
                 }
                 "mob" => {
-                    let u = self.roll_mob(&id, raid || tier >= fx(2.0), &pk.region);
+                    let u = self.roll_mob(&id, raid || tier >= fx(2.0), myth, &pk.region);
                     let rar = self.mob_ref(u).unwrap().rar;
                     self.st(&format!("drop:mob:{rar}"), Fx::ONE);
                     if scrap_max >= Fx::ZERO && rar <= scrap_max && !hit && self.mob_covered(u) {
@@ -795,7 +805,13 @@ impl Game {
     // ---------- 上阵 ----------
     /// 放上去：`{ ok, swapped }`（swapped 是原来那格的 uid），格子不对是 `{ ok: false, err: "slot_full" }`。
     pub fn install(&mut self, kind: &str, uid: Uid, fi: usize, si: Option<usize>) -> Value {
-        if fi >= self.s.floors.len() {
+        let have = match kind {
+            "item" => self.item_ref(uid).is_some(),
+            "mob" => self.mob_ref(uid).is_some(),
+            "boss" => self.boss_ref(uid).is_some(),
+            _ => false,
+        };
+        if fi >= self.s.floors.len() || !have {
             return json!({ "ok": false });
         }
         if kind == "boss" {
@@ -1051,7 +1067,7 @@ impl Game {
         }
     }
     pub fn cube_mergeable(&self, rar: Fx, kind: &str) -> Vec<Uid> {
-        if !(0.0..3.0).contains(&rar) {
+        if rar < Fx::ZERO || rar >= self.rar_merge_max() {
             return vec![];
         }
         if kind == "mob" {
@@ -1179,6 +1195,7 @@ impl Game {
             self.s.items.retain(|x| !eat.contains(&x.uid));
             let mut it = self.new_item(&id, rar + Fx::ONE, vec![]);
             it.ilvl = Some(ilvl);
+            self.top_up_xs(&mut it);
             it.is_new = Some(true);
             out = it.uid;
             self.s.items.push(it);
@@ -1193,7 +1210,7 @@ impl Game {
         for _ in 0..200 {
             let mut did = false;
             for kind in ["item", "mob"] {
-                for r in 0..3 {
+                for r in 0..self.rar_merge_max().to_usize() {
                     let r = Fx::from(r);
                     if Fx::from(self.cube_mergeable(r, kind).len()) >= self.cube_need(kind) {
                         if let Some(m) = self.cube_merge(r, kind) {
