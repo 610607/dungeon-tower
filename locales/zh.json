@@ -704,7 +704,17 @@
     "cx_word_tip": "同一件装备上镶嵌齐这些符文，组成符文组合。未发现的只显示一半。",
     "ch_total": "全塔每分钟伤害",
     "ch_total_meta": "已发现 {k} 种 · 正在触发 {n}",
-    "ch_per_min": "每分钟"
+    "ch_per_min": "每分钟",
+    "tab_goal": "目标",
+    "dc_fx": "效果",
+    "dc_stat": "属性",
+    "dc_skill": "技能",
+    "dc_power": "战力",
+    "goal_floor": "B{n} · {name}",
+    "goal_none": "暂无目标",
+    "dk_idle_tip": "点上面的格位查看详情",
+    "dc_sock": "符文孔 {n}/{m}",
+    "dc_affix": "词条"
   },
   "btal_branch": {
     "act": "技能",

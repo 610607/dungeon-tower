@@ -33,6 +33,7 @@ __STYLE__
   </div>
   <div id="page-nav">
     <button class="tab" data-w="here"></button>
+    <button class="tab" data-w="goal"></button>
     <button class="tab" data-w="chain"></button>
     <button class="tab" data-w="team"></button>
     <button class="tab" data-w="bag"></button>
@@ -101,6 +102,21 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   addEventListener("pointerdown", () => { ptrDown = true; }, true);
   addEventListener("pointerup", () => { setTimeout(() => { ptrDown = false; }, 0); }, true);
   addEventListener("pointercancel", () => { ptrDown = false; }, true);
+  // 按钮按下会下沉几像素：按在上沿时松手已不在按钮上，浏览器把点击算给外层，等于没点到。
+  // 按下时记住按的是谁和它当时的位置；松手还在那个范围里就算点它。
+  let pressEl = null, pressBox = null, pressFix = 0;
+  addEventListener("pointerdown", e => {
+    pressEl = e.button > 0 ? null : e.target.closest?.("button, .cell, [data-goto], [data-kw]") || null;
+    pressBox = pressEl && pressEl.getBoundingClientRect();
+  }, true);
+  addEventListener("pointerup", e => {
+    const el = pressEl, r = pressBox; pressEl = null;
+    if (!el || !el.isConnected || el.disabled || el.contains(e.target)) return;
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top - 6 || e.clientY > r.bottom + 6) return;   // 量位置时可能已经下沉了
+    pressFix = performance.now() + 80;
+    setTimeout(() => { if (el.isConnected) el.click(); }, 0);
+  }, true);
+  document.addEventListener("click", e => { if (e.isTrusted && performance.now() < pressFix) { pressFix = 0; e.stopPropagation(); e.preventDefault(); } }, true);
 
   let speed = 1, paused = false, tab = "here", bagKind = "all", filter = "all";
   let activeFi = 0;
