@@ -41,18 +41,19 @@
         <div class="small">${t("camp_foes")}：${campKinds(cc).map(k => { const tg = kindTags(k); return t("kind." + k) + (tg ? `（${tg}）` : ""); }).join("、")}</div>
         ${[...new Set(campKinds(cc).flatMap(k => (G.KINDS[k] || {}).traits || []))].map(x => `<div class="small dim">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</div>`).join("")}
         <div class="camp-drops">${campPool(cc).map(([k, id]) => `<span><i class="art-icon" style="${artStyle(k + "." + id, 32)}"></i><small>${t(k + "." + id)}</small></span>`).join("")}</div></div>` : ""}</div>` : "";
-    const left = map + `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
+    // 难度栏放最前：复试桌面玩家停在营地地图，没往下滚，整局没找到调难度的地方
+    const heatBox = `      <div class="box-card"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>
+      <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>
+      <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button></div>
+      ${heatForecast(rid, hn, cap)}
+      ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: hm + 1, k: B.heat_auto_run, c: hn === hm ? (st.heatRun || 0) : 0 })}</div>` : ""}</div>`;
+    const left = heatBox + map + `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
         <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
         <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "#8ef0a4" : "#ff9a86"}">${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
       </div>
       <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>
-      <div class="box-card"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>
-      <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>
-      <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button></div>
-      ${heatForecast(rid, hn, cap)}
-      ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: hm + 1, k: B.heat_auto_run, c: hn === hm ? (st.heatRun || 0) : 0 })}</div>` : ""}</div>
       <div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
       <div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: B.raid_gate, m: hm })}</div>
       <div class="need ${got >= need ? "ok" : "no"}">${got >= need ? "✓" : "✗"} ${t("need_stops", { n: Math.min(got, need), m: need })}</div>
