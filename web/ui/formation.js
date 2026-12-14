@@ -24,7 +24,7 @@
     }
     return false;
   }
-  function hereHtml() {
+  function hereHtml(part) {
     const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
     if (slotSel && (slotSel.fi !== fi || slotSel.fi >= st.floors.length)) slotSel = null;
     if (pick && (pick.kind !== dkKind || !findAny(pick.kind, pick.uid) || G.placeOf(pick.kind, pick.uid)?.fi === fi)) pick = null;
@@ -82,13 +82,18 @@
     const subject = pick ? findAny(pick.kind,pick.uid) : slotSel ? curOf() : lb;
     const subjectKind = pick?.kind || slotSel?.kind || "boss";
     const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
-    return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
-      <div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}
-      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>
-      <div class="dk-filter">${filt}</div>
+    const head = `<div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}
+      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>`;
+    const side = `<div class="dk-filter">${filt}</div>
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
       <div class="dk-bar">${bar.main}</div>
-      ${PHONE() && dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}
+      ${PHONE() && dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
+    // 桌面两栏：本层布置（层主、部下、道具）常驻左栏，这一页只剩仓库和详情
+    if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}</div>`;
+    if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">${side}</div>`;
+    return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
+      ${head}
+      ${side}
     </div>`;
   }
   const sgn = (v, f) => (v > 0 ? "+" : v < 0 ? "−" : "±") + f(Math.abs(v));

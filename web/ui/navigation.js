@@ -1,4 +1,4 @@
-  const pages = { here:hereHtml, goal:pageGoal, chain:pageChain, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
+  const pages = { here:() => hereHtml(WIDE() ? "side" : null), goal:pageGoal, chain:pageChain, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
   const dotSeen = {};
   let pageHtml = "", lastTab = null, revealForm = false, teamJump = false;
   let treeBusyUntil = 0, treePan = null, treeSwallow = 0;
@@ -32,6 +32,14 @@
   });
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
+  let floorPaneHtml = "";
+  function renderFloorPane() {
+    const html = WIDE() ? hereHtml("floor") : "";
+    if (html === floorPaneHtml) return;
+    $("floorpane").innerHTML = html; floorPaneHtml = html;
+    if (typeof markDrop === "function") markDrop();
+  }
   function renderPage() {
     const rBuy = affordableRuneCount(), st = S();
     const nFresh = st.items.filter(o => o.isNew).length + st.mobs.filter(o => o.isNew).length + st.bosses.filter(o => o.isNew).length;
@@ -56,6 +64,7 @@
       b.classList.toggle("on", w === tab);
     }
     $("coach").hidden = tab !== "here";
+    renderFloorPane();
     if (tab === "team" && document.activeElement?.matches("select[data-wearer]")) return;
     if (tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
     if (tab === "set" && lastTab === "set") return;

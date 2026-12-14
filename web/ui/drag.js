@@ -6,14 +6,17 @@
     if (c.dataset.uid) return { kind: c.dataset.k, uid: +c.dataset.uid, from: null };
     return null;
   }
-  $("page-body").addEventListener("pointerdown", e => {
-    if (tab !== "here" || drag || e.button > 0) return;
+  const onFloor = e => e.target.closest && e.target.closest("#floorpane");
+  const dragStart = e => {
+    if ((tab !== "here" && !onFloor(e)) || drag || e.button > 0) return;
     if (e.target.closest(".lm-pt")) return;
     const c = formationCell(e.target); if (!c?.hasAttribute("data-drag")) return;
     const info = cellInfo(c); if (!info) return;
     drag = Object.assign(info, { el: c, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false, timer: 0 });
     if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.on) startDrag(); }, HOLD_MS);
-  });
+  };
+  $("page-body").addEventListener("pointerdown", dragStart);
+  $("floorpane").addEventListener("pointerdown", dragStart);
   function startDrag() {
     const d = drag; d.on = true;
     const r = d.el.getBoundingClientRect(), g = d.el.cloneNode(true);
@@ -27,9 +30,9 @@
   // 拖着时高亮能放的槽；层签也能放：停在层签上一会儿就切到那层
   function markDrop() {
     const d = drag; if (!d || !d.on) return;
-    for (const c of $("page-body").querySelectorAll(".cell[data-slot]")) c.classList.add(c.dataset.slot.startsWith(d.kind + ":") ? "drop-ok" : "drop-no");
+    for (const c of document.querySelectorAll("#page-body .cell[data-slot], #floorpane .cell[data-slot]")) c.classList.add(c.dataset.slot.startsWith(d.kind + ":") ? "drop-ok" : "drop-no");
     if (d.from && $("dk-grid")?.dataset.list === d.kind) $("dk-grid").classList.add("drop-ok");
-    for (const c of $("page-body").querySelectorAll(".cell[data-uid]")) if (+c.dataset.uid === d.uid) c.classList.add("src");
+    for (const c of document.querySelectorAll("#page-body .cell[data-uid], #floorpane .cell[data-uid]")) if (+c.dataset.uid === d.uid) c.classList.add("src");
     for (const c of document.querySelectorAll(".lt")) c.classList.add("drop-ok");
   }
   function hoverTab(x, y) {
@@ -102,7 +105,9 @@
     if (!to) { const row = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs; let mi = -1, mp = Infinity; row.forEach((x, si) => { const q = power(k, findAny(k, x)); if (q < mp) { mp = q; mi = si; } }); if (mi >= 0) to = { fi, si: mi }; }
     if (to) { place(k, u, to.fi, to.si); pick = null; }
   }
-  $("page-body").addEventListener("contextmenu", e => { const c = tab === "here" && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
-  $("page-body").addEventListener("dblclick", e => { const c = tab === "here" && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
+  for (const host of ["page-body", "floorpane"]) {
+    $(host).addEventListener("contextmenu", e => { const c = (tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
+    $(host).addEventListener("dblclick", e => { const c = (tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
+  }
   document.addEventListener("click", e => { if (performance.now() < swallowUntil) { swallowUntil = 0; e.stopPropagation(); e.preventDefault(); } }, true);
   addEventListener("keydown", e => { if (e.key === "Escape" && drag) endDrag(); });

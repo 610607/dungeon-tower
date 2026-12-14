@@ -40,6 +40,7 @@ __STYLE__
     <button class="tab" data-w="rune"></button>
     <button class="tab" data-w="region"></button>
   </div>
+  <div id="floorpane"></div>
 </div>
 
 <canvas id="fxc" class="off"></canvas>
@@ -124,6 +125,8 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   let wkNew = new Set(), wkAuto = false, dkAuto = true;
   const glowUids = new Set();
   const PHONE = () => innerWidth <= 760;
+  // 桌面两栏（设计者 12-14）：左边战斗画面 + 本层布置，右边其余页面
+  const WIDE = () => innerWidth >= 981;
 
   function setFloor(fi) {
     const max = Math.max(0, S().floors.length - 1);
