@@ -10,12 +10,12 @@ import sys, random, itertools
 RULES = dict(
     leak=1,          # 守军站着时门每拍也开这么多；0 = 站着就开不了
     door=10,         # 开门要的工作量
-    instant=3,       # 反应立刻给的钱（× 层深加成）；0 = 只有结局给钱
+    instant=0,       # 反应立刻给的钱（× 层深加成）；0 = 只有结局给钱
     pay=2,           # 反应的钱按哪个强度的行情算（不跟来的人变强而涨，免得打不过也越赚越多）
     once=True,       # 同一个人、同一层、同一种反应只算一次钱和倍率（重复触发照样有效果）
     mult=0.25,       # 每算一次，这个人的结局倍率加多少
     escape_keep=0,   # 打穿底层走出去的人，身后那堆赏金留下几成
-    carry=0.5,       # 下一层时燃烧和恐惧带下去几成
+    carry=1,         # 下一层时燃烧和恐惧带下去几成
     escape_loss=0,   # 冒险者带着财宝走出去，每份财宝扣多少
     depth=0.5,       # 每深一层赏金加成
     sac_k=4.0,       # 献祭：剩余生命 × 这个数，平分给在场冒险者
@@ -283,7 +283,7 @@ def metrics(hard=2, n=500, **kw):
                 成长变弱=f'{worse}/{pairs}', 强度曲线=curve, 性格最低比最高=round(min(per) / max(per), 2) if max(per) else 0, 最好配法的反应次数=react)
 
 def ablate():
-    V = [('定稿', {}), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('只有结局给钱', dict(instant=0)),
+    V = [('定稿', {}), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
          ('没有友伤', dict(friendly=0)), ('带走财宝要扣钱', dict(escape_loss=10)), ('复活 1 拍', dict(revive=1)), ('复活 6 拍', dict(revive=6))]
     rows = []
     for name, kw in V:
