@@ -278,3 +278,26 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 /* 符文格：阶数牌原先白底白字，改成暗牌；币面上的字用白 */
 .cell.gl .c-lv { background:var(--pnd); color:#fff; text-shadow:none; white-space:nowrap; border-radius:0 0 6px 0; padding:0 4px; }
 .cell.gl .g-rune, .g-rune.hd { color:#fff; text-shadow:0 1px 0 #2a1650, 0 0 2px #2a1650; }
+
+/* 按钮换像素框（#77，设计者 12-14 选“像素框”）：不用圆角和阴影，九宫格边框按像素画（web/pxframe.py）。
+   格子、天赋节点、层签、营地牌等不是文字按钮，不套。:where 不抬优先级，后面按类换框。 */
+button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar, .tog-plain)), #page-nav .tab {
+  border:solid transparent !important; border-width:6px 6px 8px !important; border-image:var(--bf-stone) 3 3 4 3 fill !important;
+  border-radius:0 !important; box-shadow:none !important; background:none; image-rendering:pixelated; padding:0 6px; text-shadow:none; }
+button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):active:not(:disabled) { transform:translateY(2px); }
+button.sm { padding:0 3px; line-height:14px; }
+button.pill, button.chip2 { border:solid transparent !important; border-width:6px 6px 8px !important; border-image:var(--bf-panel) 3 3 4 3 fill !important; background:none; }
+#pause.on { border-image-source:var(--bf-crim) !important; }
+button.gold, button.green, .wk-btns button.gold, #pack-chip.ready { border-image-source:var(--bf-gold) !important; background:none; }
+button.raid, button.arm, button.danger, #pack-chip.full, #pack-chip.raid { border-image-source:var(--bf-crim) !important; background:none; }
+/* 页签：没选中是凹槽，选中是绯红牌 */
+.seg button, .wk-tabs button, .dk-filter button, .reserve-tabs button, .cb-kinds button, .cb-tiers button { border-image-source:var(--bf-well) !important; background:none; }
+.seg button.on, .wk-tabs button.on, .dk-filter button.on, .reserve-tabs button[aria-pressed=true], .cb-kinds button.on, .cb-tiers button.on { border-image-source:var(--bf-crim) !important; background:none; color:#fff; }
+#hud .seg button.on { border-image-source:var(--bf-stone) !important; background:none; }
+.seg { background:none; box-shadow:none; padding:0; gap:0; }
+#page-nav .tab { border-image-source:var(--bf-panel) !important; border-width:6px 6px 4px !important; border-image-slice:3 3 2 3 fill !important; padding:0 2px; }
+#page-nav .tab.on { border-image-source:var(--bf-crim) !important; background:none; }
+button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, button.short { border-image-source:var(--bf-off) !important; background:none; color:#7d81b5; }
+/* 追踪目标牌：边框占了地方，内边距收掉，免得桌面上追踪格滚动 */
+.target, .dk-grid .target, .dk-grid.shelf .target { padding:0; gap:0; border-width:3px 3px 4px !important; border-image-source:var(--bf-panel) !important; background:none; }
+.target[aria-pressed=true] { border-image-source:var(--bf-stone) !important; background:none; }

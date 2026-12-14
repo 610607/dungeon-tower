@@ -78,6 +78,8 @@ scripts = bundle(
 styles += "\n" + read(runtime["stage.css"])
 # 风格规格（#59）放最后，盖过美术包的 stage.css；像素字内嵌进来
 font_path = os.path.join(ROOT, "web", "fonts", "fp12.woff2")
+import pxframe
+styles += "\n" + pxframe.css()
 styles += "\n" + component("theme.css").replace("__FONT__", "data:font/woff2;base64," + base64.b64encode(open(font_path, "rb").read()).decode())
 scripts += "\n" + read(runtime["stage.js"])
 if company:
