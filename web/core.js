@@ -209,7 +209,7 @@
       bossFood: uid => objs(findBoss, q("bossFood", uid)), mergeable: uid => objs(findItem, q("mergeable", uid)), mobMergeable: uid => objs(findMob, q("mobMergeable", uid)), glyphMergeable: uid => objs(findGlyph, q("glyphMergeable", uid)),
       floorClear: fl => q("floorClear", floorIx(fl)), formOpen: (m, f) => q("formOpen", who(m), f && f.id),
       goalBonus: rid => q("goalBonus", rid), goalTier: (rid, k) => q("goalTier", rid, k), heatCapOf: rid => q("heatCapOf", rid), nextLadder: rid => q("nextLadder", rid),
-      metrics: () => q("metrics"), raidReady: () => q("raidReady"), ilvlTarget: () => q("ilvlTarget"), itemCd: it => q("itemCd", it), pairOn: (fi, a) => q("pairOn", fi, a),
+      metrics: () => q("metrics"), heatTry: n => q("heatTry", n), raidReady: () => q("raidReady"), ilvlTarget: () => q("ilvlTarget"), itemCd: it => q("itemCd", it), pairOn: (fi, a) => q("pairOn", fi, a),
       ransomOf: e => q("ransomOf", e), recruitCost: e => q("recruitCost", e), scrapValue: it => q("scrapValue", it), scrapMagic: it => q("scrapMagic", it),
       scrapMobValue: m => q("scrapMobValue", m), scrapMobMagic: m => q("scrapMobMagic", m), magicPerSec: () => q("magicPerSec"),
       // 操作（Rust 做）
