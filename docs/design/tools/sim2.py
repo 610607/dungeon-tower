@@ -16,6 +16,8 @@ RULES = dict(
     mult=0.25,       # 每算一次，这个人的结局倍率加多少
     solo=True,       # True = 各走各的：每个冒险者各自开门、各自下层（照地城版）；False = 一队人共用一道门
     bottom_lord=True,  # True = 最底层没有门，层主倒下时在场的人才走得出去；False = 底层也是一道门
+    by_lord=False,   # True = 部下不会自己复活，层主每次技能节拍改成拉一个部下起来（那一拍不放技能）
+    trait_pay=True,  # 性格对应报酬系数：难对付的性格赏金高
     escape_keep=0,   # 打穿底层走出去的人，身后那堆赏金留下几成
     carry=1,         # 下一层时燃烧和恐惧带下去几成
     escape_loss=0,   # 冒险者带着财宝走出去，每份财宝扣多少
@@ -31,7 +33,11 @@ RULES = dict(
 )
 LORDS = ['无', '炎魔', '鼠王', '死神', '巫妖', '美杜莎', '魅魔']
 ITEMS = ['火盆', '油桶', '毒菇', '骷髅灯', '祭坛', '收割钟', '宝箱']
-PARTIES = ['普通', '好斗', '胆小', '贪财', '知足', '警觉', '带牧师', '混合']
+PURE = ['普通', '好斗', '胆小', '贪财', '知足', '警觉', '带牧师', '混合']
+_rng = random.Random(3); _T = ['', '好斗', '胆小', '贪财', '知足', '警觉', '牧师']
+MIX = {f'队伍{i + 1}': [_rng.choice(_T) for _ in range(4)] for i in range(8)}   # 默认来的是混合队伍（设计者 12-14）
+PARTIES = list(MIX)
+TRAIT_PAY = {'': 1.0, '好斗': 1.5, '知足': 1.5, '牧师': 1.3, '胆小': 1.0, '警觉': 1.0, '贪财': 0.8}   # 按量出来的难易定：难对付的高
 
 class U:
     __slots__ = 'side maxhp hp atk maxmor mor kind trait burn poison fear oil gold mult down out floor half door tin cur'.split()
@@ -42,7 +48,7 @@ class U:
 
 def make_party(kind, hard):
     tr = {'普通': [''] * 4, '好斗': ['好斗'] * 4, '胆小': ['胆小'] * 4, '贪财': ['贪财'] * 4, '知足': ['知足'] * 4,
-          '警觉': ['警觉'] * 4, '带牧师': ['', '', '', '牧师'], '混合': ['好斗', '胆小', '贪财', '牧师']}[kind]
+          '警觉': ['警觉'] * 4, '带牧师': ['', '', '', '牧师'], '混合': ['好斗', '胆小', '贪财', '牧师'], **MIX}[kind]
     return [U('adv', 300 * hard, 10 * hard, 100 * hard, trait=t) for t in tr]
 
 def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
@@ -183,7 +189,7 @@ def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
     outs = {}
     for a in adv:
         outs[a.out] = outs.get(a.out, 0) + 1
-        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep'])
+        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep']) * (TRAIT_PAY[a.trait] if R['trait_pay'] else 1)
         st['gold'] += 10 * hard * (1 + 0.2 * a.gold) * (1 + R['depth'] * a.floor) * (1 + a.mult) * k
         if a.out == '逃脱': st['gold'] -= R['escape_loss'] * hard * a.gold
     st['outs'] = outs
@@ -223,7 +229,7 @@ def run_solo(spec, pkind, hard, mhp, matk, lhp, R):
         for fi in range(len(fl) - 1, -1, -1):
             F = fl[fi]; lord = F['lord']; last = fi == len(fl) - 1
             for m in F['mobs'] + [lord]:
-                if m.down > 0:
+                if m.down > 0 and not (R['by_lord'] and m is not lord):
                     m.down -= 1
                     if m.down == 0: m.hp = m.maxhp; m.burn = m.poison = 0; m.oil = False
             here = [a for a in adv if a.out is None and a.cur == fi]
@@ -251,7 +257,10 @@ def run_solo(spec, pkind, hard, mhp, matk, lhp, R):
                     if tg and live:
                         x = tg.hp * R['sac_k'] / len(live); tg.hp = 0; st['sacr'] += 1
                         for a in live: a.hp -= x
-            if lord.up() and t % 3 == 0:
+            fallen = next((m for m in F['mobs'] if m.down > 0), None) if R['by_lord'] else None
+            if fallen and lord.up() and t % 3 == 0:
+                fallen.down = 0; fallen.hp = fallen.maxhp; fallen.burn = fallen.poison = 0; fallen.oil = False
+            elif lord.up() and t % 3 == 0:
                 for a in live:
                     if lord.kind == '炎魔': a.burn = min(CAP, a.burn + 2)
                     elif lord.kind == '鼠王': a.oil = True; a.poison = min(CAP, a.poison + 1)
@@ -324,7 +333,7 @@ def run_solo(spec, pkind, hard, mhp, matk, lhp, R):
     outs = {}
     for a in adv:
         outs[a.out] = outs.get(a.out, 0) + 1
-        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep'])
+        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep']) * (TRAIT_PAY[a.trait] if R['trait_pay'] else 1)
         st['gold'] += 10 * hard * (1 + 0.2 * a.gold) * (1 + R['depth'] * a.floor) * (1 + a.mult) * k
     st['outs'] = outs
     return st
@@ -369,7 +378,7 @@ def sample(n, seed=7, **kw):
 def report(**kw):
     H = [1, 2, 3, 4, 6, 8]
     table('冒险者强度：每队收入', ['配法'] + [f'×{h}' for h in H], [[n] + [round(score_build(s, hard=h, **kw)) for h in H] for n, s in NAMED.items()])
-    table('每种队伍（强度 ×2）：每队收入', ['配法'] + PARTIES, [[n] + [round(score_build(s, parties=[p], hard=2, **kw)) for p in PARTIES] for n, s in NAMED.items()])
+    table('全队同一种性格（强度 ×2）：每队收入', ['配法'] + PURE, [[n] + [round(score_build(s, parties=[p], hard=2, **kw)) for p in PURE] for n, s in NAMED.items()])
     table('部下生命（强度 ×2）', ['配法', '30', '60', '120', '240'], [[n] + [round(score_build(s, mhp=h, hard=2, **kw)) for h in (30, 60, 120, 240)] for n, s in NAMED.items()])
     table('部下攻击（强度 ×2）', ['配法', '3', '6', '12', '24'], [[n] + [round(score_build(s, matk=h, hard=2, **kw)) for h in (3, 6, 12, 24)] for n, s in NAMED.items()])
     table('复活几拍（强度 ×2）', ['配法', '1', '2', '3', '5', '8'], [[n] + [round(score_build(s, revive=h, hard=2, **kw)) for h in (1, 2, 3, 5, 8)] for n, s in NAMED.items()])
@@ -427,7 +436,7 @@ def metrics(hard=2, n=500, **kw):
                 成长变弱=f'{worse}/{pairs}', 强度曲线=curve, 性格最低比最高=round(min(per) / max(per), 2) if max(per) else 0, 最好配法的反应次数=react)
 
 def ablate():
-    V = [('定稿', {}), ('一队人共用一道门', dict(solo=False)), ('底层也是一道门', dict(bottom_lord=False)), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
+    V = [('定稿', {}), ('一队人共用一道门', dict(solo=False)), ('部下靠层主拉起来', dict(by_lord=True)), ('性格不带报酬系数', dict(trait_pay=False)), ('祭坛不造成伤害', dict(sac_k=0)), ('祭坛伤害翻倍', dict(sac_k=8)), ('底层也是一道门', dict(bottom_lord=False)), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
          ('没有友伤', dict(friendly=0)), ('带走财宝要扣钱', dict(escape_loss=10)), ('复活 1 拍', dict(revive=1)), ('复活 6 拍', dict(revive=6))]
     rows = []
     for name, kw in V:
