@@ -34,7 +34,7 @@ jobs:
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
-  # 美术成品包进游戏点一遍：常规页和六人试玩页，手机和桌面两个宽度。
+  # 美术成品包进游戏点一遍：常规页和六人试玩页，手机和桌面两个宽度；再跑界面巡检和流畅度。
   art:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -53,6 +53,9 @@ jobs:
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/art-party.js
       - run: node playtest/art-battle.js
+      # 界面巡检（出界、截断、小目标，和 playtest/ui-audit.json 比）和流畅度预算（CPU 降速 4 倍），#139
+      - run: node playtest/ui-audit.js
+      - run: node playtest/ui-perf.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest

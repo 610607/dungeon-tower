@@ -344,6 +344,7 @@
     "ms_dig": "下个：开第 {n} 层，差 {c}",
     "heat_try_h": "按现在的阵容预计：",
     "heat_try_now": "现在 {n} 星：拦截率 {r}% · {g} 金币/分钟",
+    "heat_try_wait": "预计中……",
     "heat_try_lv": "{n} 星：拦截率 {r}% · {g} 金币/分钟",
     "heat_try_down": " · 层主会倒下",
     "heat_try_warn": "升到 {n} 星会漏人，先加强阵容。",
