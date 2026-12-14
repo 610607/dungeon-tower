@@ -178,10 +178,14 @@ def rnd(x):
 
 
 def step_mult(t, i, h, gold):
-    """区内第 h 星的倍数（fight.rs step_mult）：按本区到下一区的比例匀速涨，再乘档的倍数。"""
+    """区内第 h 星的倍数（fight.rs step_mult）：按本区到下一区的比例匀速涨；
+    区倍数（相对第一区）乘步内插整体取档内指数 tier_curve（15-growth.md），再乘档的起点。调用的地方还会乘区倍数。"""
     v = [r["bounty"] if gold else r["scale"] for r in REGS]
     ratio = v[i + 1] / v[i] if i + 1 < len(v) else v[i] / v[i - 1]
-    return ratio ** (h / STEPS) * (B["tier_gold"] if gold else B["tier_hp"])[t]
+    step = ratio ** (h / STEPS)
+    c = B.get("tier_curve", [1] * len(TIER))[t]
+    base = v[i] / v[0]
+    return (base * step) ** c / base * (B["tier_gold"] if gold else B["tier_hp"])[t]
 
 
 def ilvl_at(t, i, h, raid=False):
@@ -236,7 +240,7 @@ table("curves/mob_level.csv", ["部下", "等级", "倍数", "生命", "攻击",
 table("curves/boss_level.csv", ["层主", "等级", "倍数", "生命", "攻击", "技能冷却", "升到这级累计要的魂"],
       [[name("boss", o["id"]), lv, round(B["boss_lv_step"] ** (lv - 1), 3), rnd(o["hp"] * B["boss_lv_step"] ** (lv - 1)),
         rnd(o["atk"] * B["boss_lv_step"] ** (lv - 1)), round(o["skill"]["cd"] * 0.95 ** (lv - 1), 2) if o["skill"].get("cd") else "",
-        sum(B["boss_feed_souls"] + l - 1 for l in range(1, lv))] for o in D["bosses"] for lv in range(1, int(B["boss_lv_max"]) + 1)])
+        sum(B["boss_feed_souls"] + l - 1 for l in range(1, lv))] for o in D["bosses"] for lv in range(1, int(B["tier_boss_lv"][0]) + 1)])
 cost = sorted((c, name("rune", r.get("stat") or r["id"]), j + 1) for r in D["runes"] for j, c in enumerate(r["costs"]))
 acc, run = [], 0
 for n_, (c, nm_, j) in enumerate(cost, 1):

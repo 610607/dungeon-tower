@@ -8,7 +8,6 @@ auto_region_retry_s,300
 aw_souls,"[3, 8, 20]"
 beat_s,3
 boss_feed_souls,2
-boss_lv_max,20
 boss_lv_step,1.1
 boss_regen,0.02
 boss_revive_s,15
@@ -164,10 +163,12 @@ start_magic,60
 start_mob_ilvl,15
 step_rar_k,0.08
 tick_s,3
-tier_gold,"[1, 3000, 1000000]"
-tier_hp,"[1, 1800, 3200000]"
+tier_boss_lv,"[20, 30, 40]"
+tier_curve,"[1, 0.7, 0.59]"
+tier_glyph_max,"[3, 5, 7]"
+tier_gold,"[1, 3000, 823000]"
+tier_hp,"[1, 1800, 357000]"
 tier_ilvl,"[0, 50, 100]"
-tier_max,7
 tier_myth,2
 tier_step,0.25
 time_scale,0.5

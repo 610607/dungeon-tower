@@ -10,7 +10,9 @@ const OUT=process.argv[4]||(fs.mkdirSync(path.resolve(__dirname,"../data/growth"
 const g=createGame(DATA,null,{seed:SEED});const act=require(R+"/playtest/policy.js")(g,DATA);
 const B=DATA.balance,regs=DATA.regions;
 const tierHp=B.tier_hp||[1,1800,3200000];
-function need(tier,ri,h){const v=j=>regs[j].scale;const ratio=ri+1<regs.length?v(ri+1)/v(ri):v(ri)/v(ri-1);return v(ri)*Math.pow(ratio,h/(B.region_steps||10))*tierHp[tier];}
+const tierCurve=B.tier_curve||[1,1,1];
+// 和核心 step_mult 同一个式子：档的起点 ×（区倍数 × 步内插）^ 档内指数
+function need(tier,ri,h){const v=j=>regs[j].scale;const ratio=ri+1<regs.length?v(ri+1)/v(ri):v(ri)/v(ri-1);return Math.pow(v(ri)/v(0)*Math.pow(ratio,h/(B.region_steps||10)),tierCurve[tier])*v(0)*tierHp[tier];}
 const rm=B.item_rarity_mult;
 const head="hours,tier,region,star,need,maxneed,gold,talent_lv,floors,n_items,ilvl_avg,ilvl_x,rar_x,enh_x,trap_x,atk_x,hp_x,boss_lv,boss_x,mob_ilvl_x,mob_rar_x,power".split(",");
 fs.writeFileSync(OUT,head.join(",")+"\n");let maxneed=0;

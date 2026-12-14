@@ -220,12 +220,30 @@ impl Game {
             fx(2.0)
         };
         let n = nn(b.region_steps, fx(5.0));
+        let tier = self.tier().to_usize();
         let tm = if gold { &b.tier_gold } else { &b.tier_hp };
         let t = tm
             .as_ref()
-            .and_then(|l| l.get(self.tier().to_usize()).copied())
+            .and_then(|l| l.get(tier).copied())
             .unwrap_or(Fx::ONE);
-        pow(ratio, h / n) * t
+        let step = pow(ratio, h / n);
+        // 档内曲线（15-growth.md）：区倍数（相对第一区）乘步内插，整体取本档的指数；调用的地方还会乘区倍数，这里先除掉
+        let c = b
+            .tier_curve
+            .as_ref()
+            .and_then(|l| l.get(tier).copied())
+            .unwrap_or(Fx::ONE);
+        if c == Fx::ONE {
+            return step * t;
+        }
+        let base = v(i) / v(0);
+        pow(base * step, c) / base * t
+    }
+    /// 本档的值（按档排的表，缺了用最后一格；没有表用 dflt）
+    pub fn per_tier(&self, l: &Option<Vec<Fx>>, dflt: Fx) -> Fx {
+        l.as_ref()
+            .and_then(|l| l.get(self.tier().to_usize()).or(l.last()).copied())
+            .unwrap_or(dflt)
     }
     pub fn gold(&self, n: Fx) -> Fx {
         round(
@@ -1389,7 +1407,7 @@ impl Game {
         let adv = matches!(e.u, Some(Unit::V(_)));
         if adv && (key == "down" || key == "flee") {
             let on: Vec<Uid> = self.s.floors.iter().filter_map(|f| f.boss).collect();
-            let (mx, bench) = (self.b().boss_lv_max, self.b().boss_xp_bench);
+            let (mx, bench) = (self.boss_lv_max(), self.b().boss_xp_bench);
             let need_k = or(self.b().boss_xp_lv, fx(25.0));
             let mut ups = vec![];
             for x in self.s.bosses.iter_mut() {

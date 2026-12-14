@@ -16,7 +16,6 @@ pub struct Balance {
     pub auto_region_retry_s: Option<Fx>,
     pub aw_souls: Option<Vec<Fx>>,
     pub boss_feed_souls: Option<Fx>,
-    pub boss_lv_max: Fx,
     pub boss_lv_step: Fx,
     pub boss_regen: Option<Fx>,
     pub boss_revive_s: Fx,
@@ -141,6 +140,12 @@ pub struct Balance {
     pub tier_hp: Option<Vec<Fx>>,
     pub tier_gold: Option<Vec<Fx>>,
     pub tier_ilvl: Option<Vec<Fx>>,
+    /// 档内曲线的指数（15-growth.md）：本档第 i 区第 h 步 = 档的起点 ×（区倍数 × 步内插）^ 指数。普通 1，后几档压平
+    pub tier_curve: Option<Vec<Fx>>,
+    /// 层主等级上限，按档
+    pub tier_boss_lv: Option<Vec<Fx>>,
+    /// 符文最高合到几阶，按档
+    pub tier_glyph_max: Option<Vec<Fx>>,
     /// 困难、噩梦的稀有度表（按档位排，0 是普通；缺了用普通的表）
     pub rarity_w_tier: Option<Vec<Vec<Fx>>>,
     pub rarity_w_raid_tier: Option<Vec<Vec<Fx>>>,
@@ -169,7 +174,6 @@ pub struct Balance {
     pub syn_ally_nth: Option<Fx>,
     pub syn_and_x: Option<Fx>,
     pub tick_s: Fx,
-    pub tier_max: Option<Fx>,
     pub tier_step: Option<Fx>,
     pub time_scale: Option<Fx>,
     pub treasure_p: Fx,
