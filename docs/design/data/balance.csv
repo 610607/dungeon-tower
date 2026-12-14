@@ -64,7 +64,7 @@ heat_try_s,240
 heat_try_warm,60
 ilvl_dust,0
 ilvl_heat,1
-ilvl_mult,1.04
+ilvl_mult,1.07
 ilvl_over,1.15
 ilvl_per_region,10
 ilvl_raid,1

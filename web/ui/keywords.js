@@ -44,6 +44,7 @@
     const fi = activeFi, rows = [];
     const srcRow = () => { const s = kwSources(k, id, fi); rows.push(`<div class="kw-src">${t("kw_src", { n: S().floors[fi] ? S().floors[fi].depth : 1 })}${s.length ? s.join("、") : t("kw_src_none")}</div>`); };
     const rxRows = list => { if (!list.length) return; rows.push(`<div class="kw-h">${t("kw_can")}</div>` + list.map(r => `<div class="kw-ln">${kwRx(r.id)} ${rxNeed(r, !rxFound(r.id))}</div>`).join("")); };
+    if (k === "hud") return hudCard(id);
     if (k === "dmg") {
       rows.push(`<div>${t("kw_desc.dmg_" + id)}</div>`);
       { const st = { fire: "burn", poison: "poison", oil: "oil", ice: "ice", dark: "fear", blade: "hurt" }[id]; rxRows(G.DATA.reactions.filter(r => st && (r.a === st || r.b === st))); } srcRow();

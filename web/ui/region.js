@@ -55,14 +55,14 @@
       <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button></div>
       ${heatForecast(rid, hn, cap)}
       ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: starN(hm + 1), k: B.heat_auto_run, c: hn === hm ? (st.heatRun || 0) : 0 })}</div>` : ""}</div>`;
-    const left = heatBox + map + `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
+    const effBox = `<div class="box-card"><div class="lsec-h">${t("eff_h")}</div>
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
         <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
         <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "#8ef0a4" : "#ff9a86"}">${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
       </div>
-      <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>
-      <div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
+      <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>`;
+    const raidBox = `<div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
       <div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: starN(B.raid_gate), m: starN(hm) })}</div>
       ${need > 0 ? `<div class="need ${got >= need ? "ok" : "no"}">${got >= need ? "✓" : "✗"} ${t("need_stops", { n: Math.min(got, need), m: need })}</div>` : ""}
       <div class="row-btns" style="margin-top:7px"><button class="gold" data-raid="1" ${G.raidReady() ? "" : "disabled"}>${st.raid ? t("raid_live") : rcd > 0 ? t("raid_cd", { s: secs(rcd) }) : hm < B.raid_gate ? t("raid_need_heat", { n: starN(B.raid_gate) }) : got < need ? t("raid_need_stops", { n: need - got }) : t("raid_go")}</button></div></div>`;
@@ -89,5 +89,7 @@
         const n = (st.goals[rid] || {})[k] || 0, tier = G.goalTier(rid, k), nx = B.goal_tiers[tier];
         return `<div class="small">${t("goal_row", { region: regionName(rid), kind: t("kind." + k), n, next: nx ?? "—" })}<div class="bar2"><span style="width:${nx ? Math.min(100, n / nx * 100) : 100}%"></span></div></div>`;
       }).join("") + `</div>`;
-    return `<div class="reg-split"><div>${left}</div><div>${right}</div></div>`;
+    // 桌面分三栏（设计者 12-14：页签里不往下拉，左右分栏）：难度和讨伐 | 营地和效率 | 目标掉落、地区、目标
+    if (!PHONE()) return `<div class="reg-split reg3"><div class="col">${heatBox + raidBox}</div><div class="col">${map + effBox}</div><div class="col">${right}</div></div>`;
+    return `<div class="reg-split"><div>${heatBox + map + effBox + raidBox}</div><div>${right}</div></div>`;
   }

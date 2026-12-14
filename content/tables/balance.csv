@@ -124,7 +124,7 @@
 自动,auto_region_retry_s,300,
 装备等级,ilvl_dust,0,
 装备等级,ilvl_heat,1,每星掉落等级 +几
-装备等级,ilvl_mult,1.04,装备每级倍数
+装备等级,ilvl_mult,1.07,装备每级倍数
 装备等级,ilvl_over,1.15,
 装备等级,ilvl_per_region,10,每区掉落等级 +几
 装备等级,ilvl_raid,1,勇者小队掉落等级 +几

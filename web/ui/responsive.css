@@ -69,3 +69,26 @@
   .offer-cells { grid-template-columns:repeat(5,minmax(0,68px)); gap:4px; }
   .offer-cells .cell { width:100%; min-width:0; }
 }
+/* 桌面：页签里不往下拉，改成左右分栏，各栏自己滚（设计者 12-14） */
+@media (min-width: 981px) {
+  #page-body[data-page=region], #page-body[data-page=chain], #page-body[data-page=team] { overflow:hidden; }
+  #page-body .reg3 { grid-template-columns:repeat(3, minmax(0, 1fr)); height:100%; align-items:stretch; }
+  #page-body .reg3 > .col { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  #page-body .reg3 .camp-map { height:150px; }
+  #page-body .chain.chain-wide { flex-direction:row; max-width:none; height:100%; padding:0; gap:8px; align-items:stretch; }
+  #page-body .chain-wide .ch-side { flex:0 0 280px; display:flex; flex-direction:column; gap:6px; min-height:0; overflow-y:auto; }
+  #page-body .chain-wide .ch-floors { flex:1 1 auto; display:flex; gap:4px; min-width:0; overflow-x:auto; align-items:stretch; }
+  #page-body .chain-wide .ch-floors > .ch-floor { flex:1 1 0; min-width:250px; overflow-y:auto; }
+  #page-body .chain-wide .ch-down { align-self:center; }
+  #page-body .team { height:100%; grid-template-rows:auto auto minmax(0, 1fr); align-items:stretch; }
+  #page-body .team > .cx-seg, #page-body .team > .team-jail { grid-column:1 / -1; }
+  #page-body .team > .team-list, #page-body .team > .team-det { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  #page-body .team.cx-wrap { overflow-y:auto; }
+  #page-body .team { grid-template-columns:clamp(300px, 30%, 360px) minmax(0, 1fr); }
+  #page-body .team-det { grid-template-columns:150px minmax(190px, 1fr) minmax(0, 1.25fr); align-content:start; }
+  #page-body .team-det > div:first-child { grid-column:2; grid-row:1; }
+  #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
+  #page-body .wk-finline { display:flex; align-items:center; gap:4px; margin-left:auto; }
+  #page-body .wk-finline .seg { margin-left:4px; }
+  #page-body .wearer-seg { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; }
+}
