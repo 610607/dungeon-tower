@@ -135,39 +135,46 @@ impl Game {
         self.s.total_magic += mg;
         Some((d, mg))
     }
-    /// kind：空 = 道具和部下都分；锁定、上阵、独特的不动。
-    pub fn scrap_all(&mut self, max_rar: Fx, kind: &str) -> (usize, Fx, Fx) {
-        let (mut n, mut dust, mut magic) = (0, Fx::ZERO, Fx::ZERO);
+    /// 批量分解会分掉哪些：kind 为 item / mob 只分那一类，别的都分；锁定、上阵、独特的不动。
+    pub fn scrap_targets(&self, max_rar: Fx, kind: &str) -> Vec<(&'static str, Uid)> {
+        let mut out = vec![];
         if kind != "mob" {
-            let l: Vec<Uid> = self.s.items.iter().map(|x| x.uid).collect();
-            for u in l {
-                let Some(it) = self.item_ref(u) else { continue };
+            for it in &self.s.items {
                 let uniq = self
                     .db
                     .item(&it.id)
                     .unique
                     .as_ref()
                     .is_some_and(|s| !s.is_empty());
-                if !it.lock && it.rar <= max_rar && !uniq && self.place_of("item", u).is_none() {
-                    if let Some((d, mg)) = self.scrap(u) {
-                        n += 1;
-                        dust += d;
-                        magic += mg;
-                    }
+                if !it.lock && it.rar <= max_rar && !uniq && self.place_of("item", it.uid).is_none()
+                {
+                    out.push(("item", it.uid));
                 }
             }
         }
         if kind != "item" {
-            let l: Vec<Uid> = self.s.mobs.iter().map(|x| x.uid).collect();
-            for u in l {
-                let Some(m) = self.mob_ref(u) else { continue };
-                if m.lock != Some(true) && m.rar <= max_rar && self.place_of("mob", u).is_none() {
-                    if let Some((d, mg)) = self.scrap_mob(u) {
-                        n += 1;
-                        dust += d;
-                        magic += mg;
-                    }
+            for m in &self.s.mobs {
+                if m.lock != Some(true) && m.rar <= max_rar && self.place_of("mob", m.uid).is_none()
+                {
+                    out.push(("mob", m.uid));
                 }
+            }
+        }
+        out
+    }
+    /// kind：空 = 道具和部下都分；锁定、上阵、独特的不动。
+    pub fn scrap_all(&mut self, max_rar: Fx, kind: &str) -> (usize, Fx, Fx) {
+        let (mut n, mut dust, mut magic) = (0, Fx::ZERO, Fx::ZERO);
+        for (k, u) in self.scrap_targets(max_rar, kind) {
+            let got = if k == "item" {
+                self.scrap(u)
+            } else {
+                self.scrap_mob(u)
+            };
+            if let Some((d, mg)) = got {
+                n += 1;
+                dust += d;
+                magic += mg;
             }
         }
         (n, dust, magic)

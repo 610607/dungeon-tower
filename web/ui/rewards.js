@@ -122,17 +122,5 @@
     dirty = true;
   }
   // 开到的件该不该上：和同类现役里最弱的一件比，或者同类还有空槽
-  function upTarget(kind, o) {
-    const st = S(), p = power(kind, o);
-    let best = null, minP = Infinity;
-    const order = st.floors.map((_, i) => i).sort((a, b) => (b === activeFi) - (a === activeFi));
-    for (const fi of order) {
-      const fl = st.floors[fi], row = kind === "boss" ? [fl.boss] : kind === "item" ? fl.items : fl.mobs;
-      for (let si = 0; si < row.length; si++) {
-        if (row[si] == null) return { fi, si };
-        const q = power(kind, findAny(kind, row[si]));
-        if (q < minP) { minP = q; best = { fi, si }; }
-      }
-    }
-    return best && p > minP * UP ? best : null;
-  }
+  // 新拿到的这件该上哪格：核心算（G.upTarget，先看当前层，比最弱那格强 cmp_up 倍才算）
+  const upTarget = (kind, o) => G.upTarget(kind, o.uid, activeFi);

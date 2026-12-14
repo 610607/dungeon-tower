@@ -311,6 +311,9 @@ impl Game {
                 self.shelf(f(0).to_usize(), &s(1), si, a(3).as_bool().unwrap_or(false))
             }
             "autoPick" => self.auto_pick(f(0).to_usize()),
+            "compare" => self.compare(&s(0), u(1), u(2)),
+            "upTarget" => self.up_target(&s(0), u(1), f(2).to_usize()),
+            "scrapPreview" => self.scrap_preview(f(0), &s(1)),
             "goals" => self.goals(f(0).to_usize(), a(1).as_bool().unwrap_or(false)),
             "floorPower" => num(self.floor_power(f(0).to_usize())),
             "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
@@ -667,6 +670,89 @@ impl Game {
                     .and_then(|c| c.get(self.node_lv(id).to_usize()).copied())
             })
             .unwrap_or(Fx::ZERO)
+    }
+
+    /// 两件同类比较（层主页对比栏）：`{pw, hp?, atk?, aspd?, lv?, affix?}`，都是 b 减 a。
+    /// pw 是两边战力各自取整后的差；aspd 是秒，客户端按时间倍率换算。
+    pub fn compare(&self, kind: &str, a: Uid, b: Uid) -> Value {
+        let pa = round(self.power_of(kind, Some(a)));
+        let pb = round(self.power_of(kind, Some(b)));
+        let mut r = json!({ "pw": num(pb - pa) });
+        match kind {
+            "mob" => {
+                if let (Some(x), Some(y)) = (self.mob_ref(a), self.mob_ref(b)) {
+                    let (ma, mb) = (self.mob_max(x), self.mob_max(y));
+                    r["hp"] = num(mb.hp - ma.hp);
+                    r["atk"] = num(mb.atk - ma.atk);
+                    r["aspd"] = num(mb.aspd - ma.aspd);
+                }
+            }
+            "boss" => {
+                if let (Some(x), Some(y)) = (self.boss_ref(a), self.boss_ref(b)) {
+                    r["lv"] = num(y.lv - x.lv);
+                }
+            }
+            _ => {
+                if let (Some(x), Some(y)) = (self.item_ref(a), self.item_ref(b)) {
+                    r["affix"] = json!(y.lines.len() as i64 - x.lines.len() as i64);
+                }
+            }
+        }
+        r
+    }
+
+    /// 新拿到的这件该上哪格（开箱结果、仓库的“上阵”）：`{fi, si}` 或 null。
+    /// 先看 active 这层，再看别的层；有空格就是空格，否则找战力最低的那格，比它强 cmp_up 倍才算。
+    pub fn up_target(&self, kind: &str, uid: Uid, active: usize) -> Value {
+        let p = self.power_of(kind, Some(uid));
+        let mut order: Vec<usize> = (0..self.s.floors.len()).collect();
+        order.sort_by_key(|&i| i != active);
+        let mut best: Option<(usize, usize)> = None;
+        let mut min_p: Option<Fx> = None;
+        for fi in order {
+            let fl = &self.s.floors[fi];
+            let row: Vec<Option<Uid>> = match kind {
+                "boss" => vec![fl.boss],
+                "item" => fl.items.clone(),
+                _ => fl.mobs.clone(),
+            };
+            for (si, u) in row.into_iter().enumerate() {
+                let Some(u) = u else {
+                    return json!({ "fi": fi, "si": si });
+                };
+                let q = self.power_of(kind, Some(u));
+                if min_p.is_none_or(|m| q < m) {
+                    min_p = Some(q);
+                    best = Some((fi, si));
+                }
+            }
+        }
+        match (best, min_p) {
+            (Some((fi, si)), Some(m)) if p > m * self.cmp_up() => json!({ "fi": fi, "si": si }),
+            _ => Value::Null,
+        }
+    }
+
+    /// 批量分解预览：`{list: [{k, uid}], n, d, m}`，d 魔尘、m 魔石，和 scrapAll 同一套条件。
+    pub fn scrap_preview(&self, max_rar: Fx, kind: &str) -> Value {
+        let (mut d, mut m) = (Fx::ZERO, Fx::ZERO);
+        let list: Vec<Value> = self
+            .scrap_targets(max_rar, kind)
+            .into_iter()
+            .map(|(k, u)| {
+                if k == "item" {
+                    let it = self.item_ref(u).unwrap();
+                    d += self.scrap_value(it);
+                    m += self.scrap_magic(it);
+                } else {
+                    let mb = self.mob_ref(u).unwrap();
+                    d += self.scrap_mob_value(mb);
+                    m += self.scrap_mob_magic(mb);
+                }
+                json!({ "k": k, "uid": u })
+            })
+            .collect();
+        json!({ "n": list.len(), "list": list, "d": num(d), "m": num(m) })
     }
 
     /// 比现役强多少倍才算“更强”（仓库的 ↑、自动选中、只看更强）。
