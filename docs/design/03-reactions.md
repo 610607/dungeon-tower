@@ -2,6 +2,8 @@
 
 反应是“某类伤害或某件事，碰上带某个状态的人”。现状表 [data/reactions.csv](data/reactions.csv)，要加的在 [plan/reactions.csv](plan/reactions.csv)。
 
+> 2026-12-14 设计者：先不急着加新状态和新反应。状态要少、引用要多（[13-spire.md](13-spire.md) 第 1 条）；符文统一成标签以后（[06b-rune-tags.md](06b-rune-tags.md)），反应怎么接进来还没谈，见 [11-open.md](11-open.md) Q11。下面两批新反应先当备选。
+
 ## 现在哪里不够深
 
 1. **链只有两步。** 大多数反应打完就结束，不产出别的反应能用的东西。

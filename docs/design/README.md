@@ -24,12 +24,14 @@
 | [04-builds.md](04-builds.md) | 流派：七套流派各靠什么、缺什么 |
 | [05-equipment.md](05-equipment.md) | 装备：道具、部下、层主，稀有度、等级、定位 |
 | [06-affixes.md](06-affixes.md) | 词条和符文：五个槽、分组、阶、符文组合 |
+| [06b-rune-tags.md](06b-rune-tags.md) | 符文统一成标签：状态、事件两族，三个位置的读法，锁死和开放（12-14 定的方向） |
 | [07-loot.md](07-loot.md) | 掉落和合成：宝箱、掉落池、合成、分解，产出和消耗 |
 | [08-numbers.md](08-numbers.md) | 数值框架：要多强、成长从哪来、时间表、天赋价 |
 | [09-progression.md](09-progression.md) | 地区、难度档、冒险者 |
 | [10-acceptance.md](10-acceptance.md) | 验收：改完玩法用什么判定行不行 |
 | [11-open.md](11-open.md) | 待定问题和实施分批 |
 | [12-sources.md](12-sources.md) | 写法参考了哪些资料 |
+| [13-spire.md](13-spire.md) | 照杀戮尖塔的七条，后续设计要对照 |
 
 ## 数值表
 
