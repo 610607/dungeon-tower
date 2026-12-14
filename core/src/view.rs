@@ -306,6 +306,12 @@ impl Game {
             "floorStatus" => self.floor_status(f(0).to_usize()),
             "digLock" => self.dig_lock(),
             "runesAffordable" => json!(self.runes_affordable()),
+            "shelf" => {
+                let si = a(2).as_i64().filter(|&x| x >= 0).map(|x| x as usize);
+                self.shelf(f(0).to_usize(), &s(1), si, a(3).as_bool().unwrap_or(false))
+            }
+            "autoPick" => self.auto_pick(f(0).to_usize()),
+            "floorPower" => num(self.floor_power(f(0).to_usize())),
             "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
             "mobSlotCost" => opt(self.mob_slot_cost(f(0).to_usize())),
             "bossFood" => {
@@ -439,6 +445,147 @@ impl Game {
             Some(d) => json!({ "id": id, "need": need, "direct": d, "chain": chain }),
             None => Value::Null,
         }
+    }
+
+    /// 比现役强多少倍才算“更强”（仓库的 ↑、自动选中、只看更强）。
+    fn cmp_up(&self) -> Fx {
+        self.b().cmp_up.unwrap_or(fx(1.02))
+    }
+    fn uids_of(&self, kind: &str) -> Vec<Uid> {
+        match kind {
+            "item" => self.s.items.iter().map(|x| x.uid).collect(),
+            "mob" => self.s.mobs.iter().map(|x| x.uid).collect(),
+            "boss" => self.s.bosses.iter().map(|x| x.uid).collect(),
+            _ => vec![],
+        }
+    }
+    fn is_new(&self, kind: &str, uid: Uid) -> bool {
+        match kind {
+            "item" => self.item_ref(uid).and_then(|x| x.is_new),
+            "mob" => self.mob_ref(uid).and_then(|x| x.is_new),
+            _ => self.boss_ref(uid).and_then(|x| x.is_new),
+        }
+        .unwrap_or(false)
+    }
+    fn slot_uid(&self, kind: &str, fi: usize, si: usize) -> Option<Uid> {
+        let fl = self.s.floors.get(fi)?;
+        match kind {
+            "boss" => fl.boss,
+            "item" => fl.items.get(si).copied().flatten(),
+            _ => fl.mobs.get(si).copied().flatten(),
+        }
+    }
+    fn power_of(&self, kind: &str, uid: Option<Uid>) -> Fx {
+        let have = uid.is_some_and(|u| match kind {
+            "item" => self.item_ref(u).is_some(),
+            "mob" => self.mob_ref(u).is_some(),
+            _ => self.boss_ref(u).is_some(),
+        });
+        if have {
+            self.power(kind, uid.unwrap())
+        } else {
+            Fx::ZERO
+        }
+    }
+
+    /// 本层战力：道具、部下、层主加起来。
+    pub fn floor_power(&self, fi: usize) -> Fx {
+        let Some(fl) = self.s.floors.get(fi) else {
+            return Fx::ZERO;
+        };
+        let items = fl
+            .items
+            .iter()
+            .fold(Fx::ZERO, |a, &u| a + self.power_of("item", u));
+        let mobs = fl
+            .mobs
+            .iter()
+            .fold(Fx::ZERO, |a, &u| a + self.power_of("mob", u));
+        items + mobs + self.power_of("boss", fl.boss)
+    }
+
+    /// 层主页的仓库：不在本层的那些，按“没上阵在前、战力高在前”排。
+    /// `si` 是选中的这类格位（没选给 None），`only_better` 只列比格位里强的。
+    /// 回 `{counts: {mob, item, boss}, cur, curPower, list: [{uid, p, fi, mark, dim}]}`：
+    /// fi 是在别的层上阵的层号；mark 是 up（更强）、down（更弱）、new（新得到、没选格位时）。
+    pub fn shelf(&self, fi: usize, kind: &str, si: Option<usize>, only_better: bool) -> Value {
+        let up = self.cmp_up();
+        let cur = si.and_then(|si| self.slot_uid(kind, fi, si));
+        let cp = self.power_of(kind, cur);
+        let mut counts = serde_json::Map::new();
+        let mut list = vec![];
+        for k in ["mob", "item", "boss"] {
+            let mut n = 0;
+            for uid in self.uids_of(k) {
+                let pl = self.place_of(k, uid);
+                if pl.as_ref().is_some_and(|p| p.fi == fi) {
+                    continue;
+                }
+                n += 1;
+                if k == kind {
+                    list.push((uid, self.power(k, uid), pl.map(|p| p.fi)));
+                }
+            }
+            counts.insert(k.into(), json!(n));
+        }
+        list.sort_by(|a, b| {
+            a.2.is_some()
+                .cmp(&b.2.is_some())
+                .then(b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal))
+        });
+        let stronger = |p: Fx| cur.is_none() || p > cp * up;
+        let rows: Vec<Value> = list
+            .into_iter()
+            .filter(|&(_, p, pl)| !(only_better && cur.is_some()) || (pl.is_none() && p > cp * up))
+            .map(|(uid, p, pl)| {
+                let (mark, dim) = match (si.is_some(), pl.is_some()) {
+                    (false, _) => (if self.is_new(kind, uid) { "new" } else { "" }, false),
+                    (true, true) => (
+                        if self.is_new(kind, uid) { "new" } else { "" },
+                        !(cur.is_some() && p > cp * up),
+                    ),
+                    (true, false) if stronger(p) => ("up", false),
+                    (true, false) => ("down", true),
+                };
+                json!({ "uid": uid, "p": num(p), "fi": pl, "mark": mark, "dim": dim })
+            })
+            .collect();
+        json!({ "counts": counts, "cur": cur, "curPower": num(cp), "list": rows })
+    }
+
+    /// 进层主页或换层时自动选中：第一个有更强替换的格位和那件。回 `{kind, si, uid}` 或 null。
+    pub fn auto_pick(&self, fi: usize) -> Value {
+        let Some(fl) = self.s.floors.get(fi) else {
+            return Value::Null;
+        };
+        let up = self.cmp_up();
+        for k in ["item", "mob", "boss"] {
+            let slots: Vec<Option<Uid>> = match k {
+                "boss" => vec![fl.boss],
+                "item" => fl.items.clone(),
+                _ => fl.mobs.clone(),
+            };
+            let pool: Vec<Uid> = self
+                .uids_of(k)
+                .into_iter()
+                .filter(|&u| self.place_of(k, u).is_none())
+                .collect();
+            let Some(&first) = pool.first() else { continue };
+            let best = pool.iter().fold(first, |a, &o| {
+                if self.power(k, o) > self.power(k, a) {
+                    o
+                } else {
+                    a
+                }
+            });
+            let bp = self.power(k, best);
+            for (si, &cur) in slots.iter().enumerate() {
+                if cur.is_none() || bp > self.power_of(k, cur) * up {
+                    return json!({ "kind": k, "si": si, "uid": best });
+                }
+            }
+        }
+        Value::Null
     }
 
     /// 现在买得起的天赋有几个（底栏红点）。

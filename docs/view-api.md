@@ -26,12 +26,15 @@
 | `floorStatus(fi)` | `{kind: ok/half/bad, key, s?, n?}`：本层状态一句话，`s` 复活读秒，`n` 个数 | 层主页标题、战斗画面横幅 |
 | `digLock()` | `{id, need, direct, chain}` 或 null：下一层的开掘节点缺哪些前置，`chain` 从现在能学的排到开掘节点 | 层签“＋”锁、目标页 |
 | `runesAffordable()` | 买得起的天赋个数 | 底栏红点 |
+| `shelf(fi, kind, si, onlyBetter)` | `{counts, cur, curPower, list:[{uid, p, fi, mark, dim}]}`：仓库一栏，没上阵的在前、按战力从高到低；选了槽（`si`，-1 为没选）时比槽里那件强 `cmp_up` 倍以上标 `up`，弱的标 `down` 并压暗，没选槽只标 `new` | 层主页仓库 |
+| `autoPick(fi)` | `{kind, si, uid}` 或 null：这层第一个有更强替换的槽和那一件 | 进层主页、换层时自动选中 |
+| `floorPower(fi)` | 这层的总战力 | 层主页标题 |
 | `heatTry(n)` | 在第 n 级难度跑一段模拟的结果 | 地区页预计 |
 | `digCost()`、`metrics()`、`power(kind, o)` 等 | 见 `core/src/view.rs` 的 `query` | 各页 |
 
 ## 待挪的（第 2 步后续）
 
 - 目标页那几行（`court-panels.js` 的 `goalRows`）
-- 仓库里每件和现役比强弱（`formation.js` 的 `cmpMark`、`onlyBetter`）
 - 层主页对比栏（属性差）
 - 合成、分解预览
+- 开箱结果的 ↑（`rewards.js` 还用 `UP`，读的是同一个 `cmp_up`）

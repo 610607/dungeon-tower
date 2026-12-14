@@ -417,7 +417,8 @@
    3
   ],
   "rare_def_p": 0.1,
-  "event_cap": 10
+  "event_cap": 10,
+  "cmp_up": 1.02
  },
  "runes": [
   {

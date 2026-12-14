@@ -61,6 +61,8 @@ pub struct Balance {
     pub ilvl_spread: Option<Vec<Fx>>,
     /// 升难度试算：前几秒不算、之后算几秒（局内秒）。
     pub heat_try_warm: Option<Fx>,
+    /// 界面：比现役强多少倍才算“更强”（仓库 ↑、自动选中）。
+    pub cmp_up: Option<Fx>,
     pub heat_try_s: Option<Fx>,
     pub heat_step_every: Option<Fx>,
     pub ilvl_dust: Fx,
