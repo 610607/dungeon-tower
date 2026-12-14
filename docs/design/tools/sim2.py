@@ -14,6 +14,8 @@ RULES = dict(
     pay=2,           # 反应的钱按哪个强度的行情算（不跟来的人变强而涨，免得打不过也越赚越多）
     once=True,       # 同一个人、同一层、同一种反应只算一次钱和倍率（重复触发照样有效果）
     mult=0.25,       # 每算一次，这个人的结局倍率加多少
+    solo=False,      # True = 各走各的：每个冒险者各自开门、各自下层（照地城版）；False = 一队人共用一道门
+    bottom_lord=True,  # True = 最底层没有门，层主倒下时在场的人才走得出去；False = 底层也是一道门
     escape_keep=0,   # 打穿底层走出去的人，身后那堆赏金留下几成
     carry=1,         # 下一层时燃烧和恐惧带下去几成
     escape_loss=0,   # 冒险者带着财宝走出去，每份财宝扣多少
@@ -32,10 +34,10 @@ ITEMS = ['火盆', '油桶', '毒菇', '骷髅灯', '祭坛', '收割钟', '宝�
 PARTIES = ['普通', '好斗', '胆小', '贪财', '知足', '警觉', '带牧师', '混合']
 
 class U:
-    __slots__ = 'side maxhp hp atk maxmor mor kind trait burn poison fear oil gold mult down out floor half'.split()
+    __slots__ = 'side maxhp hp atk maxmor mor kind trait burn poison fear oil gold mult down out floor half door tin cur'.split()
     def __init__(s, side, hp, atk, mor=0, kind='', trait=''):
         s.side, s.maxhp, s.hp, s.atk, s.maxmor, s.mor, s.kind, s.trait = side, hp, hp, atk, mor, mor, kind, trait
-        s.burn = s.poison = s.fear = 0; s.oil = False; s.gold = 0; s.mult = 0.0; s.down = 0; s.out = None; s.floor = 0; s.half = False
+        s.burn = s.poison = s.fear = 0; s.oil = False; s.gold = 0; s.mult = 0.0; s.down = 0; s.out = None; s.floor = 0; s.half = False; s.door = 0; s.tin = 0; s.cur = 0
     def up(s): return s.down == 0 and s.out is None and s.hp > 0
 
 def make_party(kind, hard):
@@ -45,6 +47,7 @@ def make_party(kind, hard):
 
 def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
     R = dict(RULES); R.update(over); CAP = R['cap']
+    if R['solo']: return run_solo(spec, pkind, hard, mhp, matk, lhp, R)
     fl = [dict(lord=U('def', lhp, 12, kind=l), mobs=[U('def', mhp, matk) for _ in range(4)], items=list(it), souls=0, door=0) for l, it in spec]
     adv = make_party(pkind, hard)
     st = dict(beats=0, react=0, gold=0.0, sacr=0, lord_down=0, kinds=set())
@@ -148,6 +151,7 @@ def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
                     continue
                 standing = [m for m in F['mobs'] if m.up()]
                 tg = lord if (a.trait == '好斗' and lord.up()) else (standing[0] if standing else (lord if lord.up() else None))
+                if a.trait == '贪财' or (a.trait == '胆小' and a.hp < a.maxhp / 2): tg = None   # 贪财的只管开门，胆小的受伤过半就只管开门
                 if tg: tg.hp -= a.atk
                 else: F['door'] += 1
             if any(a.up() for a in live): F['door'] += R['leak']
@@ -161,8 +165,8 @@ def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
                         if a.out is None: a.hp -= x
                     settle(F, fi)
             if all(a.out for a in adv): break
-            if F['door'] >= R['door'] or t >= 60:
-                last = fi == len(fl) - 1
+            last = fi == len(fl) - 1
+            if ((not lord.up()) if (last and R['bottom_lord']) else F['door'] >= R['door']) or t >= 60:
                 for a in adv:
                     if a.out: continue
                     a.gold += 1
@@ -182,6 +186,146 @@ def run(spec, pkind, hard=3, mhp=60, matk=6, lhp=300, **over):
         k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep'])
         st['gold'] += 10 * hard * (1 + 0.2 * a.gold) * (1 + R['depth'] * a.floor) * (1 + a.mult) * k
         if a.out == '逃脱': st['gold'] -= R['escape_loss'] * hard * a.gold
+    st['outs'] = outs
+    return st
+
+def run_solo(spec, pkind, hard, mhp, matk, lhp, R):
+    """各走各的：同一套规则，只是门的进度记在每个人身上，各自下层。几层同时有人。"""
+    CAP = R['cap']
+    fl = [dict(lord=U('def', lhp, 12, kind=l), mobs=[U('def', mhp, matk) for _ in range(4)], items=list(it), souls=0, downs=0) for l, it in spec]
+    adv = make_party(pkind, hard)
+    st = dict(beats=0, react=0, gold=0.0, sacr=0, lord_down=0, kinds=set()); seen = set()
+    def score(a, fi, kind):
+        st['react'] += 1
+        if a.side != 'adv': return
+        key = (id(a), fi, kind)
+        if R['once'] and key in seen: return
+        seen.add(key); st['kinds'].add(kind)
+        a.mult += R['mult']; st['gold'] += R['instant'] * R['pay'] * (1 + R['depth'] * fi) * (1 + a.gold if kind == '丢包' else 1)
+    def settle(F, fi, here):
+        n = 0
+        for a in here:
+            if a.out is None and (a.hp <= 0 or a.mor <= 0):
+                both = (a.hp <= 0 and a.mor < a.maxmor / 2) or (a.mor <= 0 and a.hp < a.maxhp / 2)
+                a.out = '绝望' if both else ('倒下' if a.hp <= 0 else '逃跑'); a.floor = fi
+                if a.out != '逃跑': n += 1
+        for m in F['mobs'] + [F['lord']]:
+            if m.down == 0 and m.hp <= 0:
+                lich = F['lord'].kind == '巫妖' and F['lord'].up() and m is not F['lord']
+                if lich and not m.half: m.hp = m.maxhp / 2; m.half = True; m.burn = m.poison = 0
+                else: m.down = R['revive'] * (3 if m is F['lord'] else 1); m.half = False
+                n += 1
+                if m is F['lord']: st['lord_down'] += 1
+        return n
+    for t in range(1, 401):
+        if all(a.out for a in adv): break
+        st['beats'] += 1
+        for fi in range(len(fl) - 1, -1, -1):
+            F = fl[fi]; lord = F['lord']; last = fi == len(fl) - 1
+            for m in F['mobs'] + [lord]:
+                if m.down > 0:
+                    m.down -= 1
+                    if m.down == 0: m.hp = m.maxhp; m.burn = m.poison = 0; m.oil = False
+            here = [a for a in adv if a.out is None and a.cur == fi]
+            if not here: continue
+            live = here
+            for a in live: a.tin += 1
+            dom = lord.kind if lord.up() else None
+            defs = [m for m in F['mobs'] if m.up()] + ([lord] if lord.up() else [])
+            units = live + defs
+            items = F['items'][1:] if any(a.trait == '警觉' for a in live) else F['items']
+            for it in items:
+                if it == '火盆':
+                    for u in units: u.burn = min(CAP, u.burn + 1)
+                elif it == '油桶':
+                    for u in units: u.oil = True
+                elif it == '毒菇':
+                    for u in units: u.poison = min(CAP, u.poison + 1)
+                elif it == '骷髅灯':
+                    for u in live: u.fear = min(CAP, u.fear + 1)
+                elif it == '宝箱':
+                    for u in live:
+                        if u.tin == 1: u.gold += 1
+                elif it == '祭坛' and t % R['sac_cd'] == 0:
+                    tg = next((m for m in F['mobs'] if m.up()), None)
+                    if tg and live:
+                        x = tg.hp * R['sac_k'] / len(live); tg.hp = 0; st['sacr'] += 1
+                        for a in live: a.hp -= x
+            if lord.up() and t % 3 == 0:
+                for a in live:
+                    if lord.kind == '炎魔': a.burn = min(CAP, a.burn + 2)
+                    elif lord.kind == '鼠王': a.oil = True; a.poison = min(CAP, a.poison + 1)
+                    elif lord.kind == '死神': a.fear = min(CAP, a.fear + 2)
+                    elif lord.kind == '美杜莎': a.poison = min(CAP, a.poison + 2)
+                    elif lord.kind == '魅魔': a.fear = min(CAP, a.fear + 2)
+            for u in units:
+                if u.oil and u.burn > 0: u.oil = False; u.burn = min(CAP, u.burn + 3); score(u, fi, '引燃')
+                if u.poison >= 5 and u.burn >= 5:
+                    u.hp -= u.poison * R['boom_k'] * (R['friendly'] if u.side == 'def' else 1); u.poison = 0; score(u, fi, '毒爆')
+                if u.side == 'adv' and u.fear >= 5 and u.gold > 0: score(u, fi, '丢包'); u.gold = 0; u.fear -= 3
+            for u in units:
+                k = R['friendly'] if u.side == 'def' else 1
+                if u.burn and not (u.side == 'def' and dom == '炎魔'): u.hp -= u.burn * R['burn_k'] * k
+                if u.poison: u.hp -= u.poison * R['poison_k'] * k
+                if u.fear and u.side == 'adv': u.mor -= u.fear * R['fear_k'] * (1.5 if u.trait == '胆小' else 1)
+            for u in units:
+                if u.burn and '火盆' not in items: u.burn -= 1
+                if u.fear and '骷髅灯' not in items and u.side == 'adv': u.fear -= 1
+                if u.poison and dom != '美杜莎' and '毒菇' not in items and t % 2 == 0: u.poison -= 1
+            if dom == '死神' and F['souls']:
+                for a in live: a.fear = min(CAP, a.fear + min(3, F['souls']))
+                F['souls'] = 0
+            for a in live:
+                if a.trait == '牧师' and a.up():
+                    tg = min((x for x in live if x.up()), key=lambda x: x.hp / x.maxhp, default=None)
+                    if tg and not tg.poison: tg.hp = min(tg.maxhp, tg.hp + 12 * hard)
+            for m in defs:
+                if m.up():
+                    tg = next((a for a in live if a.up()), None)
+                    if tg: tg.hp -= m.atk * (1 + 0.15 * m.burn if dom == '炎魔' else 1)
+            for a in live:
+                if not a.up(): continue
+                a.door += R['leak']
+                if dom == '魅魔' and a.fear >= 3:
+                    tg = next((x for x in live if x is not a and x.up()), None)
+                    if tg: tg.hp -= a.atk * 0.5
+                    continue
+                standing = [m for m in F['mobs'] if m.up()]
+                tg = lord if (a.trait == '好斗' and lord.up()) else (standing[0] if standing else (lord if lord.up() else None))
+                if a.trait == '贪财' or (a.trait == '胆小' and a.hp < a.maxhp / 2): tg = None   # 贪财的只管开门，胆小的受伤过半就只管开门
+                if tg: tg.hp -= a.atk
+                else: a.door += 1
+            n = settle(F, fi, here)
+            if n:
+                F['downs'] += n
+                if dom == '死神': F['souls'] += n
+                if '收割钟' in items:
+                    x = R['bell'] * n * (1 + 0.2 * min(CAP, F['downs']))
+                    for a in here:
+                        if a.out is None: a.hp -= x
+                    settle(F, fi, here)
+            for a in here:
+                if a.out: continue
+                opened = (not lord.up()) if (last and R['bottom_lord']) else a.door >= R['door']
+                if not opened: continue
+                a.gold += 1
+                if last: a.out = '逃脱'; a.floor = fi
+                elif a.trait == '知足' and a.gold >= 2: a.out = '逃脱'; a.floor = fi
+                elif a.trait != '贪财' and a.mor < a.maxmor * R['flee_at'] * (2 if a.trait == '胆小' else 1): a.out = '逃跑'; a.floor = fi
+                else:
+                    if dom == '鼠王':                        # 鼠王：离层的人把身上的标签传给下一层已经在场的人
+                        nx = [x for x in adv if x.out is None and x.cur == fi + 1] + [a]
+                        b, p, f, o = max(x.burn for x in nx), max(x.poison for x in nx), max(x.fear for x in nx), any(x.oil for x in nx)
+                        for x in nx: x.burn, x.poison, x.fear, x.oil = b, p, f, o
+                    else: a.burn = int(a.burn * R['carry']); a.fear = int(a.fear * R['carry'])
+                    a.cur += 1; a.door = 0; a.tin = 0
+    for a in adv:
+        if a.out is None: a.out = '逃脱'; a.floor = a.cur
+    outs = {}
+    for a in adv:
+        outs[a.out] = outs.get(a.out, 0) + 1
+        k = {'倒下': 1.8, '逃跑': 1.6, '绝望': 2.5}.get(a.out, R['escape_keep'])
+        st['gold'] += 10 * hard * (1 + 0.2 * a.gold) * (1 + R['depth'] * a.floor) * (1 + a.mult) * k
     st['outs'] = outs
     return st
 
@@ -283,7 +427,7 @@ def metrics(hard=2, n=500, **kw):
                 成长变弱=f'{worse}/{pairs}', 强度曲线=curve, 性格最低比最高=round(min(per) / max(per), 2) if max(per) else 0, 最好配法的反应次数=react)
 
 def ablate():
-    V = [('定稿', {}), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
+    V = [('定稿', {}), ('各走各的', dict(solo=True)), ('底层也是一道门', dict(bottom_lord=False)), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
          ('没有友伤', dict(friendly=0)), ('带走财宝要扣钱', dict(escape_loss=10)), ('复活 1 拍', dict(revive=1)), ('复活 6 拍', dict(revive=6))]
     rows = []
     for name, kw in V:
