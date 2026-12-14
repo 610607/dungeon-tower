@@ -1,6 +1,15 @@
   // 本地图集。LIBM[key] = [[x,y,w,h], ...] 每帧一项
-  const LIBI = new Image(); LIBI.src = LIBA;
-  document.documentElement.style.setProperty("--atlas", `url(${LIBA})`);
+  // 图集 data URI 有七十多万字：直接挂在 CSS 变量上，每算一次图标样式都要代进去一遍（换页卡一两秒）。
+  // 先转成 blob 短地址再挂。
+  const LIBU = (() => {
+    const m = /^data:([^;,]+);base64,/.exec(LIBA);
+    if (!m || typeof URL.createObjectURL !== "function") return LIBA;
+    const bin = atob(LIBA.slice(m[0].length)), buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([buf], { type: m[1] }));
+  })();
+  const LIBI = new Image(); LIBI.src = LIBU;
+  document.documentElement.style.setProperty("--atlas", `url(${LIBU})`);
   const LIBW = 1024, LIBH = __ATLAS_HEIGHT__;
   // 界面皮肤：从图集切出小图，挂成 CSS 变量（--ui-brick、--ic-gold 等）
   function skinVars() {

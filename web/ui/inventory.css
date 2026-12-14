@@ -71,7 +71,7 @@
 .offer-pick .up { color:#7dff95; } .offer-pick .dn { color:#ff8a7a; }
 
 /* 合成页：分页行（仓库 / 合成 / 分解）。仓库 = 筛选、格子、详情卡（桌面右栏，手机抽屉），按钮钉在卡底 */
-.wk { height:100%; position:relative; display:grid; grid-template-columns:708px minmax(0,1fr); grid-template-rows:36px 36px minmax(0,1fr); grid-template-areas:"tabs detail" "filter detail" "grid detail"; column-gap:12px; }
+.wk { height:100%; position:relative; display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,40%,360px); grid-template-rows:36px auto minmax(0,1fr); grid-template-areas:"tabs detail" "filter detail" "grid detail"; column-gap:12px; }
 .wk-tabs { grid-area:tabs; display:flex; align-items:center; gap:2px; padding:0 2px; }
 .wk-tabs button { position:relative; width:104px; height:32px; min-height:32px; font-weight:800; }
 .wk-tabs button.on { background:#404589; border-color:var(--gold); color:#ffe6a8; }

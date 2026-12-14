@@ -217,7 +217,14 @@
   }
   const newTabs = new Set();  // 刚开放、还没点进去过的页签（#646 试玩：只多一个红点看不出来）
   const TAB_LABEL = { here: "tab_dungeon", goal: "tab_goal", chain: "tab_chain", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
-  function affordableRuneCount() { return (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length; }
+  // 底栏红点：72 个天赋挨个问 wasm，每次重画都问太贵（审阅 12-14：每秒 206 次）。天赋没变时一秒最多问一次
+  let runeCnt = { at: -1e9, sig: "", n: 0 };
+  function affordableRuneCount() {
+    const now = performance.now(), sig = JSON.stringify(S().runes);
+    if (sig === runeCnt.sig && now - runeCnt.at < 1000) return runeCnt.n;
+    runeCnt = { at: now, sig, n: (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length };
+    return runeCnt.n;
+  }
   const power = (kind, o) => o ? G.power(kind, o) : 0;
   // 和当前这件比强度：两倍以上写“×2.4”，不写“↑1148%”
   function cmpMark(kind, o, cur) {

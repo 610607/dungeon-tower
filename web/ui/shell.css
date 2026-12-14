@@ -62,7 +62,7 @@ button.sm { padding:3px 7px; font-size:12px; }
 .lt.dig { background:#2d3060; border-bottom:0; }
 .lt.dig b { color:#6c73d4; font-size:12px; } .lt.dig i { color:#6c73d4; font-size:12px; }
 .lt.dig:not(.can) { opacity:.55; }
-.lt.dig.can { background:#3a2a12; animation:dig-can 1.6s ease-in-out infinite; } .lt.dig.can b, .lt.dig.can i { color:#ffe299; }
+.lt.dig.can { background:#3a2a12; animation:dig-can 1.6s steps(2, jump-none) infinite; } .lt.dig.can b, .lt.dig.can i { color:#ffe299; }
 /* 复试：“+1500”认不出是按钮。钱够了就一闪一闪 */
 @keyframes dig-can { 50% { box-shadow:inset 0 0 0 2px #ffd36a; background:#5a3f16; } }
 @media (prefers-reduced-motion: reduce) { .lt.dig.can { animation:none; box-shadow:inset 0 0 0 2px #ffd36a; } }

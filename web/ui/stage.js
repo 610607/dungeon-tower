@@ -562,11 +562,20 @@
     drawShows(now);
   }
 
+  // 画布宽度只在窗口或栏宽变时量，不每帧读 clientWidth（会逼出一次同步布局）
+  let towerWidth = 0, towerRO = null;
+  function towerW(tw) {
+    if (!towerRO && typeof ResizeObserver === "function") {
+      towerRO = new ResizeObserver(es => { towerWidth = es[0].contentRect.width; });
+      towerRO.observe(tw); towerWidth = tw.clientWidth;
+    }
+    return towerRO ? towerWidth : tw.clientWidth;
+  }
   function renderTower(now) {
     const st = S(), tw = $("tower");
     if (activeFi >= st.floors.length) activeFi = st.floors.length - 1;
     FH = 128; ZK = PHONE() ? 1 : 1.5;  // 桌面整条放大 1.5 倍：小人 2 倍变 3 倍，还是整数像素
-    const W = Math.max(240, (tw.clientWidth || 600) / ZK), H = FH;
+    const W = Math.max(240, (towerW(tw) || 600) / ZK), H = FH;
     CW = W;
     const dpr = Math.min(2, devicePixelRatio || 1), k = dpr * ZK;
     if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }

@@ -87,7 +87,7 @@
     const ladder = G.nextLadder(st.region);
     if (ladder) add("chest.3", t("goal_ladder", { what: t("ladder." + ladder.kind) }), G.heatMaxOf(st.region), ladder.lv);
     const cost = G.digCost();
-    if (cost != null) add("icon.t.dig_b2", t("goal_depth", { n: st.floors.length + 1 }), Math.min(cost, st.magic), cost);
+    if (cost != null) add("icon.t.dig_b2", t("goal_depth", { n: st.floors.length + 1 }), Math.min(cost, st.magic), cost, `data-digrow="1"`);
     else {
       // 下一层锁在天赋上：写出缺的那个天赋，进度是现在能学的那一步的价钱（复试：B3 的前置链藏在天赋树顶上）
       const lk = digLock();

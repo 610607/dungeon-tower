@@ -36,7 +36,7 @@
 .lm-pic .art-icon { display:block; position:relative; }
 .dead .lm-pic { filter:grayscale(1) brightness(.6); }
 .lm:not(.dead) .lm-pic .art-icon { animation:idleStep 2.6s steps(3) infinite; }
-@keyframes idleStep { 0%,100% { top:0 } 50% { top:-3px } }
+@keyframes idleStep { 0%,100% { transform:none } 50% { transform:translateY(-3px) } }
 .lm-nm,.lm-lv { position:absolute; left:0; right:0; text-align:center; }
 .lm-nm { font-size:12px; bottom:18px; font-weight:800; color:#ffe6aa; }
 .lm-lv { font-size:12px; color:#ced1ff; bottom:4px; }
