@@ -233,14 +233,8 @@
       [{ transform: "scale(1)" }, { transform: "scale(1.06)", filter: "brightness(1.25)" }, { transform: "scale(1)" }];
     el.animate(kf, { duration: 220, easing: "ease-out" });
   }
+  // 本层状态一句话：结论由核心算（G.floorStatus），这里只翻成文字
   function floorWhy(fl) {
-    const b = fl.boss && G.findBoss(fl.boss);
-    if (!fl.mobs.some(Boolean) && !fl.boss) return ["bad", t("why_bare")];
-    if (G.floorClear(fl)) return ["bad", b && b.revive > 0 ? t("why_boss_rev", { s: reviveTime(b.revive) }) : t("open_floor")];
-    // 层主在复活就不算守住，部下都活着也一样（Opus 试玩：标题写“守住”，层主其实倒了）
-    if (b && b.revive > 0) return ["bad", t("why_boss_rev2", { s: reviveTime(b.revive) })];
-    if (fl.mobs.includes(null) && S().mobs.some(m => !G.placeOf("mob", m.uid))) return ["bad", t("why_empty")];
-    const dead = fl.mobs.filter(u => { const m = u && G.findMob(u); return m && m.revive > 0; }).length;
-    if (dead) return ["half", t("why_mob_rev", { n: dead })];
-    return ["ok", t("blocked")];
+    const r = G.floorStatus(S().floors.indexOf(fl)) || { kind: "bad", key: "why_bare" };
+    return [r.kind, t(r.key, { s: r.s != null ? reviveTime(r.s) : "", n: r.n })];
   }
