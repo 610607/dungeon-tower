@@ -3,14 +3,14 @@
 时间按拍（一拍 3 秒）。全部确定，没有随机。"""
 import sys, csv
 
-def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=4, N_M=4, TRIG=6, SCALE=0.15):
+def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=4, N_M=4, TRIG=6, SCALE=0.15, DOOR=6):
     """R 复活要几拍；S 停留几拍；build: tank(免疫火、无触发) / cycle(不免疫、倒下和登场有触发) / wrong(不免疫、无触发)
-    fix: None / 'weaker'(同一队里每复活一次生命减半) / 'leave'(场上没人站着就立刻离层) / 'morale'(每打倒一个，冒险者回士气)"""
+    fix: None / 'door'(有守军站着先打守军；没人站着才开门，每拍每个活着的冒险者推进 1，推满 DOOR 就离层) / 'weaker'(同一队里每复活一次生命减半) / 'leave'(场上没人站着就立刻离层) / 'morale'(每打倒一个，冒险者回士气)"""
     adv = [dict(hp=A_HP, burn=0) for _ in range(N_A)]
     mob = [dict(hp=M_HP, burn=0, down=0, revs=0) for _ in range(N_M)]
     immune = build == 'tank'
     trig = build == 'cycle'
-    dmg = 0.0; downs = 0; rises = 0; up = 0; beats = 0; morale = 0
+    dmg = 0.0; downs = 0; rises = 0; up = 0; beats = 0; morale = 0; door = 0
     def hit_all(x):
         nonlocal dmg
         mult = 1 + (SCALE * downs if trig else 0)      # 条件位：每有一个单位倒下增强
@@ -52,6 +52,7 @@ def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=
             if a['hp'] > 0:
                 tg = next((m for m in alive if m['hp'] > 0), None)
                 if tg: tg['hp'] -= A_ATK
+                elif fix == 'door': door += 1
         # 倒下
         for m in alive:
             if m['hp'] <= 0:
@@ -59,6 +60,7 @@ def run(R, S, build, fix=None, A_HP=100, A_ATK=8, M_HP=40, M_ATK=6, BURN=2, N_A=
                 if fix == 'morale': morale += 1
                 if trig: hit_all(TRIG)                   # 有单位倒下时
         if all(a['hp'] <= 0 for a in adv): break
+        if fix == 'door' and door >= DOOR: break
     return dict(dmg=round(dmg), kills=sum(1 for a in adv if a['hp'] <= 0), downs=downs, rises=rises,
                 uptime=round(up / (beats * N_M), 2) if beats else 0, beats=beats, morale=morale)
 
