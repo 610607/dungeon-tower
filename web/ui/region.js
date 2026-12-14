@@ -13,8 +13,24 @@
     tryMemo.set(sig, { at: now, r });
     return r;
   }
+  // 头一次进地区页要跑三遍模拟（慢机器两三秒）：先把页面画出来，下一拍再算，算完重画（审阅 12-14 后实测）
+  let tryPending = false;
+  function heatTryReady(rid, n) {
+    const st = S(), sig = rid + "|" + n + "|" + JSON.stringify(st.floors.map(f => [f.boss, f.mobs, f.items])), hit = tryMemo.get(sig);
+    return hit && Date.now() - hit.at < 30000;
+  }
   function heatForecast(rid, hn, cap) {
     if (S().raid) return "";
+    const need = [hn - 1, hn, hn + 1].filter(n => n >= 0 && n <= cap);
+    if (!need.every(n => heatTryReady(rid, n))) {
+      if (!tryPending) {
+        // 一拍只算一级，中间让出主线程，页面不会整个冻住
+        tryPending = true;
+        const next = () => { const n = need.find(x => !heatTryReady(rid, x)); if (n == null) { tryPending = false; dirty = true; return; } heatTry(rid, n); setTimeout(next, 30); };
+        setTimeout(next, 60);
+      }
+      return `<div class="heat-try"><div class="small dim">${t("heat_try_h")}</div><div class="need dim">${t("heat_try_wait")}</div></div>`;
+    }
     const lv = [hn, hn + 1 <= cap ? hn + 1 : null].filter(x => x != null);
     let cur = heatTry(rid, hn);
     if (hn > 0 && (cur.rate < 90 || cur.bossDown)) lv.unshift(hn - 1);
