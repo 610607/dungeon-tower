@@ -320,27 +320,65 @@
     if (mine.length >= 2 || !p) return false;
     const t0 = Math.max(at, ...mine.map(s => s.b[2])), d = SHOW_MS[tier], b = [];
     let acc = t0; for (const x of d) b.push(acc += x);
-    shows.push({ vid: fx.vid, rid: fx.rid, fi: fx.fi, tier, t0, b, n: 1, val, fmt, x: p[0], y: p[1], col: r.color || "#ffe08a", sig: r.show.sig, ca: coinOf(r.show.a), cb: coinOf(r.show.b), stage: 0 });
+    shows.push({ vid: fx.vid, rid: fx.rid, fi: fx.fi, tier, t0, b, n: 1, val, fmt, x: p[0], y: p[1], col: r.color || "#ffe08a", sig: r.show.sig, ca: coinOf(r.show.a), cb: coinOf(r.show.b), ga: r.show.a, gb: r.show.b, stage: 0 });
     return true;
   }
-  function drawCoin(c, x, y, rad, col, sc) {
-    const R = Math.max(1, Math.round(rad * (sc || 1)));
-    c.fillStyle = "#17183c"; c.beginPath(); c.arc(x, y, R + 1, 0, 7); c.fill();
-    c.fillStyle = col; c.beginPath(); c.arc(x, y, R, 0, 7); c.fill();
-    c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.arc(x, y + 1, R - 2, 0, 7); c.fill();
-    c.fillStyle = col; c.beginPath(); c.arc(x, y, R - 2, 0, 7); c.fill();
-    c.fillStyle = "rgba(255,255,255,.55)"; c.fillRect(Math.round(x - R / 2), Math.round(y - R / 2), 2, 2);
+  // 币面、章面的刻纹：5×5 点阵占位，正式图案归美术
+  const GLYPH = {
+    fire: ["...#.", "..##.", ".###.", "#####", ".###."], oil: ["..#..", "..#..", ".###.", "#####", ".###."],
+    poison: [".###.", "#.#.#", "#####", ".###.", ".#.#."], blade: ["....#", "...#.", "#.#..", ".#...", "#.#.."],
+    gold: ["..#..", ".###.", "#####", ".###.", "..#.."], dark: [".###.", "##...", "#....", "##...", ".###."],
+    ice: ["#.#.#", ".###.", "#####", ".###.", "#.#.#"], crit: ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"],
+  };
+  const SIG_GLYPH = { flame: "fire", bubble: "poison", crit: "crit" };
+  function drawGlyph(c, g, x, y, px, col) {
+    const rows = GLYPH[g]; if (!rows) return;
+    c.fillStyle = col;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) if (rows[j][i] === "#") c.fillRect(x + (i - 2.5) * px, y + (j - 2.5) * px, px, px);
   }
-  function drawMedal(c, x, y, rad, col, n) {
-    c.fillStyle = "#17183c"; c.beginPath(); c.arc(x, y, rad + 2, 0, 7); c.fill();
-    c.fillStyle = "#ffc94a"; c.beginPath(); c.arc(x, y, rad + 1, 0, 7); c.fill();
-    c.fillStyle = "#9a6418"; c.beginPath(); c.arc(x, y + 1, rad - 1, 0, 7); c.fill();
-    c.fillStyle = col; c.beginPath(); c.arc(x, y, rad - 2, 0, 7); c.fill();
-    c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(Math.round(x - rad / 2), Math.round(y - rad / 2), 2, 2);
+  // flip：-1..1，币绕竖轴翻转时的横向比例；接近 0 只剩一条币边
+  function drawCoin(c, x, y, rad, col, glyph, flip, sc) {
+    const R = Math.max(2, rad * (sc || 1)), f = flip == null ? 1 : flip, w = Math.max(.18, Math.abs(f));
+    c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(w, 1);
+    c.fillStyle = "#17183c"; c.beginPath(); c.arc(0, 0, R + 1.5 / w, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill();
+    c.fillStyle = "rgba(0,0,0,.3)"; c.beginPath(); c.arc(0, 1, R, 0, Math.PI); c.fill();           // 下半暗
+    c.fillStyle = col; c.beginPath(); c.arc(0, 0, R - 1.5, 0, 7); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.5)"; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, R - 1, Math.PI * 1.05, Math.PI * 1.6); c.stroke();
+    if (w > .5 && f > 0) drawGlyph(c, glyph, 0, 0, R >= 8 ? 2 : 1, "rgba(23,24,60,.6)");
+    c.restore();
+  }
+  function drawMedal(c, x, y, rad, col, n, glyph, fx) {
+    x = Math.round(x); y = Math.round(y);
+    const t = (fx && fx.t) || 0;
+    if (fx && fx.rays > 0) {             // 背后转动的光芒
+      c.save(); c.translate(x, y); c.rotate(t / 700); c.globalAlpha *= .5 * fx.rays; c.fillStyle = col;
+      for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.beginPath(); c.moveTo(-2.5, 0); c.lineTo(0, -(rad + 6 + (i % 2) * 5)); c.lineTo(2.5, 0); c.fill(); }
+      c.restore();
+    }
+    const teeth = 10, tr = rad * .32;
+    c.fillStyle = "#17183c"; for (let i = 0; i < teeth; i++) { const a = i / teeth * Math.PI * 2 + t / 2400; c.beginPath(); c.arc(x + Math.cos(a) * rad, y + Math.sin(a) * rad, tr + 1.2, 0, 7); c.fill(); }
+    c.fillStyle = "#ffc94a"; for (let i = 0; i < teeth; i++) { const a = i / teeth * Math.PI * 2 + t / 2400; c.beginPath(); c.arc(x + Math.cos(a) * rad, y + Math.sin(a) * rad, tr, 0, 7); c.fill(); }
+    c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill();
+    c.fillStyle = "#9a6418"; c.beginPath(); c.arc(x, y + 1, rad - 2, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(x, y, rad - 2.5, 0, 7); c.fill();
+    drawGlyph(c, glyph, x, y, rad >= 8 ? 2 : 1, "rgba(23,24,60,.65)");
+    if (fx && fx.sweep > 0 && fx.sweep < 1) {   // 一道斜光扫过章面
+      c.save(); c.beginPath(); c.arc(x, y, rad, 0, 7); c.clip();
+      const sx = x - rad * 2 + fx.sweep * rad * 4; c.fillStyle = "rgba(255,255,255,.7)";
+      c.beginPath(); c.moveTo(sx, y - rad); c.lineTo(sx + 4, y - rad); c.lineTo(sx - 2, y + rad); c.lineTo(sx - 6, y + rad); c.fill(); c.restore();
+    } else { c.fillStyle = "rgba(255,255,255,.7)"; c.fillRect(Math.round(x - rad * .55), Math.round(y - rad * .6), 2, 2); }
     if (n > 1) {
       c.font = "12px TowerPx, monospace"; c.textAlign = "left"; c.lineWidth = 3; c.strokeStyle = "#17183c";
       const s = "×" + n; c.strokeText(s, x + rad, y - rad + 4); c.fillStyle = "#ffe9a8"; c.fillText(s, x + rad, y - rad + 4); c.textAlign = "center";
     }
+  }
+  // 四角星闪光
+  function drawStar(c, x, y, len, a) {
+    c.save(); c.globalAlpha *= a; c.fillStyle = "#fff"; c.translate(Math.round(x), Math.round(y));
+    for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(-2, 0); c.lineTo(0, -len); c.lineTo(2, 0); c.fill(); }
+    c.rotate(Math.PI / 4); for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.beginPath(); c.moveTo(-1.5, 0); c.lineTo(0, -len * .5); c.lineTo(1.5, 0); c.fill(); }
+    c.restore();
   }
   function burstSig(s) {
     const room = 120 - rxParts.length, cx = s.x, cy = s.y - 26, t = s.b[2];
@@ -376,28 +414,45 @@
         if (s.tier === 0 && to && flyMedals.length < 8) {
           const br = cv.getBoundingClientRect(), tr = to.getBoundingClientRect();
           const x0 = br.left + hx * ZK, y0 = br.top + (hy - activeFi * FH) * ZK, tx = tr.left + Math.min(tr.width / 2, 40), ty = tr.top + tr.height / 2;
-          flyMedals.push({ x0, y0, tx, ty, cx: (x0 + tx) / 2, cy: Math.min(y0, ty) - 40, t0: now, dur: s.b[4] - s.b[3], col: s.col, n: s.n, to });
+          flyMedals.push({ x0, y0, tx, ty, cx: (x0 + tx) / 2, cy: Math.min(y0, ty) - 40, t0: now, dur: s.b[4] - s.b[3], col: s.col, n: s.n, to, glyph: SIG_GLYPH[s.sig] });
         } else bump(to, "pulse");
         continue;
       }
       ctx.save(); ctx.textAlign = "center";
-      if (now < s.b[0]) {                     // 1 施加：两枚币 1.4 倍弹出
-        const k = (now - s.t0) / (s.b[0] - s.t0), sc = k < .35 ? .4 + k / .35 : 1.4 - .4 * Math.min(1, (k - .35) / .3);
-        drawCoin(ctx, hx - 10, hy, 5, s.ca, sc); drawCoin(ctx, hx + 10, hy, 5, s.cb, Math.max(.4, sc - .2));
-      } else if (now < s.b[1]) {              // 3 命中：白十字，被打的人闪白
+      const CR = 6, GAP = 11;
+      if (now < s.b[0]) {                     // 1 施加：攻击的币翻着从左上飞来（带拖尾），状态的币从身上弹起
+        const k = (now - s.t0) / (s.b[0] - s.t0);
+        const ka = Math.min(1, k / .7), ea = 1 - (1 - ka) * (1 - ka);
+        const arc = q => [hx - GAP - 26 * (1 - q), hy - 20 * (1 - q) - 14 * Math.sin(q * Math.PI)];
+        for (let g = 3; g >= 1; g--) { const q = ea - g * .07; if (q > 0 && ka < 1) { const [gx, gy] = arc(q); ctx.globalAlpha = .28 - g * .06; ctx.fillStyle = s.ca; ctx.beginPath(); ctx.arc(gx, gy, CR - g, 0, 7); ctx.fill(); } }
+        ctx.globalAlpha = 1;
+        const [ax, ay] = arc(ea), land = k > .7 ? Math.sin((k - .7) / .3 * Math.PI) * 2 : 0;
+        drawCoin(ctx, ax, ay - land, CR, s.ca, s.ga, Math.cos(ea * Math.PI * 4));
+        const kb = Math.max(0, Math.min(1, (k - .15) / .6));
+        if (kb > 0) { const up = Math.sin(kb * Math.PI) * 9 * (1 - kb * .4), sc = kb < .4 ? .5 + kb / .4 * .9 : 1.4 - .4 * Math.min(1, (kb - .4) / .4); drawCoin(ctx, hx + GAP, hy + 12 * (1 - kb) - up, CR, s.cb, s.gb, Math.cos(kb * Math.PI * 2), sc); }
+      } else if (now < s.b[1]) {              // 3 命中：四角星闪光，被打的人闪白
         if (s.stage < 1) { s.stage = 1; hurts["v" + s.vid] = now; }
-        drawCoin(ctx, hx - 10, hy, 5, s.ca, 1); drawCoin(ctx, hx + 10, hy, 5, s.cb, 1);
-        const by = hy; ctx.fillStyle = "#fff";
-        ctx.fillRect(hx - 8, by - 1, 16, 2); ctx.fillRect(hx - 1, by - 8, 2, 16);
-      } else if (now < s.b[2]) {              // 4 合成：两枚币相撞成章
-        const k = (now - s.b[1]) / (s.b[2] - s.b[1]), dx = Math.round(10 * (1 - k * k));
-        if (k < .75) { drawCoin(ctx, hx - dx, hy, 5, s.ca, 1); drawCoin(ctx, hx + dx, hy, 5, s.cb, 1); }
-        else drawMedal(ctx, hx, hy, Math.round(6 + 3 * (k - .75) / .25), s.col, 1);
-      } else {                                // 5 结算：招牌特效 + 滚动数字
+        drawCoin(ctx, hx - GAP, hy, CR, s.ca, s.ga); drawCoin(ctx, hx + GAP, hy, CR, s.cb, s.gb);
+        drawStar(ctx, hx, hy + 6, 12, 1);
+      } else if (now < s.b[2]) {              // 4 合成：先往外一蓄，再对撞；撞上白光一闪，章弹出来
+        const k = (now - s.b[1]) / (s.b[2] - s.b[1]);
+        if (k < .78) {
+          const q = k / .78, dx = q < .3 ? GAP + 5 * Math.sin(q / .3 * Math.PI / 2) : (GAP + 5) * (1 - Math.pow((q - .3) / .7, 3));
+          const tilt = q < .3 ? 0 : (q - .3) / .7;
+          drawCoin(ctx, hx - dx, hy, CR, s.ca, s.ga, Math.cos(tilt * Math.PI * 2), 1 + tilt * .15); drawCoin(ctx, hx + dx, hy, CR, s.cb, s.gb, Math.cos(tilt * Math.PI * 2), 1 + tilt * .15);
+        } else {
+          const q = (k - .78) / .22;
+          ctx.globalAlpha = 1 - q * .6; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(hx, hy, 6 + 8 * q, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+          drawStar(ctx, hx, hy, 10 + 10 * q, 1 - q * .5);
+          drawMedal(ctx, hx, hy, 4 + 4 * q, s.col, 1, SIG_GLYPH[s.sig]);
+        }
+      } else {                                // 5 结算：章弹大回落、背后光芒、斜光扫过，招牌特效 + 滚动数字
         if (s.stage < 2) { s.stage = 2; burstSig(s); }
         const k = Math.min(1, (now - s.b[2]) / Math.max(1, s.b[3] - s.b[2]));
-        const sc = k < .15 ? 1.2 - k / .15 * .2 : 1;
-        drawMedal(ctx, hx, hy, Math.round(9 * sc), s.col, s.n);
+        const sc = k < .12 ? .8 + k / .12 * .6 : k < .3 ? 1.4 - (k - .12) / .18 * .45 : k < .42 ? .95 + (k - .3) / .12 * .05 : 1;
+        if (k < .4 && s.tier < 2) { ctx.globalAlpha = (1 - k / .4) * .8; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 8 + 22 * (k / .4), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+        const bob = k > .42 ? Math.round(Math.sin((k - .42) * 14)) : 0;
+        drawMedal(ctx, hx, hy + bob, 9 * sc, s.col, s.n, SIG_GLYPH[s.sig], { t: now, rays: s.tier < 2 ? Math.min(1, k / .15) * (k > .8 ? (1 - k) / .2 : 1) : 0, sweep: (k - .25) / .3 });
         if (s.val) {
           const v = s.val * (.3 + .7 * Math.min(1, k / .6)), txt = s.fmt(v);
           const big = s.sig === "crit" && s.tier === 0;
@@ -554,10 +609,12 @@
       const m = flyMedals[i], k = (now - m.t0) / m.dur;
       if (k < 0) continue;
       if (k >= 1) { flyMedals.splice(i, 1); bump(m.to, "pulse"); continue; }
-      const e = k * k * (3 - 2 * k);
-      const x = (1 - e) * (1 - e) * m.x0 + 2 * (1 - e) * e * m.cx + e * e * m.tx;
-      const y = (1 - e) * (1 - e) * m.y0 + 2 * (1 - e) * e * m.cy + e * e * m.ty;
-      drawMedal(fctx, Math.round(x), Math.round(y), Math.round(9 * ZK * (1 - .35 * e)), m.col, m.n);
+      const at = q => { const e = q * q * (3 - 2 * q); return [(1 - e) * (1 - e) * m.x0 + 2 * (1 - e) * e * m.cx + e * e * m.tx, (1 - e) * (1 - e) * m.y0 + 2 * (1 - e) * e * m.cy + e * e * m.ty, e]; };
+      // 拖尾：身后几个渐淡的小圆
+      for (let g = 4; g >= 1; g--) { const q = k - g * .045; if (q <= 0) continue; const [gx, gy] = at(q); fctx.globalAlpha = .34 - g * .07; fctx.fillStyle = g % 2 ? m.col : "#ffc94a"; fctx.beginPath(); fctx.arc(gx, gy, (7 - g) * ZK * .8, 0, 7); fctx.fill(); }
+      fctx.globalAlpha = 1;
+      const [x, y, e] = at(k);
+      drawMedal(fctx, x, y, 9 * ZK * (1 - .35 * e), m.col, m.n, m.glyph, { t: now * 3 });
     }
   }
 
