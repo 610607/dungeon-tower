@@ -88,6 +88,12 @@
   #page-body .team-det { grid-template-columns:150px minmax(190px, 1fr) minmax(0, 1.25fr); align-content:start; }
   #page-body .team-det > div:first-child { grid-column:2; grid-row:1; }
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
+  /* 层主页：左边本层（层主、部下、道具），中间仓库，右边详情（设计者 12-14） */
+  #page-body[data-page=here] { overflow:hidden; }
+  #page-body .dk { overflow:hidden; grid-template-columns:minmax(400px, 1.1fr) minmax(0, 1fr) clamp(286px, 28%, 340px); grid-template-rows:39px auto minmax(0, 1fr); grid-template-areas:"title filter bar" "chain grid bar" "slots grid bar"; }
+  #page-body .dk > .dk-slots { align-self:start; }
+  #page-body .dk-filter { border-left:1px solid var(--line); }
+  #page-body .dk-grid { border-left:1px solid var(--line); }
   #page-body .wk-finline { display:flex; align-items:center; gap:4px; margin-left:auto; }
   #page-body .wk-finline .seg { margin-left:4px; }
   #page-body .wearer-seg { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; }
