@@ -118,6 +118,8 @@
     const total = st.floors.reduce((a, _, fi) => a + dmgRate(fi), 0), stat = st.stat || {};
     const kinds = G.DATA.reactions.filter(r => stat["rx:" + r.id]).length, fired = st.floors.reduce((a, _, fi) => a + G.DATA.reactions.filter(r => rxRate(fi, r.id) > 0).length, 0);
     const top = `<div class="ch-floor ch-top"><div class="ch-head"><span class="dim">${t("ch_total")}</span><span class="dim ch-meta">${t("ch_total_meta", { k: kinds, n: fired })}</span></div><div class="big48">${nf(total)}</div>${dmgSources(true)}</div>`;
+    // 桌面左右分栏（设计者 12-14）：左边总数和伤害来源，右边各层并排，冒险者从左往右走
+    if (!PHONE()) return `<div class="chain chain-wide"><div class="ch-side">${top}<div class="ch-tip dim">${t("ch_tip_wide")}</div>${dmgSources()}</div><div class="ch-floors">${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▶</div>`)}</div></div>`;
     return `<div class="chain">${top}<div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}${dmgSources()}</div>`;
   }
   // 层主页标题下的本层连锁条：最近一分钟触发的反应、缺一个条件的反应、垫场 → 预备 → 收尾；点了进连锁页

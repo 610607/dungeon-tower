@@ -183,6 +183,11 @@
     const b = e.target.closest("button"); if (b) act(b);
   }
   $("page-body").addEventListener("click", onPanelClick);
+  $("page-body").addEventListener("click", e => {
+    const b = e.target.closest("[data-wearpick]"); if (!b) return;
+    const [kind, uid] = b.dataset.wearpick.split(":"), unit = findAny(kind, +uid);
+    if (unit) { teamSel = { kind, id: unit.id, uid: unit.uid }; dirty = true; }
+  });
   $("page-body").addEventListener("change", e => {
     const kind = e.target.dataset.wearer;
     if (kind) {

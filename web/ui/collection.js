@@ -72,6 +72,8 @@
       const floor = place ? " · " + t("floor",{n:S().floors[place.fi].depth}) : "";
       return `<option value="${o.uid}" ${unit===o?"selected":""}>${name}${floor}</option>`;
     });
+    // 桌面不用下拉，同名的几只直接列成一排按钮（设计者 12-14）
+    if (!PHONE()) return `<div class="seg wearer-seg">${copies.map((o,i) => `<button class="sm ${unit===o?"on":""}" data-wearpick="${kind}:${o.uid}">${advName(o) || t("dress_unit",{n:i+1})}${G.placeOf(kind,o.uid) ? " · " + t("floor",{n:S().floors[G.placeOf(kind,o.uid).fi].depth}) : ""}</button>`).join("")}</div>${button}`;
     return `<select class="wearer" data-wearer="${kind}" aria-label="${t("tab_"+kind)}">${options.join("")}</select>${button}`;
   }
   function teamMob(id) {

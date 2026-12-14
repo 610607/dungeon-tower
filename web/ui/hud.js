@@ -143,8 +143,8 @@
   $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { G.setCoach(b.dataset.coach); save(); renderCoach(); } });
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
-    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * speed) }); $("mps-num").title = t("per_min_tip");
-    $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); $("dust-pill").title = t("dust_tip");
+    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * speed) }); if (!$("magic-pill").dataset.kw) $("mps-num").title = t("per_min_tip");
+    $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); if (!$("dust-pill").dataset.kw) $("dust-pill").title = t("dust_tip");
     const camp = G.campOf(rid), hc = `${regionName(rid)}${camp ? "·" + t("camp." + camp) : ""} · ${t("heat_chip", { t: LOC.tier_name[st.tier || 0], n: G.heatOf(rid) + 1 })}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
     // 胶囊：顶栏唯一的待办。卡包满 > 有卡包 > 可迎战 > 都没有
@@ -166,6 +166,32 @@
     }
   }
 
+  // 顶栏悬停详情（设计者 12-14）：只在有鼠标的设备上挂词牌，手机照旧点了跳页
+  if (matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    for (const [el, k] of [["magic-pill", "magic"], ["heat-chip", "heat"], ["pack-chip", "pack"], ["dust-pill", "dust"]]) { $(el).dataset.kw = "hud:" + k; $(el).removeAttribute("title"); }
+    $("mps-num").removeAttribute("title");
+  }
+  function hudCard(id) {
+    const st = S(), rid = st.region, m = G.metrics(), row = s => `<div class="kw-ln">${s}</div>`, dim = s => `<div class="kw-src">${s}</div>`;
+    const stop = row(t("hud_stop", { r: m.stopRate, n: r2(m.stopsPerMin * TS) }));
+    if (id === "magic") {
+      const dc = G.digCost(), ms = milestone()[1];
+      return { name: t("magic"), kind: t("hud_kind"), h: row(t("hud_now", { n: nf(st.magic) })) + row(t("hud_rate", { n: nf(m.magicPerMin * TS) })) + stop
+        + (dc != null ? row(t("hud_dig", { n: st.floors.length + 1, c: nf(dc) })) : dim(ms)) + dim(t("per_min_tip")) };
+    }
+    if (id === "heat") {
+      const camp = G.campOf(rid), hn = G.heatOf(rid), hm = G.heatMaxOf(rid), raid = st.cleared.includes(rid) ? t("ms_region_clear", { name: regionName(rid) }) : milestone()[1];
+      return { name: regionName(rid) + (camp ? " · " + t("camp." + camp) : ""), kind: t("hud_kind"), h: row(t("hud_tier", { t: LOC.tier_name[st.tier || 0], n: hn + 1, m: hm + 1 })) + stop
+        + row(raid) + dim(t("hud_click_region")) };
+    }
+    if (id === "pack") {
+      const left = m.packIn ?? 0;
+      return { name: t("hud_pack_h"), kind: t("hud_kind"), h: row(left > 0 ? t("cap_next", { s: secs(left) }) : t("cap_wait")) + row(t("hud_pack_n", { n: st.packs.length, cap: m.packCap }))
+        + row(t("hud_pack_rate", { n: r2(m.packsPerMin * TS) })) + (st.packs.length ? dim(t("hud_click_pack")) : dim(t("pack_none_tip"))) + dim(t("hud_pack_full")) };
+    }
+    if (id === "dust") return { name: t("hud_dust_h"), kind: t("hud_kind"), h: row(t("hud_now", { n: nf(st.dust) })) + dim(t("dust_tip")) };
+    return null;
+  }
   $("heat-chip").addEventListener("click", () => { tab = "region"; dirty = true; saveUi(); });
   $("pack-chip").addEventListener("click", () => {
     const st = S();
