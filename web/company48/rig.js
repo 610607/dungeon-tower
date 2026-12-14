@@ -4,7 +4,7 @@ const poseSolver48=typeof module==='object'?require('./skeleton.js'):Skeleton48
 function animate48(art,look,clip,frame,inspect){
   return paint48(art,poseSolver48.solve(art,look,clip,frame),inspect)
 }
-function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,pixel,clip,frame,attachments},inspect,layerOnly=false) {
+function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,pixel,clip,frame,attachments,size},inspect,layerOnly=false) {
   const {head,suit,cape,item,angle,wind,aim,legs,prone,effects}=pixel
   const {nearElbow,farElbow}=j
   const h=heads[head], b=clothes[suit]
@@ -13,10 +13,12 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
   const hips=j.pelvis.x-20-x
   const {x:wx,y:wy}=j.nearHand,{x:gx,y:gy}=j.farHand
   const {x:ex,y:ey}=nearElbow
-  const rgba=new Uint8ClampedArray(48*48*4)
+  // 画布 48 宽、H 高（#16 腿加长后 54）；旧的姿势数据没有 size 时仍是 48×48。
+  const H=size?.[1]??48
+  const rgba=new Uint8ClampedArray(48*H*4)
   const buffer=new DataView(rgba.buffer)
   const dot=(u,v,c)=>{
-    if(u<0 || v<0 || u>=48 || v>=48) throw Error('Outside cell at '+u+','+v)
+    if(u<0 || v<0 || u>=48 || v>=H) throw Error('Outside cell at '+u+','+v)
     buffer.setUint32((v*48+u)*4,c)
   }
   const stamp=(part,dx=x,dy=y)=>{
@@ -74,7 +76,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     const t=Math.max(0,Math.min(1,(u-14)/12))
     const mix=k=>Math.round((1-t)*j.nearShoulder[k]+t*j.farShoulder[k])
     const along=Math.min(0,u-14)+Math.max(0,u-26)
-    if(prone)dot(mix('x')+v-30,Math.min(46,mix('y')-along),c)
+    if(prone)dot(mix('x')+v-30,Math.min(H-2,mix('y')-along),c)
     else dot(mix('x')+along,Math.min(46,mix('y')+v-30-Math.round((1-t)*wind*Math.max(0,14-u)/12)),c)
   }
   if(prone){
@@ -112,7 +114,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     for(const [u,v] of pixels)if(v>=height-7&&left+u<=j.neck.x+1)
       for(let d=1;d<=4;d++)dot(left+u,top+v+d,0x041e21ff)
   }else if(!attachments?.scalp)stamp(shadows[hx-x][head][suit][wind])
-  // Two opposite support phases. The planted sole remains on row 45.
+  // Two opposite support phases. The planted sole stays on the floor row (j.root.y-1).
   for(const side of [1,0]) {
     const {hip,ankle,tilt}=legs[side]
     const {x:knee,y:ky}=side?j.leadKnee:j.rearKnee

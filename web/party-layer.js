@@ -41,10 +41,11 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready, adapt = null) {
     const key = ["party",rig.face(look),look.role,look.cape,look.outfit,look.gear,+look.elite,+look.captain,body?"body":"head"].join("-");
     if (!badges.has(key)) {
       const tile = document.createElement("canvas");
-      tile.width = tile.height = 48;
       for (const small of [false,true]) {
         const pixels = body ? rig.render(look, "idle", 0).pixels : rig.portrait(look,!small);
-        tile.getContext("2d").putImageData(new ImageData(pixels,48,48),0,0);
+        // 战斗小人 48×54（#16），头像 48×48。高按像素数算。
+        tile.width = 48; tile.height = pixels.length/192;
+        tile.getContext("2d").putImageData(new ImageData(pixels,48,tile.height),0,0);
         document.documentElement.style.setProperty("--"+key+(small?"-sm":""), "url("+tile.toDataURL()+")");
         if (body) break;
       }
@@ -57,7 +58,7 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready, adapt = null) {
     const small = px<40 && !badges.get(key);
     const size = px<48 ? px : 48*Math.floor(px/48), margin = (px-size)/2;
     return "width:"+size+"px;height:"+size+"px;margin:"+margin+"px;background-image:var(--"+
-      key+(small?"-sm":"")+");background-size:100% 100%;image-rendering:pixelated;";
+      key+(small?"-sm":"")+");background-size:"+(badges.get(key)?"contain;background-position:center bottom;background-repeat:no-repeat":"100% 100%")+";image-rendering:pixelated;";
   }
 
   function draw(ctx, look, clip, frame, x, y, flip = false, opacity = 1, effects = true) {
@@ -67,8 +68,8 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready, adapt = null) {
     if (!tile) {
       const pose = rig.render(look, clip, frame, effects);
       tile = document.createElement("canvas");
-      tile.width = tile.height = 48;
-      tile.getContext("2d").putImageData(new ImageData(pose.pixels, 48, 48), 0, 0);
+      tile.width = 48; tile.height = pose.pixels.length/192;
+      tile.getContext("2d").putImageData(new ImageData(pose.pixels, 48, tile.height), 0, 0);
       if (cache.size >= 256) cache.delete(cache.keys().next().value);
       tile = {canvas:tile, pivot:pose.pivot};
       cache.set(key, tile);
@@ -128,17 +129,19 @@ function partyLayer(roster, url, faceUrl, courtUrl, ready, adapt = null) {
   }
   // Previews use a local canvas. Only committed looks enter the shared caches.
   const previewTile = document.createElement("canvas");
-  previewTile.width = previewTile.height = 48;
   function preview(canvas, look, clip, time, face = false) {
     if (!rig) return;
     const pixels = face ? rig.portrait(look) : rig.render(look, clip, rig.frameAt(clip, time, false)).pixels;
-    const tile = canvas.width === 48 ? canvas : previewTile;
-    tile.getContext("2d").putImageData(new ImageData(pixels,48,48),0,0);
+    const h = pixels.length/192;
+    const tile = canvas.width === 48 && canvas.height === h ? canvas : previewTile;
+    if (tile !== canvas) { previewTile.width = 48; previewTile.height = h; }
+    tile.getContext("2d").putImageData(new ImageData(pixels,48,h),0,0);
     if (tile !== canvas) {
-      const ctx = canvas.getContext("2d");
+      // 不拉伸：按比例放大，贴底居中。
+      const ctx = canvas.getContext("2d"), k = Math.min(canvas.width/48, canvas.height/h);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(tile,0,0,canvas.width,canvas.height);
+      ctx.drawImage(tile,Math.round((canvas.width-48*k)/2),Math.round(canvas.height-h*k),Math.round(48*k),Math.round(h*k));
     }
   }
   return { company:adapt?.cast, appearance, member, badge, style, actor, depart, preview, roster, hasGear: i => rig.hasGear(i), ready: () => !!rig };

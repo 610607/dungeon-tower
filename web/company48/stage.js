@@ -49,7 +49,7 @@ function openShowcase() {
   panel.setAttribute("aria-label",t("crew_title"));
   panel.innerHTML=`<header><strong>${t("crew_title")}</strong><button class="sm" data-return>${t("crew_close")}</button></header>
     <div class="crew-poses">${clips.map(c=>`<button class="sm" data-pose="${c}">${t("crew_"+c)}</button>`).join("")}</div>
-    <div class="crew-grid">${dolls.company.map(o=>`<div><canvas width="48" height="48"></canvas><b>${o.name}</b><small>${o.job}</small></div>`).join("")}</div>
+    <div class="crew-grid">${dolls.company.map(o=>`<div><canvas width="48" height="54"></canvas><b>${o.name}</b><small>${o.job}</small></div>`).join("")}</div>
     <small>${t("crew_note")}</small>`;
   const actors = Array.from(panel.querySelectorAll("canvas"),(canvas,i)=>({
     canvas, look:dolls.appearance({id:i+1,kind:kinds[i]},S().seed)

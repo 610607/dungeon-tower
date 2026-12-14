@@ -154,7 +154,7 @@
     fl.mobs.forEach((uid, si) => {
       const sx = X(MOB_X[si] ?? 0.65), sy = yMid + (si % 2 ? 4 : -2), m = uid && G.findMob(uid);
       const selHere = slotSel && slotSel.kind === "mob" && slotSel.fi === fi && slotSel.si === si;
-      hitList.push({ kind: "mob", fi, si, x: sx - 20, y: sy - 48, w: 40, h: 54 });
+      hitList.push({ kind: "mob", fi, si, x: sx - 20, y: sy - 54, w: 40, h: 60 });
       if (!m || selHere || want === "mob") {
         ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c0b0d099";
         ctx.lineWidth = selHere || want === "mob" ? 2 : 1.2;
@@ -169,7 +169,7 @@
       const rk = riseAt[uid] ? Math.max(0, 1 - (now - riseAt[uid]) / 420) : 0;
       const lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0;
       const hk = hurtK("m" + uid, now);
-      const look = allyLook("mob", m), key = mobKey(m), scale = W < 420 ? .72 : .92, h = look ? 44 : libH(key, scale);
+      const look = allyLook("mob", m), key = mobKey(m), scale = W < 420 ? .72 : .92, h = look ? 50 : libH(key, scale);
       mpos[uid] = [sx, sy - h / 2];
       const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 210) + si * 1.3);
       if (!dead) { ctx.strokeStyle = "#6aa8ffb0"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -198,7 +198,7 @@
       else {
         const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
         const rk = riseAt[b.uid] ? Math.max(0, 1 - (now - riseAt[b.uid]) / 420) : 0;
-        const look = allyLook("boss", b), key = bossKey(b), bsc = BSC, h = look ? 44 : libH(key, bsc);
+        const look = allyLook("boss", b), key = bossKey(b), bsc = BSC, h = look ? 50 : libH(key, bsc);
         mpos[b.uid] = [sx, sy - h / 2];
         if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
         const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
@@ -244,7 +244,7 @@
       const sx = pv && pv[2] === fi ? pv[0] + (tx - pv[0]) * 0.25 : tx;
       const look = dolls.appearance(v, st.seed);
       vpos[v.id] = [sx, ty, fi, look];
-      if (look) hitList.push({kind:"visitor", fi, v, look, x:sx-17, y:ty-47, w:36, h:48});
+      if (look) hitList.push({kind:"visitor", fi, v, look, x:sx-17, y:ty-53, w:36, h:54});
       shadow(sx, ty - 2, 13);
       ctx.strokeStyle = v.isRaid ? "#ff5b49" : v.elite ? "#ffd35a" : "#ff6a5a90"; ctx.lineWidth = v.isRaid || v.elite ? 2 : 1.2;
       ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
@@ -254,7 +254,7 @@
       if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, speed * TS, RM, acc)) {
         withFlash(hk, () => drawLib(ctx, guyKey(v.kind), 0, sx + Math.round(lk * 6) - Math.round(hk * 3), ty, 1, false));
       }
-      const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 66);
+      const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 72);   // 小人高 54（#87）
       ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
       ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
