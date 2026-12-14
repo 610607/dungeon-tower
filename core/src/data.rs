@@ -95,6 +95,8 @@ pub struct Rune {
     pub step: Option<Fx>,
     pub req: Option<IdMap<Fx>>,
     pub open: Option<Id>,
+    /// 第二、三圈（15-growth.md）：开到这一档（困难 1、噩梦 2）才长出来
+    pub open_tier: Option<Fx>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

@@ -37,7 +37,7 @@ impl Game {
         })
     }
     pub fn boss_souls_need(&self, b: &Boss) -> Fx {
-        if b.lv >= self.b().boss_lv_max {
+        if b.lv >= self.boss_lv_max() {
             Fx::MAX
         } else {
             b.lv

@@ -62,7 +62,6 @@
 宝箱,pack_tier_w,"[60, 28, 10, 2]",四档宝箱的权重
 层主,aw_souls,"[3, 8, 20]",
 层主,boss_feed_souls,2,层主升一级要几个魂
-层主,boss_lv_max,20,层主等级上限
 层主,boss_lv_step,1.1,层主每级倍数
 层主,boss_regen,0.02,
 层主,boss_revive_s,15,层主复活秒数
@@ -109,7 +108,6 @@
 符文,carve_dust,20,
 符文,glyph_dust,5,
 符文,glyph_p,0.2,掉落是符文的概率
-符文,tier_max,7,符文最高阶
 符文,tier_step,0.25,符文每阶 +多少
 结算,chain_cap,3,连锁上限
 结算,cross_floor_mult,1.25,跨层反应倍率

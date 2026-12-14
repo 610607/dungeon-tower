@@ -103,8 +103,13 @@ impl Game {
     }
 
     // ---------- 符文（词缀） ----------
+    /// 符文最高阶：跟所在档走（06-affixes.md，普通 3、困难 5、噩梦 7）
     pub fn tier_max(&self) -> Fx {
-        or(self.b().tier_max, fx(7.0))
+        self.per_tier(&self.b().tier_glyph_max, fx(7.0))
+    }
+    /// 层主等级上限：跟所在档走（15-growth.md，20 / 30 / 40）
+    pub fn boss_lv_max(&self) -> Fx {
+        self.per_tier(&self.b().tier_boss_lv, fx(20.0))
     }
     pub fn tier_for(&mut self, rid: Option<&str>, rar: Fx, raid: bool) -> Fx {
         let rid = rid
@@ -1172,7 +1177,7 @@ impl Game {
         if self.b().aw_souls.is_some() {
             return false;
         }
-        let mx = self.b().boss_lv_max;
+        let mx = self.boss_lv_max();
         let Some(b) = self.boss_ref(uid) else {
             return false;
         };
@@ -1226,11 +1231,14 @@ impl Game {
             .as_ref()
             .is_none_or(|req| req.iter().all(|(&k, &need)| self.node_lv(k) >= need))
     }
+    /// 地区门槛只在第一档算：打过一档以后，前面各区的节点在后面的档里照样开着。
     pub fn rune_open(&self, id: &str) -> bool {
+        let top = max(self.tier(), or(self.s.tier_max, Fx::ZERO));
         self.db.rune(id).is_none_or(|r| {
             r.open
                 .as_ref()
-                .is_none_or(|o| o.is_empty() || self.s.open.contains(o))
+                .is_none_or(|o| o.is_empty() || self.s.open.contains(o) || top > Fx::ZERO)
+                && r.open_tier.is_none_or(|t| top >= t)
         })
     }
     /// 按加成名点：取这种加成里第一个能点的节点。

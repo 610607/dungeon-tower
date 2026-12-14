@@ -1,16 +1,31 @@
 {
- "version": 18,
+ "version": 19,
  "balance": {
   "region_steps": 10,
   "tier_hp": [
    1,
    1800,
-   3200000
+   357000
   ],
   "tier_gold": [
    1,
    3000,
-   1000000
+   823000
+  ],
+  "tier_curve": [
+   1,
+   0.7,
+   0.59
+  ],
+  "tier_boss_lv": [
+   20,
+   30,
+   40
+  ],
+  "tier_glyph_max": [
+   3,
+   5,
+   7
   ],
   "tier_ilvl": [
    0,
@@ -221,7 +236,6 @@
   "raid_retry_s": 15,
   "mob_star_step": 0.6,
   "mob_star_max": 4,
-  "boss_lv_max": 20,
   "boss_skill2_lv": 5,
   "boss_feed_souls": 2,
   "unique_chance": 0.5,
@@ -249,7 +263,6 @@
   "mob_lv_max": 20,
   "mob_xp_defense": 1,
   "mob_xp_stop": 2,
-  "tier_max": 7,
   "tier_step": 0.25,
   "carve_dust": 20,
   "ilvl_mult": 1.07,
@@ -1906,6 +1919,534 @@
     "chain_1": 1
    },
    "open": "citadel"
+  },
+  {
+   "id": "legion_trap_5",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    300000000,
+    330000000,
+    360000000,
+    390000000,
+    430000000
+   ],
+   "step": 0.85,
+   "pos": [
+    -1,
+    12
+   ],
+   "req": {
+    "legion_trap_3": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_atk_5",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    470000000,
+    510000000,
+    560000000,
+    620000000,
+    670000000
+   ],
+   "step": 0.85,
+   "pos": [
+    0,
+    12
+   ],
+   "req": {
+    "legion_trap_3": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_hp_5",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    740000000,
+    810000000,
+    880000000,
+    960000000,
+    1100000000
+   ],
+   "step": 0.85,
+   "pos": [
+    1,
+    12
+   ],
+   "req": {
+    "legion_trap_3": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_trap_6",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    1200000000,
+    1300000000,
+    1400000000,
+    1500000000,
+    1700000000
+   ],
+   "step": 0.85,
+   "pos": [
+    -1,
+    13
+   ],
+   "req": {
+    "legion_trap_5": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_atk_6",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    1800000000,
+    2000000000,
+    2200000000,
+    2400000000,
+    2600000000
+   ],
+   "step": 0.85,
+   "pos": [
+    0,
+    13
+   ],
+   "req": {
+    "legion_atk_5": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_hp_6",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    2800000000,
+    3100000000,
+    3400000000,
+    3700000000,
+    4100000000
+   ],
+   "step": 0.85,
+   "pos": [
+    1,
+    13
+   ],
+   "req": {
+    "legion_hp_5": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_trap_7",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    4400000000,
+    4900000000,
+    5300000000,
+    5800000000,
+    6400000000
+   ],
+   "step": 0.85,
+   "pos": [
+    -1,
+    14
+   ],
+   "req": {
+    "legion_trap_6": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_atk_7",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    7000000000,
+    7600000000,
+    8300000000,
+    9100000000,
+    10000000000
+   ],
+   "step": 0.85,
+   "pos": [
+    0,
+    14
+   ],
+   "req": {
+    "legion_atk_6": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_hp_7",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    11000000000,
+    12000000000,
+    13000000000,
+    14000000000,
+    16000000000
+   ],
+   "step": 0.85,
+   "pos": [
+    1,
+    14
+   ],
+   "req": {
+    "legion_hp_6": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_trap_8",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    17000000000,
+    19000000000,
+    20000000000,
+    22000000000,
+    24000000000
+   ],
+   "step": 0.85,
+   "pos": [
+    -1,
+    15
+   ],
+   "req": {
+    "legion_trap_7": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_atk_8",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    27000000000,
+    29000000000,
+    32000000000,
+    35000000000,
+    38000000000
+   ],
+   "step": 0.85,
+   "pos": [
+    0,
+    15
+   ],
+   "req": {
+    "legion_atk_7": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_hp_8",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    42000000000,
+    46000000000,
+    50000000000,
+    55000000000,
+    60000000000
+   ],
+   "step": 0.85,
+   "pos": [
+    1,
+    15
+   ],
+   "req": {
+    "legion_hp_7": 1
+   },
+   "open_tier": 1
+  },
+  {
+   "id": "legion_trap_9",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    60000000000,
+    65000000000,
+    70000000000,
+    76000000000,
+    82000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    -1,
+    17
+   ],
+   "req": {
+    "legion_trap_8": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_atk_9",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    89000000000,
+    96000000000,
+    100000000000,
+    110000000000,
+    120000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    0,
+    17
+   ],
+   "req": {
+    "legion_atk_8": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_hp_9",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    130000000000,
+    140000000000,
+    150000000000,
+    170000000000,
+    180000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    1,
+    17
+   ],
+   "req": {
+    "legion_hp_8": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_trap_10",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    190000000000,
+    210000000000,
+    230000000000,
+    240000000000,
+    260000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    -1,
+    18
+   ],
+   "req": {
+    "legion_trap_9": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_atk_10",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    290000000000,
+    310000000000,
+    330000000000,
+    360000000000,
+    390000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    0,
+    18
+   ],
+   "req": {
+    "legion_atk_9": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_hp_10",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    420000000000,
+    460000000000,
+    490000000000,
+    530000000000,
+    580000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    1,
+    18
+   ],
+   "req": {
+    "legion_hp_9": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_trap_11",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    620000000000,
+    670000000000,
+    730000000000,
+    790000000000,
+    850000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    -1,
+    19
+   ],
+   "req": {
+    "legion_trap_10": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_atk_11",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    920000000000,
+    1000000000000,
+    1100000000000,
+    1200000000000,
+    1300000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    0,
+    19
+   ],
+   "req": {
+    "legion_atk_10": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_hp_11",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    1400000000000,
+    1500000000000,
+    1600000000000,
+    1700000000000,
+    1900000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    1,
+    19
+   ],
+   "req": {
+    "legion_hp_10": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_trap_12",
+   "stat": "legion_trap",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    2000000000000,
+    2200000000000,
+    2400000000000,
+    2500000000000,
+    2700000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    -1,
+    20
+   ],
+   "req": {
+    "legion_trap_11": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_atk_12",
+   "stat": "legion_atk",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    3000000000000,
+    3200000000000,
+    3500000000000,
+    3800000000000,
+    4100000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    0,
+    20
+   ],
+   "req": {
+    "legion_atk_11": 1
+   },
+   "open_tier": 2
+  },
+  {
+   "id": "legion_hp_12",
+   "stat": "legion_hp",
+   "branch": "legion",
+   "max": 5,
+   "costs": [
+    4400000000000,
+    4700000000000,
+    5100000000000,
+    5500000000000,
+    6000000000000
+   ],
+   "step": 1.2,
+   "pos": [
+    1,
+    20
+   ],
+   "req": {
+    "legion_hp_11": 1
+   },
+   "open_tier": 2
   }
  ],
  "hits": {

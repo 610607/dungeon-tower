@@ -32,7 +32,7 @@
     }
     return h + `</div>`;
   }
-  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+  const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
   // 同一种加成拆成好几个节点时，名字后面带段号
   function runeName(id) {
     const r = G.RUNES[id], stat = G.statOf(id), seg = r && r.stat ? +id.slice(stat.length + 1) : 0;

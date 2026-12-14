@@ -17,7 +17,7 @@ python3 docs/design/tools/export.py   # 重导策划案的只读表和曲线表�
 
 | 表 | 一行是什么 | 常改的列 |
 |---|---|---|
-| `tiers.csv` | 一个难度档 | `tier_hp` 血量倍数、`tier_gold` 赏金倍数、`tier_ilvl` 掉落等级起点 |
+| `tiers.csv` | 一个难度档 | `tier_hp` 血量倍数、`tier_gold` 赏金倍数（档的起点）、`tier_curve` 档内曲线指数、`tier_boss_lv` 层主等级上限、`tier_glyph_max` 符文最高阶、`tier_ilvl` 掉落等级起点 |
 | `regions.csv` | 一个区 | `scale` 血量倍数、`bounty` 赏金、`party` 每队人数、`pack_cd` 宝箱间隔（局内秒） |
 | `adventurers.csv` | 一种冒险者 | `hp` 生命、`sp` 士气、`atk` 攻击、`aspd` 攻击间隔、`armor` 护甲档、`bounty_x` 赏金倍数 |
 | `items.csv` | 一件道具 | `cd` 冷却；每 3 秒的数在 `sentences.csv` |
@@ -41,8 +41,8 @@ python3 docs/design/tools/export.py   # 重导策划案的只读表和曲线表�
 
 | 什么 | 公式 |
 |---|---|
-| 冒险者生命、士气、攻击 | 基础值 × 区的 `scale` ×（本区到下一区的比例）^（星 ÷ `region_steps`）× 档的 `tier_hp` |
-| 赏金 | 区的 `bounty` × 同样的星比例 × 档的 `tier_gold` × 结局倍数 |
+| 冒险者生命、士气、攻击 | 基础值 × 新手村 `scale` ×（区的 `scale` ÷ 新手村 ×（本区到下一区的比例）^（星 ÷ `region_steps`））^ 档的 `tier_curve` × 档的 `tier_hp` |
+| 赏金 | 同样的式子，`scale` 换成 `bounty`，`tier_hp` 换成 `tier_gold`，再乘结局倍数 |
 | 掉落等级 | 档的 `tier_ilvl` + 区序 × `ilvl_per_region` + 星 × `ilvl_heat` + 1，上下浮动 `ilvl_spread` |
 | 道具的数 | 句子里的数 × 稀有度的 `item_rarity_mult` × `ilvl_mult`^（等级 − 1）×（1 + `item_enh_step` × 强化）× 天赋 |
 | 部下生命、攻击 | 基础值 × `mob_lv_step`^（等级 − 1）× 稀有度倍数 × `ilvl_mult`^（装备等级 − 1）× 天赋 |

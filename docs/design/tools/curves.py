@@ -237,7 +237,7 @@ def chart_levels():
     fig, ax = plt.subplots(figsize=(8, 4.2))
     lv = list(range(1, 21))
     ax.semilogy(lv, [B["mob_lv_step"] ** (x - 1) for x in lv], color=HAVE, lw=2, label=f"部下等级（每级 ×{B['mob_lv_step']:g}，上限 {B['mob_lv_max']:g}）")
-    ax.semilogy(lv, [B["boss_lv_step"] ** (x - 1) for x in lv], color=NEED, lw=2, label=f"层主等级（每级 ×{B['boss_lv_step']:g}，上限 {B['boss_lv_max']:g}）")
+    ax.semilogy(lv, [B["boss_lv_step"] ** (x - 1) for x in lv], color=NEED, lw=2, label=f"层主等级（每级 ×{B['boss_lv_step']:g}，上限 {B['tier_boss_lv'][0]:g}）")
     ax.semilogy(lv, [B["ilvl_mult"] ** (x - 1) for x in lv], color=PLAN, lw=2, label=f"装备等级（每级 ×{B['ilvl_mult']:g}，每档 50 级）")
     ax.semilogy(lv, [1 + B["item_enh_step"] * (x - 1) for x in lv], color=SOFT, lw=1.5, label=f"道具强化（每级 +{B['item_enh_step']:g}）")
     ax.set_xticks([1, 5, 10, 15, 20])
