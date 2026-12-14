@@ -418,7 +418,7 @@ impl Game {
         };
         let mut it = self.new_item(id, rar, vec![]);
         it.ilvl = Some(self.roll_ilvl(rid, raid));
-        // 史诗起每高一档从句子池里多抽一条，不重复（稀有那条是本种固定的）
+        // 稀有起每高一档从句子池里多抽一条，不重复（精良那条是本种固定的）
         let pool = self.db.c.item_extra.len();
         let n = if uniq {
             0
@@ -501,6 +501,34 @@ impl Game {
         }
         self.s.auto_feed.insert(0, Value::Object(o));
         self.s.auto_feed.truncate(10);
+    }
+    /// 自动分解只分“没有自己词条的”和“已有同款更好的”（设计者 12-14：比身上弱的词条可能不一样，不要分）。
+    /// 道具：普通（没有固有句子）随便分；稀有起要有同种、稀有度和等级都不低、随机句子包含它的。
+    pub fn item_covered(&self, it: &Item) -> bool {
+        let lines = |x: &Item| x.xs.clone().unwrap_or_default();
+        if it.rar <= Fx::ZERO && lines(it).is_empty() {
+            return true;
+        }
+        let mine = lines(it);
+        self.s.items.iter().any(|x| {
+            x.uid != it.uid
+                && x.id == it.id
+                && x.rar >= it.rar
+                && x.ilvl.unwrap_or(Fx::ONE) >= it.ilvl.unwrap_or(Fx::ONE)
+                && mine.iter().all(|k| lines(x).contains(k))
+        })
+    }
+    /// 部下：普通随便分；稀有起（固有按稀有度开）要有同种、稀有度和等级都不低的。
+    pub fn mob_covered(&self, uid: Uid) -> bool {
+        let Some(m) = self.mob_ref(uid) else {
+            return true;
+        };
+        m.rar <= Fx::ZERO
+            || self
+                .s
+                .mobs
+                .iter()
+                .any(|x| x.uid != uid && x.id == m.id && x.rar >= m.rar && x.ilvl >= m.ilvl)
     }
     /// 掉落表里的这一项（部下、道具）各区都没掉过。
     pub fn never_found(&self, e: &(Id, Option<Id>, Fx)) -> bool {
@@ -609,7 +637,12 @@ impl Game {
                     let mut it = self.roll_item(&id, raid || tier >= fx(2.0), &pk.region);
                     self.st(&format!("drop:item:{}", it.rar), Fx::ONE);
                     let uniq = db.item(&id).unique.as_ref().is_some_and(|s| !s.is_empty());
-                    if scrap_max >= Fx::ZERO && it.rar <= scrap_max && !uniq && !hit {
+                    if scrap_max >= Fx::ZERO
+                        && it.rar <= scrap_max
+                        && !uniq
+                        && !hit
+                        && self.item_covered(&it)
+                    {
                         let (d, mg) = (self.scrap_value(&it), self.scrap_magic(&it));
                         self.s.dust += d;
                         self.s.magic += mg;
@@ -633,7 +666,7 @@ impl Game {
                     let u = self.roll_mob(&id, raid || tier >= fx(2.0), &pk.region);
                     let rar = self.mob_ref(u).unwrap().rar;
                     self.st(&format!("drop:mob:{rar}"), Fx::ONE);
-                    if scrap_max >= Fx::ZERO && rar <= scrap_max && !hit {
+                    if scrap_max >= Fx::ZERO && rar <= scrap_max && !hit && self.mob_covered(u) {
                         let (d, mg) = self.scrap_mob(u).unwrap_or((Fx::ZERO, Fx::ZERO));
                         sn += Fx::ONE;
                         sd += d;
