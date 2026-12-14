@@ -394,6 +394,16 @@ impl Game {
         }
         Fx::ZERO
     }
+    /// 掉落等级：本区等级上下浮动（`ilvl_spread`），最低 1。
+    fn roll_ilvl(&mut self, rid: &str, raid: bool) -> Fx {
+        let base = self.ilvl_at(Some(rid), raid);
+        let sp = self.b().ilvl_spread.clone().unwrap_or_default();
+        if sp.len() < 2 || sp[1] < sp[0] {
+            return base;
+        }
+        let span = (sp[1] - sp[0]).to_usize() + 1;
+        max(Fx::ONE, base + sp[0] + Fx::from(self.below(span)))
+    }
     fn roll_item(&mut self, id: &str, raid: bool, rid: &str) -> Item {
         let uniq = self
             .db
@@ -407,13 +417,30 @@ impl Game {
             self.roll_rar(raid, "item")
         };
         let mut it = self.new_item(id, rar, vec![]);
-        it.ilvl = Some(self.ilvl_at(Some(rid), raid));
+        it.ilvl = Some(self.roll_ilvl(rid, raid));
+        // 史诗起每高一档从句子池里多抽一条，不重复（稀有那条是本种固定的）
+        let pool = self.db.c.item_extra.len();
+        let n = if uniq {
+            0
+        } else {
+            (rar - Fx::ONE).max(Fx::ZERO).to_usize().min(pool)
+        };
+        if n > 0 {
+            let mut xs: Vec<u32> = Vec::new();
+            while xs.len() < n {
+                let k = self.below(pool) as u32;
+                if !xs.contains(&k) {
+                    xs.push(k);
+                }
+            }
+            it.xs = Some(xs);
+        }
         it
     }
     fn roll_mob(&mut self, id: &str, raid: bool, rid: &str) -> Uid {
         let rar = self.roll_rar(raid, "mob");
         let mut m = self.new_mob(id, rar, vec![]);
-        m.ilvl = self.ilvl_at(Some(rid), raid);
+        m.ilvl = self.roll_ilvl(rid, raid);
         let uid = m.uid;
         self.s.mobs.push(m);
         let hp = self.mob_max(self.s.mobs.last().unwrap()).hp;
@@ -475,6 +502,18 @@ impl Game {
         self.s.auto_feed.insert(0, Value::Object(o));
         self.s.auto_feed.truncate(10);
     }
+    /// 掉落表里的这一项（部下、道具）各区都没掉过。
+    pub fn never_found(&self, e: &(Id, Option<Id>, Fx)) -> bool {
+        if &*e.0 != "item" && &*e.0 != "mob" {
+            return false;
+        }
+        let key = format!("{}:{}", e.0, e.1.as_deref().unwrap_or(""));
+        !self
+            .s
+            .finds
+            .as_ref()
+            .is_some_and(|f| f.values().any(|m| m.contains_key(&key)))
+    }
     pub fn open_single_pack(&mut self, pk: &Pack, is_auto: bool) -> Value {
         let db = self.db.clone();
         let b = &db.c.balance;
@@ -529,7 +568,18 @@ impl Game {
                 i += Fx::ONE;
                 continue;
             }
-            let ws: Vec<Fx> = pool.iter().map(|e| e.2).collect();
+            // 没拿到过的种类（各区都没掉过）先出：权重乘 drop_new_w（复试：25 分钟只见四种）
+            let new_w = nn(b.drop_new_w, Fx::ONE);
+            let ws: Vec<Fx> = pool
+                .iter()
+                .map(|e| {
+                    if self.never_found(e) {
+                        e.2 * new_w
+                    } else {
+                        e.2
+                    }
+                })
+                .collect();
             let mut e = pool[self.wpick(&ws)].clone();
             if let Some(t) = &target {
                 if !found && last && (misses >= fx(2.0) || self.rand() < fx(0.35)) {
@@ -552,7 +602,8 @@ impl Game {
             }
             let (kind, id) = (e.0.clone(), e.1.clone().unwrap_or_default());
             self.st(&format!("pick:{kind}"), Fx::ONE);
-            let hit = target.is_some() && format!("{kind}:{id}") == hunt;
+            // 头一回掉的不自动分解
+            let hit = (target.is_some() && format!("{kind}:{id}") == hunt) || self.never_found(&e);
             match kind.as_str() {
                 "item" => {
                     let mut it = self.roll_item(&id, raid || tier >= fx(2.0), &pk.region);
