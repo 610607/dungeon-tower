@@ -184,7 +184,7 @@
   }
   $("page-body").addEventListener("click", onPanelClick);
   // 左栏点了本层的格子：右边换回层主页，好看仓库和详情
-  $("floorpane").addEventListener("click", e => { if (tab !== "here" && e.target.closest(".cell,[data-stand],[data-slot]")) { tab = "here"; saveUi(); } }, true);
+  $("floorpane").addEventListener("click", e => { if (tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { tab = "here"; saveUi(); } }, true);
   $("floorpane").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("click", e => {
     const b = e.target.closest("[data-wearpick]"); if (!b) return;
