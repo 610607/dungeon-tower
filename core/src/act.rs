@@ -1123,6 +1123,7 @@ impl Game {
                 }
             }
             "setHeat" => ok(self.set_heat(n(0), false)),
+            "setTier" => ok(self.set_tier(n(0))),
             "setAutoOpen" => ok(self.set_auto_open(on(0))),
             "setAutoScrap" => {
                 let r = args.get(1).and_then(Value::as_f64).map(Fx::from_f64);

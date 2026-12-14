@@ -25,8 +25,14 @@ impl Game {
         }
         w.len() - 1
     }
+    /// 最高一档：档位倍数表有几格。
+    pub fn tier_top(&self) -> Fx {
+        let n = self.b().tier_hp.as_ref().map_or(1, |l| l.len().max(1));
+        Fx::from(n - 1)
+    }
+    /// 区内最多几步：最高一档的最后一区不封顶。
     pub fn heat_cap_of(&self, rid: &str) -> Fx {
-        if self.db.c.regions.last().is_some_and(|r| r.id == rid) {
+        if self.tier() >= self.tier_top() && self.db.c.regions.last().is_some_and(|r| r.id == rid) {
             Fx::MAX
         } else {
             self.b().heat_cap
@@ -93,7 +99,7 @@ impl Game {
         } else {
             Fx::ONE
         };
-        let s = r.scale * or(Some(x), Fx::ONE) * self.heat_pow(b.heat_hp, b.heat_hp_hi, h) * rm;
+        let s = r.scale * or(Some(x), Fx::ONE) * self.step_mult(&r.id, h, false) * rm;
         let mut traits: Vec<Id> = if r.no_traits {
             vec![]
         } else {
@@ -134,7 +140,7 @@ impl Game {
             r.bounty
                 * or(k.bounty_x, Fx::ONE)
                 * if is_raid { fx(3.0) } else { Fx::ONE }
-                * self.heat_pow(b.heat_gold, b.heat_gold_hi, h)
+                * self.step_mult(&r.id, h, true)
                 * (Fx::ONE + bb * fx(0.5))
                 * if elite { b.elite_gold } else { Fx::ONE }
                 * (Fx::ONE + (self.rand() * fx(2.0) - Fx::ONE) * jit),
@@ -189,9 +195,7 @@ impl Game {
             let span = (r.party[1] - r.party[0] + Fx::ONE).to_usize();
             let n = r.party[0]
                 + Fx::from(self.below(span))
-                + (min(self.heat_of(&r.id), nn(b.heat_soft, Fx::MAX))
-                    / or(b.party_heat_step, fx(1e9)))
-                .floor();
+                + (self.heat_of(&r.id) / or(b.party_heat_step, fx(1e9))).floor();
             let kinds = self.kinds_of(&r.id);
             (0..(n).to_usize())
                 .map(|_| (kinds[self.below(kinds.len())], Fx::ONE, false))
@@ -257,7 +261,8 @@ impl Game {
     pub fn ladder_at(&self, rid: &str, lv: Fx) -> Option<String> {
         let b = self.b();
         let tab = b.heat_rewards.clone().unwrap_or_default();
-        let last = self.db.c.regions.last().is_some_and(|r| r.id == rid);
+        let last =
+            self.tier() >= self.tier_top() && self.db.c.regions.last().is_some_and(|r| r.id == rid);
         let mut k = tab.get(&format!("{lv}")).cloned().filter(|s| !s.is_empty());
         if k.is_none() && last && lv > b.heat_cap {
             k = match &b.heat_endless {
@@ -443,11 +448,23 @@ impl Game {
             _ => self.db.region(rid).kinds.clone(),
         }
     }
+    /// 开箱的池子：本区（或营地）的几样特色，权重乘 `spec_w`，加上各区都掉的公共池。
     pub fn pool_in(&self, rid: &str, cid: Option<Id>) -> Vec<(Id, Option<Id>, Fx)> {
-        match self.camp_def(rid, cid) {
+        let spec = match self.camp_def(rid, cid) {
             Some(c) if !c.pool.is_empty() => c.pool.clone(),
             _ => self.db.region(rid).pool.clone(),
+        };
+        let k = nn(self.b().spec_w, Fx::ONE);
+        let mut out: Vec<(Id, Option<Id>, Fx)> = spec
+            .iter()
+            .map(|e| (e.0, e.1, if e.0 == "soul" { e.2 } else { e.2 * k }))
+            .collect();
+        for e in &self.db.c.drop_common {
+            if !spec.iter().any(|s| s.0 == e.0 && s.1 == e.1) {
+                out.push(e.clone());
+            }
         }
+        out
     }
     pub fn camp_open(&self, rid: &str, cid: Id) -> bool {
         self.camp_def(rid, Some(cid))
@@ -675,6 +692,13 @@ impl Game {
     pub fn raid_won(&mut self, rid: &str) {
         if !self.s.cleared.iter().any(|x| x == rid) {
             self.s.cleared.push(rid.into());
+            // 打退最后一区的勇者小队，开下一档
+            let last = self.db.c.regions.last().is_some_and(|r| r.id == rid);
+            let t = self.tier();
+            if last && t < self.tier_top() && or(self.s.tier_max, Fx::ZERO) <= t {
+                self.s.tier_max = Some(t + Fx::ONE);
+                self.push_fx(json!({ "type": "tier_open", "n": t + Fx::ONE }));
+            }
             self.s.souls = Some(or(self.s.souls, Fx::ZERO) + or(self.b().raid_souls, Fx::ZERO));
             let next = self
                 .db

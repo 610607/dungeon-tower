@@ -60,7 +60,9 @@
     for (let i = list.length; i < cap; i++) cards.push(`<div class="jail-c empty"><div class="small dim">${t("jail_empty")}</div></div>`);
     return `${bar}<div class="jail">${cards.join("")}</div>${G.runeLv("jail") < G.statMax("jail") ? `<div class="small dim jail-note">${t("jail_tip")}</div>` : ""}`;
   }
-  const whereFrom = (kind, id) => DATA.regions.filter(R => R.pool.some(([k, x]) => k === kind && x === id) || (kind === "boss" && (R.raid_boss || []).includes(id))).map(R => regionName(R.id));
+  // 特色写在哪几区；公共池的各区都掉（设计者 12-14）
+  const whereFrom = (kind, id) => { const sp = DATA.regions.filter(R => R.pool.some(([k, x]) => k === kind && x === id) || (kind === "boss" && (R.raid_boss || []).includes(id))).map(R => regionName(R.id));
+    return (DATA.drop_common || []).some(([k, x]) => k === kind && x === id) ? [t("drop_anywhere") + (sp.length ? t("drop_more_in", { r: sp.join("、") }) : "")] : sp; };
   function representative(kind, id) {
     const selected = teamSel?.kind === kind && teamSel.uid && findAny(kind, teamSel.uid);
     if (selected && selected.id === id) return selected;

@@ -375,7 +375,23 @@ impl Game {
     }
     fn roll_rar_w(&mut self, raid: bool, kind: &str) -> Fx {
         let b = self.b();
-        let w = if kind == "mob" {
+        // 困难、噩梦另有一张表
+        let t = self.tier().to_usize();
+        let by_tier = if kind == "mob" {
+            if raid {
+                &b.mob_rarity_w_raid_tier
+            } else {
+                &b.mob_rarity_w_tier
+            }
+        } else if raid {
+            &b.rarity_w_raid_tier
+        } else {
+            &b.rarity_w_tier
+        };
+        let tw = by_tier.as_ref().and_then(|l| l.get(t).cloned());
+        let w = if let Some(w) = tw.filter(|_| t > 0) {
+            Some(w)
+        } else if kind == "mob" {
             (if raid {
                 b.mob_rarity_w_raid.clone()
             } else {
@@ -394,6 +410,13 @@ impl Game {
             b.rarity_w.clone()
         }
         .unwrap_or_default();
+        // 区内危险度越高，好东西越多
+        let k = Fx::ONE + nn(b.step_rar_k, Fx::ZERO) * self.heat_of(&self.s.region);
+        let w: Vec<Fx> = w
+            .iter()
+            .enumerate()
+            .map(|(i, x)| *x * pow(k, Fx::from(i)))
+            .collect();
         let mut r = self.rand() * w.iter().fold(Fx::ZERO, |a, x| a + x);
         for (i, x) in w.iter().enumerate() {
             r -= x;
@@ -558,8 +581,8 @@ impl Game {
         let raid = pk.raid == Some(true);
         let mut got: Vec<Value> = vec![];
         let tier = or(Some(pk.tier), Fx::ZERO);
-        // 神话只在金箱（最高档宝箱）和勇者小队里掉
-        let myth = raid || tier >= fx(3.0);
+        // 神话只在金箱（最高档宝箱）和勇者小队里掉；噩梦哪都能掉
+        let myth = raid || tier >= fx(3.0) || self.tier() >= nn(b.tier_myth, Fx::MAX);
         self.st(&format!("pack:tier{tier}"), Fx::ONE);
         if is_auto {
             self.st("pack:auto", Fx::ONE);
@@ -1434,6 +1457,57 @@ impl Game {
     }
 
     // ---------- 换区、讨伐 ----------
+    /// 换档（普通/困难/噩梦）：本档的地区进度存起来，换上那一档的；那一档没玩过就从第一区开始。
+    pub fn set_tier(&mut self, t: Fx) -> bool {
+        let cur = self.tier();
+        if t == cur || t < Fx::ZERO || t > or(self.s.tier_max, Fx::ZERO) || self.s.raid.is_some() {
+            return false;
+        }
+        let first = self.db.c.regions[0].id;
+        let s = &mut self.s;
+        let save = crate::state::TierSave {
+            region: s.region,
+            open: std::mem::take(&mut s.open),
+            cleared: std::mem::take(&mut s.cleared),
+            raid_cd: std::mem::take(&mut s.raid_cd),
+            heat: s.heat.take(),
+            heat_max: s.heat_max.take(),
+            stops_in: s.stops_in.take(),
+            ladder: s.ladder.take(),
+            camp: s.camp.take(),
+        };
+        let tiers = s.tiers.get_or_insert_with(Vec::new);
+        let (ci, ti) = (cur.to_usize(), t.to_usize());
+        while tiers.len() <= ci.max(ti) {
+            tiers.push(None);
+        }
+        tiers[ci] = Some(save);
+        let load = tiers[ti].take().unwrap_or_else(|| crate::state::TierSave {
+            region: first,
+            open: vec![first],
+            ..Default::default()
+        });
+        s.region = load.region;
+        s.open = load.open;
+        s.cleared = load.cleared;
+        s.raid_cd = load.raid_cd;
+        s.heat = load.heat;
+        s.heat_max = load.heat_max;
+        s.stops_in = load.stops_in;
+        s.ladder = load.ladder;
+        s.camp = load.camp;
+        s.tier = Some(t);
+        s.heat_run = Some(Fx::ZERO);
+        s.parties.clear();
+        s.visitors.clear();
+        s.spawn_t = fx(1.5);
+        let t0 = s.time;
+        if let Some(a) = s.auto_reg.as_mut() {
+            a.t = t0;
+        }
+        self.push_fx(json!({ "type": "tier", "n": t }));
+        true
+    }
     pub fn set_region(&mut self, id: &str) -> bool {
         if !self.s.open.iter().any(|x| x == id) || self.s.raid.is_some() || id == self.s.region {
             return false;

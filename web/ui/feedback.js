@@ -160,10 +160,12 @@
       } else if (fx.type === "pack_lost") {
         if (now - lastLostToast > 15000) { lastLostToast = now; toast(t("pack_full_tip")); }
       } else if (fx.type === "ladder") {
-        toast(t("ladder_got", { n: fx.n, what: fx.got.kind === "skill" && fx.got.id ? t("skill." + fx.got.id) : t("ladder." + fx.got.kind) }));
+        toast(t("ladder_got", { n: fx.n + 1, what: fx.got.kind === "skill" && fx.got.id ? t("skill." + fx.got.id) : t("ladder." + fx.got.kind) }));
       } else if (fx.type === "heat_open") {
         bump($("heat-chip"), "pulse");
-        if (fx.n === B.raid_gate || fx.n % 5 === 0) toast(t("heat_open", { n: fx.n }));
+        toast(t("heat_open", { n: fx.n + 1 }));
+      } else if (fx.type === "tier_open") {
+        toast(t("tier_open", { name: LOC.tier_name[fx.n] }));
       } else if (fx.type === "party" && fx.treasure) {
         toast(t("toast_treasure"));
       } else if (fx.type === "party_lost") {
