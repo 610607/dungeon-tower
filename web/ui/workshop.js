@@ -7,7 +7,7 @@
   let wkUnl = false, affSel = null, flash = null, wkLastSel = 0, wkRank = new Map();
   // 仓库筛选（筛选 ▾）：未锁定、未上阵、有空孔；排序 稀有度 / 等级
   let wkIdle = false, wkOpen = false, wkSort = "rar", wkFpop = false, wkBack = false;
-  let wkTab = "store", cubeKind = "item", cubeRar = null, cubeLast = null, scrapKind = "all", scrapRar = null, peek = null;
+  let cubeKind = "item", cubeRar = null, cubeLast = null, scrapKind = "all", scrapRar = null;
   // 点两次才做的键：第一次只把键变成“再点一次”，2 秒内再点才算
   let armKey = null, armUntil = 0;
   const armed = k => armKey === k && performance.now() < armUntil;
@@ -17,15 +17,15 @@
   const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.lines || [])].join("|");
   function wkList() {
     const st = S(), out = [], stacks = new Map();
-    if (bagKind === "glyph") {
+    if (ui.bagKind === "glyph") {
       for (const gl of glyphs()) {
         const key = gl.id + "|" + gl.t + "|" + gl.v + "|" + (gl.ref || ""), hit = stacks.get(key);
-        if (hit) { hit.n++; if (sel && sel.uid === gl.uid) hit.selIn = true; continue; }
+        if (hit) { hit.n++; if (ui.sel && ui.sel.uid === gl.uid) hit.selIn = true; continue; }
         const e = { k: "glyph", o: gl, n: 1 }; stacks.set(key, e); out.push(e);
       }
       return out.sort((a, b) => (b.o.t || 1) - (a.o.t || 1) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
     }
-    const kinds = bagKind === "all" ? ["item", "mob", "boss"] : [bagKind];
+    const kinds = ui.bagKind === "all" ? ["item", "mob", "boss"] : [ui.bagKind];
     for (const k of kinds) for (const o of st[kindOf[k]]) {
       if (wkUnl && o.lock) continue;
       const pl = G.placeOf(k, o.uid);
@@ -33,14 +33,14 @@
       if (wkOpen && (k === "boss" || G.usedSockets(o) >= G.socketsOf(o))) continue;
       if (!pl && !o.lock && !wkNew.has(o.uid) && k !== "boss") {
         const key = stackKey(k, o), hit = stacks.get(key);
-        if (hit) { hit.n++; if (sel && sel.uid === o.uid) hit.selIn = true; continue; }
+        if (hit) { hit.n++; if (ui.sel && ui.sel.uid === o.uid) hit.selIn = true; continue; }
         const e = { k, o, pl, n: 1 }; stacks.set(key, e); out.push(e); continue;
       }
       out.push({ k, o, pl, n: 1 });
     }
     out.sort((a, b) => (wkNew.has(b.o.uid) ? 1 : 0) - (wkNew.has(a.o.uid) ? 1 : 0) || (wkSort === "lv" ? (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0) || gradeOf(b.k, b.o) - gradeOf(a.k, a.o) : gradeOf(b.k, b.o) - gradeOf(a.k, a.o) || (b.o.ilvl || b.o.lv || 0) - (a.o.ilvl || a.o.lv || 0)) || a.o.id.localeCompare(b.o.id) || a.o.uid - b.o.uid);
     // 选着一件打磨时不重排：已有的格子位置不动，新来的排到后面
-    if (!sel) { wkRank = new Map(out.map((e, i) => [e.o.uid, i])); return out; }
+    if (!ui.sel) { wkRank = new Map(out.map((e, i) => [e.o.uid, i])); return out; }
     const rk = e => wkRank.get(e.o.uid) ?? 1e9;
     return out.map((e, i) => [e, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
   }
@@ -52,32 +52,32 @@
   const cubeReady = () => G.featOpen("merge") && ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
   function pageBag() {
     const st = S(), mergeOn = G.featOpen("merge");
-    if (wkTab === "cube" && !mergeOn) wkTab = "store";
-    if (peek && !findAny(peek.kind, peek.uid)) peek = null;
-    const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => `<button class="${wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
-    const body = wkTab === "cube" ? pageCube(st) : wkTab === "scrap" ? pageScrap(st) : pageStore(st);
-    return `<div class="wk wk-${wkTab}${peek ? " has-peek" : ""}" data-sub="${wkTab}">${tabs}${body}</div>`;
+    if (ui.wkTab === "cube" && !mergeOn) ui.wkTab = "store";
+    if (ui.peek && !findAny(ui.peek.kind, ui.peek.uid)) ui.peek = null;
+    const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => `<button class="${ui.wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
+    const body = ui.wkTab === "cube" ? pageCube(st) : ui.wkTab === "scrap" ? pageScrap(st) : pageStore(st);
+    return `<div class="wk wk-${ui.wkTab}${ui.peek ? " has-peek" : ""}" data-sub="${ui.wkTab}">${tabs}${body}</div>`;
   }
   function pageStore(st) {
     const counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length, glyph: glyphs().length };
     counts.all = counts.item + counts.mob + counts.boss;
-    if (sel && !(sel.kind === "glyph" ? findGlyph(sel.uid) : findAny(sel.kind, sel.uid))) sel = null;
+    if (ui.sel && !(ui.sel.kind === "glyph" ? findGlyph(ui.sel.uid) : findAny(ui.sel.kind, ui.sel.uid))) ui.sel = null;
     let list = wkList();
-    if (wkAuto) { wkAuto = false; if (!sel && list.length && !PHONE()) { const e = list[0]; sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
-    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: sel && (sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, sock: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: sel && (sel.uid === o.uid || selIn) })).join("")
+    if (wkAuto) { wkAuto = false; if (!ui.sel && list.length && !PHONE()) { const e = list[0]; ui.sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
+    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? glyphCell(o, { count: n, sel: ui.sel && (ui.sel.uid === o.uid || selIn) }) : cellHtml(k, o, { nodrag: true, sock: true, count: n, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", mark: wkNew.has(o.uid) ? "new" : "", sel: ui.sel && (ui.sel.uid === o.uid || selIn) })).join("")
       : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}</div>`;
     const fOpts = `${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"]].map(([k, on, l]) => `<button class="tog ${on ? "on" : ""}" data-wf="${k}">${t(l)}</button>`).join("")}<div class="seg">${["rar", "lv"].map(k => `<button class="sm ${wkSort === k ? "on" : ""}" data-wsort="${k}">${t("wk_sort_" + k)}</button>`).join("")}</div>`;
     // 桌面不收进“筛选”弹层，直接摆在分类后面（设计者 12-14：页签里不要下拉）
-    const fbar = !PHONE() ? `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><div class="wk-finline">${fOpts}</div></div>`
-      : `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}" data-fpop="1">${t("wk_filter")}</button>${wkFpop ? `<div class="wk-fpop">${fOpts}</div>` : ""}</div>`;
+    const fbar = !PHONE() ? `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${ui.bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><div class="wk-finline">${fOpts}</div></div>`
+      : `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${ui.bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}" data-fpop="1">${t("wk_filter")}</button>${wkFpop ? `<div class="wk-fpop">${fOpts}</div>` : ""}</div>`;
     return `${fbar}
-      ${bagKind === "glyph" ? `<div class="wk-how small">${t("wk_glyph_how")}</div>` : ""}<div class="wk-grid" id="wk-grid">${cells}</div>
-      <div class="wk-detail ${sel ? "" : "none"}">${sel ? (sel.kind === "glyph" ? glyphCard(findGlyph(sel.uid)) : wkCard(sel.kind, findAny(sel.kind, sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>`;
+      ${ui.bagKind === "glyph" ? `<div class="wk-how small">${t("wk_glyph_how")}</div>` : ""}<div class="wk-grid" id="wk-grid">${cells}</div>
+      <div class="wk-detail ${ui.sel ? "" : "none"}">${ui.sel ? (ui.sel.kind === "glyph" ? glyphCard(findGlyph(ui.sel.uid)) : wkCard(ui.sel.kind, findAny(ui.sel.kind, ui.sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>`;
   }
   // 合成、分解页里点格子出的小卡：看一眼、锁定
   function peekCard() {
-    if (!peek) return "";
-    const k = peek.kind, o = findAny(k, peek.uid), pl = G.placeOf(k, o.uid);
+    if (!ui.peek) return "";
+    const k = ui.peek.kind, o = findAny(k, ui.peek.uid), pl = G.placeOf(k, o.uid);
     const base = k === "item" ? itemText(o) : mobText(o).stat;
     const affs = linesText(o).map(x => `<div class="pk-af">${x}</div>`).join("");
     return `<div class="wk-peek"><div class="wk-head">${icon(artOf(k, o))}<div><b class="rar${gradeOf(k, o)}">${nameOf(k, o)}</b><div class="rr">${LOC.rar[rarOf(k, o)]} · ${ilvl(o)}${pl ? " · " + t("floor", { n: S().floors[pl.fi].depth }) : ""}</div></div><button class="sm x" data-peekx="1">✕</button></div>
@@ -119,7 +119,7 @@
       bench = tiers + table + info + btns + res + auto;
       // 候选格：这一档能用的在前（会用掉的标“用”），锁定、上阵的压暗排后
       const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
-      side = `<div class="cb-h">${t("cb_cand", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => cellHtml(k, o, { nodrag: true, mark: useSet.has(o.uid) ? "use" : "", sel: peek && peek.uid === o.uid })).join("")}${rest.map(o => cellHtml(k, o, { nodrag: true, dim: true, tag: G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : "", sel: peek && peek.uid === o.uid })).join("")}</div>`;
+      side = `<div class="cb-h">${t("cb_cand", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => cellHtml(k, o, { nodrag: true, mark: useSet.has(o.uid) ? "use" : "", sel: ui.peek && ui.peek.uid === o.uid })).join("")}${rest.map(o => cellHtml(k, o, { nodrag: true, dim: true, tag: G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : "", sel: ui.peek && ui.peek.uid === o.uid })).join("")}</div>`;
     }
     return `<div class="wk-body"><div class="cb-bench">${kindRow}${bench}</div><div class="cb-side">${side}</div></div>${peekCard()}`;
   }
@@ -133,7 +133,7 @@
     const btn = `<div class="cb-btns"><button class="main ${p.n ? "gold" : ""}${sure ? "" : " arm"}" data-scrapall="${r}" ${p.n ? "" : "disabled"}>${armed(key) ? t("scrap_all_confirm", { n: p.n }) : t("sc_go", { n: p.n })}</button></div>`;
     const cap = G.autoScrapCap(), on = st.autoScrapOn, cur = Math.min(st.autoScrapRar ?? cap, cap);
     const auto = cap >= 0 ? `<div class="wk-auto col"><span>${t("sc_auto_h")}</span><div class="cb-tiers">${tierBtn(!on, 'data-ascrap="-1"', t("set_off"))}${Array.from({ length: cap + 1 }, (_, x) => tierBtn(on && cur === x, `data-ascrap="${x}"`, x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0])).join("")}</div></div>` : `<div class="wk-auto"><span>${t("sc_auto_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_scrap") })}</span></div>`;
-    const side = `<div class="cb-h">${t("sc_list_h", { n: p.n })}</div><div class="wk-grid cb-grid" id="wk-grid">${p.list.map(({ k, o }) => cellHtml(k, o, { nodrag: true, sel: peek && peek.uid === o.uid })).join("") || `<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
+    const side = `<div class="cb-h">${t("sc_list_h", { n: p.n })}</div><div class="wk-grid cb-grid" id="wk-grid">${p.list.map(({ k, o }) => cellHtml(k, o, { nodrag: true, sel: ui.peek && ui.peek.uid === o.uid })).join("") || `<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
     return `<div class="wk-body"><div class="cb-bench">${scope}${tiers}${sum}${btn}${auto}</div><div class="cb-side">${side}</div></div>${peekCard()}`;
   }
   function glyphCard(gl) {

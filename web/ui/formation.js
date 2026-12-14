@@ -1,7 +1,7 @@
   // ---------- 地城页：槽区（钉住）+ 仓库格子（只这里滚）+ 对比栏 ----------
-  let pick = null, dkKind = "mob", onlyBetter = null, lastBetter = false, dkDetail = false;
+  let lastBetter = false;
   const slotOcc = (k, fi, si) => { const fl = S().floors[fi]; return !fl ? null : k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[si]; };
-  function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
+  function curOf() { return ui.slotSel ? findAny(ui.slotSel.kind, slotOcc(ui.slotSel.kind, ui.slotSel.fi, ui.slotSel.si)) : null; }
   function firstEmpty(kind, fi) {
     const fl = S().floors[fi]; if (!fl) return null;
     if (kind === "boss") return fl.boss ? null : { fi, si: 0 };
@@ -11,19 +11,19 @@
   // 进地城页或换层时：找第一个有更强替换的槽，选好槽和那件，右栏直接出对比（核心算，G.autoPick）
   function autoPick(fi) {
     const r = G.autoPick(fi); if (!r) return false;
-    slotSel = { kind: r.kind, fi, si: r.si }; dkKind = r.kind; pick = { kind: r.kind, uid: r.uid, auto: fi };
+    ui.slotSel = { kind: r.kind, fi, si: r.si }; ui.dkKind = r.kind; ui.pick = { kind: r.kind, uid: r.uid, auto: fi };
     return true;
   }
   function hereHtml(part) {
-    const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
-    if (slotSel && (slotSel.fi !== fi || slotSel.fi >= st.floors.length)) slotSel = null;
-    if (pick && (pick.kind !== dkKind || !findAny(pick.kind, pick.uid) || G.placeOf(pick.kind, pick.uid)?.fi === fi)) pick = null;
-    if (pick && pick.auto != null && pick.auto !== fi) pick = null;  // 自动选的那件只管它那一层
-    if (dkAuto) { dkAuto = false; if (!slotSel && !pick && !autoPick(fi)) dkKind = "mob"; }
+    const st = S(), fi = Math.min(ui.activeFi, st.floors.length - 1), fl = st.floors[fi];
+    if (ui.slotSel && (ui.slotSel.fi !== fi || ui.slotSel.fi >= st.floors.length)) ui.slotSel = null;
+    if (ui.pick && (ui.pick.kind !== ui.dkKind || !findAny(ui.pick.kind, ui.pick.uid) || G.placeOf(ui.pick.kind, ui.pick.uid)?.fi === fi)) ui.pick = null;
+    if (ui.pick && ui.pick.auto != null && ui.pick.auto !== fi) ui.pick = null;  // 自动选的那件只管它那一层
+    if (dkAuto) { dkAuto = false; if (!ui.slotSel && !ui.pick && !autoPick(fi)) ui.dkKind = "mob"; }
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
     const lb = fl.boss && G.findBoss(fl.boss);
     const title = t("floor", { n: fl.depth });
-    const isSel = (k, si) => slotSel && slotSel.kind === k && slotSel.si === si;
+    const isSel = (k, si) => ui.slotSel && ui.slotSel.kind === k && ui.slotSel.si === si;
     const slotCell = (k, si, uid) => {
       const o = uid && findAny(k, uid), key = `${k}:${fi}:${si}`;
       if (!o) return `<button class="cell empty${isSel(k, si) ? " sel" : ""}" data-slot="${key}"><span class="c-ph">${t("tab_" + k)}</span></button>`;
@@ -42,28 +42,28 @@
     };
     const row = (k, arr) => Array.from({ length: 4 }, (_, si) => si < arr.length ? slotCell(k, si, arr[si]) : si === arr.length ? lockCell(k) : `<span class="cell void"></span>`).join("");
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗（排序和标记都由核心算，G.shelf）
-    const k = dkKind, selK = !!(slotSel && slotSel.kind === k);
+    const k = ui.dkKind, selK = !!(ui.slotSel && ui.slotSel.kind === k);
     const showTargets = k === "hunt";
-    const sh = G.shelf(fi, k, selK ? slotSel.si : -1, !!onlyBetter), counts = sh.counts, cur = sh.cur != null;
-    const better = lastBetter = cur ? (onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
+    const sh = G.shelf(fi, k, selK ? ui.slotSel.si : -1, !!ui.onlyBetter), counts = sh.counts, cur = sh.cur != null;
+    const better = lastBetter = cur ? (ui.onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
     const grid = showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : sh.list.length ? sh.list.map(({ uid, mark, dim, fi: pfi }) =>
-      cellHtml(k, findAny(k, uid), { mark, dim, tag: pfi != null ? t("floor", { n: st.floors[pfi].depth }) : "", sel: pick && pick.uid === uid })
+      cellHtml(k, findAny(k, uid), { mark, dim, tag: pfi != null ? t("floor", { n: st.floors[pfi].depth }) : "", sel: ui.pick && ui.pick.uid === uid })
     ).join("") : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}${better ? `<button class="sm" data-better="1">${t("dk_all")}</button>` : ""}</div>`;
     const filt = reserveTabs(k, counts, cur && sh.list.length, better);
     const bar = barHtml(fi);
     const flPow = G.floorPower(fi);
     const lm = throne(fi, lb, !!isSel("boss", 0));
-    const idle = !pick && !slotSel;
-    const ready = pick && !slotSel ? pick.kind : "";
-    const subject = pick ? findAny(pick.kind,pick.uid) : slotSel ? curOf() : lb;
-    const subjectKind = pick?.kind || slotSel?.kind || "boss";
+    const idle = !ui.pick && !ui.slotSel;
+    const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
+    const subject = ui.pick ? findAny(ui.pick.kind,ui.pick.uid) : ui.slotSel ? curOf() : lb;
+    const subjectKind = ui.pick?.kind || ui.slotSel?.kind || "boss";
     const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
     const head = `<div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}
       <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>`;
     const side = `<div class="dk-filter">${filt}</div>
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
       <div class="dk-bar">${bar.main}</div>
-      ${PHONE() && dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
+      ${PHONE() && ui.dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
     // 桌面两栏：本层布置（层主、部下、道具）常驻左栏，这一页只剩仓库和详情
     if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}</div>`;
     if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">${side}</div>`;
@@ -101,8 +101,8 @@
   }
   // 选中后显示对比与操作，空闲时显示本层成长。
   function barHtml(fi) {
-    const sk = slotSel, occ = curOf(), pk = pick && findAny(pick.kind, pick.uid);
-    const cand = pk && (!sk || pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : pick ? pick.kind : null;
+    const sk = ui.slotSel, occ = curOf(), pk = ui.pick && findAny(ui.pick.kind, ui.pick.uid);
+    const cand = pk && (!sk || ui.pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : ui.pick ? ui.pick.kind : null;
     // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
     if (!sk && !pk) { const lb = S().floors[fi].boss && G.findBoss(S().floors[fi].boss); return { main: !PHONE() && lb ? `<div class="dk-card">${readCard("boss", lb)}</div>` : `<div class="bar-tip">${t("dk_idle_tip")}</div>` }; }
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;

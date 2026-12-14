@@ -175,7 +175,7 @@
     return LIBM[face] ? face : key;
   }
   function drawAlly(look, o, now, x, y, attack, hurt, engaged) {
-    return dolls.actor(ctx, look, o, now, x, y, attack, hurt, speed * TS, RM, acc, engaged);
+    return dolls.actor(ctx, look, o, now, x, y, attack, hurt, ui.speed * TS, RM, acc, engaged);
   }
   const tierLab = n => t("tier_lab", { n: n || 1 });
   const nameOf = (kind, o) => {
@@ -213,7 +213,7 @@
   function updateWatch(now) {
     if (!watched || watched.next > now) return;
     const { v, label } = watched;
-    if (v.done || v.fi !== activeFi || !S().visitors.includes(v)) {
+    if (v.done || v.fi !== ui.activeFi || !S().visitors.includes(v)) {
       watched = null;
       $("toast").classList.remove("on");
       return;

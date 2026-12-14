@@ -10,10 +10,10 @@
     const pkGet = () => pkR || (pkR = $("pack-chip").getBoundingClientRect());
     const cvGet = () => cvR || (cvR = cv.getBoundingClientRect());
     // 动效分档：×3 去掉 0 档（挨打闪白、出手前冲），×10 只留 2 档以上；不是选中层的也只留 1 档以上
-    const tier0 = fi => !RM && speed < 3 && (fi == null || fi === activeFi || speed === 1);
+    const tier0 = fi => !RM && ui.speed < 3 && (fi == null || fi === ui.activeFi || ui.speed === 1);
     const pop = (fi, pos, txt, col, big, key, at) => {
       if (!pos) return;
-      if (speed >= 10 || (!big && speed > 3)) return;
+      if (ui.speed >= 10 || (!big && ui.speed > 3)) return;
       if (key != null) { if (now - (popGate[key] || 0) < (big ? 460 : 280)) return; popGate[key] = now; }
       const baseY = Math.max(fi * FH + 16, pos[1] - 58);
       const stack = pops.filter(p => Math.abs(p.x - pos[0]) < 68 && Math.abs(p.y - baseY) < 34 && now - p.t < 620).length;
@@ -36,7 +36,7 @@
       if (fx.type === "raid_snapshot") { recordCrossing(fx); continue; }
       if (fx.type === "feat") { toast(t("feat." + fx.id)); for (const w in TAB_FEAT) if (TAB_FEAT[w] === fx.id) newTabs.add(w); dirty = true; continue; }
       if (fx.type === "hit") {
-        if (!RM && fx.fi === activeFi && speed < 10 && fx.src === "item") {
+        if (!RM && fx.fi === ui.activeFi && ui.speed < 10 && fx.src === "item") {
           const p = vpos[fx.vid];
           if (p && p[2] === fx.fi && G.findItem(fx.uid)?.id === "spikes")
             spawnFx("fx.spikes",p[0],p[1]-1,{vid:fx.vid,fps:20});
@@ -51,68 +51,68 @@
         if (fx.src === "boss") lunges["b" + fx.uid] = now;
         hurts["v" + fx.vid] = now;
         const vp = vpos[fx.vid];
-        if (vp && vp[2] === fx.fi && fx.fi === activeFi) {
+        if (vp && vp[2] === fx.fi && fx.fi === ui.activeFi) {
           const cue = fx.elem === "blade" && fx.src === "mob" ? "fx.claw" : ELEM_FX[fx.elem] || "fx.impact";
           spawnFx(cue,vp[0],vp[1]-22,{flip:true});
         }
       } else if (fx.type === "mob_atk" || fx.type === "boss_atk") {
-        if (!RM && speed < 10) lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now;
+        if (!RM && ui.speed < 10) lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now;
         // The hit event already paints the strike. Keep the lunge at 3x.
       } else if (fx.type === "v_atk") {
-        if (!RM && speed < 10) lunges["v" + fx.vid] = now;
-        if (tier0(fx.fi)) { hurts[(fx.boss ? "b" : "m") + fx.uid] = now; const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
+        if (!RM && ui.speed < 10) lunges["v" + fx.vid] = now;
+        if (tier0(fx.fi)) { hurts[(fx.boss ? "b" : "m") + fx.uid] = now; const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
       } else if (fx.type === "boss_down") {
         // 层主倒下：提示条写哪层、多久复活，那层闪红
         const b = G.findBoss(fx.uid), fl = S().floors[fx.fi];
         if (b && fl) { toast(t("boss_fell", { n: fl.depth, name: nameOf("boss", b), s: reviveTime(b.revive) })); flashes.push({ fi: fx.fi, t: now, rgb: "255,90,70" }); }
       } else if (fx.type === "revive") {
         if (!RM) riseAt[fx.uid] = now;
-        const mp = mpos[fx.uid]; if (mp && fx.fi === activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
+        const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
       } else if (fx.type === "mark_step") {
         const p = vpos[fx.vid];
         // 一队踩冰只写一次
-        if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.txt === t("mark_step") && now - g.t < 1500)) tags.push({ vid: fx.vid, txt: t("mark_step"), col: "#8fd3ff", t: now, dur: 1200 });
+        if (p && fx.fi === ui.activeFi && tags.length < 8 && !tags.some(g => g.txt === t("mark_step") && now - g.t < 1500)) tags.push({ vid: fx.vid, txt: t("mark_step"), col: "#8fd3ff", t: now, dur: 1200 });
       } else if (fx.type === "consume") {
         // 消耗：头顶闪“消耗燃烧”，伤害往上飘（流放之路 2 调研，12-13）
         const p = vpos[fx.vid], col = fx.tag === "burn" ? "#ff8338" : "#7fd44a";
-        if (p && fx.fi === activeFi && tags.length < 8) tags.push({ vid: fx.vid, txt: t("fx_consume_tag", { k: Math.round(fx.k || 0), tag: t("cond." + fx.tag) }), col, t: now, dur: 1200 });
+        if (p && fx.fi === ui.activeFi && tags.length < 8) tags.push({ vid: fx.vid, txt: t("fx_consume_tag", { k: Math.round(fx.k || 0), tag: t("cond." + fx.tag) }), col, t: now, dur: 1200 });
         if (fx.n) pop(fx.fi, p, "-" + nf(fx.n), col, true, null, now);
-        if (p && fx.fi === activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { fps: 18 });
+        if (p && fx.fi === ui.activeFi) spawnFx("fx.ring", p[0], p[1] - 22, { fps: 18 });
       } else if (fx.type === "react") {
         // 连锁逐环亮：每环间隔 420ms×0.85^i，最短 110ms
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
         const lbl = fx.n > 0 ? "−" + nf(Math.round(fx.n)) : "";
         let at = now;
-        if (!RM && speed < 10) {
+        if (!RM && ui.speed < 10) {
           const c = chains[fx.vid] && now < chains[fx.vid].next + 600 ? chains[fx.vid] : (chains[fx.vid] = { i: 0, next: now });
           at = Math.max(now, c.next); c.next = at + Math.max(110, 420 * Math.pow(0.85, c.i)); c.i++;
         }
         // 反应名：头顶闪一下的小标（不飘、不写括号）；数字照常往上飘，和别的字错开一行
         // 头几次写成算式“沾油 + 火 → 点燃”，之后只写名字；×3 以上只写名字（#50 P1）
         const nm = t("reaction." + fx.rid), seenN = rxTold[fx.rid] = (rxTold[fx.rid] || 0) + 1;
-        const txt = r && seenN <= (B.rx_formula_n || 3) && speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
-        if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && (g.txt === nm || g.txt === txt) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt, col: (r && r.color) || "#ffe08a", t: at, dur: txt === nm ? 650 : 1300 });
+        const txt = r && seenN <= (B.rx_formula_n || 3) && ui.speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
+        if (p && fx.fi === ui.activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && (g.txt === nm || g.txt === txt) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt, col: (r && r.color) || "#ffe08a", t: at, dur: txt === nm ? 650 : 1300 });
         // 有演出的反应（点燃、毒爆、暴击）走六拍，数字在章上滚；其余照旧闪环、飘字
         const val = fx.n || 0, fmt = v => "−" + nf(Math.round(v));
-        const shown = r && r.show && p && fx.fi === activeFi && rxShow(fx, r, at, val, fmt);
+        const shown = r && r.show && p && fx.fi === ui.activeFi && rxShow(fx, r, at, val, fmt);
         if (lbl && !shown) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
-        if (p && fx.fi === activeFi && !shown) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
+        if (p && fx.fi === ui.activeFi && !shown) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
-        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "captured" || fx.end === "fled") && ghosts.length < 12 && speed < 10) {
+        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "captured" || fx.end === "fled") && ghosts.length < 12 && ui.speed < 10) {
           const v = { kind: fx.kind };
           ghosts.push({ kind: v.kind, look: pos[3], x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 900, mode: fx.end === "fled" ? "run" : "fall" });
-          if (fx.end !== "fled" && fx.fi === activeFi) { spawnFx("fx.skull", pos[0], pos[1] - 30, { fps: 12 }); spawnFx("fx.spark", pos[0], pos[1] - 20, { fps: 14, delay: 120 }); }
+          if (fx.end !== "fled" && fx.fi === ui.activeFi) { spawnFx("fx.skull", pos[0], pos[1] - 30, { fps: 12 }); spawnFx("fx.spark", pos[0], pos[1] - 20, { fps: 14, delay: 120 }); }
         }
         if (fx.end !== "escaped") {
-          const batch = speed >= 10 && bursts.find(b => b.fi === fx.fi && b.fast && now - b.t < 550);
+          const batch = ui.speed >= 10 && bursts.find(b => b.fi === fx.fi && b.fast && now - b.t < 550);
           if (batch) { batch.n += fx.gained; batch.txt = "+" + nf(batch.n); }
           else if (pos && !bursts.some(b => Math.abs(b.x - pos[0]) < 44 && Math.abs(b.y - pos[1]) < 60 && now - b.t < 460)) {
-            bursts.push({ fi: fx.fi, n:fx.gained, fast:speed>=10, x:pos[0], y: Math.max(fx.fi * FH + 30, pos[1] - 48), txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, t: now });
+            bursts.push({ fi: fx.fi, n:fx.gained, fast:ui.speed>=10, x:pos[0], y: Math.max(fx.fi * FH + 30, pos[1] - 48), txt: "+" + nf(fx.gained), sub: t("end_" + fx.end) + " ×" + fx.mult, t: now });
           }
           if (!RM && crystals.length < 10) {
             const br = cvGet(), mp = mpGet();
-            const on = pos && fx.fi === activeFi, x0 = br.left + (on ? pos[0] * ZK : br.width * 0.5), y0 = br.top + (on ? (pos[1] - 20 - activeFi * FH) * ZK : br.height * 0.5);
+            const on = pos && fx.fi === ui.activeFi, x0 = br.left + (on ? pos[0] * ZK : br.width * 0.5), y0 = br.top + (on ? (pos[1] - 20 - ui.activeFi * FH) * ZK : br.height * 0.5);
             for (let k = 0; k < Math.min(4, 1 + Math.floor(Math.log10(fx.gained + 1))); k++) {
               crystals.push({ x0, y0, tx: mp.left + 16, ty: mp.top + 14, cx: (x0 + mp.left) / 2 + (Math.random() - 0.5) * 80, cy: Math.min(y0, mp.top) - 20, t0: now + k * 40, dur: 480 });
             }
@@ -121,16 +121,16 @@
         delete vpos[fx.vid]; delete lunges["v" + fx.vid]; delete hurts["v" + fx.vid]; delete chains[fx.vid];
       } else if (fx.type === "cast") {
         flashes.push({ fi: fx.fi, t: now, rgb: "175,150,255" });
-        if (fx.fi === activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.bolt", vp[0], vp[1] - 26, { delay: 60 * k++, fps: 18 }); } }
+        if (fx.fi === ui.activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.bolt", vp[0], vp[1] - 26, { delay: 60 * k++, fps: 18 }); } }
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("skill." + fx.id), col: "#dfd2ff", t: now });
         bump($("skillbar").children[fx.slot], "fire");
       } else if (fx.type === "boss_skill") {
         if (!RM) lunges["b" + fx.uid] = now;
-        if (fx.fi === activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.boom", vp[0], vp[1] - 22, { delay: 70 * k++, fps: 16 }); } }
+        if (fx.fi === ui.activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.boom", vp[0], vp[1] - 22, { delay: 70 * k++, fps: 16 }); } }
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("boss_skill." + fx.id).split("：")[0], col: "#ffb08a", t: now });
       } else if (fx.type === "boss_enter") {
         flashes.push({ fi: fx.fi, t: now, rgb: "210,75,60" });
-        { const fl = S().floors[fx.fi], mp = fl && fl.boss && mpos[fl.boss]; if (mp && fx.fi === activeFi) spawnFx("fx.dark", mp[0], mp[1], { sc: 2, fps: 18 }); }
+        { const fl = S().floors[fx.fi], mp = fl && fl.boss && mpos[fl.boss]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.dark", mp[0], mp[1], { sc: 2, fps: 18 }); }
         banners.push({ fi: fx.fi, txt: t("exposed"), col: "#ff8a78", t: now });
       } else if (fx.type === "vskill") {
         pop(fx.fi, vpos[fx.vid], t("vskill." + fx.id), "#9fd0ff", true);
@@ -182,7 +182,7 @@
         dirty = true;
       } else if (fx.type === "install" || fx.type === "uninstall" || fx.type === "levelup" || fx.type === "slot" || fx.type === "dig" || fx.type === "rune") {
         if (fx.fi != null) flashes.push({ fi: fx.fi, t: now, rgb: "255,224,138" });
-        if (fx.fi === activeFi && fx.uid) { const mp = mpos[fx.uid] || (fx.si != null && ipos[fx.fi + ":" + fx.si]); if (mp) spawnFx("fx.stars", mp[0], mp[1], { fps: 20 }); }
+        if (fx.fi === ui.activeFi && fx.uid) { const mp = mpos[fx.uid] || (fx.si != null && ipos[fx.fi + ":" + fx.si]); if (mp) spawnFx("fx.stars", mp[0], mp[1], { fps: 20 }); }
         if (fx.uid) glowUids.add(fx.uid);
         dirty = true;
       }

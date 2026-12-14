@@ -49,8 +49,8 @@
   // Static sprites lean back during the last tick and hold the impact briefly.
   // Only the drawing moves. Hitboxes, formation and engine ticks stay fixed.
   function stance(unit,engaged,attack,hurt,reach) {
-    if (RM || speed >= 10) return 0;
-    if (speed >= 3) return -Math.round(attack*reach*.5);
+    if (RM || ui.speed >= 10) return 0;
+    if (ui.speed >= 3) return -Math.round(attack*reach*.5);
     if (attack > 0) return -Math.round(reach * Math.min(1,attack*1.32)**2);
     if (hurt > 0) return Math.round(5*hurt*hurt);
     const until=(Math.ceil(unit.atkT*10)/10-acc)/TS;
@@ -84,7 +84,7 @@
   }
   function spawnFx(key, x, y, opt) {
     if (RM || sfx.length >= 24) return;
-    sfx.push({ key, x, y, vid:opt?.vid, t: performance.now() + ((opt && opt.delay) || 0), fps: (opt && opt.fps) || 16, sc: (opt && opt.sc) || SC, flip: opt && opt.flip, fi: opt?.fi ?? activeFi });
+    sfx.push({ key, x, y, vid:opt?.vid, t: performance.now() + ((opt && opt.delay) || 0), fps: (opt && opt.fps) || 16, sc: (opt && opt.sc) || SC, flip: opt && opt.flip, fi: opt?.fi ?? ui.activeFi });
   }
   const ELEM_FX = { blade: "fx.blade", fire: "fx.fire", poison: "fx.poison", dark: "fx.dark" };
   const guyKey = kind => LIBM["adv." + kind] ? "adv." + kind : "adv.novice";
@@ -129,7 +129,7 @@
     // 后排：道具摆件，固定①–④的位置
     fl.items.forEach((uid, si) => {
       const sx = X(ITEM_X[si] ?? 0.3), sy = yBack, it = uid && G.findItem(uid);
-      const selHere = slotSel && slotSel.kind === "item" && slotSel.fi === fi && slotSel.si === si;
+      const selHere = ui.slotSel && ui.slotSel.kind === "item" && ui.slotSel.fi === fi && ui.slotSel.si === si;
       ipos[fi + ":" + si] = [sx, sy - 16];
       hitList.push({ kind: "item", fi, si, x: sx - 22, y: sy - 46, w: 44, h: 52 });
       if (it) {
@@ -153,7 +153,7 @@
     // 中排：小怪站成一道防线（行走帧原地踏步，朝左迎敌）
     fl.mobs.forEach((uid, si) => {
       const sx = X(MOB_X[si] ?? 0.65), sy = yMid + (si % 2 ? 4 : -2), m = uid && G.findMob(uid);
-      const selHere = slotSel && slotSel.kind === "mob" && slotSel.fi === fi && slotSel.si === si;
+      const selHere = ui.slotSel && ui.slotSel.kind === "mob" && ui.slotSel.fi === fi && ui.slotSel.si === si;
       hitList.push({ kind: "mob", fi, si, x: sx - 20, y: sy - 54, w: 40, h: 60 });
       if (!m || selHere || want === "mob") {
         ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c0b0d099";
@@ -188,7 +188,7 @@
     // 中排右端：首领台（大一号，脚下一圈光）
     {
       const sx = X(BOSS_X), sy = yFront - 4, b = fl.boss && G.findBoss(fl.boss);
-      const selHere = slotSel && slotSel.kind === "boss" && slotSel.fi === fi;
+      const selHere = ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.fi === fi;
       hitList.push({ kind: "boss", fi, si: 0, x: sx - 26, y: sy - 70, w: 52, h: 76 });
       const col = b ? G.BOSSES[b.id].color : "#6b5534";
       const g = ctx.createRadialGradient(sx, sy - 2, 2, sx, sy - 2, 26);
@@ -251,7 +251,7 @@
       // 停一拍（滑倒、冻结）：脚下一圈冰
       if (v.stun > 0) { ctx.fillStyle = "#bfe8ff70"; ctx.beginPath(); ctx.ellipse(sx, ty - 3, 15, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
       const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
-      if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, speed * TS, RM, acc)) {
+      if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, ui.speed * TS, RM, acc)) {
         withFlash(hk, () => drawLib(ctx, guyKey(v.kind), 0, sx + Math.round(lk * 6) - Math.round(hk * 3), ty, 1, false));
       }
       const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 72);   // 小人高 54（#87）
@@ -313,7 +313,7 @@
   const coinOf = k => (typeof COIN !== "undefined" && COIN[k]) || "#c79bff";
   function rxShow(fx, r, at, val, fmt) {
     if (RM) return false;
-    const tier = speed >= 10 ? 2 : speed >= 3 ? 1 : 0, p = vpos[fx.vid];
+    const tier = ui.speed >= 10 ? 2 : ui.speed >= 3 ? 1 : 0, p = vpos[fx.vid];
     const mine = shows.filter(s => s.vid === fx.vid);
     const same = mine.find(s => s.rid === fx.rid && at < s.b[3]);
     if (same) { same.n++; same.val += val; same.b[3] = Math.max(same.b[3], at + SHOW_MS[tier][3] * 0.6); same.b[4] = same.b[3] + SHOW_MS[tier][4]; return true; }
@@ -398,14 +398,14 @@
   }
   // 两枚币相撞那一下，整层抖 2 像素
   function showShake(now) {
-    for (const s of shows) if (s.fi === activeFi && s.tier < 2 && now >= s.b[1] && now < s.b[2]) return [((now / 33) | 0) % 2 ? 2 : -2, ((now / 47) | 0) % 2 ? 1 : -1];
+    for (const s of shows) if (s.fi === ui.activeFi && s.tier < 2 && now >= s.b[1] && now < s.b[2]) return [((now / 33) | 0) % 2 ? 2 : -2, ((now / 47) | 0) % 2 ? 1 : -1];
     return [0, 0];
   }
   function drawShows(now) {
     for (let i = shows.length - 1; i >= 0; i--) {
       const s = shows[i], vp = vpos[s.vid];
       if (vp && vp[2] === s.fi) { s.x = vp[0]; s.y = vp[1]; }
-      if (s.fi !== activeFi) { shows.splice(i, 1); continue; }
+      if (s.fi !== ui.activeFi) { shows.splice(i, 1); continue; }
       if (now < s.t0) continue;
       const hx = s.x, hy = s.y - 26;   // 画在身上：头顶有血条和反应名
       if (now >= s.b[3]) {
@@ -413,7 +413,7 @@
         const to = flyTarget(s.fi);
         if (s.tier === 0 && to && flyMedals.length < 8) {
           const br = cv.getBoundingClientRect(), tr = to.getBoundingClientRect();
-          const x0 = br.left + hx * ZK, y0 = br.top + (hy - activeFi * FH) * ZK, tx = tr.left + Math.min(tr.width / 2, 40), ty = tr.top + tr.height / 2;
+          const x0 = br.left + hx * ZK, y0 = br.top + (hy - ui.activeFi * FH) * ZK, tx = tr.left + Math.min(tr.width / 2, 40), ty = tr.top + tr.height / 2;
           flyMedals.push({ x0, y0, tx, ty, cx: (x0 + tx) / 2, cy: Math.min(y0, ty) - 40, t0: now, dur: s.b[4] - s.b[3], col: s.col, n: s.n, to, glyph: SIG_GLYPH[s.sig] });
         } else bump(to, "pulse");
         continue;
@@ -498,7 +498,7 @@
     }
     for (let i = sfx.length - 1; i >= 0; i--) {
       const e = sfx[i], k = (now - e.t) * e.fps / 6000;
-      if (k >= 1 || e.fi !== activeFi || RM) { sfx.splice(i,1); continue; }
+      if (k >= 1 || e.fi !== ui.activeFi || RM) { sfx.splice(i,1); continue; }
       if (k < 0) continue;
       if (e.key === "fx.spikes") {
         springSpikes(ctx, vpos[e.vid]?.[0] ?? e.x, e.y, k);
@@ -517,7 +517,7 @@
       // 挨得近的几条字往上排开，不压在一起
       let row = 0; while (rows.some(r => r[1] === row && Math.abs(r[0] - vp[0]) < (r[2] + w) / 2)) row++;
       rows.push([vp[0], row, w]);
-      const x = vp[0], y = Math.max(activeFi * FH + 12 + row * 15, vp[1] - 78 - row * 15);
+      const x = vp[0], y = Math.max(ui.activeFi * FH + 12 + row * 15, vp[1] - 78 - row * 15);
 
       ctx.fillStyle = "#0b0a12e0"; ctx.fillRect(Math.round(x - w / 2), y - 10, w, 14);
       ctx.fillStyle = g.col; ctx.fillRect(Math.round(x - w / 2), y + 3, w, 1);
@@ -573,7 +573,7 @@
   }
   function renderTower(now) {
     const st = S(), tw = $("tower");
-    if (activeFi >= st.floors.length) activeFi = st.floors.length - 1;
+    if (ui.activeFi >= st.floors.length) ui.activeFi = st.floors.length - 1;
     FH = 128; ZK = PHONE() ? 1 : 1.5;  // 桌面整条放大 1.5 倍：小人 2 倍变 3 倍，还是整数像素
     const W = Math.max(240, (towerW(tw) || 600) / ZK), H = FH;
     CW = W;
@@ -581,10 +581,10 @@
     if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
     // 只画选中的一层：坐标还按“第 fi 层在 fi×FH”算，整体往上平移
     const [shx, shy] = showShake(now);
-    ctx.setTransform(k, 0, 0, k, shx * k, (shy - activeFi * FH) * k);
-    ctx.clearRect(0, activeFi * FH, W, H);
+    ctx.setTransform(k, 0, 0, k, shx * k, (shy - ui.activeFi * FH) * k);
+    ctx.clearRect(0, ui.activeFi * FH, W, H);
     hitList = [];
-    drawFloor(activeFi, W, now);
+    drawFloor(ui.activeFi, W, now);
     drawFxLayer(now, W);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     while (flashes.length && now - flashes[0].t > 500) flashes.shift();
@@ -629,7 +629,7 @@
 
   // ---------- 点地图：点层选层，点格子换装（手机弹底部半屏） ----------
   function hitAt(e, visitors = false) {
-    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / ZK, y = (e.clientY - r.top) / ZK + activeFi * FH;
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / ZK, y = (e.clientY - r.top) / ZK + ui.activeFi * FH;
     // Preserve equipment and placement targets where the two rows overlap.
     let person;
     for (let i = hitList.length - 1; i >= 0; i--) {
@@ -647,19 +647,19 @@
     if (h.kind === "visitor") { watchVisitor(h.v,h.look); return; }
     if (h.kind === "floor") return;
     const occ = occOf(h);
-    if (pick && (pick.auto != null || pick.kind !== h.kind)) pick = null;
-    if (pick && pick.kind === h.kind && pick.uid !== occ) { place(pick.kind, pick.uid, h.fi, h.si); pick = null; return; }
-    slotSel = { kind: h.kind, fi: h.fi, si: h.si }; dkKind = h.kind; dkDetail = false;
+    if (ui.pick && (ui.pick.auto != null || ui.pick.kind !== h.kind)) ui.pick = null;
+    if (ui.pick && ui.pick.kind === h.kind && ui.pick.uid !== occ) { place(ui.pick.kind, ui.pick.uid, h.fi, h.si); ui.pick = null; return; }
+    ui.slotSel = { kind: h.kind, fi: h.fi, si: h.si }; ui.dkKind = h.kind; ui.dkDetail = false;
     setFloor(h.fi);
-    if (tab !== "here") { tab = "here"; saveUi(); }
+    if (ui.tab !== "here") { ui.tab = "here"; saveUi(); }
     dirty = true;
   });
   cv.addEventListener("contextmenu", e => {
     e.preventDefault();
-    if (sel) { setSel(null); return; }
+    if (ui.sel) { setSel(null); return; }
     const h = hitAt(e);
     if (h && h.kind !== "floor") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
   window.__rxShows = () => shows.map(s => s.rid + ":" + s.tier);
-  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor" && h.kind !== "visitor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
-  window.__people = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind === "visitor").map(h => ({ id: h.v.id, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - activeFi * FH + h.h / 2) * ZK })); };
+  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor" && h.kind !== "visitor").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
+  window.__people = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind === "visitor").map(h => ({ id: h.v.id, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };

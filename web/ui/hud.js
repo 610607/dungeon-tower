@@ -26,7 +26,7 @@
     let lh = st.floors.map((fl, fi) => {
       const s = floorState(fl, fi), alarm = s === "broken" || s === "boss", b = fl.boss && G.findBoss(fl.boss);
       const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(artOf("boss", b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
-      return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${(b ? nameOf("boss", b) : t("lm_none")) + " · " + t("lst_" + s)}" style="height:${th}px">${face}<b>${t("floor", { n: fl.depth })}</b></button>`;
+      return `<button class="lt s-${s}${fi === ui.activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${(b ? nameOf("boss", b) : t("lm_none")) + " · " + t("lst_" + s)}" style="height:${th}px">${face}<b>${t("floor", { n: fl.depth })}</b></button>`;
     }).join("");
     if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋B${st.floors.length + 1}</b><i>${nf(dc)}</i></button>`;
     else if (lockDig) lh += `<button class="lt dig lock" data-dig="lock" data-need="${lockDig.need}" title="${t("dig_lock", { n: st.floors.length + 1, name: runeName(lockDig.direct) })}" style="height:${th}px"><b>🔒</b><i>${t("floor", { n: st.floors.length + 1 })}</i></button>`;
@@ -38,14 +38,14 @@
   $("ltabs").addEventListener("click", e => {
     const b = e.target.closest(".lt"); if (!b) return;
     if (b.dataset.dig === "lock") {
-      toast(b.title); runeSel = b.dataset.need; goTab("rune"); return;
+      toast(b.title); ui.runeSel = b.dataset.need; goTab("rune"); return;
     }
     if (b.dataset.dig) {
       const st = S(), dc = G.digCost(); if (dc == null) return;
       if (st.magic < dc) { toast(t("lm_dig_short", { c: nf(dc - st.magic) })); return; }
       const n0 = st.floors.length;
       if (G.dig().ok && S().floors.length > n0) {
-        save(); tab = "here"; setFloor(S().floors.length - 1);
+        save(); ui.tab = "here"; setFloor(S().floors.length - 1);
         const fl = S().floors[S().floors.length - 1], lb = fl.boss && G.findBoss(fl.boss);
         toast(lb ? t("lm_new", { n: fl.depth, name: nameOf("boss", lb) }) : t("lm_new_none", { n: fl.depth }));
         if (lb) glowUids.add(lb.uid);
@@ -58,7 +58,7 @@
   $("skillbar").addEventListener("click", e => {
     const b = e.target.closest(".sk"); if (!b) return;
     const i = +b.dataset.i, st = S();
-    if (i >= st.slots.length) { tab = "rune"; dirty = true; saveUi(); return; }
+    if (i >= st.slots.length) { ui.tab = "rune"; dirty = true; saveUi(); return; }
     const r = b.getBoundingClientRect(), el = $("sheet");
     sheetCtx = { skill: i };
     el.innerHTML = `<div class="sh-h"><b>${t("skill_pick", { n: i + 1 })}</b><button class="sm" data-x="1">✕</button></div>` + st.skills.map(id => `<button class="pick" data-sk="${id}">${icon(G.SKILLS[id].art, "sm")}<div><div class="pn">${t("skill." + id)}${st.slots[i] === id ? " ✓" : ""}</div><div class="ps">${skillText(id)}</div></div></button>`).join("");
@@ -112,7 +112,7 @@
     ["speed", st => DEV && st.time > 180, () => speedTouched],
     ["dig", st => st.floors.length === 1 && G.digCost() != null && G.digCost() <= st.magic, st => st.floors.length > 1],
     ["dust", st => st.items.some(it => { const c = G.ilvlUpCost(it); return c > 0 && st.dust >= c; }), st => !!(st.coach && st.coach.ilvl)],
-    ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || tab === "region"],
+    ["raid", st => G.raidReady() && !st.cleared.length, st => st.cleared.length > 0 || ui.tab === "region"],
   ];
   function renderCoach() {
     const st = S(), done = st.coach || {}, mark = k => { if (!done[k]) G.setCoach(k); };
@@ -120,7 +120,7 @@
     for (const [k, show, fin] of COACH) {
       if (done[k]) continue;
       if ((done["s_" + k] || k !== "deploy") && fin(st)) { mark(k); continue; }
-      if (k === "deploy" && (tab !== "here" || slotSel || pick || $("offer").classList.contains("on"))) continue;
+      if (k === "deploy" && (ui.tab !== "here" || ui.slotSel || ui.pick || $("offer").classList.contains("on"))) continue;
       if (show(st)) { mark("s_" + k); cur = k; break; }
     }
     const h = cur ? `<span>${t("coach." + cur)}</span><button class="sm" data-coach="${cur}">✕</button>` : "";
@@ -130,7 +130,7 @@
   $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { G.setCoach(b.dataset.coach); save(); renderCoach(); } });
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
-    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * speed) }); if (!$("magic-pill").dataset.kw) $("mps-num").title = t("per_min_tip");
+    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * ui.speed) }); if (!$("magic-pill").dataset.kw) $("mps-num").title = t("per_min_tip");
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); if (!$("dust-pill").dataset.kw) $("dust-pill").title = t("dust_tip");
     const camp = G.campOf(rid), hc = `${regionName(rid)}${camp ? "·" + t("camp." + camp) : ""} · ${t("heat_chip", { t: LOC.tier_name[st.tier || 0], n: G.heatOf(rid) + 1 })}`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
@@ -145,10 +145,10 @@
     const pc = "chip2 " + capState;
     if ($("pack-chip").className !== pc) $("pack-chip").className = pc;
     $("spd").title = t("spd_tip");
-    $("pause").textContent = paused ? t("resume") : t("pause");
-    $("pause").classList.toggle("on", paused);
+    $("pause").textContent = ui.paused ? t("resume") : t("pause");
+    $("pause").classList.toggle("on", ui.paused);
     if ($("offer").classList.contains("on")) {
-      const tag = $("offer").querySelector(".live-tag"), note = t(paused ? "pack_paused" : "pack_live_note");
+      const tag = $("offer").querySelector(".live-tag"), note = t(ui.paused ? "pack_paused" : "pack_live_note");
       if (tag && tag.textContent !== note) tag.textContent = note;
     }
   }
@@ -179,17 +179,17 @@
     if (id === "dust") return { name: t("hud_dust_h"), kind: "", h: row(t("hud_now", { n: nf(st.dust) })) + dim(t("dust_tip")) };
     return null;
   }
-  $("heat-chip").addEventListener("click", () => { tab = "region"; dirty = true; saveUi(); });
+  $("heat-chip").addEventListener("click", () => { ui.tab = "region"; dirty = true; saveUi(); });
   $("pack-chip").addEventListener("click", () => {
     const st = S();
     if (st.packs.length) openPack(st.packs.length > 1);
-    else if (G.raidReady() && !st.cleared.includes(st.region)) { tab = "region"; dirty = true; saveUi(); }
+    else if (G.raidReady() && !st.cleared.includes(st.region)) { ui.tab = "region"; dirty = true; saveUi(); }
     else toast(t("pack_none_tip"));
   });
   $("spd").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; setSpeed(+b.dataset.s); });
-  $("pause").addEventListener("click", () => { paused = !paused; renderHUD(); });
-  $("set-btn").addEventListener("click", () => { tab = tab === "set" ? "here" : "set"; $("set-btn").classList.toggle("on", tab === "set"); dirty = true; saveUi(); });
-  function setSpeed(v) { if (v !== 1) speedTouched = true; speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
+  $("pause").addEventListener("click", () => { ui.paused = !ui.paused; renderHUD(); });
+  $("set-btn").addEventListener("click", () => { ui.tab = ui.tab === "set" ? "here" : "set"; $("set-btn").classList.toggle("on", ui.tab === "set"); dirty = true; saveUi(); });
+  function setSpeed(v) { if (v !== 1) speedTouched = true; ui.speed = v; for (const x of $("spd").children) x.classList.toggle("on", +x.dataset.s === v); }
   window.__speed = setSpeed;
   window.__floor = setFloor;
 

@@ -8,7 +8,7 @@
   }
   const onFloor = e => e.target.closest && e.target.closest("#floorpane");
   const dragStart = e => {
-    if ((tab !== "here" && !onFloor(e)) || drag || e.button > 0) return;
+    if ((ui.tab !== "here" && !onFloor(e)) || drag || e.button > 0) return;
     if (e.target.closest(".lm-pt")) return;
     const c = formationCell(e.target); if (!c?.hasAttribute("data-drag")) return;
     const info = cellInfo(c); if (!info) return;
@@ -39,7 +39,7 @@
     const el = document.elementFromPoint(x, y), lt = el && el.closest(".lt"), fi = lt ? +lt.dataset.fi : -1;
     if (fi === drag.tabFi) return;
     clearTimeout(drag.tabT); drag.tabFi = fi;
-    if (fi >= 0 && fi !== activeFi) drag.tabT = setTimeout(() => { if (drag && drag.on) { setFloor(fi); slotSel = null; renderPage(); renderStrip(); } }, 350);
+    if (fi >= 0 && fi !== ui.activeFi) drag.tabT = setTimeout(() => { if (drag && drag.on) { setFloor(fi); ui.slotSel = null; renderPage(); renderStrip(); } }, 350);
   }
   const ghostXY = () => [drag.lx, drag.ly - (drag.touch ? 40 : 0)];
   function moveGhost() { const [x, y] = ghostXY(); drag.ghost.style.transform = `translate(${x - 34}px,${y - 34}px)`; }
@@ -71,10 +71,10 @@
       if (!r.ok) dropText(x, y, t("drop_no"), true);
       else {
         dropText(x, y, t(d.from ? (r.swapped ? "drop_swap" : "drop_move") : wasPlaced ? "drop_move" : "drop_put"));
-        G.markSeen(d.uid); slotSel = null; pick = null; save();
+        G.markSeen(d.uid); ui.slotSel = null; ui.pick = null; save();
       }
     } else if (toGrid && d.from && toGrid.dataset.list === d.kind) {
-      G.uninstall(d.kind, d.uid); pick = slotSel = null;
+      G.uninstall(d.kind, d.uid); ui.pick = ui.slotSel = null;
       dropText(x, y, t("drop_off")); save();
     }
     else if (d.ghost.animate && !RM) {
@@ -100,14 +100,14 @@
   document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".cell,[data-rune]")) e.preventDefault(); });
   function quickPut(c) {
     if (c.dataset.slot) { const [k, fi, si] = c.dataset.slot.split(":"), u = slotOcc(k, +fi, +si); if (u) { G.uninstall(k, u); toast(t("drop_off")); save(); dirty = true; } return; }
-    const k = c.dataset.k, u = +c.dataset.uid, fi = activeFi, fl = S().floors[fi];
-    let to = slotSel && slotSel.kind === k && slotSel.fi === fi ? slotSel : firstEmpty(k, fi);
+    const k = c.dataset.k, u = +c.dataset.uid, fi = ui.activeFi, fl = S().floors[fi];
+    let to = ui.slotSel && ui.slotSel.kind === k && ui.slotSel.fi === fi ? ui.slotSel : firstEmpty(k, fi);
     if (!to) { const row = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs; let mi = -1, mp = Infinity; row.forEach((x, si) => { const q = power(k, findAny(k, x)); if (q < mp) { mp = q; mi = si; } }); if (mi >= 0) to = { fi, si: mi }; }
-    if (to) { place(k, u, to.fi, to.si); pick = null; }
+    if (to) { place(k, u, to.fi, to.si); ui.pick = null; }
   }
   for (const host of ["page-body", "floorpane"]) {
-    $(host).addEventListener("contextmenu", e => { const c = (tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
-    $(host).addEventListener("dblclick", e => { const c = (tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
+    $(host).addEventListener("contextmenu", e => { const c = (ui.tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
+    $(host).addEventListener("dblclick", e => { const c = (ui.tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
   }
   document.addEventListener("click", e => { if (performance.now() < swallowUntil) { swallowUntil = 0; e.stopPropagation(); e.preventDefault(); } }, true);
   addEventListener("keydown", e => { if (e.key === "Escape" && drag) endDrag(); });

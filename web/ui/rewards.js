@@ -88,7 +88,7 @@
       }
       const goUp = o && g.up;
       el.innerHTML = `<div class="offer-panel${debut ? " debut" : ""}">
-        <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t(paused ? "pack_paused" : "pack_live_note")}</span></div>
+        <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t(ui.paused ? "pack_paused" : "pack_live_note")}</span></div>
         ${sumParts.length ? `<div class="offer-sum">${sumParts.join(" · ")}</div>` : ""}
         <div class="offer-cells">${shown.map(cellOf).join("")}${goneShown.map(goneCell).join("")}</div>
         ${info}
@@ -101,15 +101,15 @@
         $("equip-drop").onclick = () => {
           // 箱子开着时游戏照跑：空位自动上阵可能已经把它放上去了，那就当换好了，直接去那层
           const at = gear(g) && G.placeOf(g.kind, o.uid);
-          if (at) { close(); tab = "here"; setFloor(at.fi); dkKind = g.kind; slotSel = { kind: g.kind, fi: at.fi, si: at.si }; toast(t("pack_auto_placed", { n: S().floors[at.fi].depth })); saveUi(); return; }
+          if (at) { close(); ui.tab = "here"; setFloor(at.fi); ui.dkKind = g.kind; ui.slotSel = { kind: g.kind, fi: at.fi, si: at.si }; toast(t("pack_auto_placed", { n: S().floors[at.fi].depth })); saveUi(); return; }
           if (!gear(g) || slotOcc(g.kind,fi,si) !== before) {
             g.up = gear(g) ? upTarget(g.kind, o) : null; render(); return;
           }
           place(g.kind,o.uid,fi,si);
           close();
-          tab = "here"; setFloor(fi); dkKind = g.kind;
-          dkAuto = false; dkDetail = false; pick = null; onlyBetter = null;
-          slotSel = {kind:g.kind,fi,si}; lastTab = null; saveUi();
+          ui.tab = "here"; setFloor(fi); ui.dkKind = g.kind;
+          dkAuto = false; ui.dkDetail = false; ui.pick = null; ui.onlyBetter = null;
+          ui.slotSel = {kind:g.kind,fi,si}; lastTab = null; saveUi();
         };
       }
       const np = $("next-pack"); if (np) np.onclick = () => { close(); openPack(S().packs.length > 1); };
@@ -123,4 +123,4 @@
   }
   // 开到的件该不该上：和同类现役里最弱的一件比，或者同类还有空槽
   // 新拿到的这件该上哪格：核心算（G.upTarget，先看当前层，比最弱那格强 cmp_up 倍才算）
-  const upTarget = (kind, o) => G.upTarget(kind, o.uid, activeFi);
+  const upTarget = (kind, o) => G.upTarget(kind, o.uid, ui.activeFi);
