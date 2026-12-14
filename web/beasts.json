@@ -1,0 +1,39 @@
+{
+ "cell": [
+  80,
+  64
+ ],
+ "pivot": [
+  40,
+  63
+ ],
+ "facing": "right",
+ "beasts": [
+  {
+   "id": "ratking",
+   "name": "鼠王",
+   "group": "boss",
+   "row": 0,
+   "poses": [
+    "idle",
+    "attack",
+    "hurt",
+    "down"
+   ],
+   "colors": 37
+  },
+  {
+   "id": "salamander",
+   "name": "炎魔",
+   "group": "boss",
+   "row": 1,
+   "poses": [
+    "idle",
+    "attack",
+    "hurt",
+    "down"
+   ],
+   "colors": 37
+  }
+ ]
+}

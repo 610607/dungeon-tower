@@ -15,10 +15,11 @@ TALENTS = {
     "pack_stash": 70, "auto_open": skills["open"], "auto_scrap": skills["break"], "greed_magic": 59, "greed_bounty": 66,
     "greed_alch": 60, "greed_offline": skills["hourglass"], "legion_atk": 74, "legion_hp": skills["heart"], "legion_trap": 0,
     "legion_xp": 53, "root": 52, "chain": skills["chain"], "sock_item": skills["ring"], "sock_mob": 63, "jail": skills["jail"],
-    # 12-12 新解锁节点先借现有图标（art/registry 记 borrowed）
-    "rx_echo": skills["burst"], "rx_overburn": 7, "rx_toxic": 10, "syn_when": skills["clock"], "syn_and": skills["cards"], "syn_ally": 24,
-    "auto_merge": 23, "auto_deploy": 74, "auto_socket": skills["ring"], "auto_raid": skills["wing"], "auto_region": 22,
 }
+# 12-12 新解锁节点的图标，美术 12-14 补齐（宝库图集 157–167，layout.json 的 extra）
+TALENTS.update({k[2:]: i for k, i in layout["extra"].items() if k.startswith("t.")})
+with open(os.path.join(libart.HERE, 'beasts.json')) as source:
+    BEASTS = json.load(source)
 BOSS_TALENTS = dict(pow=skills["burst"], cd=skills["clock"], skill2=skills["cards"], hp=skills["heart"], regen=skills["potion"], revive=skills["wing"], mob_atk=24, mob_regen=skills["potion"], mob_revive=skills["wing"], rise_x=62)
 
 
@@ -68,7 +69,12 @@ def build(data):
         # A legendary relic still has its humanoid manifestation.
         tile(key + ".leg", 76 + ITEMS.index(src))
         if item.get("borrow"):
-            frames[key] = [icy(frames[key][0])]
+            # 道具图美术补了（霜石 156），传说化身那格还借着
+            own = layout["extra"].get(key)
+            if own is not None:
+                tile(key, own)
+            else:
+                frames[key] = [icy(frames[key][0])]
             frames[key + ".leg"] = [icy(frames[key + ".leg"][0])]
     for mob in data["mobs"]:
         i = MOBS.index(mob["id"])
@@ -90,8 +96,23 @@ def build(data):
             tile(key + ".aw" + str(lv), i, col)
     for i, k in enumerate(ICONS):
         tile("icon." + k, 52 + i)
-    for i in range(4):
-        tile("chest." + str(i), 70 + i)
+    # 宝箱六档（普通…神话），关 144+档、开 150+档
+    for i in range(6):
+        tile("chest." + str(i), layout["extra"]["chest_closed." + str(i)])
+        tile("chest." + str(i) + ".open", layout["extra"]["chest_open." + str(i)])
+    # 整只的兽形层主（鼠王、炎魔）：一个姿势一格，脚底中点对 pivot；只认底边居中的格子
+    beasts = Image.open(os.path.join(libart.HERE, 'beasts.png'))
+    cw, ch = BEASTS["cell"]
+    if BEASTS["pivot"] != [cw // 2, ch - 1]:
+        raise ValueError("beasts.json pivot is not bottom centre")
+    for b in BEASTS["beasts"]:
+        for j, pose in enumerate(b["poses"]):
+            im = beasts.crop((j * cw, b["row"] * ch, (j + 1) * cw, (b["row"] + 1) * ch))
+            if not im.getchannel("A").getbbox():
+                raise ValueError("beast " + b["id"] + " " + pose)
+            frames["boss." + b["id"] + ("" if pose == "idle" else "." + pose)] = [im]
+        for lv, col in ((5, "#7cadff"), (10, "#be83ff"), (20, "#ffcd60")):
+            frames["boss." + b["id"] + ".aw" + str(lv)] = [libart._outline(frames["boss." + b["id"]][0], col)]
     for k, i in dict(glyph=55, attack=74, shield=75, pack=22, crystal=23, fire=7, poison=10).items():
         tile("icon." + k, i)
     for prefix, nodes in (("t", TALENTS), ("bt", BOSS_TALENTS)):

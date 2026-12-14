@@ -2,5 +2,6 @@
   "items": ["spikes","torch","chest","skeleton_t","bat_t","altar","barrel","brazier","wisp_t","ember","shroom","web","slime_t","coffin","wraith","gallows","weeping","scales","maiden","reliquary","bell","banner"],
   "mobs": ["skeleton","bat","zombie","rat","slime","wisp","mimic","ghoul","fox","moth"],
   "bosses": ["ratking","shade","salamander","lich","manticore","doppel","succubus"],
-  "kinds": ["novice","hunter","torchbearer","bounty","mage","priest","knight","merchant","noble"]
+  "kinds": ["novice","hunter","torchbearer","bounty","mage","priest","knight","merchant","noble"],
+  "extra": {"chest_closed.0": 144, "chest_closed.1": 145, "chest_closed.2": 146, "chest_closed.3": 147, "chest_closed.4": 148, "chest_closed.5": 149, "chest_open.0": 150, "chest_open.1": 151, "chest_open.2": 152, "chest_open.3": 153, "chest_open.4": 154, "chest_open.5": 155, "item.frost": 156, "t.rx_echo": 157, "t.rx_overburn": 158, "t.rx_toxic": 159, "t.syn_when": 160, "t.syn_and": 161, "t.syn_ally": 162, "t.auto_merge": 163, "t.auto_deploy": 164, "t.auto_socket": 165, "t.auto_raid": 166, "t.auto_region": 167}
 }

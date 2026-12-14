@@ -9,6 +9,8 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
   const {nearElbow,farElbow}=j
   const h=heads[head], b=clothes[suit]
   const x=j.chest.x-21,y=j.chest.y-30
+  // 腿的色阶：衣装带 leg 的用它，没有的照旧跟袖子一个色。
+  const leg=b.leg||b.sleeve
   const hx=j.brow.x-25,hy=j.brow.y-15
   const hips=j.pelvis.x-20-x
   const {x:wx,y:wy}=j.nearHand,{x:gx,y:gy}=j.farHand
@@ -84,15 +86,19 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     const turn=(part,anchor,cx,cy)=>{
       for(const [u,v,c] of part)dot(anchor.x+v-cy,anchor.y+cx-u,c)
     }
-    turn(h.hair,j.brow,25,15)
+    // 头发、头饰比画布宽的（长卷发、角）倒地时会落到地面以下：压在地面那一行上，不出框。
+    const lay=part=>{
+      for(const [u,v,c] of part)dot(Math.min(47,j.brow.x+v-15),Math.min(H-2,j.brow.y+25-u),c)
+    }
+    lay(h.hair)
     arm(j.farShoulder.x,j.farShoulder.y,farElbow.x,farElbow.y,gx,gy)
     if(item)turn(gear[item-1][angle].pixels,j.farHand,0,0)
     hand(gx,gy,farElbow)
     for(const side of [1,0]){
       const knee=side?j.leadKnee:j.rearKnee,foot=side?j.leadFoot:j.rearFoot
       for(const r of [2,1]){
-        line(j.pelvis.x,j.pelvis.y,knee.x,knee.y,r,b.sleeve[2-r])
-        line(knee.x,knee.y,foot.x-3,foot.y,r,b.sleeve[2-r])
+        line(j.pelvis.x,j.pelvis.y,knee.x,knee.y,r,leg[2-r])
+        line(knee.x,knee.y,foot.x-3,foot.y,r,leg[2-r])
       }
       turn(side?b.lead:b.rear,foot,b.feet[side],45)
     }
@@ -101,8 +107,8 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     turn(b.rim,j.neck,21,24)
     arm(j.nearShoulder.x,j.nearShoulder.y,ex,ey,wx,wy)
     hand(wx,wy,nearElbow)
-    turn(h.face,j.brow,25,15)
-    turn(h.fringe,j.brow,25,15)
+    lay(h.face)
+    lay(h.fringe)
     return rgba
   }
   if(!attachments?.scalp)for(const [u,v,c] of h.hair) dot(u+hx+sway48(v,wind),v+hy,c)
@@ -122,7 +128,7 @@ function paint48({heads,clothes,capes,gear,shadows,items,accessories},{joints:j,
     const base=b.feet[side], boot=side?b.lead:b.rear
     const top=j.pelvis.y
     for(const r of [2,1]){
-      const c=r===2?b.sleeve[0]:b.sleeve[1]
+      const c=r===2?leg[0]:leg[1]
       line(hip,top,knee,ky,r,c)
       line(knee,ky,tx,ankle,r,c)
     }
