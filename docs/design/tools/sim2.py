@@ -14,7 +14,7 @@ RULES = dict(
     pay=2,           # 反应的钱按哪个强度的行情算（不跟来的人变强而涨，免得打不过也越赚越多）
     once=True,       # 同一个人、同一层、同一种反应只算一次钱和倍率（重复触发照样有效果）
     mult=0.25,       # 每算一次，这个人的结局倍率加多少
-    solo=False,      # True = 各走各的：每个冒险者各自开门、各自下层（照地城版）；False = 一队人共用一道门
+    solo=True,       # True = 各走各的：每个冒险者各自开门、各自下层（照地城版）；False = 一队人共用一道门
     bottom_lord=True,  # True = 最底层没有门，层主倒下时在场的人才走得出去；False = 底层也是一道门
     escape_keep=0,   # 打穿底层走出去的人，身后那堆赏金留下几成
     carry=1,         # 下一层时燃烧和恐惧带下去几成
@@ -427,7 +427,7 @@ def metrics(hard=2, n=500, **kw):
                 成长变弱=f'{worse}/{pairs}', 强度曲线=curve, 性格最低比最高=round(min(per) / max(per), 2) if max(per) else 0, 最好配法的反应次数=react)
 
 def ablate():
-    V = [('定稿', {}), ('各走各的', dict(solo=True)), ('底层也是一道门', dict(bottom_lord=False)), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
+    V = [('定稿', {}), ('一队人共用一道门', dict(solo=False)), ('底层也是一道门', dict(bottom_lord=False)), ('守军站着门就开不了', dict(leak=0)), ('反应不限次数给钱', dict(once=False)), ('反应当场给钱', dict(instant=3)), ('换层标签带一半', dict(carry=0.5)), ('换层标签不带', dict(carry=0)), ('走出去的人留下三成', dict(escape_keep=0.5)),
          ('没有友伤', dict(friendly=0)), ('带走财宝要扣钱', dict(escape_loss=10)), ('复活 1 拍', dict(revive=1)), ('复活 6 拍', dict(revive=6))]
     rows = []
     for name, kw in V:
