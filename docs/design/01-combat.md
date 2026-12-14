@@ -1,5 +1,7 @@
 # 战斗规则
 
+> 2026-12-14 之后以 [01e-rules.md](01e-rules.md) 为准。这一页里的过层、守门、复活、赏金结算有些已经被替换，留着看推演过程。
+
 一队冒险者从 B1 走到最底层，每层停下来交战，打不退就进下一层。这一页是现状。2026-12-14 设计者定了新模型“一层是一个标签池子”（[01c-pool.md](01c-pool.md)），和它冲突的以它为准，这一页等细则定了再改。属性见 [data/adventurers.csv](data/adventurers.csv)、[data/mobs.csv](data/mobs.csv)、[data/bosses.csv](data/bosses.csv)。
 
 ## 冒险者有两条命
