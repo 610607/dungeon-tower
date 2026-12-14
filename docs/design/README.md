@@ -18,6 +18,7 @@
 |---|---|
 | [00-pillars.md](00-pillars.md) | 一句话、五条支柱、不做什么、核心循环 |
 | [01-combat.md](01-combat.md) | 战斗规则：两条命、伤害类型、状态、冒险者的对策、守方 |
+| [01b-damage.md](01b-damage.md) | 伤害模型和乘区：一次伤害、一笔赏金怎么乘出来；建议的五个乘区 |
 | [02-sentences.md](02-sentences.md) | 句子：时机、条件、对象、动作，以及怎么定一句的强度 |
 | [03-reactions.md](03-reactions.md) | 反应体系：四类反应、六条规矩、整张表、链 |
 | [04-builds.md](04-builds.md) | 流派：七套流派各靠什么、缺什么 |
