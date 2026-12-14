@@ -1,7 +1,7 @@
   // ---------- 地城页：槽区（钉住）+ 仓库格子（只这里滚）+ 对比栏 ----------
   let pick = null, dkKind = "mob", onlyBetter = null, lastBetter = false, dkDetail = false;
   const slotOcc = (k, fi, si) => { const fl = S().floors[fi]; return !fl ? null : k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[si]; };
-  const UP = 1.02;
+  const UP = B.cmp_up || 1.02;  // 和核心 cmp_up 同一个数（rewards.js 的开箱 ↑ 还在用）
   function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
   function firstEmpty(kind, fi) {
     const fl = S().floors[fi]; if (!fl) return null;
@@ -9,20 +9,11 @@
     const si = (kind === "item" ? fl.items : fl.mobs).indexOf(null);
     return si < 0 ? null : { fi, si };
   }
-  // 进地城页或换层时：找第一个有更强替换的槽，选好槽和那件，右栏直接出对比
+  // 进地城页或换层时：找第一个有更强替换的槽，选好槽和那件，右栏直接出对比（核心算，G.autoPick）
   function autoPick(fi) {
-    const st = S(), fl = st.floors[fi];
-    for (const k of ["item", "mob", "boss"]) {
-      const slots = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs;
-      const pool = st[kindOf[k]].filter(o => !G.placeOf(k, o.uid));
-      if (!pool.length) continue;
-      const best = pool.reduce((a, o) => power(k, o) > power(k, a) ? o : a, pool[0]), bp = power(k, best);
-      for (let si = 0; si < slots.length; si++) {
-        const cur = slots[si] && findAny(k, slots[si]);
-        if (!cur || bp > power(k, cur) * UP) { slotSel = { kind: k, fi, si }; dkKind = k; pick = { kind: k, uid: best.uid, auto: fi }; return true; }
-      }
-    }
-    return false;
+    const r = G.autoPick(fi); if (!r) return false;
+    slotSel = { kind: r.kind, fi, si: r.si }; dkKind = r.kind; pick = { kind: r.kind, uid: r.uid, auto: fi };
+    return true;
   }
   function hereHtml(part) {
     const st = S(), fi = Math.min(activeFi, st.floors.length - 1), fl = st.floors[fi];
@@ -51,31 +42,17 @@
       return `<button class="cell locked" data-buy="${k}:${fi}"><span class="c-ph">${t("slot_buy")}<br>${nf(c)}</span></button>`;
     };
     const row = (k, arr) => Array.from({ length: 4 }, (_, si) => si < arr.length ? slotCell(k, si, arr[si]) : si === arr.length ? lockCell(k) : `<span class="cell void"></span>`).join("");
-    // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗
-    const k = dkKind, cur = slotSel && slotSel.kind === k ? curOf() : null, cp = cur ? power(k, cur) : 0;
+    // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗（排序和标记都由核心算，G.shelf）
+    const k = dkKind, selK = !!(slotSel && slotSel.kind === k);
     const showTargets = k === "hunt";
-    const counts = {}, list = [];
-    for (const kind of ["mob", "item", "boss"]) {
-      counts[kind] = 0;
-      for (const o of st[kindOf[kind]]) {
-        const pl = G.placeOf(kind, o.uid);
-        if (pl?.fi === fi) continue;
-        counts[kind]++;
-        if (kind === k) list.push({ o, p: power(k, o), pl, on: !!pl });
-      }
-    }
-    list.sort((a, b) => a.on - b.on || b.p - a.p);
+    const sh = G.shelf(fi, k, selK ? slotSel.si : -1, !!onlyBetter), counts = sh.counts, cur = sh.cur != null;
     const better = lastBetter = cur ? (onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
-    const matches = better ? list.filter(x => !x.on && x.p > cp * UP) : list;
-    const grid = showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : matches.length ? matches.map(({ o, p, pl }) => {
-      let mark = o.isNew ? "new" : "", dim = false;
-      if (slotSel && slotSel.kind === k) { if (pl) dim = !cur || p <= cp * UP; else if (!cur || p > cp * UP) mark = "up"; else { mark = "down"; dim = true; } }
-      return cellHtml(k, o, { mark, dim, tag: pl ? t("floor", { n: st.floors[pl.fi].depth }) : "", sel: pick && pick.uid === o.uid });
-    }).join("") : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}${better ? `<button class="sm" data-better="1">${t("dk_all")}</button>` : ""}</div>`;
-    const filt = reserveTabs(k, counts, cur && list.length, better);
+    const grid = showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : sh.list.length ? sh.list.map(({ uid, mark, dim, fi: pfi }) =>
+      cellHtml(k, findAny(k, uid), { mark, dim, tag: pfi != null ? t("floor", { n: st.floors[pfi].depth }) : "", sel: pick && pick.uid === uid })
+    ).join("") : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}${better ? `<button class="sm" data-better="1">${t("dk_all")}</button>` : ""}</div>`;
+    const filt = reserveTabs(k, counts, cur && sh.list.length, better);
     const bar = barHtml(fi);
-    const pwOf = (kk, u) => { const o = u && findAny(kk, u); return o ? power(kk, o) : 0; };
-    const flPow = fl.items.reduce((a, u) => a + pwOf("item", u), 0) + fl.mobs.reduce((a, u) => a + pwOf("mob", u), 0) + pwOf("boss", fl.boss);
+    const flPow = G.floorPower(fi);
     const lm = throne(fi, lb, !!isSel("boss", 0));
     const idle = !pick && !slotSel;
     const ready = pick && !slotSel ? pick.kind : "";
