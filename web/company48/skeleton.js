@@ -1,6 +1,6 @@
 // Integer, absolute cell coordinates. Stance offsets persist through clip changes.
 const Skeleton48=(()=>{
-  const {parents,rest}=typeof module==='object'?require('./standard.js'):Standard48
+  const {parents,rest,legs:L,height:H}=typeof module==='object'?require('./standard.js'):Standard48
   const stances={
     base:{head:0,hips:0,feet:0}, compact:{head:-1,hips:0,feet:0},
     forward:{head:0,hips:1,feet:2}, upright:{head:-1,hips:1,feet:2}
@@ -84,6 +84,14 @@ const Skeleton48=(()=>{
     const chest=point(rest.chest[0]+x,rest.chest[1]+y)
     const neck=point(rest.neck[0]+x,rest.neck[1]+y)
     const brow=point(rest.brow[0]+x+stance.head,rest.brow[1]+y)
+    // 两段腿（#9、#16）：髋和踝定好后，膝盖按固定骨长往前弯。骨长取这套衣服站直时髋到踝的一半。
+    const knee2=(hx,hy,ax,ay,len)=>{
+      const dx=ax-hx,dy=ay-hy,d=Math.hypot(dx,dy),half=d/2
+      const h=half<len?Math.sqrt(len*len-half*half):0
+      let px=-dy/d,py=dx/d
+      if(px<0){px=-px;py=-py}
+      return [Math.round(hx+dx/2+px*h),Math.round(hy+dy/2+py*h)]
+    }
     const legs=b.feet.map((base,side)=>{
       const sign=side?1:-1
       const travel=walking ? Math.round(stride*(b.feet[1]-b.feet[0])/10)
@@ -91,10 +99,10 @@ const Skeleton48=(()=>{
       const plant=motion && dash && side?[0,0,0,1,3,2,0,0][frame]:0
       const tx=base+padX-sign*travel+stance.feet+plant,up=Math.max(0,-sign*lift)+(walking && -sign*lift===3?2:0)
       const hip=pelvis.x+sign*3
-      const ankle=Math.min(43,b.bootTop+2)-up
-      const knee=Math.round((hip+tx)*.5)+Math.ceil(up*.85)
-      const ky=Math.min(41,Math.round((37+y+ankle)/2)-Math.floor(up/2))
-      return {hip,knee,ky,ankle,tilt:up ? (tx-stance.feet-padX<21 ? 1 : -1) : 0,foot:point(tx,45-up)}
+      const ankle=Math.min(43,b.bootTop+2)+L-up
+      const len=Math.hypot(base-(rest.pelvis[0]+sign*3),Math.min(43,b.bootTop+2)+L-rest.pelvis[1])/2
+      const [knee,ky]=knee2(hip,pelvis.y,tx,ankle,len)
+      return {hip,knee,ky,ankle,tilt:up ? (tx-stance.feet-padX<21 ? 1 : -1) : 0,foot:point(tx,45+L-up)}
     })
     const tool=item ? gear[item-1][angle] : null
     const gx=Math.min(45,p.gx+padX+gripX,47-(tool?.right||0))
@@ -105,7 +113,7 @@ const Skeleton48=(()=>{
       nearHand.x=17+x+[0,7,10,7,4][frame]
       nearHand.y=35+y-[0,3,5,5,6][frame]
     }
-    const joints={root:point(rest.root[0]+padX,rest.root[1]),pelvis,chest,neck,brow,
+    const joints={root:point(rest.root[0]+padX,rest.root[1]+L),pelvis,chest,neck,brow,
       nearShoulder:point(rest.nearShoulder[0]+x,chest.y+roll),
       farShoulder:point(rest.farShoulder[0]+x,chest.y-roll),
       nearElbow:point(chest.x+elbowX,chest.y+elbowY),
@@ -121,15 +129,16 @@ const Skeleton48=(()=>{
       rearKnee:point(40,40),leadKnee:point(39,30),
       rearFoot:point(46,41),leadFoot:point(45,34)
     })
+    if(prone)for(const k of Object.keys(joints))if(k!=='root')joints[k].y+=L
     for(const leg of legs){delete leg.foot;delete leg.knee;delete leg.ky}
     const attachments={}
     for(const accessory of parts){
       const {joint,offset,id,slot,h:height}=accessory
       const anchor=joints[joint]
       // A planted tail cannot pass through the floor when the wearer falls.
-      attachments[slot]={id,x:anchor.x+offset[0],y:Math.min(46-height,anchor.y+offset[1])}
+      attachments[slot]={id,x:anchor.x+offset[0],y:Math.min(46+L-height,anchor.y+offset[1])}
     }
-    return {version:2,key,mode,profile,clip,frame,durationMs:clips[clip][frame],event,joints,slots,attachments,
+    return {version:2,size:[48,H],key,mode,profile,clip,frame,durationMs:clips[clip][frame],event,joints,slots,attachments,
       pixel:{head,suit,cape,item,angle,wind,aim,legs,prone,effects:!!look.effects}}
   }
   return {layers,assemble,solve,parents,stances,modes}

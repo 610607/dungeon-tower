@@ -10,6 +10,7 @@ const Standard48=(()=>{
     rearFoot:[15,45],leadFoot:[26,45]}
   const mounts={scalp:'brow',features:'brow',crown:'brow',sideburn:'brow',bangs:'brow',ear:'brow',farEar:'brow',pin:'brow',cap:'brow',farLock:'brow',
     backHair:'brow',frontHair:'brow',tail:'pelvis',wing:'chest',cape:['nearShoulder','farShoulder'],hand:'farHand'}
-  return {version:2,size:48,parents,rest,mounts}
+  // rest 是母图和配件的登记坐标（48×48）。出画时髋以下整体下移 legs 格，画布高 height（#16）。
+  return {version:2,size:48,height:54,legs:6,parents,rest,mounts}
 })()
 if(typeof module==='object')module.exports=Standard48
