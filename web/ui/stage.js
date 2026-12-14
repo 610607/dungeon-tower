@@ -207,11 +207,13 @@
         mpos[b.uid] = [sx, sy - h / 2];
         if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
         const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
-        if (dead) { if (!drawAlly(look, b, now, sx, sy, 0, 0, b.exposed)) drawSil(key, 0, sx, sy, bsc); reviveRing(b.uid, sx, sy, b.revive); }
+        // 兽形层主（beasts.png）朝右，翻过来面向冒险者；出手、受击、倒地各有一格
+        const beast = !look && LIBM["boss." + b.id + ".down"], pose = p => beast ? "boss." + b.id + "." + p : key;
+        if (dead) { if (!drawAlly(look, b, now, sx, sy, 0, 0, b.exposed)) { if (beast) drawLib(ctx, pose("down"), 0, sx, sy, bsc, true, 0.55); else drawSil(key, 0, sx, sy, bsc); } reviveRing(b.uid, sx, sy, b.revive); }
         else {
           delete reviveMax[b.uid];
           shadow(sx, sy, 18);
-          if (!drawAlly(look, b, now, sx, sy, lk, hk, b.exposed)) withFlash(hk, () => drawLib(ctx, key, fr, sx + stance(b,b.exposed,lk,hk,12), sy + Math.round(rk * 10) - idleLift(b, now), bsc, false, 1 - rk * 0.7));
+          if (!drawAlly(look, b, now, sx, sy, lk, hk, b.exposed)) withFlash(hk, () => drawLib(ctx, lk > 0 && !RM ? pose("attack") : hk > 0 && !RM ? pose("hurt") : key, fr, sx + stance(b,b.exposed,lk,hk,12), sy + Math.round(rk * 10) - idleLift(b, now), bsc, !!beast, 1 - rk * 0.7));
           const bm = G.bossMax(b), by = Math.max(y0 + 3, Math.min(sy - h - 8, y0 + FH - 30));
           drawBar(sx - 16, by, 32, 3, b.hp / bm.hp, "#e86352");
           drawBar(sx - 16, by + 5, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
@@ -611,7 +613,7 @@
       const e = 1 - Math.pow(1 - k, 2);
       const x = (1 - e) * (1 - e) * c.x0 + 2 * (1 - e) * e * c.cx + e * e * c.tx;
       const y = (1 - e) * (1 - e) * c.y0 + 2 * (1 - e) * e * c.cy + e * e * c.ty;
-      drawLib(fctx, "chest." + Math.min(3, c.tier || 0), 0, x, y + 9, 0.75);
+      drawLib(fctx, "chest." + Math.min(5, c.tier || 0), 0, x, y + 9, 0.75);
     }
     // 6 计入连锁条：章沿弧线飞过去，落下时连锁条跳一下
     for (let i = flyMedals.length - 1; i >= 0; i--) {

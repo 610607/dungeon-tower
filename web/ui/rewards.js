@@ -52,7 +52,7 @@
     // 有比身上强的，先选上第一张，直接出“去换上”（不做一键全换，设计者 12-11）
     let picked = shown.findIndex(g => g.up && gear(g)), debut = !RM;
     const highlight = shown.some(g => g.hunt || g.rar >= 3 || g.kind === "boss");
-    const chestTier = r.n ? 3 : Math.min(3, r.tier || 0), openT0 = performance.now();
+    const chestTier = r.n ? 3 : Math.min(5, r.tier || 0), openT0 = performance.now();
     // 宝箱落下，开盖后飞出金币。
     const playChest = () => {
       const c = el.querySelector(".pk-anim"); if (!c) return;
@@ -64,9 +64,14 @@
       const [cx,cy] = chest, gap = a < .35 ? 0 : Math.round(Math.min(1,(a-.35)*5)*7);
       k.imageSmoothingEnabled = false;
       const y = 10-bounce;
-      if (gap) { k.fillStyle="#ffe687"; k.fillRect(17,y+14-gap,30,gap+3); }
-      k.drawImage(LIBI,cx,cy,48,20,14,y-gap,36,15);
-      k.drawImage(LIBI,cx,cy+20,48,28,14,y+15,36,21);
+      // 开盖后换成开着的那格（美术 12-14 补的六档开箱图）；没有时照旧把盖子抬起来
+      const opened = LIBM["chest."+chestTier+".open"]?.[0];
+      if (gap && opened) k.drawImage(LIBI,opened[0],opened[1],48,48,14,y,36,36);
+      else {
+        if (gap) { k.fillStyle="#ffe687"; k.fillRect(17,y+14-gap,30,gap+3); }
+        k.drawImage(LIBI,cx,cy,48,20,14,y-gap,36,15);
+        k.drawImage(LIBI,cx,cy+20,48,28,14,y+15,36,21);
+      }
       if (gap && !RM) {
         const t = (a-.35)/.65;
         if (highlight) {

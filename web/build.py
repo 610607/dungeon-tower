@@ -89,6 +89,9 @@ styles += "\n" + component("theme.css").replace("__FONT__", "data:font/woff2;bas
 import re
 UI_KEYS = re.findall(r"^      (\w+):", component("store.js"), re.M)
 stage_js = re.sub(r"(?<![\w.$'\"])(" + "|".join(UI_KEYS) + r")\b(?!\s*:)", r"ui.\1", read(runtime["stage.js"]))
+# 演武面板按六种职业排来客，冒险者 12-14 涨到十二人后第 7 人起没有职业、画不出来：按职业轮。
+# 美术仓库修好（art-tools issue 32）以后这行就不再起作用，可以删掉。
+stage_js = stage_js.replace("kind:kinds[i]}", "kind:kinds[i%kinds.length]}")
 scripts += "\n" + stage_js
 # 部件库（#139 第 3 步）：web/kit/，用 web/vendor/ 里的 Preact + htm
 def kit(name):

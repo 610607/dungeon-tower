@@ -6,12 +6,28 @@
   const outfits = dolls.roster.map(([id]) => id);
   const dressed = new WeakMap();
   const formKey = (kind, o) => kind === "mob" && G.formIdOf(o) || "base";
+  // 守方人形（美术包 attach.court）：和冒险者一套纸娃娃，但部件只在同一边内互换。
+  // 目录下标按美术的整份名录算：冒险者在前，守方接在后面。
+  const courtCast = (typeof six48 !== "undefined" && six48.court) || [];
+  const fullCast = [...(dolls.company || []), ...courtCast];
+  const sideOf = look => look?.defender ? courtCast : dolls.company || [];
+  function defenderLook(id, role) {
+    const company = fullCast.findIndex(c => c.id === id);
+    if (company < 0 || !courtCast.some(c => c.id === id)) return null;
+    return { company, hair:id, outfit:id, gear:fullCast[company].gear || "none", cape:"none", hat:"none",
+      role, variant:0, elite:false, captain:false, defender:true };
+  }
   function defaultLook(kind, o) {
     if (!dolls.ready() || !o) return null;
     const boss = kind === "boss", def = boss ? G.BOSSES[o.id] : G.MOBS[o.id];
     const role = boss ? "lord" : "guard";
-    if (def?.from) return dolls.member(o, def.from, role, S().seed);
     const final = !boss && G.formOf(o)?.human;
+    // 收编来的勇者层主保留本人的样子（def.from）
+    if (def?.from) return dolls.member(o, def.from, role, S().seed);
+    // 骷髅兵两种形态都是人形；别的小怪只有人形那一档用守方纸娃娃（吸血鬼 = bat）
+    if (boss || final || o.id === "skeleton") { const own = defenderLook(o.id, role); if (own) return own; }
+    // 鼠王、炎魔是整只的兽形图（beasts.png），不进纸娃娃
+    if (boss && LIBM["boss." + o.id + ".down"]) return null;
     const slot = (boss ? courtLayout.bosses : courtLayout.mobs).indexOf(o.id);
     if (slot < 0 || (!boss && !final && o.id !== "skeleton")) return null;
     const court = boss ? 1 + courtLayout.mobs.length + slot : final ? 1 + slot : 0;
@@ -25,10 +41,10 @@
     const base = defaultLook(kind, o);
     let look = base?.court == null ? base : null;
     const member = base?.company != null;
-    const valid = value => dolls.company?.some(row=>row.id===value);
+    const valid = value => sideOf(base).some(row=>row.id===value);
     if (saved && base && (saved.outfit === "own" || (member ? valid(saved.outfit) : outfits.includes(saved.outfit))) &&
         (!member || valid(saved.hair) && ["none","pin","cap"].includes(saved.hat)) &&
-        (saved.gear === "none" || outfits.includes(saved.gear) || base.court != null && saved.gear === "own") &&
+        (saved.gear === "none" || outfits.includes(saved.gear) || saved.gear === base.gear || base.court != null && saved.gear === "own") &&
         capeIds.includes(saved.cape)) {
       look = { ...base, outfit:saved.outfit, cape:saved.cape, gear:saved.gear };
       if (member) Object.assign(look,{hair:saved.hair,hat:saved.hat});
@@ -51,19 +67,22 @@
       outfit:["own", ...outfits], cape:capeIds,
       gear:[...(base.court == null ? ["none"] : dolls.hasGear(base.court) ? ["own","none"] : ["own"]), ...outfits]
     };
+    // 守方自带的手持（死神的幽月镰）不在职业手持里，排在最前
+    if (base.defender && base.gear !== "none" && !outfits.includes(base.gear)) looks.gear.unshift(base.gear);
     if (member) {
-      looks.outfit = dolls.company.map((entry,i)=>i===base.company ? "own" : entry.id);
-      looks.hair = dolls.company.map(entry=>entry.id);
+      const side = sideOf(base), own = fullCast[base.company];
+      looks.outfit = side.map(entry=>entry.id===own.id ? "own" : entry.id);
+      looks.hair = side.map(entry=>entry.id);
       looks.hat = ["none","pin","cap"];
     }
     const label = (cat, value) => {
       if (cat === "hat") return t("hat_"+value);
       if (member && (cat === "hair" || cat === "outfit")) {
-        const entry = value === "own" ? dolls.company[base.company] : dolls.company.find(row=>row.id===value);
+        const entry = value === "own" ? fullCast[base.company] : fullCast.find(row=>row.id===value);
         return cat === "hair" ? entry.hair : entry.dress;
       }
       if (cat === "cape") return t("cape_" + value);
-      if (value === "own") return t("dress_own");
+      if (value === "own" || cat === "gear" && value !== "none" && value === base.gear && !outfits.includes(value)) return t("dress_own");
       if (value === "none") return t("dress_none");
       return dolls.roster[outfits.indexOf(value)][cat === "gear" ? 2 : 1];
     };

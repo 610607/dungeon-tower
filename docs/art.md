@@ -4,9 +4,10 @@
 
 ## 包里有什么
 
-25 个文件，进 `web/` 后的位置：
+27 个文件，进 `web/` 后的位置：
 
 - `web/party48.png`、`wardrobe48.png`、`faces48.png`、`treasury.png`、`hall.png`、`battle.png`：图。
+- `web/beasts.png`、`beasts.json`：整只的兽形层主（鼠王、炎魔），一个姿势一格（待机、出手、受击、倒地）。
 - `web/party48.js`、`web/party-layer.js`：纸娃娃渲染器（归美术）。
 - `web/company48/`：骨架、动作、战斗适配、舞台、名录、槽位表这些运行脚本和数据，加 `catalog.json`、`bust-parts.png`、`library.json.gz`。
 - `web/leaders.json`：美术用的层主名单。
@@ -38,3 +39,11 @@ node playtest/art-party.js && node playtest/art-battle.js   # 进游戏点一遍
 - 两个都先跑 `web/build.py`（常规和 `--company` 各一次）。浏览器用 Playwright 的 Chromium，或环境变量 `CHROME` 指定。截图默认写到系统临时目录，不进仓库。
 
 六人试玩页的开局在 `web/preview/`（`preview.json` 是名册，`start.js` 是开局），`python3 web/build.py --company` 打成 `dist/company.html`，美术也用它看效果。
+
+## 守方怎么画（12-14，美术包 68580c6）
+
+- 守方人形走纸娃娃（`web/ui/wardrobe.js` 的 `defenderLook`）：骷髅兵（两种形态）、死神、巫妖、幻术师、魅魔、美杜莎（`manticore`）、吸血鬼（小怪 `bat` 的人形那一档）。死神默认拿幽月镰。换装只在守方之间换：美术那边冒险者和守方的部件互穿会报错。
+- 收编来的勇者层主（`from` 的，比如 `hero_knight`）还是本人的样子，不换成美术画的圣骑士。
+- 鼠王、炎魔用 `beasts.png`：`web/court.py` 切成 `boss.<id>`、`.attack`、`.hurt`、`.down`，战斗里按出手、受击、倒地换格，翻过来朝左。
+- 别的小怪的人形档还用旧的第一卷图（`wardrobe48.png`）。
+- 宝箱六档开关（`chest.<档>`、`chest.<档>.open`）、霜石道具图、12-12 那批天赋图标取宝库图集 144–167（`layout.json` 的 `extra`）。霜石的传说化身那格还借着。

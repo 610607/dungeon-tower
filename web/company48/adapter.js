@@ -1,10 +1,13 @@
 // Both the game and the clip tests call this function. No simulation RNG or
 // clocks are consumed here. Visitor ids survive capture and recruitment.
 function companyRig(native,roster,art,solve,paint,portraitAt){
-  const {cast}=art
+  const {cast}=art,N=cast.length
+  // 冒险者在前，守方人形（group:'court'）接在后面。来客只在冒险者里轮，守方按 id 取（defender）。
+  const crew=cast.filter(c=>c.group!=='court').length
   const byName=new Map(cast.map(({id},i)=>[id,i]))
   const protectedAreas=art.safe.map(pair=>pair.map(list=>new Set(list)))
-  const tools=roster.map(r=>r[0])
+  // 手持：九种职业的按职业名，后面是职业以外的（幽月镰 scythe 起，battle/extras.json）
+  const tools=[...roster.map(r=>r[0]),...art.items.slice(roster.length+1).map(i=>i.id)]
   const capes=['none','court','moon','sun','dusk','pine']
   const hues=[null,null,null,[252,165,55],[158,92,192],[36,181,137]]
   function dye(c,[r,g,b]){
@@ -53,7 +56,7 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
       if(tint.cloth){
         const b=clothes[opt.suit],parts=['torso','chest','rim','lead','rear','cuff']
         const map=recolor(count32([...parts.map(k=>b[k]),b.sleeve]),tint.cloth,true)
-        const next={...b,sleeve:swap(b.sleeve,map),glove:b.glove}
+        const next={...b,sleeve:swap(b.sleeve,map),glove:b.glove,...(b.leg?{leg:swap(b.leg,map)}:{})}
         for(const k of parts)next[k]=swap(b[k],map)
         clothes[opt.suit]=next
       }
@@ -68,7 +71,7 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
   function identity(v,seed){
     const a=native.identity(v,seed)
     if(!a||v.legacy||v.look48)return a
-    const company=((v.visitorId??v.id)-1) % cast.length
+    const company=((v.visitorId??v.id)-1) % crew
     if(!cast[company])return a
     return {...a,company,hair:cast[company].id,hat:'none'}
   }
@@ -77,7 +80,9 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
     const f=l.company, h=byName.get(l.hair)??f,d=byName.get(l.outfit)??f
     const item=l.role==='captive'?0:tools.indexOf(l.gear)+1
     const cape=l.role==='captive'?0:Math.max(0,capes.indexOf(l.cape))
-    return {head:f*6+h,suit:f*6+d,item,cape,mode:'base'}
+    // 冒险者和守方的部件不互穿：动作库里没烘这些组合
+    if(!art.heads[f*N+h]||!art.clothes[f*N+d])throw Error('Adventurer and defender parts do not mix: '+[cast[f].id,l.hair,l.outfit].join('/'))
+    return {head:f*N+h,suit:f*N+d,item,cape,mode:'base'}
   }
   function accessory(p,l,dx,dy,portrait=false,prone=false,H=48){
     if(l.hat==='none'||!l.hat)return
@@ -129,10 +134,19 @@ function companyRig(native,roster,art,solve,paint,portraitAt){
   function portrait(l,large){
     if(unknown(l))return native.portrait(l,large)
     const {head,suit}=options(l)
-    const p=portraitAt(head,suit%6,tintOf(l))
+    const p=portraitAt(head,suit%N,tintOf(l))
     accessory(p,l,0,0,true)
     return p
   }
-  return {...native,frameKey,face,identity,render,portrait,ramps}
+  // 守方人形的一身：按目录里的 id（skeleton、shade、lich、doppel、succubus、manticore、hero_knight、bat）。手持、披风、头饰照常能换。
+  const defenders=cast.filter(c=>c.group==='court').map(c=>c.id)
+  function defender(id,gear){
+    const company=byName.get(id)
+    // 不给手持时用目录里这个守方默认拿的（死神拿幽月镰），没有就空手
+    gear??=cast[company]?.gear||'none'
+    if(company==null||cast[company].group!=='court')throw Error('Unknown defender '+id)
+    return {company,hair:id,outfit:id,gear,cape:'none',hat:'none',role:'guard'}
+  }
+  return {...native,frameKey,face,identity,render,portrait,ramps,defender,defenders}
 }
 if(typeof module==='object')module.exports=companyRig
