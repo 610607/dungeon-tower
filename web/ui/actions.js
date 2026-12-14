@@ -124,7 +124,8 @@
     else if (d.reorder) { if (slotSel && slotSel.kind === "item") place("item", +d.reorder, slotSel.fi, slotSel.si); return; }
     else if (d.info) { const [k, u] = d.info.split(":"); tab = "bag"; wkTab = "store"; peek = null; bagKind = k; wkUnl = false; lastTab = null; saveUi(); setSel({ kind: k, uid: +u }); return; }
     else if (d.put) { const [k, u] = d.put.split(":"); if (slotSel) place(k, +u, slotSel.fi, slotSel.si); return; }
-    else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) })); }
+    else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) + 1 })); }
+    else if (d.tier != null) { r = G.setTier(+d.tier); if (r.ok) toast(t("tier_set", { name: LOC.tier_name[+d.tier], region: t("region." + S().region) })); }
     else if (d.raid) { r = G.startRaid(); if (r.ok) { raidSpeed = speed; setSpeed(1); setFloor(0); flashes.push({ fi: 0, t: performance.now(), rgb: "255,90,70" }); toast(t("raid_start", { n: 1 })); } }
     else if (d.camp) { r = G.setCamp(d.camp); if (r.ok) toast(t("camp_now", { name: t("camp." + d.camp) })); }
     else if (d.go) { r = G.setRegion(d.go); if (r.ok) toast(t("region_now", { name: regionName(d.go) })); }

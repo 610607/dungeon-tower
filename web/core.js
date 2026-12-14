@@ -218,7 +218,7 @@
       scrap: cmd("scrap"), scrapMob: cmd("scrapMob"), scrapAll: cmd("scrapAll"), merge: cmd("merge"), mergeMob: cmd("mergeMob"), raiseIlvl: cmd("raiseIlvl"),
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"), setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
-      recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
+      recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setTier: cmd("setTier"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
       setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), setCamp: cmd("setCamp"), startRaid: cmd("startRaid"),
       // 界面自己的记号（教学提示、离线弹窗、换装），存在局面里跟存档走
       setCoach: cmd("setCoach"), clearOffline: cmd("clearOffline"), setCostumes: cmd("setCostumes"),

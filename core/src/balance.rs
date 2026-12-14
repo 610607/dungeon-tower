@@ -54,12 +54,7 @@ pub struct Balance {
     pub heat_auto_run: Fx,
     pub heat_cap: Fx,
     pub heat_endless: Option<Vec<String>>,
-    pub heat_gold: Fx,
-    pub heat_gold_hi: Fx,
-    pub heat_hp: Fx,
-    pub heat_hp_hi: Fx,
     pub heat_rewards: Option<Map<String>>,
-    pub heat_soft: Option<Fx>,
     /// 开箱时没拿到过的种类权重乘几。
     pub drop_new_w: Option<Fx>,
     /// 掉落等级在本区等级上浮动：[下, 上]。
@@ -134,6 +129,23 @@ pub struct Balance {
     pub raid_souls: Option<Fx>,
     pub ransom_k: Option<Fx>,
     pub rarity_w: Option<Vec<Fx>>,
+    /// 区内几步（第 n+1 步接下一区）
+    pub region_steps: Option<Fx>,
+    /// 区内每高一步，稀有度表第 i 档的权重乘 (1 + k × 步)^i
+    pub step_rar_k: Option<Fx>,
+    /// 特色掉落的权重倍数（相对公共池）
+    pub spec_w: Option<Fx>,
+    /// 困难、噩梦的血量、赏金倍数和掉落等级加成（按档位排，0 是普通）
+    pub tier_hp: Option<Vec<Fx>>,
+    pub tier_gold: Option<Vec<Fx>>,
+    pub tier_ilvl: Option<Vec<Fx>>,
+    /// 困难、噩梦的稀有度表（按档位排，0 是普通；缺了用普通的表）
+    pub rarity_w_tier: Option<Vec<Vec<Fx>>>,
+    pub rarity_w_raid_tier: Option<Vec<Vec<Fx>>>,
+    pub mob_rarity_w_tier: Option<Vec<Vec<Fx>>>,
+    pub mob_rarity_w_raid_tier: Option<Vec<Vec<Fx>>>,
+    /// 这档起哪都能掉神话
+    pub tier_myth: Option<Fx>,
     /// 三合一、合成最高合到哪档（往上的只能掉）
     pub rar_merge_max: Option<Fx>,
     /// 这档起只在金箱和勇者小队里掉，别处掉到降一档

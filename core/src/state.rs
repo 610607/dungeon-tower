@@ -610,4 +610,28 @@ pub struct State {
     /// 教学提示看过哪几条（界面的记号，跟存档走）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub coach: Option<Map<Value>>,
+    /// 档位：0 普通、1 困难、2 噩梦（套在五个区外面）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tier: Option<Fx>,
+    /// 开到哪一档
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tier_max: Option<Fx>,
+    /// 不在玩的档位的地区进度（换档时互换）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tiers: Option<Vec<Option<TierSave>>>,
+}
+
+/// 一档的地区进度：开了哪些区、打退过哪些、各区到第几步、拦下多少队、阶梯奖励领过哪些。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TierSave {
+    pub region: Id,
+    pub open: Vec<Id>,
+    pub cleared: Vec<Id>,
+    pub raid_cd: IdMap<Fx>,
+    pub heat: Option<IdMap<Fx>>,
+    pub heat_max: Option<IdMap<Fx>>,
+    pub stops_in: Option<IdMap<Fx>>,
+    pub ladder: Option<Map<String>>,
+    pub camp: Option<IdMap<Id>>,
 }

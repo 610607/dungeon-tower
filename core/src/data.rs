@@ -444,4 +444,6 @@ pub struct Content {
     pub feats: IdMap<FeatCond>,
     /// 道具史诗、传说随机加的句子（开箱时抽，下标记在道具的 `xs`）。
     pub item_extra: Vec<Say>,
+    /// 各区都掉的公共池；地区和营地的 `pool` 只写几样特色，权重乘 `spec_w`。
+    pub drop_common: Vec<(Id, Option<Id>, Fx)>,
 }

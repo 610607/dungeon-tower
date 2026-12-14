@@ -1,6 +1,99 @@
 {
- "version": 16,
+ "version": 17,
  "balance": {
+  "region_steps": 10,
+  "tier_hp": [
+   1,
+   7000,
+   49000000
+  ],
+  "tier_gold": [
+   1,
+   3000,
+   1000000
+  ],
+  "tier_ilvl": [
+   0,
+   50,
+   100
+  ],
+  "tier_myth": 2,
+  "rarity_w_tier": [
+   [],
+   [
+    35,
+    38,
+    20,
+    5,
+    2,
+    0
+   ],
+   [
+    10,
+    35,
+    32,
+    15,
+    6,
+    2
+   ]
+  ],
+  "rarity_w_raid_tier": [
+   [],
+   [
+    0,
+    30,
+    42,
+    18,
+    8,
+    2
+   ],
+   [
+    0,
+    15,
+    40,
+    28,
+    13,
+    4
+   ]
+  ],
+  "mob_rarity_w_tier": [
+   [],
+   [
+    55,
+    30,
+    12,
+    2.5,
+    0.5,
+    0
+   ],
+   [
+    35,
+    35,
+    20,
+    7,
+    2.5,
+    0.5
+   ]
+  ],
+  "mob_rarity_w_raid_tier": [
+   [],
+   [
+    25,
+    38,
+    26,
+    8,
+    2.5,
+    0.5
+   ],
+   [
+    10,
+    30,
+    32,
+    18,
+    8,
+    2
+   ]
+  ],
   "fast_clear_s": 3,
   "start_magic": 60,
   "walk_s": 1.25,
@@ -134,8 +227,6 @@
   "boss_skill2_lv": 5,
   "boss_feed_souls": 2,
   "unique_chance": 0.5,
-  "heat_hp": 1.25,
-  "heat_gold": 1.25,
   "visitor_jitter": 0.2,
   "elite_p": 0.07,
   "elite_gold": 3,
@@ -149,7 +240,7 @@
    "purify"
   ],
   "treasure_p": 0.05,
-  "heat_cap": 20,
+  "heat_cap": 8,
   "heat_auto_run": 3,
   "raid_gate": 8,
   "raid_heat": 9,
@@ -168,10 +259,10 @@
    "if",
    "mod"
   ],
-  "ilvl_mult": 1.08,
-  "ilvl_per_region": 5,
-  "ilvl_raid": 2,
-  "ilvl_heat": 0.5,
+  "ilvl_mult": 1.04,
+  "ilvl_per_region": 10,
+  "ilvl_raid": 1,
+  "ilvl_heat": 1,
   "mob_xp_on": false,
   "mob_rarity_w": [
    80,
@@ -189,7 +280,7 @@
    0.8,
    0.2
   ],
-  "start_mob_ilvl": 8,
+  "start_mob_ilvl": 15,
   "pack_first_s": 20,
   "item_sockets": [
    0,
@@ -243,8 +334,7 @@
    "2": "chest",
    "4": "soul",
    "6": "skill",
-   "8": "boss_pt",
-   "10": "chest"
+   "8": "boss_pt"
   },
   "gold_k": 0.25,
   "dot_k": 0.3,
@@ -310,18 +400,17 @@
   "auto_region_back_s": 180,
   "auto_region_fwd_s": 60,
   "auto_region_retry_s": 300,
-  "heat_soft": 10,
   "drop_new_w": 6,
   "heat_try_warm": 60,
   "heat_try_s": 240,
-  "heat_hp_hi": 1.6,
-  "heat_gold_hi": 1.05,
   "heat_step_every": 2,
   "rx_formula_n": 3,
   "ilvl_spread": [
    -2,
    2
-  ]
+  ],
+  "step_rar_k": 0.08,
+  "spec_w": 4
  },
  "runes": [
   {
@@ -2508,24 +2597,19 @@
    "pack_p": 0.12,
    "pool": [
     [
+     "mob",
+     "skeleton",
+     1
+    ],
+    [
      "item",
      "spikes",
-     3
+     1
     ],
     [
      "item",
      "skeleton_t",
-     2
-    ],
-    [
-     "mob",
-     "skeleton",
-     3
-    ],
-    [
-     "mob",
-     "zombie",
-     2
+     1
     ]
    ],
    "raid": [
@@ -2554,7 +2638,6 @@
     "add_blade": 2
    },
    "flow_cap": 20,
-   "raid_stops": 630,
    "no_traits": true,
    "camps": [
     {
@@ -2581,22 +2664,12 @@
       [
        "item",
        "brazier",
-       3
+       1
       ],
       [
        "mob",
        "wisp",
-       3
-      ],
-      [
-       "item",
-       "spikes",
-       2
-      ],
-      [
-       "mob",
-       "zombie",
-       2
+       1
       ]
      ]
     },
@@ -2616,27 +2689,17 @@
       [
        "item",
        "torch",
-       3
+       1
       ],
       [
        "mob",
        "bat",
-       3
-      ],
-      [
-       "item",
-       "skeleton_t",
-       2
-      ],
-      [
-       "mob",
-       "skeleton",
-       2
+       1
       ],
       [
        "item",
        "frost",
-       2
+       1
       ]
      ]
     }
@@ -2662,47 +2725,22 @@
    "pool": [
     [
      "mob",
-     "rat",
-     2
-    ],
-    [
-     "item",
-     "brazier",
-     3
-    ],
-    [
-     "mob",
-     "zombie",
-     3
-    ],
-    [
-     "mob",
-     "wisp",
-     2
-    ],
-    [
-     "mob",
      "fox",
+     1
+    ],
+    [
+     "mob",
+     "ghoul",
+     1
+    ],
+    [
+     "mob",
+     "rat",
      1
     ],
     [
      "soul",
      null,
-     2
-    ],
-    [
-     "mob",
-     "ghoul",
-     2
-    ],
-    [
-     "item",
-     "spikes",
-     2
-    ],
-    [
-     "item",
-     "skeleton_t",
      2
     ]
    ],
@@ -2736,7 +2774,6 @@
     "vs_hurt": 2
    },
    "flow_cap": 30,
-   "raid_stops": 350,
    "camps": [
     {
      "id": "outpost_gate",
@@ -2761,22 +2798,17 @@
       [
        "mob",
        "rat",
-       3
+       1
       ],
       [
        "mob",
        "ghoul",
-       3
+       1
       ],
       [
        "item",
-       "spikes",
-       2
-      ],
-      [
-       "mob",
-       "zombie",
-       2
+       "web",
+       1
       ]
      ]
     },
@@ -2796,17 +2828,17 @@
       [
        "item",
        "brazier",
-       3
+       1
       ],
       [
        "mob",
        "wisp",
-       2
+       1
       ],
       [
        "mob",
        "fox",
-       2
+       1
       ],
       [
        "soul",
@@ -2837,83 +2869,23 @@
    "unlock": "border",
    "pool": [
     [
-     "item",
-     "web",
-     3
+     "mob",
+     "slime",
+     1
     ],
     [
      "item",
      "shroom",
-     3
-    ],
-    [
-     "item",
-     "slime_t",
-     2
-    ],
-    [
-     "item",
-     "coffin",
-     2
-    ],
-    [
-     "mob",
-     "mimic",
-     3
-    ],
-    [
-     "mob",
-     "rat",
-     2
-    ],
-    [
-     "soul",
-     null,
-     2
-    ],
-    [
-     "item",
-     "bell",
-     2
-    ],
-    [
-     "item",
-     "torch",
-     2
-    ],
-    [
-     "item",
-     "chest",
-     2
-    ],
-    [
-     "mob",
-     "bat",
      1
-    ],
-    [
-     "mob",
-     "moth",
-     1
-    ],
-    [
-     "item",
-     "bat_t",
-     3
-    ],
-    [
-     "item",
-     "altar",
-     2
     ],
     [
      "item",
      "barrel",
-     3
+     1
     ],
     [
-     "mob",
-     "slime",
+     "soul",
+     null,
      2
     ]
    ],
@@ -2946,8 +2918,7 @@
     "add_oil": 2,
     "splash": 2
    },
-   "flow_cap": 45,
-   "raid_stops": 740
+   "flow_cap": 45
   },
   {
    "id": "outpost",
@@ -2970,47 +2941,22 @@
     [
      "item",
      "ember",
-     3
-    ],
-    [
-     "item",
-     "wisp_t",
-     3
+     1
     ],
     [
      "item",
      "wraith",
-     2
+     1
     ],
     [
-     "mob",
-     "zombie",
-     2
-    ],
-    [
-     "mob",
-     "skeleton",
-     2
-    ],
-    [
-     "mob",
-     "mimic",
-     2
+     "item",
+     "banner",
+     1
     ],
     [
      "soul",
      null,
      3
-    ],
-    [
-     "item",
-     "banner",
-     2
-    ],
-    [
-     "mob",
-     "ghoul",
-     2
     ]
    ],
    "raid": [
@@ -3046,8 +2992,7 @@
     "add_fire": 2,
     "every": 2
    },
-   "flow_cap": 60,
-   "raid_stops": 2000
+   "flow_cap": 60
   },
   {
    "id": "citadel",
@@ -3070,33 +3015,18 @@
    "pool": [
     [
      "item",
-     "spikes",
-     2
-    ],
-    [
-     "item",
      "altar",
-     2
-    ],
-    [
-     "item",
-     "wraith",
-     2
+     1
     ],
     [
      "item",
      "coffin",
-     2
-    ],
-    [
-     "mob",
-     "bat",
-     2
+     1
     ],
     [
      "mob",
      "mimic",
-     2
+     1
     ],
     [
      "soul",
@@ -3139,8 +3069,7 @@
     "every": 2,
     "splash": 2
    },
-   "flow_cap": 80,
-   "raid_stops": 45
+   "flow_cap": 80
   }
  ],
  "items": [
@@ -7305,5 +7234,147 @@
     }
    ]
   }
+ ],
+ "drop_common": [
+  [
+   "item",
+   "spikes",
+   1
+  ],
+  [
+   "item",
+   "torch",
+   1
+  ],
+  [
+   "item",
+   "chest",
+   1
+  ],
+  [
+   "item",
+   "skeleton_t",
+   1
+  ],
+  [
+   "item",
+   "bat_t",
+   1
+  ],
+  [
+   "item",
+   "altar",
+   1
+  ],
+  [
+   "item",
+   "barrel",
+   1
+  ],
+  [
+   "item",
+   "brazier",
+   1
+  ],
+  [
+   "item",
+   "wisp_t",
+   1
+  ],
+  [
+   "item",
+   "ember",
+   1
+  ],
+  [
+   "item",
+   "shroom",
+   1
+  ],
+  [
+   "item",
+   "web",
+   1
+  ],
+  [
+   "item",
+   "slime_t",
+   1
+  ],
+  [
+   "item",
+   "coffin",
+   1
+  ],
+  [
+   "item",
+   "wraith",
+   1
+  ],
+  [
+   "item",
+   "bell",
+   1
+  ],
+  [
+   "item",
+   "banner",
+   1
+  ],
+  [
+   "item",
+   "frost",
+   1
+  ],
+  [
+   "mob",
+   "skeleton",
+   1
+  ],
+  [
+   "mob",
+   "bat",
+   1
+  ],
+  [
+   "mob",
+   "zombie",
+   1
+  ],
+  [
+   "mob",
+   "rat",
+   1
+  ],
+  [
+   "mob",
+   "slime",
+   1
+  ],
+  [
+   "mob",
+   "wisp",
+   1
+  ],
+  [
+   "mob",
+   "mimic",
+   1
+  ],
+  [
+   "mob",
+   "ghoul",
+   1
+  ],
+  [
+   "mob",
+   "fox",
+   1
+  ],
+  [
+   "mob",
+   "moth",
+   1
+  ]
  ]
 }

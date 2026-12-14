@@ -185,16 +185,36 @@ impl Game {
             .and_then(|h| h.at(rid).copied())
             .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
     }
-    /// 悬赏过了 heat_soft 级换一套倍数。
-    pub fn heat_pow(&self, base: Fx, hi: Fx, h: Fx) -> Fx {
-        let soft = self.b().heat_soft.unwrap_or(Fx::MAX);
-        pow(base, min(h, soft)) * pow(hi, max(Fx::ZERO, h - soft))
+    /// 现在的档位（0 普通、1 困难、2 噩梦）。
+    pub fn tier(&self) -> Fx {
+        or(self.s.tier, Fx::ZERO)
+    }
+    /// 区内第 h 步（0 起）的血量或赏金倍数：按本区到下一区的比例匀速涨，
+    /// 区内步数 `region_steps` 走满正好接上下一区；再乘档位倍数。
+    pub fn step_mult(&self, rid: &str, h: Fx, gold: bool) -> Fx {
+        let b = self.b();
+        let regs = &self.db.c.regions;
+        let i = regs.iter().position(|r| r.id == rid).unwrap_or(0);
+        let v = |j: usize| if gold { regs[j].bounty } else { regs[j].scale };
+        let ratio = if i + 1 < regs.len() {
+            v(i + 1) / v(i)
+        } else if i > 0 {
+            v(i) / v(i - 1)
+        } else {
+            fx(2.0)
+        };
+        let n = nn(b.region_steps, fx(5.0));
+        let tm = if gold { &b.tier_gold } else { &b.tier_hp };
+        let t = tm
+            .as_ref()
+            .and_then(|l| l.get(self.tier().to_usize()).copied())
+            .unwrap_or(Fx::ONE);
+        pow(ratio, h / n) * t
     }
     pub fn gold(&self, n: Fx) -> Fx {
-        let b = self.b();
         round(
             n * self.db.region(&self.s.region).bounty / fx(5.0)
-                * self.heat_pow(b.heat_gold, b.heat_gold_hi, self.heat_of(&self.s.region)),
+                * self.step_mult(&self.s.region, self.heat_of(&self.s.region), true),
         )
     }
     pub fn item_sc(&self, it: &crate::state::Item) -> Fx {
@@ -222,6 +242,10 @@ impl Game {
         let rid = rid.unwrap_or(&self.s.region);
         self.region_idx(rid) * or(b.ilvl_per_region, fx(5.0))
             + (self.heat_of(rid) * nn(b.ilvl_heat, Fx::ONE)).floor()
+            + b.tier_ilvl
+                .as_ref()
+                .and_then(|l| l.get(self.tier().to_usize()).copied())
+                .unwrap_or(Fx::ZERO)
             + if raid {
                 or(b.ilvl_raid, fx(2.0))
             } else {
