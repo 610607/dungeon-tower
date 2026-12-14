@@ -233,12 +233,56 @@ def chart_rarity():
     plt.close(fig)
 
 
+def chart_levels():
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    lv = list(range(1, 21))
+    ax.semilogy(lv, [B["mob_lv_step"] ** (x - 1) for x in lv], color=HAVE, lw=2, label=f"部下等级（每级 ×{B['mob_lv_step']:g}，上限 {B['mob_lv_max']:g}）")
+    ax.semilogy(lv, [B["boss_lv_step"] ** (x - 1) for x in lv], color=NEED, lw=2, label=f"层主等级（每级 ×{B['boss_lv_step']:g}，上限 {B['boss_lv_max']:g}）")
+    ax.semilogy(lv, [B["ilvl_mult"] ** (x - 1) for x in lv], color=PLAN, lw=2, label=f"装备等级（每级 ×{B['ilvl_mult']:g}，每档 50 级）")
+    ax.semilogy(lv, [1 + B["item_enh_step"] * (x - 1) for x in lv], color=SOFT, lw=1.5, label=f"道具强化（每级 +{B['item_enh_step']:g}）")
+    ax.set_xticks([1, 5, 10, 15, 20])
+    ax.set_xlabel("等级")
+    ax.set_ylabel("倍数（对数）")
+    ax.legend(loc="upper left", frameon=False, fontsize=9)
+    ax.set_title("各条等级线：升 20 级各长多少", loc="left", color=INK)
+    fig.tight_layout()
+    fig.savefig(OUT / "level-curves.png")
+    plt.close(fig)
+
+
+def chart_stage_fight():
+    """每一星：典型冒险者的生命，和一件当时掉的传说道具打一下的数。"""
+    st = rows("data/curves/stages.csv")
+    adv = rows("data/curves/adventurers.csv")
+    hp, hit = [], []
+    base = sorted(a["n"] for o in DATA["items"] for a in (o.get("fx") or []) if isinstance(a.get("n"), (int, float)))
+    base = base[len(base) // 2]
+    for r in st:
+        xs = sorted(float(a["生命"]) for a in adv if (a["档"], a["区"], a["星"]) == (r["档"], r["区"], r["星"]) and not a["身份"])
+        hp.append(xs[len(xs) // 2])
+        hit.append(base * B["item_rarity_mult"][4] * float(r["装备等级倍数"]))
+    fig, ax = plt.subplots(figsize=(9, 4.6))
+    ax.semilogy(hp, color=NEED, lw=2.2, label="冒险者生命（本星的中位数）")
+    ax.semilogy(hit, color=HAVE, lw=2, label=f"一件本星掉的传说道具打一下（基础数 {base:g}）")
+    ax.semilogy([h / x for h, x in zip(hp, hit)], color=SOFT, lw=1.5, ls="--", label="要打几下（不算天赋、符文、反应）")
+    tier_ticks(ax, len(hp))
+    ax.set_ylabel("对数")
+    ax.legend(loc="upper left", frameon=False, fontsize=9)
+    ax.set_title("每一星的冒险者，和当时的装备", loc="left", color=INK, pad=22)
+    fig.tight_layout()
+    fig.savefig(OUT / "stage-fight.png")
+    plt.close(fig)
+    return [hp[k] / hit[k] for k in (0, 49, 99, 149)]
+
+
 if __name__ == "__main__":
     tn, cur, plan = chart_need()
     chart_budget()
     labels, target, got = chart_schedule()
     chart_talents()
     chart_rarity()
+    chart_levels()
+    print("要打几下（普通开头、普通末、困难末、噩梦末）：", [f"{x:,.0f}" for x in chart_stage_fight()])
     print("每档要的倍数：", [f"{x:,.0f}" for x in tn])
     print("现在每档来源合计：", [f"{x:,.1f}" for x in cur], " 建议每档：", f"{plan:,.0f}")
     for a, b, c in zip(labels, target, got):

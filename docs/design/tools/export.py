@@ -6,7 +6,7 @@
 
 data/ 里的表只读：要改数去改 content/tower.json，再重导。建议中的内容放 plan/，手写。
 """
-import csv, io, json, sys
+import csv, io, json, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -158,6 +158,84 @@ table("rarity.csv", ["稀有度", "倍数", "道具孔", "部下孔", "分解魔
         B["rarity_w"][i], B["rarity_w_tier"][1][i], B["rarity_w_tier"][2][i]] for i in range(6)])
 table("balance.csv", ["旋钮", "值"], [[k, json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v] for k, v in sorted(B.items())])
 
+# ---------- 算出来的曲线表（data/curves/）：公式照 core/src，改了公式这里跟着改 ----------
+TIER = ["普通", "困难", "噩梦"]
+REGS = D["regions"]
+STEPS = int(B["region_steps"])
+KIND = {k["id"]: k for k in D["kinds"]}
+
+
+def rnd(x):
+    return int(math.floor(x + 0.5))
+
+
+def step_mult(t, i, h, gold):
+    """区内第 h 星的倍数（fight.rs step_mult）：按本区到下一区的比例匀速涨，再乘档的倍数。"""
+    v = [r["bounty"] if gold else r["scale"] for r in REGS]
+    ratio = v[i + 1] / v[i] if i + 1 < len(v) else v[i] / v[i - 1]
+    return ratio ** (h / STEPS) * (B["tier_gold"] if gold else B["tier_hp"])[t]
+
+
+def ilvl_at(t, i, h, raid=False):
+    return i * B["ilvl_per_region"] + math.floor(h * B["ilvl_heat"]) + B["tier_ilvl"][t] + (B["ilvl_raid"] if raid else 0) + 1
+
+
+stage, adv = [], []
+for t in range(len(TIER)):
+    for i, r in enumerate(REGS):
+        for h in range(STEPS):
+            raid = h == B["raid_heat"]
+            hp_x = r["scale"] * step_mult(t, i, h, False)
+            gold_x = step_mult(t, i, h, True)
+            lv = ilvl_at(t, i, h)
+            extra = math.floor(h / B["party_heat_step"])
+            stage.append([TIER[t], name("region", r["id"]), h + 1, round(hp_x, 2), round(r["bounty"] * gold_x, 1), lv,
+                          round(B["ilvl_mult"] ** (lv - 1), 2), f"{r['party'][0] + extra}–{r['party'][1] + extra}", "是" if raid else ""])
+            seen = []
+            for k in r["kinds"]:
+                if k in seen:
+                    continue
+                seen.append(k)
+                kd = KIND[k]
+                sp = kd["sp"] * hp_x * (B.get("brave_sp", 1.5) if "brave" in (kd.get("traits") or []) else 1)
+                adv.append([TIER[t], name("region", r["id"]), h + 1, name("kind", k), "", rnd(kd["hp"] * hp_x), rnd(sp),
+                            max(1, rnd(kd["atk"] * hp_x)), kd["aspd"], rnd(r["bounty"] * kd.get("bounty_x", 1) * gold_x)])
+            if raid:
+                for m in r.get("raid", []):
+                    kd = KIND[m["kind"]]
+                    x = hp_x * m.get("x", 1)
+                    sp = kd["sp"] * x * (B.get("brave_sp", 1.5) if "brave" in (kd.get("traits") or []) else 1)
+                    adv.append([TIER[t], name("region", r["id"]), h + 1, name("kind", m["kind"]), "队长" if m.get("leader") else "勇者小队",
+                                rnd(kd["hp"] * x), rnd(sp), max(1, rnd(kd["atk"] * x)), kd["aspd"], rnd(r["bounty"] * kd.get("bounty_x", 1) * 3 * gold_x)])
+table("curves/stages.csv", ["档", "区", "星", "血量倍数", "赏金底数", "掉落等级", "装备等级倍数", "每队人数", "勇者小队"], stage)
+table("curves/adventurers.csv", ["档", "区", "星", "冒险者", "身份", "生命", "士气", "攻击", "攻击间隔", "赏金"], adv)
+
+first = {}
+for t in range(len(TIER)):
+    for i, r in enumerate(REGS):
+        for h in range(STEPS):
+            first.setdefault(ilvl_at(t, i, h), f"{TIER[t]}·{name('region', r['id'])}·{h + 1} 星")
+table("curves/equip_level.csv", ["装备等级", "等级倍数"] + [RAR[i] for i in range(6)] + ["最早在哪掉"],
+      [[lv, round(B["ilvl_mult"] ** (lv - 1), 3)] + [round(B["item_rarity_mult"][i] * B["ilvl_mult"] ** (lv - 1), 2) for i in range(6)] + [first.get(lv, "")]
+       for lv in range(1, B["tier_ilvl"][-1] + len(REGS) * B["ilvl_per_region"] + 1)])
+table("curves/item_power.csv", ["道具", "伤害类型", "基础数", "普通 1 级", "传说 50 级", "神话 100 级", "神话 150 级"],
+      [[name("item", o["id"]), name("tag", o.get("tag", "")), n0 := next((a.get("n", a.get("x")) for a in (o.get("fx") or [y for s_ in o.get("say", []) for y in s_.get("do", [])]) if isinstance(a.get("n", a.get("x")), (int, float))), ""),
+        *([round(n0 * B["item_rarity_mult"][rr] * B["ilvl_mult"] ** (lv - 1), 1) for rr, lv in [(0, 1), (4, 50), (5, 100), (5, 150)]] if n0 != "" else ["", "", "", ""])]
+       for o in D["items"]])
+table("curves/mob_level.csv", ["部下", "等级", "倍数", "生命", "攻击", "攻击间隔"],
+      [[name("mob", o["id"]), lv, round(B["mob_lv_step"] ** (lv - 1), 3), rnd(o["hp"] * B["mob_lv_step"] ** (lv - 1)),
+        max(1, rnd(o["atk"] * B["mob_lv_step"] ** (lv - 1))), o["aspd"]] for o in D["mobs"] for lv in range(1, int(B["mob_lv_max"]) + 1)])
+table("curves/boss_level.csv", ["层主", "等级", "倍数", "生命", "攻击", "技能冷却", "升到这级累计要的魂"],
+      [[name("boss", o["id"]), lv, round(B["boss_lv_step"] ** (lv - 1), 3), rnd(o["hp"] * B["boss_lv_step"] ** (lv - 1)),
+        rnd(o["atk"] * B["boss_lv_step"] ** (lv - 1)), round(o["skill"]["cd"] * 0.95 ** (lv - 1), 2) if o["skill"].get("cd") else "",
+        sum(B["boss_feed_souls"] + l - 1 for l in range(1, lv))] for o in D["bosses"] for lv in range(1, int(B["boss_lv_max"]) + 1)])
+cost = sorted((c, name("rune", r.get("stat") or r["id"]), j + 1) for r in D["runes"] for j, c in enumerate(r["costs"]))
+acc, run = [], 0
+for n_, (c, nm_, j) in enumerate(cost, 1):
+    run += c
+    acc.append([n_, nm_, j, c, run])
+table("curves/talent_cost.csv", ["第几级（按价钱从低到高）", "天赋", "这个节点的第几级", "价钱", "累计"], acc)
+
 if __name__ == "__main__":
     check = "--check" in sys.argv
     bad = []
@@ -167,6 +245,7 @@ if __name__ == "__main__":
             if not p.exists() or p.read_text("utf8") != text:
                 bad.append(f)
         else:
+            p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, "utf8")
     if bad:
         sys.exit("内容表改了，这些表要重导：" + "、".join(bad))

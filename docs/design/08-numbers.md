@@ -1,6 +1,6 @@
 # 数值框架
 
-数值从两头定：**冒险者要多强**（地区和档的血量倍数）和**玩家的成长从哪来**（装备等级、稀有度、天赋、符文、层主、流派）。两条线对上，时间表才立得住。现状的数在 [data/balance.csv](data/balance.csv)，建议的数在 [plan/power_budget.csv](plan/power_budget.csv)、[plan/schedule.csv](plan/schedule.csv)；图由 `tools/curves.py` 画。
+数值从两头定：**冒险者要多强**（地区和档的血量倍数）和**玩家的成长从哪来**（装备等级、稀有度、天赋、符文、层主、流派）。两条线对上，时间表才立得住。数的源头在 [content/tables/](../../content/tables/README.md)（改那里，重编生效），按公式算好的每一级每一星在 [data/curves/](data/curves/)，建议的数在 [plan/power_budget.csv](plan/power_budget.csv)、[plan/schedule.csv](plan/schedule.csv)；图由 `tools/curves.py` 画。
 
 ## 要多强（现状，已定）
 
@@ -13,6 +13,39 @@
 | 每档从头到尾 | ×1,800 | ×1,800 | ×1,800 |
 
 区内 10 星按本区到下一区的比例匀速涨，圣城第 10 星正好接下一档的新手村。赏金另有一条线（12 / 55 / 200 / 1,200 / 8,000，档 ×1 / 3,000 / 100 万）。队伍人数从 1–2 人涨到 3–5 人，后面的队还带回血和回士气，实际要的强度比血量倍数再高几倍。
+
+### 每一星的冒险者
+
+[data/curves/stages.csv](data/curves/stages.csv) 是三档 × 五区 × 10 星的倍数，[data/curves/adventurers.csv](data/curves/adventurers.csv) 是每一星来的每种冒险者的生命、士气、攻击、赏金。几个点：
+
+| 在哪 | 血量倍数 | 骑士生命 | 骑士攻击 | 掉落等级 |
+|---|---|---|---|---|
+| 普通 新手村 1 星 | 1 | （没有骑士；见习剑士 30） | 3 | 1 |
+| 普通 边境镇 1 星 | 25 | 1,750 | 125 | 11 |
+| 普通 圣城 10 星 | 约 1,870 | 13.1 万 | 9,336 | 50 |
+| 困难 圣城 10 星 | 约 336 万 | 2.35 亿 | 1,680 万 | 100 |
+| 噩梦 圣城 10 星 | 约 60 亿 | 4,183 亿 | 299 亿 | 150 |
+
+冒险者的攻击和生命用同一个倍数。部下和层主的生命要跟得上这条攻击线，否则后面的层主一碰就倒。
+
+![每一星的冒险者和当时的装备](charts/stage-fight.png)
+
+红线是冒险者生命，蓝线是一件当时掉的传说道具打一下的数。两条线的差（灰虚线）要靠天赋、符文、层数、反应补：普通档开头 6 下，普通档末尾 1,400 下，困难档末尾 35 万下，噩梦档末尾 8,700 万下。
+
+## 等级曲线
+
+![各条等级线](charts/level-curves.png)
+
+| 线 | 每级 | 上限 | 升满共多少倍 | 表 |
+|---|---|---|---|---|
+| 装备等级 | ×1.04 | 每档 50 级，共 150 | 每档 ×7.1，全程 ×345 | [equip_level.csv](data/curves/equip_level.csv)、[item_power.csv](data/curves/item_power.csv) |
+| 部下等级 | ×1.13 | 20 | ×10.2（现在没开：`mob_xp_on` 关着） | [mob_level.csv](data/curves/mob_level.csv) |
+| 层主等级 | ×1.1 | 20，喂魂升 | ×6.1，共要 209 个魂 | [boss_level.csv](data/curves/boss_level.csv) |
+| 道具强化 | +0.25 | 10 | ×3.5 | |
+| 稀有度 | 6 档 | 神话 | ×4.5 | [rarity.csv](../../content/tables/rarity.csv) |
+| 天赋 | 每级 +0.5 | 20 级 | 道具伤害、部下攻击、部下生命各 ×11 | [talent_cost.csv](data/curves/talent_cost.csv) |
+
+全部乘起来（装备等级 345 × 稀有度 4.5 × 强化 3.5 × 天赋 11）约 6 万倍，冒险者从头到尾是 60 亿倍。差的十万倍现在只能靠反应，这就是下面预算表要补的。
 
 ## 成长从哪来
 
