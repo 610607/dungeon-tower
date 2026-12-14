@@ -202,3 +202,31 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 /* 手机没选格位时底下只剩一行提示（“接下来”搬去目标页），把地方让给上面的列表 */
 @media(max-width:760px) { #page-body .dk.idle { grid-template-rows:36px auto auto 40px minmax(108px,1fr) 34px; } }
 @media(max-width:760px) and (max-height:780px) { #page-body .dk.idle { grid-template-rows:34px auto auto 36px minmax(108px,1fr) 30px; } }
+
+/* 天赋树：石板上的币（#77，设计者 12-14 选“圆币”） */
+.twrap { background:#1f2149 radial-gradient(#2a2d5e 1.5px, transparent 2px) 0 0/16px 16px !important; border:0 !important; border-radius:10px !important; box-shadow:inset 0 4px 0 rgba(0,0,0,.35), 0 2px 0 #5a5eaa !important; }
+.tree line { stroke:#15163a !important; stroke-width:8 !important; stroke-linecap:round; }
+.tree line.open { stroke:#4a4e96 !important; }
+.tree line.on { stroke:#ffc94a !important; stroke-width:6 !important; filter:drop-shadow(0 2px 0 #8a5a10); }
+.tn { border-radius:50% !important; border:0 !important; background:#3a3c70 !important; filter:none !important; box-shadow:0 0 0 3px #5a5eaa, 0 0 0 5px #15163a, 0 6px 0 3px #15163a, inset 0 3px 0 rgba(255,255,255,.18) !important; overflow:visible; }
+.tn.locked { background:#17183c !important; box-shadow:inset 0 4px 0 rgba(0,0,0,.5), 0 0 0 2px #2c2f5d !important; }
+.tn.locked .art-icon { filter:grayscale(1) brightness(.5); opacity:.55; }
+.tn.open .art-icon { filter:saturate(.6) brightness(.85); }
+.tn:has(i) { background:#4d3a1c !important; box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a, inset 0 3px 0 rgba(255,255,255,.25) !important; }
+.tn.max { background:#5a2536 !important; box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a, inset 0 3px 0 rgba(255,255,255,.25) !important; }
+.tn.max::after { content:""; position:absolute; inset:-9px; border-radius:50%; border:4px dotted #ffc94a; pointer-events:none; }
+.tn.can { box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a, 0 0 14px 6px #ffc94a88 !important; animation:tnp 1.2s infinite; }
+@keyframes tnp { 50% { transform:translateY(-3px); } }
+.tn.sel { outline:3px solid #fff !important; outline-offset:6px !important; }
+.tn i { right:-8px !important; bottom:-6px !important; min-width:16px; height:16px; line-height:16px; padding:0 3px; border-radius:8px; background:#d43a4c; color:#fff; font-size:12px !important; text-shadow:none !important; text-align:center; box-shadow:0 2px 0 #7a1c2a; z-index:2; }
+.tn.max i { background:#ffc94a; color:#3a2400; box-shadow:0 2px 0 #8a5a10; }
+.tn s { margin-top:9px !important; padding:1px 6px !important; border-radius:7px !important; background:#ffc94a !important; color:#3a2400 !important; box-shadow:0 2px 0 #8a5a10; line-height:14px !important; }
+.tn.open s { background:#17183c !important; color:#b3b7ea !important; box-shadow:none; }
+.tn.root { background:#d43a4c !important; transform:scale(1.15); box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a !important; }
+.rune-bar { border:0 !important; border-radius:10px !important; background:#3a3c70 !important; box-shadow:0 4px 0 #17183c, inset 0 2px 0 #5a5eaa; }
+.rune-bar b { font-size:24px !important; color:#fff !important; }
+.tdet { border:0 !important; border-radius:10px !important; background:#3a3c70 !important; box-shadow:0 4px 0 #17183c, inset 0 2px 0 #5a5eaa; padding:12px !important; }
+.tdet-h b { font-size:24px !important; color:#fff !important; line-height:28px; }
+.tdet-h > .art-icon { box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10; border-radius:50%; background:#4d3a1c; margin:5px; }
+.tdet-d { background:#1f2149; border-radius:7px; padding:8px 10px; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
+@media (prefers-reduced-motion:reduce) { .tn.can { animation:none; } }
