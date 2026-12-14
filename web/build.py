@@ -53,9 +53,22 @@ library = gzip.decompress((assets / "library.json.gz").read_bytes()).decode("utf
 party_code.append("const six48=(()=>{")
 for src in ("standard.js", "skeleton.js", "rig.js", "adapter.js", "assemble.cjs", "dresser.js", "portraits.js"):
     party_code.append(read(runtime[src]))
-party_code.append(read(runtime["link.js"])
+# 纸娃娃库明文 3 MB 多，占了试玩页一半（12-15 设计者：试玩启动特别慢）。页面里只放压缩包，
+# 名录（cast）照旧同步给界面排来客，整份库在 attach 里解压（attach 本来就是异步的，等画布图解码）。
+link_js = read(runtime["link.js"])
+for old, new in (
+    ("const art=__SIX_ART__", "let art={cast:__SIX_CAST__}\n  const artReady=new Response(new Blob([Uint8Array.from(atob(__SIX_ART_GZ__),c=>c.charCodeAt(0))]).stream()"
+     ".pipeThrough(new DecompressionStream('gzip'))).json().then(a=>{art=a})"),
+    ("const attach=async(native,roster,pixels)=>{", "const attach=async(native,roster,pixels)=>{\n    await artReady"),
+):
+    if link_js.count(old) != 1:
+        raise SystemExit("美术包的 link.js 变了，改一下 build.py 里解压纸娃娃库的那段：" + old)
+    link_js = link_js.replace(old, new)
+cast = json.dumps(json.loads(library)["cast"], ensure_ascii=False, separators=(",", ":"))
+party_code.append(link_js
     .replace("__SIX_CATALOG__", read(assets / "catalog.json"))
-    .replace("__SIX_ART__", library)
+    .replace("__SIX_CAST__", cast)
+    .replace("__SIX_ART_GZ__", json.dumps(base64.b64encode(gzip.compress(library.encode("utf-8"), 9, mtime=0)).decode()))
     .replace("__SIX_PORTRAITS__", json.dumps(data_uri(assets / "bust-parts.png"))))
 party_code.append("})();")
 if company:
