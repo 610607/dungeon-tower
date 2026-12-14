@@ -176,20 +176,20 @@
     const stop = row(t("hud_stop", { r: m.stopRate, n: r2(m.stopsPerMin * TS) }));
     if (id === "magic") {
       const dc = G.digCost(), ms = milestone()[1];
-      return { name: t("magic"), kind: t("hud_kind"), h: row(t("hud_now", { n: nf(st.magic) })) + row(t("hud_rate", { n: nf(m.magicPerMin * TS) })) + stop
+      return { name: t("magic"), kind: "", h: row(t("hud_now", { n: nf(st.magic) })) + row(t("hud_rate", { n: nf(m.magicPerMin * TS) })) + stop
         + (dc != null ? row(t("hud_dig", { n: st.floors.length + 1, c: nf(dc) })) : dim(ms)) + dim(t("per_min_tip")) };
     }
     if (id === "heat") {
       const camp = G.campOf(rid), hn = G.heatOf(rid), hm = G.heatMaxOf(rid), raid = st.cleared.includes(rid) ? t("ms_region_clear", { name: regionName(rid) }) : milestone()[1];
-      return { name: regionName(rid) + (camp ? " · " + t("camp." + camp) : ""), kind: t("hud_kind"), h: row(t("hud_tier", { t: LOC.tier_name[st.tier || 0], n: hn + 1, m: hm + 1 })) + stop
+      return { name: regionName(rid) + (camp ? " · " + t("camp." + camp) : ""), kind: "", h: row(t("hud_tier", { t: LOC.tier_name[st.tier || 0], n: hn + 1, m: hm + 1 })) + stop
         + row(raid) + dim(t("hud_click_region")) };
     }
     if (id === "pack") {
       const left = m.packIn ?? 0;
-      return { name: t("hud_pack_h"), kind: t("hud_kind"), h: row(left > 0 ? t("cap_next", { s: secs(left) }) : t("cap_wait")) + row(t("hud_pack_n", { n: st.packs.length, cap: m.packCap }))
+      return { name: t("hud_pack_h"), kind: "", h: row(left > 0 ? t("cap_next", { s: secs(left) }) : t("cap_wait")) + row(t("hud_pack_n", { n: st.packs.length, cap: m.packCap }))
         + row(t("hud_pack_rate", { n: r2(m.packsPerMin * TS) })) + (st.packs.length ? dim(t("hud_click_pack")) : dim(t("pack_none_tip"))) + dim(t("hud_pack_full")) };
     }
-    if (id === "dust") return { name: t("hud_dust_h"), kind: t("hud_kind"), h: row(t("hud_now", { n: nf(st.dust) })) + dim(t("dust_tip")) };
+    if (id === "dust") return { name: t("hud_dust_h"), kind: "", h: row(t("hud_now", { n: nf(st.dust) })) + dim(t("dust_tip")) };
     return null;
   }
   $("heat-chip").addEventListener("click", () => { tab = "region"; dirty = true; saveUi(); });
