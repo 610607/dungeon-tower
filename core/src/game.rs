@@ -4,7 +4,7 @@ use crate::balance::Balance;
 use crate::data::{self, Content, Map};
 use crate::fx::{fx, Fx};
 use crate::id::{Id, IdMap, IdMapExt, Key};
-use crate::state::{self, Affix, Boss, Floor, Item, Mob, State, Uid};
+use crate::state::{self, Boss, Floor, Item, Line, Mob, State, Uid};
 use crate::util::pow;
 use crate::util::{max, nn, or, round};
 use engine::kernel::rng::Rng;
@@ -24,11 +24,17 @@ pub struct Db {
     /// 小怪：tower.json 的 mobs，加上能收编的冒险者职业（读同一行角色卡）。
     pub mobs: Vec<data::Mob>,
     pub mob_ix: IdMap<usize>,
-    /// 词条：affixes 加 specials（slot = special）。
-    pub affixes: Vec<data::Affix>,
+    /// 符文（标签）按 id 查。
     pub affix_ix: IdMap<usize>,
-    /// 反应按 on 分好（表里的先后）。
-    pub rx_by_on: IdMap<Vec<usize>>,
+    /// 稀有默认值按 id 查。
+    pub rare_ix: IdMap<usize>,
+    /// 反应按参与的标签分好（下标是标签编号，表里的先后）。
+    pub rx_by_tag: Vec<Vec<usize>>,
+    /// 七种状态：（标签编号，内容表里的下标）。
+    pub state_tags: Vec<(u32, usize)>,
+    pub personas: IdMap<usize>,
+    /// 没写性格的按普通。
+    pub plain: data::Persona,
     /// 天赋加成名 → 节点（表里的先后）。
     pub stat_nodes: IdMap<Vec<usize>>,
     /// 同上，直接放（节点 id, 每级加多少），算加成时不用再翻符文表。
@@ -134,21 +140,31 @@ impl Db {
                     id: k.id.clone(),
                     ..Default::default()
                 },
-                revive: Some(Fx::ONE),
                 ..Default::default()
             });
         }
-        let mut affixes = c.affixes.clone();
-        for s in &c.specials {
-            let mut a = s.clone();
-            a.slot = "special".into();
-            affixes.push(a);
-        }
-        let affix_ix = index(&affixes, |a| a.id);
-        let mut rx_by_on: IdMap<Vec<usize>> = IdMap::default();
+        let affix_ix = index(&c.affixes, |a| a.id);
+        let rare_ix = index(&c.rare_defs, |a| a.id);
+        let mut rx_by_tag: Vec<Vec<usize>> = vec![vec![]; state::tag::NAMES.len()];
         for (i, r) in c.reactions.iter().enumerate() {
-            rx_by_on.entry(r.on).or_default().push(i);
+            for t in [state::tag::of(&r.a), state::tag::of(&r.b)]
+                .into_iter()
+                .flatten()
+            {
+                if !rx_by_tag[t as usize].contains(&i) {
+                    rx_by_tag[t as usize].push(i);
+                }
+            }
         }
+        let state_tags = c
+            .tags
+            .iter()
+            .enumerate()
+            .filter_map(|(i, t)| {
+                let k = t.key.as_deref().unwrap_or(&t.id);
+                state::tag::of(k).map(|n| (n, i))
+            })
+            .collect();
         let mut stat_nodes: IdMap<Vec<usize>> = IdMap::default();
         for (i, r) in c.runes.iter().enumerate() {
             let stat = r.stat.unwrap_or(r.id);
@@ -168,15 +184,7 @@ impl Db {
         let ref_hp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.hp) / n;
         let ref_sp = c.kinds.iter().fold(Fx::ZERO, |a, k| a + k.sp) / n;
         let bands = band_defs(&c);
-        let key = |t: &data::Tag| state::tag::of(t.key.as_deref().unwrap_or(&t.id));
-        let pages = c
-            .tags
-            .iter()
-            .filter_map(|t| {
-                let from = c.tags.iter().find(|f| Some(&f.id) == t.prev_of.as_ref())?;
-                Some((key(from)?, key(t)?))
-            })
-            .collect();
+        let pages = Vec::new();
         let end = |e: &str| {
             c.tags
                 .iter()
@@ -195,9 +203,16 @@ impl Db {
             bosses: index(&c.bosses, |x| x.id),
             mobs,
             mob_ix,
-            affixes,
             affix_ix,
-            rx_by_on,
+            rare_ix,
+            rx_by_tag,
+            state_tags,
+            personas: index(&c.personas, |x| x.id),
+            plain: data::Persona {
+                id: id!("plain"),
+                pay: Fx::ONE,
+                ..Default::default()
+            },
             stat_nodes,
             stat_steps,
             ref_hp,
@@ -226,7 +241,10 @@ impl Db {
         &self.mobs[*self.mob_ix.at(id).expect("没有这个小怪")]
     }
     pub fn affix(&self, id: impl Key) -> &data::Affix {
-        &self.affixes[*self.affix_ix.at(id).expect("没有这个词条")]
+        &self.c.affixes[*self.affix_ix.at(id).expect("没有这个符文")]
+    }
+    pub fn rare(&self, id: impl Key) -> Option<&data::RareDef> {
+        self.rare_ix.at(id).map(|&i| &self.c.rare_defs[i])
     }
     pub fn rune(&self, id: impl Key) -> Option<&data::Rune> {
         self.runes.at(id).map(|&i| &self.c.runes[i])
@@ -243,6 +261,8 @@ pub struct Game {
     pub(crate) cas: engine::rules::chain::Cascade<crate::fight::Ev>,
     /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
+    /// 反应引出反应的深度（到连锁上限不再引出）。不进存档。
+    pub(crate) rx_depth: u8,
 }
 
 /// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
@@ -260,6 +280,7 @@ impl Game {
             fx: Vec::new(),
             cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
+            rx_depth: 0,
         };
         g.start_new(seed);
         g
@@ -413,18 +434,22 @@ impl Game {
         )
     }
     /// 部下的满值（属性算本体的：部队里多出来的人读本体）。
+    /// 部下的装备区（稀有度 × 装备等级）和养成区（1 + 等级加成 + 天赋，同区相加，01b）。
+    pub fn mob_parts(&self, o: &Mob) -> (Fx, Fx) {
+        let b = self.b();
+        let gear = rar_mult(b, Self::mob_rar(o)) * self.ilvl_mul(o.ilvl);
+        let lv = (o.lv - Fx::ONE) * (b.mob_lv_step - Fx::ONE);
+        (gear, Fx::ONE + lv)
+    }
     pub fn mob_max(&self, m: &Mob) -> MobMax {
         let fa = m.floor_aspd_x;
         let o = self.own_mob(m);
-        let d = self.db.mob(&o.id);
-        let b = self.b();
-        let k = pow(b.mob_lv_step, o.lv - Fx::ONE)
-            * rar_mult(b, Self::mob_rar(o))
-            * self.ilvl_mul(o.ilvl);
+        let d = self.db.mob(o.id);
+        let (gear, grow) = self.mob_parts(o);
         let lich = or(fa, Fx::ONE);
         MobMax {
-            hp: round(d.hp * k * self.hp_mult()),
-            atk: (round(d.atk * k * self.atk_mult())).max(Fx::ONE),
+            hp: round(d.hp * gear * (grow + self.hp_mult() - Fx::ONE)),
+            atk: (round(d.atk * gear * (grow + self.atk_mult() - Fx::ONE))).max(Fx::ONE),
             aspd: crate::util::r2(d.aspd * lich),
         }
     }
@@ -491,12 +516,12 @@ impl Game {
     pub fn boss_max(&self, b: &Boss) -> BossMax {
         let d = self.db.boss(&b.id);
         let bl = self.b();
-        let k = pow(bl.boss_lv_step, b.lv - Fx::ONE);
+        let lv = (b.lv - Fx::ONE) * (bl.boss_lv_step - Fx::ONE);
         let awx = or(self.aw_of(b).and_then(|a| a.pow_x), Fx::ONE);
         let cd0 = d.skill.cd.unwrap_or(Fx::NAN);
         BossMax {
-            hp: round(d.hp * k * self.hp_mult() * (Fx::ONE + self.bt_k(Some(b), "hp"))),
-            atk: round(d.atk * k * self.atk_mult()),
+            hp: round(d.hp * (lv + self.hp_mult() + self.bt_k(Some(b), "hp"))),
+            atk: round(d.atk * (lv + self.atk_mult())),
             aspd: d.aspd,
             pow: (Fx::ONE + bl.boss_skill_step * (b.lv - Fx::ONE))
                 * (Fx::ONE + self.bt_k(Some(b), "pow"))
@@ -508,25 +533,17 @@ impl Game {
     }
 
     // ---------- 开局 ----------
-    pub fn new_item(&mut self, id: &str, rar: Fx, affixes: Vec<Affix>) -> Item {
-        let innate = self.db.item(id).innate.iter().map(|x| Affix {
-            id: x.clone(),
-            v: Fx::ZERO,
-            innate: Some(true),
-            ..Default::default()
-        });
-        let mut af = affixes;
-        af.extend(innate);
+    pub fn new_item(&mut self, id: &str, rar: Fx, lines: Vec<Line>) -> Item {
         let uid = self.next_uid();
         Item {
             uid,
             id: id.into(),
             rar,
-            affixes: af,
+            lines,
             ..Default::default()
         }
     }
-    pub fn new_mob(&mut self, id: &str, rar: Fx, affixes: Vec<Affix>) -> Mob {
+    pub fn new_mob(&mut self, id: &str, rar: Fx, lines: Vec<Line>) -> Mob {
         let uid = self.next_uid();
         Mob {
             uid,
@@ -535,7 +552,7 @@ impl Game {
             rar,
             star: rar + Fx::ONE,
             ilvl: Fx::ONE,
-            affixes,
+            lines,
             ..Default::default()
         }
     }
@@ -603,22 +620,12 @@ impl Game {
             spawn_t: fx(0.6),
             ..Default::default()
         };
-        for (id, rar, af) in &start.items {
-            let af = af
-                .iter()
-                .map(|x| Affix {
-                    id: x.clone(),
-                    ..Default::default()
-                })
-                .collect();
-            let it = self.new_item(id, *rar, af);
+        for (id, rar, _) in &start.items {
+            let lines = self.roll_lines(*id, *rar, false);
+            let it = self.new_item(id, *rar, lines);
             self.s.items.push(it);
         }
         self.s.glyphs = Vec::new();
-        let sk = self.b().start_sockets;
-        if !self.s.items.is_empty() && sk != Fx::ZERO {
-            self.s.items[0].sockets = Some(sk);
-        }
         for gid in &start.glyphs {
             let g = self.new_glyph(gid, Fx::ONE);
             self.s.glyphs.push(g);
@@ -626,7 +633,8 @@ impl Game {
         self.s.floors[0].items = self.s.items.iter().take(ni).map(|x| Some(x.uid)).collect();
         let start_ilvl = or(self.b().start_mob_ilvl, Fx::ONE);
         for id in &start.mobs {
-            let mut m = self.new_mob(id, Fx::ZERO, Vec::new());
+            let lines = self.roll_lines(*id, Fx::ZERO, true);
+            let mut m = self.new_mob(id, Fx::ZERO, lines);
             m.ilvl = start_ilvl;
             m.hp = self.mob_max(&m).hp;
             self.s.mobs.push(m);
@@ -640,32 +648,14 @@ impl Game {
     }
 
     // ---------- 符文（新的一块） ----------
-    pub fn tier_k(&self, t: Fx) -> Fx {
-        Fx::ONE + (or(Some(t), Fx::ONE) - Fx::ONE) * or(self.b().tier_step, fx(0.25))
-    }
-    pub fn roll_v(&self, affix: &str, rar: Fx, tier: Fx) -> Fx {
-        let a = self.db.affix(affix);
-        let (lo, hi) = (a.range[0], a.range[1]);
-        let slot = a.slot.clone();
-        // 同阶同数（#50 已定 2）：不再随机，取原来随机区间的中点
-        let t = (fx(0.35) + rar * fx(0.1)).min(Fx::ONE);
-        let v = lo + (hi - lo) * t;
-        let k = self.tier_k(tier);
-        match slot.as_str() {
-            "do" => round(v * k).max(Fx::ONE),
-            "if" | "pair" => crate::util::r2(Fx::ONE + (v - Fx::ONE) * k),
-            "when" => crate::util::r2((v / k.sqrt()).max(fx(2.0))),
-            _ => crate::util::r2(v * k.sqrt()),
-        }
-    }
+    /// 新的一块符文：阶就是它的数（放进哪个位置按那个位置读，06b）。
     pub fn new_glyph(&mut self, affix: &str, tier: Fx) -> state::Glyph {
         let uid = self.next_uid();
-        let v = self.roll_v(affix, Fx::ZERO, tier);
         state::Glyph {
             uid,
             id: affix.into(),
-            v,
-            t: tier,
+            v: or(Some(tier), Fx::ONE),
+            t: or(Some(tier), Fx::ONE),
             ..Default::default()
         }
     }

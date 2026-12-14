@@ -22,7 +22,7 @@ pub enum Need {
     Other(Value),
 }
 
-/// 一步效果（道具的 fx、句子的 do、技能的 fx）。
+/// 一步效果（道具的固有效果、句子的 do、技能的 fx）。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Op {
@@ -37,20 +37,12 @@ pub struct Op {
     pub else_: Vec<Op>,
     pub base_x: Option<Fx>,
     pub base: Option<Fx>,
-    pub mult: Option<Fx>,
-    pub bonus: Option<Id>,
-    pub mult_per_burn: Option<Fx>,
-    pub fear_per_burn: Option<Fx>,
-    pub double_poison: Option<Fx>,
-    /// 消耗：对预备的人吃掉一次这个状态（burn、poison），按吃前层数 × n 伤害，再做 then，
-    /// 并发一件 consume 事（tag 是这个状态）。不预备就什么都不做。
-    pub consume: Option<Id>,
-    /// 留痕：在本层留 n 道这种痕（ice），上限看 hold = mark 的标签的 max。
-    pub mark: Option<Id>,
     pub emit: Option<Id>,
     pub heal: Option<Id>,
     pub raise: Option<Fx>,
     pub items_again: Option<Fx>,
+    /// 献祭：把本层一个站着的部下剩下的生命 × 这个数，换成对在场冒险者的伤害（平分）。
+    pub sac: Option<Fx>,
     // 只在角色技能（act）里用
     pub x: Option<Fx>,
     pub atk: Option<Fx>,
@@ -118,54 +110,109 @@ pub struct Tag {
     pub at_most: Option<Fx>,
     /// 这一档就是走人：dead（倒下）、fled（溃逃）。
     pub ends: Option<Id>,
-    /// 档位：跨档时发一件 band 事（`tag` 是这个标签，`elem` 是 on 进这档、off 出这档），
-    /// 句子写 `"at": "band", "tag": …` 来听。不写的不发（不花时间）。
+    /// 档位：跨档时发一件 band 事。
     pub tell: bool,
-    /// 层数：加满时引出的反应键（满毒 → poison_full）。
-    pub full: Option<Id>,
-    /// 层数：满了还在加时，多出来的怎么办。
-    pub over: Option<Over>,
-    /// 翻页（离层）时把哪个标签的层数抄过来（上一层受过伤 ← 受伤）。
-    pub prev_of: Option<Id>,
-    /// 预备（hold = ready）：`of` 的层数到这个数就算预备，按档次（新人、老手、精英）。
-    pub prime: Option<Vec<Fx>>,
-    /// 预备：按档次能被消耗几次，吃够了层数清零。
-    pub eat: Option<Vec<Fx>>,
-    /// 痕（hold = mark）：冒险者进层踩到一道，攻击间隔 ÷ slow，持续 secs 秒。
-    pub slow: Option<Fx>,
-    pub secs: Option<Fx>,
+    /// 易伤（目标区）：带着它的单位受到这种伤害多几成（`all` 是全部伤害）；层数标签按层数乘。
+    pub vuln: Option<IdMap<Fx>>,
+    /// 每拍掉几层（不写不掉：沾油、冰痕要被消耗）。
+    pub decay: Option<Fx>,
+    /// 每几拍掉一次（不写是每拍）。
+    pub decay_every: Option<Fx>,
 }
 
-/// 层数加过上限时多出来的层数变成惊吓（烈焰惊魂）。
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Over {
-    /// 记战绩用的名字（rx:名字）。
-    pub id: Id,
-    /// 要点了哪个天赋才有。
-    pub gate: Option<Id>,
-    /// 每多一层吓多少（乘这层的强度）。
-    pub fear: Fx,
-}
-
+/// 反应：两个标签在同一个载体上相遇就发生，对谁都一样（12-14 定稿，plan/pool_reactions.csv）。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Reaction {
     pub id: Id,
-    pub on: Id,
-    pub need: Option<Need>,
-    pub harm: Option<Fx>,
-    pub base: Option<Fx>,
-    pub mult: Option<Fx>,
-    pub fear: Option<Fx>,
-    pub consume: Option<Id>,
-    pub burn: Option<Fx>,
-    pub all: Option<Fx>,
-    pub harm_per: Option<Fx>,
-    pub mult_per: Option<Fx>,
-    pub harm_burn: Option<Fx>,
-    pub burn_all: Option<Fx>,
-    pub gate: Option<Id>,
+    pub a: Id,
+    pub b: Id,
+    /// 门槛：a、b 要到几层（不写是有就算）。
+    pub at_a: Option<Fx>,
+    pub at_b: Option<Fx>,
+    /// 消耗哪个标签（清零）。
+    pub eat: Option<Id>,
+    /// 加几层。
+    pub add: Option<IdMap<Fx>>,
+    /// 减几层。
+    pub sub: Option<IdMap<Fx>>,
+    /// 层数乘几。
+    pub mul: Option<IdMap<Fx>>,
+    /// 留下几层（消耗以后）。
+    pub leave: Option<IdMap<Fx>>,
+    /// 按哪个标签的层数（消耗前）造成伤害，每层 × k × 那个标签施加时的强度。
+    pub dmg: Option<Id>,
+    pub k: Option<Fx>,
+    pub elem: Option<Id>,
+    /// 本层护甲失效。
+    pub sunder: bool,
+    /// 停几拍：不能行动也不能开门。
+    pub stun: Option<Fx>,
+    /// 立刻再结算一拍这个标签的持续伤害。
+    pub tick: Option<Id>,
+    /// 财宝留在本层，下一个进层的人捡走。
+    pub drop: bool,
+    /// 两个标签都在时一直生效：door_half（开门减半）、seal（中毒不消退）、
+    /// fear_burn（每拍按燃烧层数多扣士气）、fear_lost（每拍按已损失的生命比例多扣士气）。
+    pub keep: Option<Id>,
+    pub color: Option<String>,
+}
+
+/// 性格：先打谁、什么时候走、报酬系数（12-14 第一版）。
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Persona {
+    pub id: Id,
+    pub pay: Fx,
+    /// lord：直奔层主。
+    pub aim: Option<Id>,
+    /// 拿够几份财宝就走。
+    pub leave_at: Option<Fx>,
+    /// 每拍治疗伤得最重的人，按最大生命的几成。
+    pub heal: Option<Fx>,
+    /// 受伤过半只管开门。
+    pub door_hurt: bool,
+    /// 只管开门。
+    pub door_only: bool,
+    /// 不逃跑。
+    pub no_flee: bool,
+    /// 逃跑线乘几、受到的惊恐乘几。
+    pub flee_x: Option<Fx>,
+    pub fear_x: Option<Fx>,
+    /// 拆掉每层前几件道具。
+    pub strip: Option<Fx>,
+}
+
+/// 层主的领域：一条改这一层规则的话（plan/lord_domains.csv）。层主倒下失效。
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Domain {
+    /// 类：immune 豁免、keep 留存、make 产出、turn 转化、pass 传递（界面分类用）。
+    pub cls: Option<Id>,
+    /// 本层有单位倒下留下残魂，下一拍变成在场冒险者的惊恐。
+    pub souls: Option<Fx>,
+    /// 我方不受这个标签的伤害。
+    pub immune: Option<Id>,
+    /// 带燃烧的部下每层攻击 +几成。
+    pub hot_atk: Option<Fx>,
+    /// 部下倒下后以几成生命再站起来一次。
+    pub second: Option<Fx>,
+    /// 本层这个标签不消退。
+    pub hold: Option<Id>,
+    /// 本层每种反应第一次发生时不消耗标签。
+    pub free_first: bool,
+    /// 惊恐到几层的冒险者改成攻击同层的冒险者。
+    pub charm: Option<Fx>,
+    /// 离层的人把身上的标签传给下一层在场的人。
+    pub relay: bool,
+    /// 我方受到的反应伤害乘几。
+    pub rx_guard: Option<Fx>,
+    /// 冒险者在本层受到的回复变成等量伤害。
+    pub heal_hurts: bool,
+    /// 本层每发生一次反应，所有在场单位叠几层燃烧。
+    pub rx_burn: Option<Fx>,
+    /// 本层受伤的冒险者每拍叠几层中毒。
+    pub hurt_poison: Option<Fx>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -235,11 +282,16 @@ pub struct Camp {
     pub open: Option<Fx>,
 }
 
+/// 每种道具（和部下）的默认值小池子：三个位置各一份，加三个稀有默认值（plan/item_pools.csv）。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct Grow {
-    pub on: Id,
-    pub v: Fx,
+pub struct Pool {
+    #[serde(rename = "do")]
+    pub do_: Vec<Id>,
+    pub cond: Vec<Id>,
+    pub when: Vec<Id>,
+    /// 做什么、条件、时机的稀有默认值。
+    pub rare: Vec<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -247,29 +299,61 @@ pub struct Grow {
 pub struct Item {
     pub id: Id,
     pub tag: Option<Id>,
+    /// 固有效果：按节拍对本层所有单位出手一次。
     pub fx: Option<Vec<Op>>,
+    /// 固有效果：听事件的句子。
     pub say: Vec<Say>,
     pub unique: Option<Id>,
-    pub innate: Vec<Id>,
-    /// 精良及以上自带的句子（每种固定，设计者 12-14）。
-    pub rare: Vec<Say>,
     pub cd: Option<Fx>,
-    pub grow: Option<Grow>,
+    pub pool: Pool,
 }
 
+/// 符文：一个标签。状态（state）或事件（event）两族，放进三个位置读法不同（06b）。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Affix {
     pub id: Id,
-    /// do / if / when / who / pair / special
-    pub slot: Id,
-    pub op: Option<Op>,
-    pub range: Vec<Fx>,
+    /// state / event
+    pub fam: Id,
+    /// 做什么位：伤害或层数的底数。
+    pub n: Option<Fx>,
+    /// 做什么位：顺带的伤害类型（燃烧 → 火）。
+    pub elem: Option<Id>,
+    /// 条件位：每层（每次）增强几成。
+    pub k: Option<Fx>,
     pub lv: Option<Fx>,
-    pub cond: Option<Need>,
-    pub only: Option<Id>,
-    pub at: Option<Id>,
     pub gate: Option<Id>,
+}
+
+/// 稀有默认值：只能随机到，没有对应的符文（06b）。字段按位置读。
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RareDef {
+    pub id: Id,
+    pub pos: Id,
+    // 做什么
+    pub elem: Option<Id>,
+    pub tag: Option<Id>,
+    pub n: Option<Fx>,
+    pub sunder: bool,
+    pub base_x: Option<Fx>,
+    /// 下一次反应不消耗它。
+    pub keep: bool,
+    /// 层数翻倍的标签。
+    pub mul: Option<Id>,
+    pub stun: Option<Fx>,
+    // 条件
+    pub k: Option<Fx>,
+    pub need: Option<Id>,
+    pub kinds: bool,
+    pub deep: Option<Fx>,
+    pub full: bool,
+    pub downs: bool,
+    // 时机
+    pub nth: Option<Fx>,
+    pub at: Option<Id>,
+    pub lord: bool,
+    pub w: Option<Fx>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -302,7 +386,6 @@ pub struct FormNeed {
 pub struct Form {
     pub id: Id,
     pub need: Option<FormNeed>,
-    pub revive: Option<Fx>,
     pub say: Option<Vec<Say>>,
 }
 
@@ -320,10 +403,9 @@ pub struct Mob {
     pub armor: Option<Fx>,
     pub traits: Vec<Id>,
     pub skill: MobSkill,
-    pub revive: Option<Fx>,
     pub say: Vec<Say>,
     pub forms: Vec<Form>,
-    pub innate: Vec<Vec<Say>>,
+    pub pool: Pool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -331,16 +413,7 @@ pub struct Mob {
 pub struct Skill2 {
     pub id: Id,
     pub say: Vec<Say>,
-    pub revive_x: Option<Fx>,
     pub aspd_x: Option<Fx>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct RxBonus {
-    pub on: Option<Id>,
-    pub fear: bool,
-    pub mult: Fx,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -360,23 +433,15 @@ pub struct Boss {
     pub aspd: Fx,
     pub elem: Id,
     pub skill: MobSkill,
-    pub enter_sp: Option<Fx>,
     pub skill2: Skill2,
     pub own: Vec<Id>,
-    pub rx_bonus: Vec<RxBonus>,
+    pub domain: Domain,
     pub say: Vec<Say>,
     pub aw: Vec<Awaken>,
     pub armor: Option<Fx>,
     pub traits: Vec<Id>,
     pub from: Option<Id>,
     pub act: Vec<Act>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct Word {
-    pub id: Id,
-    pub need: Vec<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -429,21 +494,19 @@ pub struct Content {
     pub runes: Vec<Rune>,
     pub tags: Vec<Tag>,
     pub reactions: Vec<Reaction>,
+    pub personas: Vec<Persona>,
     pub kinds: Vec<Kind>,
     pub regions: Vec<Region>,
     pub items: Vec<Item>,
     pub affixes: Vec<Affix>,
-    pub specials: Vec<Affix>,
+    pub rare_defs: Vec<RareDef>,
     pub mobs: Vec<Mob>,
     pub bosses: Vec<Boss>,
     pub skills: Vec<Skill>,
     pub start: Start,
-    pub words: Vec<Word>,
     pub boss_tree: Vec<TalentNode>,
     pub boss_own: IdMap<OwnNode>,
     pub feats: IdMap<FeatCond>,
-    /// 道具史诗、传说随机加的句子（开箱时抽，下标记在道具的 `xs`）。
-    pub item_extra: Vec<Say>,
     /// 各区都掉的公共池；地区和营地的 `pool` 只写几样特色，权重乘 `spec_w`。
     pub drop_common: Vec<(Id, Option<Id>, Fx)>,
 }

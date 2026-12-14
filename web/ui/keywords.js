@@ -2,7 +2,7 @@
   // 词牌：伤害类型（实心）、状态（描边，预备加白框）、反应（色块）、时机（虚线）、层上的痕（冰蓝点线）。
   // 全游戏同一个样子：说明文字先出词牌再拼句子。桌面悬停出小卡，停约 1 秒锁定，可以移进去看里面的词；
   // 手机点一下从底部出卡，带返回。小卡只写效果一句加“本层来源”。
-  const ST_COL = { burn: "#ff8338", poison: "#7fd44a", oil: "#c8a070", laden: "#ebb946", hurt: "#e8695c", hurt_prev: "#e8695c", maimed: "#e8695c", fear_half: "#a382f0", iced: "#8fd3ff", raid: "#ff5b49" };
+  const ST_COL = { burn: "#ff8338", poison: "#7fd44a", oil: "#c8a070", laden: "#ebb946", hurt: "#e8695c", fear: "#a382f0", ice: "#8fd3ff", maimed: "#e8695c", fear_half: "#a382f0", iced: "#8fd3ff", raid: "#ff5b49" };
   const kwCol = (k, id) => k === "dmg" ? ((G.DATA.hits || {})[id] || {}).color || "#b4b8c4"
     : k === "rx" ? (G.REACTIONS[id] || {}).color || "#ffe08a"
     : k === "mark" ? "#8fd3ff"
@@ -20,12 +20,12 @@
   const rxFound = id => ((S().stat || {})["rx:" + id] || 0) > 0;
   // 反应的条件写成“火 + 沾油”；未发现的只露出一半
   function rxNeed(r, half) {
-    const on = ["blade", "dark", "fire", "poison", "gold", "oil", "ice"].includes(r.on) ? kwDmg(r.on) : r.on === "enter" ? t("kw_on_enter") : r.on === "poison_full" ? t("kw_on_poison_full") : r.on === "finish" ? t("kw_on_finish") : "";
-    const need = r.need === "dual" ? t("kw_need_dual") : LOC.cond[r.need] ? kwSt(r.need) : "";
-    if (half) return (on || need || t("kw_unknown")) + " + " + t("kw_unknown");
-    return [on, need].filter(Boolean).join(" + ");
+    const one = (id, at) => kwSt(id) + (at ? " " + t("kw_at", { n: at }) : "");
+    const a = one(r.a, r.at_a), b = one(r.b, r.at_b);
+    if (half) return a + " + " + t("kw_unknown");
+    return a + " + " + b;
   }
-  const rxFx = r => t("reaction_desc." + r.id, { harm: r.harm, mult: r.mult, fear: r.fear, burn: r.burn, harm_per: r.harm_per, mult_per: r.mult_per, fin: r.fin || r.base }).replace(/^.*?→\s*/, "");
+  const rxFx = r => t("reaction_desc." + r.id, { harm: r.harm, mult: r.mult, fear: r.fear, burn: r.burn, harm_per: r.harm_per, mult_per: r.mult_per, fin: r.fin || r.base }).replace(/^.*?：/, "");
   // 本层哪几件提供这个词（伤害类型看件的标签、元素和附带词条；状态看句子里施加的）
   function kwSources(k, id, fi) {
     const fl = S().floors[fi]; if (!fl) return [];
@@ -34,8 +34,8 @@
       : k === "st" ? js.includes(`"tag":"${id}"`) || (stackOf[id] && (own === stackOf[id] || js.includes(`"hit":"${stackOf[id]}"`) || js.includes(`"add_${stackOf[id]}"`)))
       : k === "mark" ? js.includes(`"mark":"${id}"`) : false;
     const out = [];
-    for (const u of fl.items) { const it = u && G.findItem(u); if (it && test(JSON.stringify([G.ITEMS[it.id], it.affixes || []]), G.ITEMS[it.id].tag)) out.push(nameOf("item", it)); }
-    for (const u of fl.mobs) { const m = u && G.findMob(u); if (m && test(JSON.stringify([G.MOBS[m.id], G.mobSays(m), m.affixes || []]), G.MOBS[m.id].elem)) out.push(nameOf("mob", m)); }
+    for (const u of fl.items) { const it = u && G.findItem(u); if (it && test(gearSig("item", it), G.ITEMS[it.id].tag)) out.push(nameOf("item", it)); }
+    for (const u of fl.mobs) { const m = u && G.findMob(u); if (m && test(gearSig("mob", m), G.MOBS[m.id].elem)) out.push(nameOf("mob", m)); }
     const b = fl.boss && G.findBoss(fl.boss); if (b && test(JSON.stringify(G.BOSSES[b.id]), G.BOSSES[b.id].elem)) out.push(nameOf("boss", b));
     return [...new Set(out)];
   }
@@ -46,7 +46,7 @@
     const rxRows = list => { if (!list.length) return; rows.push(`<div class="kw-h">${t("kw_can")}</div>` + list.map(r => `<div class="kw-ln">${kwRx(r.id)} ${rxNeed(r, !rxFound(r.id))}</div>`).join("")); };
     if (k === "dmg") {
       rows.push(`<div>${t("kw_desc.dmg_" + id)}</div>`);
-      rxRows(G.DATA.reactions.filter(r => r.on === id)); srcRow();
+      { const st = { fire: "burn", poison: "poison", oil: "oil", ice: "ice", dark: "fear", blade: "hurt" }[id]; rxRows(G.DATA.reactions.filter(r => st && (r.a === st || r.b === st))); } srcRow();
       return { name: t("tag." + id), kind: t("kw_kind.dmg"), h: rows.join("") };
     }
     if (k === "st") {
@@ -54,7 +54,7 @@
       if (id !== base && rp && rp.prime) rows.push(`<div>${t("kw_desc.ready", { tag: kwSt(base), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] })}</div>`);
       else rows.push(`<div>${t("kw_desc.st_" + id)}</div>`);
       if (id === base && rp && rp.prime) rows.push(`<div class="kw-ln">${t("kw_ready_at", { tag: kwSt(base + "_ready"), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] })}</div>`);
-      rxRows(G.DATA.reactions.filter(r => r.need === base)); { const s = kwSources(k, base, fi); rows.push(`<div class="kw-src">${t("kw_src", { n: S().floors[fi] ? S().floors[fi].depth : 1 })}${s.length ? s.join("、") : t("kw_src_none")}</div>`); }
+      rxRows(G.DATA.reactions.filter(r => r.a === base || r.b === base)); { const s = kwSources(k, base, fi); rows.push(`<div class="kw-src">${t("kw_src", { n: S().floors[fi] ? S().floors[fi].depth : 1 })}${s.length ? s.join("、") : t("kw_src_none")}</div>`); }
       return { name: t("cond." + id), kind: t("kw_kind.st"), h: rows.join("") };
     }
     if (k === "rx") {

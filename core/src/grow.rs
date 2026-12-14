@@ -5,7 +5,7 @@ use crate::fight::at;
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::id::{Id, IdMapExt};
-use crate::state::{Affix, Glyph, Item, Mob, Pack, Raid, Uid};
+use crate::state::{Glyph, Item, Line, Mob, Pack, Raid, Uid};
 use crate::util::pow;
 use crate::util::{max, min, nn, or, round};
 use serde_json::{json, Value};
@@ -64,16 +64,16 @@ impl Game {
             None
         }
     }
-    pub(crate) fn gear_affixes(&self, g: Gear) -> &Vec<Affix> {
+    pub(crate) fn gear_lines(&self, g: Gear) -> &Vec<Line> {
         match g {
-            Gear::Item(u) => &self.item_ref(u).unwrap().affixes,
-            Gear::Mob(u) => &self.mob_ref(u).unwrap().affixes,
+            Gear::Item(u) => &self.item_ref(u).unwrap().lines,
+            Gear::Mob(u) => &self.mob_ref(u).unwrap().lines,
         }
     }
-    pub(crate) fn gear_affixes_mut(&mut self, g: Gear) -> &mut Vec<Affix> {
+    pub(crate) fn gear_lines_mut(&mut self, g: Gear) -> &mut Vec<Line> {
         match g {
-            Gear::Item(u) => &mut self.item_mut(u).unwrap().affixes,
-            Gear::Mob(u) => &mut self.mob_mut(u).unwrap().affixes,
+            Gear::Item(u) => &mut self.item_mut(u).unwrap().lines,
+            Gear::Mob(u) => &mut self.mob_mut(u).unwrap().lines,
         }
     }
     pub fn place_of(&self, kind: &str, uid: Uid) -> Option<Place> {
@@ -119,156 +119,79 @@ impl Game {
         }
         min(self.tier_max(), t)
     }
-    fn is_unique(&self, g: Gear) -> bool {
-        match g {
-            Gear::Item(u) => self
-                .db
-                .item(&self.item_ref(u).unwrap().id)
-                .unique
-                .as_ref()
-                .is_some_and(|s| !s.is_empty()),
-            Gear::Mob(_) => false,
-        }
+    /// 开着的位置（句号 × 3 + 位置号；位置按做什么、条件、时机排，按稀有度开，06b）。
+    pub fn open_slots(&self, g: Gear) -> Vec<usize> {
+        let open = self.line_open(self.gear_rar(g)).min(3);
+        (0..self.gear_lines(g).len())
+            .flat_map(|li| (0..open).map(move |p| li * 3 + p))
+            .collect()
     }
     pub fn sockets_of(&self, g: Gear) -> Fx {
-        let b = self.b();
-        let (own, base, rune) = match g {
-            Gear::Item(u) => {
-                let it = self.item_ref(u).unwrap();
-                let tab = b
-                    .item_sockets
-                    .clone()
-                    .unwrap_or_else(|| vec![Fx::ZERO, Fx::ONE, fx(2.0), fx(3.0)]);
-                (
-                    it.sockets,
-                    tab.get((it.rar).to_usize()).copied().unwrap_or(Fx::NAN),
-                    "sock_item",
-                )
-            }
-            Gear::Mob(u) => {
-                let m = self.mob_ref(u).unwrap();
-                let tab = b
-                    .mob_sockets
-                    .clone()
-                    .unwrap_or_else(|| vec![Fx::ZERO, Fx::ONE, Fx::ONE, fx(2.0)]);
-                (
-                    m.sockets,
-                    tab.get((m.rar).to_usize()).copied().unwrap_or(Fx::NAN),
-                    "sock_mob",
-                )
-            }
-        };
-        own.unwrap_or(if self.is_unique(g) { Fx::ONE } else { base }) + self.rune_lv(rune)
+        Fx::from(self.open_slots(g).len())
     }
     pub fn used_sockets(&self, g: Gear) -> Fx {
         Fx::from(
-            self.gear_affixes(g)
+            self.gear_lines(g)
                 .iter()
-                .filter(|a| self.is_socket(a))
+                .flat_map(|l| (0..3).map(move |p| l.pos(p)))
+                .filter(|s| s.rune.is_some())
                 .count(),
         )
     }
-    fn word_of(&self, g: Gear) -> Option<Id> {
-        let Gear::Item(_) = g else { return None };
-        let ids: Vec<Id> = self
-            .gear_affixes(g)
-            .iter()
-            .filter(|a| self.is_socket(a))
-            .map(|a| a.id)
-            .collect();
-        self.db
-            .c
-            .words
-            .iter()
-            .find(|w| w.need.iter().all(|id| ids.contains(id)))
-            .map(|w| w.id)
-    }
-    pub(crate) fn refresh_word(&mut self, g: Gear) {
-        let w = self.word_of(g);
-        let (cur, uid) = match g {
-            Gear::Item(u) => (&mut self.item_mut(u).unwrap().word, u),
-            Gear::Mob(u) => (&mut self.mob_mut(u).unwrap().word, u),
+    /// 镶到第一个空着的开放位置。
+    pub fn socket_glyph(&mut self, gear_uid: Uid, glyph_uid: Uid) -> bool {
+        let Some(g) = self.find_gear(gear_uid) else {
+            return false;
         };
-        if w != *cur {
-            *cur = w;
-            if let Some(w) = w {
-                self.push_fx(json!({ "type": "word", "uid": uid, "id": w }));
-                // 图鉴“词条”页按它认已发现的符文组合（#50 P2）
-                self.st(&format!("word:{w}"), Fx::ONE);
-            }
+        let free = self
+            .open_slots(g)
+            .into_iter()
+            .find(|&k| self.gear_lines(g)[k / 3].pos(k % 3).rune.is_none());
+        match free {
+            Some(k) => self.socket_at(gear_uid, glyph_uid, k),
+            None => false,
         }
     }
-    pub fn socket_glyph(&mut self, gear_uid: Uid, glyph_uid: Uid) -> bool {
+    /// 镶到指定位置（句号 × 3 + 位置号）；位置上已有符文的先退回。
+    pub fn socket_at(&mut self, gear_uid: Uid, glyph_uid: Uid, k: usize) -> bool {
         let (Some(g), Some(gi)) = (self.find_gear(gear_uid), self.find_glyph(glyph_uid)) else {
             return false;
         };
-        let gl = self.s.glyphs[gi].clone();
+        if !self.open_slots(g).contains(&k) {
+            return false;
+        }
         let kind = if matches!(g, Gear::Mob(_)) {
             "mob"
         } else {
             "item"
         };
-        let only = self.db.affix(&gl.id).only.clone();
-        if self.used_sockets(g) >= self.sockets_of(g)
-            || only.is_some_and(|o| !o.is_empty() && o != kind)
-            || self.gear_affixes(g).iter().any(|a| a.id == gl.id)
-        {
-            return false;
+        let gl = self.s.glyphs.remove(gi);
+        let gid = gl.id;
+        let old = self.gear_lines_mut(g)[k / 3]
+            .pos_mut(k % 3)
+            .rune
+            .replace(gl);
+        if let Some(o) = old {
+            self.s.glyphs.push(o);
         }
-        self.s.glyphs.remove(gi);
-        let a = Affix {
-            id: gl.id.clone(),
-            v: gl.v,
-            t: Some(gl.t),
-            innate: None,
-            gid: Some(gl.uid),
-            k: gl.k.clone(),
-            ref_: gl.ref_.clone(),
-            lock: gl.lock,
-        };
-        let pos = (self.used_sockets(g)).to_usize();
-        self.gear_affixes_mut(g).insert(pos, a);
-        self.refresh_word(g);
-        self.push_fx(json!({ "type": "socket", "kind": kind, "uid": gear_uid, "glyph": gl.id }));
+        self.push_fx(
+            json!({ "type": "socket", "kind": kind, "uid": gear_uid, "glyph": gid, "k": k }),
+        );
         true
     }
-    pub(crate) fn return_glyph(&mut self, a: &Affix) {
-        let uid = match a.gid.filter(|&g| g != 0) {
-            Some(g) => g,
-            None => {
-                let u = self.s.uid_seq;
-                self.s.uid_seq += 1;
-                u
-            }
-        };
-        self.s.glyphs.push(Glyph {
-            uid,
-            id: a.id.clone(),
-            v: a.v,
-            t: nn(a.t, Fx::NAN),
-            k: a.k.clone(),
-            ref_: a.ref_.clone(),
-            lock: a.lock,
-        });
+    /// 卸下一个位置上的符文（恢复默认值）。
+    pub fn take_rune(&mut self, g: Gear, k: usize) -> Option<Glyph> {
+        let lines = self.gear_lines_mut(g);
+        lines.get_mut(k / 3)?.pos_mut(k % 3).rune.take()
     }
-    /// 装备被合成吃掉或分解时，孔里的符文退回符文栏。
+    /// 装备被合成吃掉或分解时，位置上的符文退回符文栏。
     pub(crate) fn free_glyphs(&mut self, g: Gear) {
-        let socks: Vec<Affix> = self
-            .gear_affixes(g)
-            .iter()
-            .filter(|a| self.is_socket(a))
-            .cloned()
-            .collect();
-        for a in &socks {
-            self.return_glyph(a);
+        let n = self.gear_lines(g).len() * 3;
+        for k in 0..n {
+            if let Some(gl) = self.take_rune(g, k) {
+                self.s.glyphs.push(gl);
+            }
         }
-        let keep: Vec<Affix> = self
-            .gear_affixes(g)
-            .iter()
-            .filter(|a| !self.is_socket(a))
-            .cloned()
-            .collect();
-        *self.gear_affixes_mut(g) = keep;
     }
     pub(crate) fn glyph_mergeable(&self, uid: Uid) -> Vec<Uid> {
         let Some(gi) = self.find_glyph(uid) else {
@@ -295,7 +218,8 @@ impl Game {
         let gi = self.find_glyph(uid).unwrap();
         let t = self.s.glyphs[gi].t + Fx::ONE;
         let id = self.s.glyphs[gi].id.clone();
-        let v = self.roll_v(&id, Fx::ZERO, t);
+        let v = t;
+        let _ = id;
         let gl = &mut self.s.glyphs[gi];
         gl.t = t;
         gl.v = v;
@@ -328,41 +252,11 @@ impl Game {
             .collect();
         let a = pool[self.wpick(&ws)];
         let tier = self.tier_for(Some(rid), Fx::ONE, raid);
-        let mut gl = self.new_glyph(&a.id, tier);
-        if a.slot == "pair" {
-            let (k, r) = self.pair_ref(rid);
-            gl.k = Some(k);
-            gl.ref_ = r;
-        }
+        let gl = self.new_glyph(&a.id, tier);
         let uid = gl.uid;
         self.s.glyphs.push(gl);
         Some(uid)
     }
-    /// 配合符文：点名本区掉落池里的一只小怪或一件道具。
-    fn pair_ref(&mut self, rid: &str) -> (Id, Option<Id>) {
-        let db = self.db.clone();
-        let opts: Vec<&(Id, Option<Id>, Fx)> = db
-            .region(rid)
-            .pool
-            .iter()
-            .filter(|e| {
-                (e.0 == "mob" || e.0 == "item")
-                    && e.1.as_ref().is_some_and(|s| !s.is_empty())
-                    && !(e.0 == "item"
-                        && db.items.get(e.1.as_ref().unwrap()).is_some_and(|&i| {
-                            db.c.items[i].unique.as_ref().is_some_and(|s| !s.is_empty())
-                        }))
-            })
-            .collect();
-        if !opts.is_empty() {
-            let e = opts[self.below(opts.len())];
-            (e.0, e.1)
-        } else {
-            let m = &db.c.mobs[self.below(db.c.mobs.len())];
-            (id!("mob"), Some(m.id))
-        }
-    }
-
     // ---------- 掉落 ----------
     fn roll_rar(&mut self, raid: bool, myth: bool, kind: &str) -> Fx {
         let r = self.roll_rar_w(raid, kind);
@@ -448,29 +342,34 @@ impl Game {
         } else {
             self.roll_rar(raid, myth, "item")
         };
-        let mut it = self.new_item(id, rar, vec![]);
+        let lines = self.roll_lines(id, rar, false);
+        let mut it = self.new_item(id, rar, lines);
         it.ilvl = Some(self.roll_ilvl(rid, raid));
-        if !uniq {
-            self.top_up_xs(&mut it);
-        }
         it
     }
-    /// 稀有起每高一档从句子池里多抽一条，不重复（精良那条是本种固定的）。合成、三合一升档后也补齐。
-    pub(crate) fn top_up_xs(&mut self, it: &mut Item) {
-        let pool = self.db.c.item_extra.len();
-        let n = (it.rar - Fx::ONE).max(Fx::ZERO).to_usize().min(pool);
-        let mut xs = it.xs.take().unwrap_or_default();
-        while xs.len() < n {
-            let k = self.below(pool) as u32;
-            if !xs.contains(&k) {
-                xs.push(k);
+    /// 升档以后按新稀有度补齐词条句。
+    pub(crate) fn top_up_lines(&mut self, g: Gear) {
+        let (id, rar, mob) = match g {
+            Gear::Item(u) => {
+                let it = self.item_ref(u).unwrap();
+                (it.id, it.rar, false)
             }
+            Gear::Mob(u) => {
+                let m = self.mob_ref(u).unwrap();
+                (m.id, m.rar, true)
+            }
+        };
+        let more = self.roll_lines(id, rar, mob);
+        let lines = self.gear_lines_mut(g);
+        if more.len() > lines.len() {
+            let extra: Vec<Line> = more[lines.len()..].to_vec();
+            lines.extend(extra);
         }
-        it.xs = if xs.is_empty() { None } else { Some(xs) };
     }
     fn roll_mob(&mut self, id: &str, raid: bool, myth: bool, rid: &str) -> Uid {
         let rar = self.roll_rar(raid, myth, "mob");
-        let mut m = self.new_mob(id, rar, vec![]);
+        let lines = self.roll_lines(id, rar, true);
+        let mut m = self.new_mob(id, rar, lines);
         m.ilvl = self.roll_ilvl(rid, raid);
         let uid = m.uid;
         self.s.mobs.push(m);
@@ -536,8 +435,13 @@ impl Game {
     /// 自动分解只分“没有自己词条的”和“已有同款更好的”（设计者 12-14：比身上弱的词条可能不一样，不要分）。
     /// 道具：普通（没有固有句子）随便分；稀有起要有同种、稀有度和等级都不低、随机句子包含它的。
     pub fn item_covered(&self, it: &Item) -> bool {
-        let lines = |x: &Item| x.xs.clone().unwrap_or_default();
-        if it.rar <= Fx::ZERO && lines(it).is_empty() {
+        let lines = |x: &Item| -> Vec<(Id, Id, Id)> {
+            x.lines
+                .iter()
+                .map(|l| (l.do_.def, l.cond.def, l.when.def))
+                .collect()
+        };
+        if it.rar <= Fx::ZERO {
             return true;
         }
         let mine = lines(it);
@@ -885,39 +789,26 @@ impl Game {
         }
         json!({ "ok": true, "swapped": occ, "moved": moved, "back": back })
     }
-    /// 把 from 孔里的符文搬到 to：孔位不足或同名重复的退回符文栏。返回（转移数，退回数）。
+    /// 把 from 上的符文搬到 to 的同一位置；位置没开或越界的退回符文栏。返回（转移数，退回数）。
     pub(crate) fn move_glyphs(&mut self, from: Gear, to: Gear) -> (usize, usize) {
-        let socks: Vec<Affix> = self
-            .gear_affixes(from)
-            .iter()
-            .filter(|a| self.is_socket(a))
-            .cloned()
-            .collect();
-        if socks.is_empty() {
-            return (0, 0);
-        }
-        let keep: Vec<Affix> = self
-            .gear_affixes(from)
-            .iter()
-            .filter(|a| !self.is_socket(a))
-            .cloned()
-            .collect();
-        *self.gear_affixes_mut(from) = keep;
+        let n = self.gear_lines(from).len() * 3;
+        let open = self.open_slots(to);
         let (mut moved, mut back) = (0, 0);
-        for a in socks {
-            if self.used_sockets(to) < self.sockets_of(to)
-                && !self.gear_affixes(to).iter().any(|x| x.id == a.id)
-            {
-                let pos = self.used_sockets(to).to_usize();
-                self.gear_affixes_mut(to).insert(pos, a);
+        for k in 0..n {
+            let Some(gl) = self.take_rune(from, k) else {
+                continue;
+            };
+            if open.contains(&k) && self.gear_lines(to)[k / 3].pos(k % 3).rune.is_none() {
+                self.gear_lines_mut(to)[k / 3].pos_mut(k % 3).rune = Some(gl);
                 moved += 1;
             } else {
-                self.return_glyph(&a);
+                self.s.glyphs.push(gl);
                 back += 1;
             }
         }
-        self.refresh_word(from);
-        self.refresh_word(to);
+        if moved + back == 0 {
+            return (0, 0);
+        }
         let uid = match to {
             Gear::Item(u) | Gear::Mob(u) => u,
         };
@@ -945,11 +836,7 @@ impl Game {
         match kind {
             "item" => {
                 let o = self.item_ref(uid).unwrap();
-                let af = Fx::ONE
-                    + o.affixes
-                        .iter()
-                        .filter(|a| a.innate != Some(true))
-                        .fold(Fx::ZERO, |n, a| n + fx(0.4) * self.tier_k(nn(a.t, Fx::NAN)));
+                let af = Fx::ONE + self.lines_power(&o.lines);
                 let uniq = self
                     .db
                     .item(&o.id)
@@ -960,11 +847,7 @@ impl Game {
             }
             "mob" => {
                 let o = self.mob_ref(uid).unwrap();
-                let af = Fx::ONE
-                    + o.affixes
-                        .iter()
-                        .filter(|a| a.innate != Some(true))
-                        .fold(Fx::ZERO, |n, a| n + fx(0.4) * self.tier_k(nn(a.t, Fx::NAN)));
+                let af = Fx::ONE + self.lines_power(&o.lines);
                 let m = self.mob_max(o);
                 (m.hp * m.atk).sqrt() * af
             }
@@ -973,6 +856,14 @@ impl Game {
                 (b.hp * b.atk).sqrt() * b.pow
             }
         }
+    }
+    /// 词条句粗算强度：每个有值的位置按阶加一点。
+    fn lines_power(&self, lines: &[Line]) -> Fx {
+        lines
+            .iter()
+            .flat_map(|l| (0..3).map(move |p| l.pos(p).eff()))
+            .filter(|(id, _, _)| *id != "")
+            .fold(Fx::ZERO, |n, (_, v, _)| n + fx(0.15) * self.tier_k(v))
     }
     fn pool_uids(&self, kind: &str) -> Vec<Uid> {
         match kind {
@@ -1205,7 +1096,8 @@ impl Game {
                 .map(|&u| or(Some(self.mob_ref(u).unwrap().lv), Fx::ONE))
                 .fold(Fx::NEG_INFINITY, max);
             self.s.mobs.retain(|x| !eat.contains(&x.uid));
-            let mut m = self.new_mob(&id, rar + Fx::ONE, vec![]);
+            let lines = self.roll_lines(id.as_str(), rar + Fx::ONE, true);
+            let mut m = self.new_mob(&id, rar + Fx::ONE, lines);
             m.ilvl = ilvl;
             m.lv = lv;
             out = m.uid;
@@ -1216,9 +1108,9 @@ impl Game {
             m.is_new = Some(true);
         } else {
             self.s.items.retain(|x| !eat.contains(&x.uid));
-            let mut it = self.new_item(&id, rar + Fx::ONE, vec![]);
+            let lines = self.roll_lines(id.as_str(), rar + Fx::ONE, false);
+            let mut it = self.new_item(&id, rar + Fx::ONE, lines);
             it.ilvl = Some(ilvl);
-            self.top_up_xs(&mut it);
             it.is_new = Some(true);
             out = it.uid;
             self.s.items.push(it);

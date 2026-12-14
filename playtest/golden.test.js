@@ -42,7 +42,6 @@ function run(seed, minutes, per) {
     if (a && typeof a === "object" && a.e) { const [k, u] = a.e; return k === "item" ? g.findItem(u) : k === "mob" ? g.findMob(u) : k === "boss" ? g.findBoss(u) : k === "glyph" ? g.findGlyph(u) : g.findJail(u); }
     if (a && typeof a === "object" && a.floor !== undefined) return g.state.floors[a.floor];
     if (a && typeof a === "object" && a.form) return (g.MOBS[a.form[0]].forms || []).find(f => f.id === a.form[1]);
-    if (a && typeof a === "object" && a.aff) { const o = g.findGear(a.aff[0]); return o && o.affixes[a.aff[1]]; }
     return a;
   };
   const gearE = () => one([ent("item"), ent("mob")].filter(Boolean)) || null;
@@ -56,8 +55,8 @@ function run(seed, minutes, per) {
     openPack: () => [], buyRune: () => [one(runes)], mergeAll: () => [], cubeMerge: () => [r(4), one(["item", "mob"])], deployAll: () => [], autoFill: () => [one(kinds)],
     install: () => { const k = one(kinds); const p = k === "item" ? S().items : k === "mob" ? S().mobs : S().bosses; return [k, one(uids(p)), r(S().floors.length + 1), r(5)]; },
     uninstall: () => { const k = one(kinds); const p = k === "item" ? S().items : k === "mob" ? S().mobs : S().bosses; return [k, one(uids(p))]; },
-    mergeGlyph: () => [one(uids(S().glyphs))], socketGlyph: () => [one(uids(S().items).concat(uids(S().mobs))), one(uids(S().glyphs))],
-    unsocketGlyph: () => [one(uids(S().items).concat(uids(S().mobs))), r(4)], scrapGlyph: () => [one(uids(S().glyphs))],
+    mergeGlyph: () => [one(uids(S().glyphs))], socketGlyph: () => [one(uids(S().items).concat(uids(S().mobs))), one(uids(S().glyphs))].concat(r(2) ? [r(9)] : []),
+    unsocketGlyph: () => [one(uids(S().items).concat(uids(S().mobs))), r(9)], scrapGlyph: () => [one(uids(S().glyphs))],
     scrap: () => [one(uids(S().items))], scrapMob: () => [one(uids(S().mobs))], scrapAll: () => [r(3), one(["item", "mob", undefined])],
     merge: () => [one(uids(S().items))], mergeMob: () => [one(uids(S().mobs))],
     raiseIlvl: () => [one(uids(S().items).concat(uids(S().mobs)))],
@@ -76,7 +75,7 @@ function run(seed, minutes, per) {
   // 界面用到的查询
   const Q = {
     itemSc: () => [ent("item")], mobMax: () => [ent("mob")], bossMax: () => [ent("boss")], power: () => { const k = one(kinds); return [k, ent(k)]; },
-    socketsOf: () => [gearE()], usedSockets: () => [gearE()], ilvlUpCost: () => [gearE()],
+    socketsOf: () => [gearE()], usedSockets: () => [gearE()], openSlots: () => [gearE()], ilvlUpCost: () => [gearE()],
     canBuyRune: () => [one(runes)], runeCost: () => [one(runes)], runeReqOk: () => [one(runes)], runeOpen: () => [one(runes)],
     runeLv: () => [one(stats)], statSum: () => [one(stats)], statMax: () => [one(stats)], statOf: () => [one(runes)], unlocked: () => [one(stats.concat(games[0].AUTO_FEATS))],
     autoOn: () => [one(games[0].AUTO_FEATS)], featOpen: () => [one(Object.keys(DATA.feats || {}).concat(["nope"]))], autoScrapCap: () => [], autoScrapMax: () => [], tierMax: () => [], cubeNeed: () => [one(["item", "mob"])], pw: () => [],
@@ -89,13 +88,12 @@ function run(seed, minutes, per) {
     formOpen: () => { const m = r(2) && one(S().mobs); const own = m && forms.filter(f => f[0] === m.id); const f = own && own.length ? one(own) : one(forms); return [m && own.length ? { e: ["mob", m.uid] } : { id: f[0] }, { form: f }]; },
     goalBonus: () => [one(regions)], goalTier: () => [one(regions), one(["stop", "kill", "nope"])], heatCapOf: () => [one(regions)], nextLadder: () => [one(regions)],
     metrics: () => [], raidReady: () => [], ilvlTarget: () => [], itemCd: () => [ent("item")],
-    pairOn: () => { const it = one(S().items.filter(i => i.affixes.some(a => a.k))); const ai = it ? it.affixes.findIndex(a => a.k) : 0; return [r(S().floors.length), it ? { aff: [it.uid, ai] } : null]; },
     ransomOf: () => [ent("jail")], recruitCost: () => [ent("jail")],
     scrapValue: () => [ent("item")], scrapMagic: () => [ent("item")], scrapMobValue: () => [ent("mob")], scrapMobMagic: () => [ent("mob")], magicPerSec: () => [],
     mobSays: () => [ent("mob")], bossSays: () => [ent("boss")], mobInnate: () => [ent("mob")], recOf: () => { const f = one(forms.filter(f => DATA.mobs.find(m => m.id === f[0]).forms.find(x => x.id === f[1]).need)); return f ? [ent("mob"), DATA.mobs.find(m => m.id === f[0]).forms.find(x => x.id === f[1]).need] : [null, { key: "x" }]; },
     huntInfo: () => [one(regions)], regionInfo: () => [one(regions)], heatOf: () => [one(regions)], heatMaxOf: () => [one(regions)], stopsIn: () => [one(regions)], campOf: () => [one(regions)], kindsIn: () => [one(regions)], poolIn: () => [one(regions)], campOpen: () => { const r = one(DATA.regions); return [r.id, one((r.camps || []).map(c => c.id).concat(["nope"]))]; },
     placeOf: () => { const k = one(kinds); return [k, one(uids(k === "item" ? S().items : k === "mob" ? S().mobs : S().bosses))]; },
-    whenOf: () => [ent("item")], formIdOf: () => [ent("mob")], formOf: () => [ent("mob")], btLv: () => [ent("boss"), one(talIds())], nodeLv: () => [one(runes)],
+    formIdOf: () => [ent("mob")], formOf: () => [ent("mob")], btLv: () => [ent("boss"), one(talIds())], nodeLv: () => [one(runes)],
   };
   const cnames = Object.keys(C), qnames = Object.keys(Q);
   const STEPS = minutes * 600;

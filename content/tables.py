@@ -24,7 +24,8 @@ INFO = {"名字", "上下文", "分组", "说明"}
 # 段名 → (表名, 名字在 locales 的哪一段)
 WIDE = {"items": ("items", "item"), "mobs": ("mobs", "mob"), "bosses": ("bosses", "boss"), "kinds": ("adventurers", "kind"),
         "regions": ("regions", "region"), "reactions": ("reactions", "reaction"), "affixes": ("affixes", "affix_name"),
-        "runes": ("talents", "rune"), "skills": ("skills", "skill"), "boss_tree": ("boss_talents", "btal"), "tags": ("tags", "cond")}
+        "runes": ("talents", "rune"), "skills": ("skills", "skill"), "boss_tree": ("boss_talents", "btal"), "tags": ("tags", "cond"),
+        "personas": ("personas", "persona"), "rare_defs": ("rare_defs", "rare_def")}
 DICTS = {"boss_own": ("boss_own", "btal"), "feats": ("unlocks", None)}
 RAR_N, TIER_N = 6, 3
 WHOLE = {"req", "affix_w"}  # 这几个字段整格写成 JSON，不拆列
@@ -35,7 +36,10 @@ GROUPS = [("tier_max", "符文"), ("tier_step", "符文"), ("tier_", "难度档"
           ("glyph", "符文"), ("carve", "符文"), ("socket", "符文"), ("start_sockets", "符文"), ("cube", "合成和分解"), ("merge", "合成和分解"),
           ("dust", "合成和分解"), ("alch", "合成和分解"), ("say_w", "句子"), ("rune", "天赋"), ("offline", "时间"), ("time", "时间"),
           ("tick", "时间"), ("walk", "时间"), ("jail", "捕获"), ("capture", "捕获"), ("auto_", "自动"), ("start_", "开局"), ("first_", "开局"),
-          ("max_parties", "冒险者"), ("treasure", "冒险者"), ("step_rar", "稀有度"), ("unique", "掉落"), ("syn_", "符文"), ("goal", "目标")]
+          ("max_parties", "冒险者"), ("treasure", "冒险者"), ("step_rar", "稀有度"), ("unique", "掉落"), ("syn_", "符文"), ("goal", "目标"),
+          ("beat", "战斗"), ("dot", "战斗"), ("poison", "战斗"), ("fear", "战斗"), ("vuln", "战斗"), ("door", "门"), ("flee", "门"),
+          ("depth", "结算"), ("lost", "危险度"), ("sac", "层主"), ("down_cap", "词条句"), ("soul", "层主"), ("event_cap", "词条句"),
+          ("line_", "词条句"), ("rare_def", "词条句")]
 
 
 NOTES = {
@@ -53,7 +57,14 @@ NOTES = {
     "glyph_p": "掉落是符文的概率", "drop_new_w": "没拿到过的掉落权重倍数", "spec_w": "本区特色掉落权重倍数",
     "cube_merge_n": "几件道具合成高一档", "cube_merge_mob": "几个部下合成高一档", "rar_merge_max": "合成最高到第几档稀有度",
     "say_w": "各时机的强度系数", "time_scale": "局内时间是真实时间的几倍（0.5：局内 1 秒 = 真实 2 秒）", "tick_s": "燃烧、中毒每几秒跳一次",
-    "step_rar_k": "每星稀有度权重上移多少", "tier_max": "符文最高阶", "tier_step": "符文每阶 +多少",
+    "step_rar_k": "每星稀有度权重上移多少",
+    "beat_s": "一拍几秒（标签跳伤害、门、消退）", "dot_k": "燃烧每层每拍伤害（× 层强度）", "poison_k": "中毒每层是燃烧的几倍",
+    "fear_k": "恐惧每层每拍扣士气", "vuln_cap": "易伤加成上限", "door_need": "开门要的进度", "door_leak": "门每拍自己开多少",
+    "door_work": "开门的人每次出手开多少", "flee_at": "门开时士气低于这个比例就逃跑", "treasure_k": "每份财宝赏金加成",
+    "depth_k": "每深一层赏金加成", "rx_k": "每种反应赏金加成", "lost_runs": "连续几队全员走出去就退一阶",
+    "sac_k": "献祭：剩余生命 × 这个数", "down_cap": "每倒下一个增强的次数上限", "soul_cap": "魂最多存几个",
+    "event_cap": "按事件次数加成的次数上限", "line_n": "各稀有度几句词条句", "line_open": "各稀有度每句开几个位置",
+    "rare_def_p": "每个位置出稀有默认值的概率", "tier_max": "符文最高阶", "tier_step": "符文每阶 +多少",
 }
 
 
@@ -144,7 +155,7 @@ def tables(D, L, notes):
         wide(name + ".csv", loc, [(o["id"], o) for o in D[sec]])
     for sec, (name, loc) in DICTS.items():
         wide(name + ".csv", loc, list(D[sec].items()))
-    for i, o in enumerate(D["item_extra"]):
+    for i, o in enumerate(D.get("item_extra", [])):
         for p, val, ctx in leaves(o, [], o):
             sent.append(["item_extra", str(i), "", p, enc(val), json.dumps(ctx, ensure_ascii=False)[:160]])
     T["sentences.csv"] = sent

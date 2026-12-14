@@ -4,25 +4,17 @@
   function codexSwitch() {
     return `<div class="seg cx-seg">${[["unit", "cx_units"], ["words", "cx_words"]].map(([k, l]) => `<button class="sm ${teamView === k ? "on" : ""}" data-teamv="${k}">${t(l)}</button>`).join("")}</div>`;
   }
-  function wordFound(id) {
-    const st = S();
-    return ((st.stat || {})["word:" + id] || 0) > 0 || st.items.some(o => o.word === id) || st.mobs.some(o => o.word === id);
-  }
   function pageCodex() {
-    const st = S(), stat = st.stat || {}, R = G.DATA.reactions, W = G.DATA.words || [];
-    const rxOk = R.filter(r => rxFound(r.id)).length, wOk = W.filter(w => wordFound(w.id)).length;
+    const st = S(), stat = st.stat || {}, R = G.DATA.reactions, P = G.DATA.personas || [];
+    const rxOk = R.filter(r => rxFound(r.id)).length;
     const rx = R.map(r => {
       const ok = rxFound(r.id);
       return `<div class="cx-c${ok ? "" : " off"}"><div class="cx-t">${ok ? kwRx(r.id) : `<b class="dim">${t("cx_unknown")}</b>`}<span class="small dim">${ok ? t("cx_rx_n", { n: nf(stat["rx:" + r.id] || 0) }) : ""}</span></div><div class="cx-f">${rxNeed(r, !ok)}</div>${ok ? `<div class="small">${rxFx(r)}</div>` : ""}</div>`;
     }).join("");
-    const half = n => Math.ceil(n / 2);
-    const ws = W.map(w => {
-      const ok = wordFound(w.id), need = ok ? w.need : w.need.slice(0, half(w.need.length));
-      const parts = need.map(a => `<span class="kw kw-sock">${t("affix_tag." + a)}</span>`).concat(ok ? [] : w.need.slice(need.length).map(() => `<span class="kw kw-sock empty">${t("kw_unknown")}</span>`));
-      return `<div class="cx-c${ok ? "" : " off"}"><div class="cx-t">${ok ? `<b>${t("special." + w.id)}</b>` : `<b class="dim">${t("cx_unknown")}</b>`}</div><div class="cx-f">${parts.join(" + ")}</div>${ok ? `<div class="small">${t("special_desc." + w.id)}</div>` : ""}</div>`;
-    }).join("");
+    // 冒险者的性格：先打谁、什么时候走、报酬系数（01e）
+    const ps = P.map(p => `<div class="cx-c"><div class="cx-t"><b>${t("persona." + p.id)}</b><span class="small dim">${t("cx_pay", { x: p.pay })}</span></div><div class="small">${t("persona_desc." + p.id, { n: p.leave_at || 2 })}</div></div>`).join("");
     return `<div class="cx"><div class="team-h">${t("cx_rx_h", { n: rxOk, m: R.length })}</div><div class="small dim">${t("cx_rx_tip")}</div><div class="cx-g">${rx}</div>
-      <div class="team-h">${t("cx_word_h", { n: wOk, m: W.length })}</div><div class="small dim">${t("cx_word_tip")}</div><div class="cx-g">${ws}</div></div>`;
+      <div class="team-h">${t("cx_persona_h")}</div><div class="small dim">${t("cx_persona_tip")}</div><div class="cx-g">${ps}</div></div>`;
   }
   function pageTeam() {
     if (teamView === "words") return `<div class="team cx-wrap">${codexSwitch()}${pageCodex()}</div>`;

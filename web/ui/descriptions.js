@@ -26,8 +26,7 @@
       if (op.bonus) parts.push(t("fx.bonus_" + op.bonus, { n: r2(it ? it.bonus || 0 : 0) }));
       if (op.mult_per_burn) parts.push(t("fx.mult_per_burn", { n: r2(op.mult_per_burn * Math.sqrt(sc)) }));
       if (op.fear_per_burn) parts.push(t("fx.fear_per_burn", { n: r2(op.fear_per_burn * sc * G.pw()) }));
-      if (op.mark) parts.push(kwStrip(t("fx.mark", { n: op.n || 1, tag: kw("mark", op.mark, t("mark_" + op.mark)) })));
-      if (op.consume) parts.push(kwStrip(t("fx.consume", { tag: kwSt(op.consume + "_ready"), n: Math.round((op.n || 0) * sc * G.pw()) })));
+      if (op.sac) parts.push(t("fx.sac", { n: op.sac }));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
       if (op.tag) parts.push(kwStrip(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: kwSt(op.tag) })));
@@ -73,41 +72,75 @@
     }
     return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   };
-  // 精良起本种固定一句，稀有起每高一档再随机加一句（设计者 12-14）
-  function itemInnate(it) {
-    const d = G.ITEMS[it.id], r = rarOf("item", it);
-    const lines = [...(r >= 1 ? d.rare || [] : []), ...(it.xs || []).map(k => (DATA.item_extra || [])[k]).filter(Boolean)];
-    return lines.length ? "。" + t("innate", { r: LOC.rar[r], d: sayText(lines, G.itemSc(it)) }) : "";
+  // ---------- 词条句（06b）：每句三个位置 做什么 · 条件 · 时机 ----------
+  const POS = ["do", "cond", "when"];
+  const slotOf = (ln, p) => ln[POS[p]] || {};
+  // 现在生效的值：盖着的符文，没有就是默认值
+  const slotEff = sl => sl.rune ? { id: sl.rune.id, v: sl.rune.v || 1, rare: false, rune: sl.rune } : { id: sl.def || "", v: sl.dv || 1, rare: !!sl.rare, rune: null };
+  const tierK = v => 1 + ((v || 1) - 1) * (B.tier_step ?? 0.25);
+  // 这件的出手规模：道具按装备，部下按攻击 × mob_glyph_k
+  function linePow(o) {
+    if (G.gearKind(o) === "mob") return G.mobMax(o).atk * (B.mob_glyph_k ?? 1);
+    return G.pw() * G.itemSc(o) * (B.item_dmg_k ?? 1);
+  }
+  const EV_OF = id => t("ev." + id);
+  // 一个位置读成一句短话（不带位置名）
+  function posText(p, e, o) {
+    if (!e.id) return p === 2 ? t(G.gearKind(o) === "mob" ? "line.when_none_mob" : "line.when_none_item") : t("line.empty");
+    if (e.rare) {
+      const R = (G.RARE || {})[e.id] || {};
+      return t("line.rare_" + e.id, { n: p === 0 ? Math.round((R.n || 1) * tierK(e.v) * linePow(o)) : (R.nth || R.deep + 1 || ""), p: Math.round((R.k || 0) * 100) });
+    }
+    const A = G.AFFIX[e.id]; if (!A) return e.id;
+    const tag = kwSt(e.id);
+    if (p === 0) {
+      if (A.fam === "event") return t("line.do_event", { ev: EV_OF(e.id) });
+      const n = (A.n || 1) * tierK(e.v);
+      return A.elem ? t("line.do_hit", { n: Math.round(n * linePow(o)), elem: kwDmg(A.elem) }) : t("line.do_tag", { n: Math.max(1, Math.round(n)), tag });
+    }
+    if (p === 1) return A.fam === "event" ? t("line.cond_event", { ev: EV_OF(e.id), p: r2((A.k || 0.1) * tierK(e.v) * 100) }) : t("line.cond_state", { tag, p: r2((A.k || 0.1) * tierK(e.v) * 100) });
+    return A.fam === "event" ? t("line.when_event", { ev: EV_OF(e.id) }) : t("line.when_state", { tag });
+  }
+  // 一句词条句：时机，条件，做什么（条件、时机是空的不写）
+  function lineText(o, ln) {
+    const e = POS.map((_, p) => slotEff(slotOf(ln, p)));
+    if (!e[0].id) return "";
+    const when = posText(2, e[2], o), cond = e[1].id ? posText(1, e[1], o) : "";
+    return when + "，" + (cond ? cond + "，" : "") + posText(0, e[0], o);
+  }
+  const linesText = o => (o.lines || []).map(ln => lineText(o, ln)).filter(Boolean);
+  // 开着的位置数（按稀有度）
+  const openN = o => Math.min(3, (B.line_open || [])[Math.min((B.line_open || []).length - 1, rarOf(G.gearKind(o), o))] || 0);
+  // 符文本身：放进三个位置分别是什么
+  function runeText(gl) {
+    const A = G.AFFIX[gl.id]; if (!A) return gl.id;
+    const fake = { id: gl.id, v: gl.v || gl.t || 1 };
+    const o = { lines: [], rar: 0, id: "" };
+    const pw = A.elem ? t("line.do_hit", { n: Math.round((A.n || 1) * tierK(fake.v) * 10) / 10 + "×", elem: kwDmg(A.elem) }) : null;
+    return [t("line.pos_do") + "：" + (pw || posText(0, fake, o)), t("line.pos_cond") + "：" + posText(1, fake, o), t("line.pos_when") + "：" + posText(2, fake, o)].join("　");
   }
   function itemText(it) {
     const d = G.ITEMS[it.id], role = d.role ? t("role." + d.role) + " · " : "";
-    if (!d.fx) return role + sayText(d.say, G.itemSc(it)) + itemInnate(it);
-    const w = G.whenOf(it);
-    let s = role + (w ? t("say.at_" + w.at) + t("say.who_all") : t("fx.when_every", { s: rt(G.itemCd(it)) })) + fxText(d.fx, G.itemSc(it), it);
-    if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
-    // 收尾件写预备要几层（按冒险者档次）
-    const cm = JSON.stringify(d.fx).match(/"consume":"(\w+)"/), rp = cm && G.TAGS[cm[1] + "_ready"];
-    if (rp && rp.prime) s += "。" + t("fx.ready_need", { tag: kwSt(cm[1]), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] });
-    return s + itemInnate(it);
+    let s = role;
+    if (d.fx && d.fx.length) s += t("fx.when_every", { s: rt(G.itemCd(it)) }) + fxText(d.fx, G.itemSc(it), it);
+    if (d.say && d.say.length) s += (d.fx && d.fx.length ? "。" : "") + sayText(d.say, G.itemSc(it));
+    return s;
   }
-  function affixText(a) {
-    const A = G.AFFIX[a.id];
-    if (A.slot === "special") return t("special." + a.id) + "：" + t("special_desc." + a.id);
-    if (a.id === "pair") return t("affix.pair", { name: t(a.k + "." + a.ref), v: +a.v.toFixed(2) });
-    const R = G.region();
-    let v = A.id === "every" ? +a.v.toFixed(1) : a.v;
-    if (A.slot === "do") v = A.op.hit === "gold" || A.op.hit === "oil" ? Math.round(a.v * R.bounty / 5) : Math.round(a.v * G.pw());
-    return t("affix." + a.id, { v, p: Math.round(a.v * 100) });
+  // 一件装备的“签名”：本体数据 + 词条句做什么位读成的动作（给连锁页、词卡找来源）
+  function gearSig(kind, o) {
+    const ops = [];
+    for (const ln of o.lines || []) {
+      const e = slotEff(ln.do || {}); if (!e.id) continue;
+      if (e.rare) { const R = (G.RARE || {})[e.id] || {}; if (R.elem) ops.push({ hit: R.elem }); if (R.tag) ops.push({ tag: R.tag }); if (R.mul) ops.push({ tag: R.mul }); continue; }
+      const A = G.AFFIX[e.id]; if (!A || A.fam !== "state") continue;
+      ops.push(A.elem ? { hit: A.elem } : { tag: e.id });
+    }
+    const def = kind === "item" ? G.ITEMS[o.id] : kind === "mob" ? G.MOBS[o.id] : G.BOSSES[o.id];
+    return JSON.stringify([def, kind === "mob" ? G.mobSays(o) : [], ops]);
   }
-  // 符文面上的短词（#50 已定 3）：“＋火 5”“对受伤 ×1.6”“倒下时”；原名只留在卡头
-  function affixFace(a) {
-    const A = G.AFFIX[a.id];
-    if (!A || A.slot === "special" || a.id === "pair") return t("affix_name." + a.id);
-    const R = G.region();
-    let v = A.id === "every" ? +a.v.toFixed(1) : a.v;
-    if (A.slot === "do") v = A.op.hit === "gold" || A.op.hit === "oil" ? Math.round(a.v * R.bounty / 5) : Math.round(a.v * G.pw());
-    return t("affix_face." + a.id, { v, p: Math.round(a.v * 100) });
-  }
+  // 旧名字留着：符文的说明和符文面
+  const affixText = gl => runeText(gl);
+  const affixFace = gl => gl ? t("affix_name." + gl.id) : "";
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
     if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + kwDmg(d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
@@ -119,7 +152,7 @@
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();
     const aw = G.awOf(b), sk = (aw && aw.say) || d.say;
-    const pas = LOC.boss_passive[b.id] ? t("boss_passive." + b.id, { m: r2(0.3 * mx.pow) }) : "";
+    const pas = LOC.boss_domain && LOC.boss_domain[b.id] ? t("boss_domain_h") + t("boss_domain." + b.id) : "";
     const s2 = d.skill2.say ? sayText(d.skill2.say, mx.pow) : t("boss_skill2." + d.skill2.id);
     const act = d.act ? "。" + actText(d.act, mx.atk, d.elem) : "";
     return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: (advName(b) ? advName(b) + " · " : "") + (aw ? t("aw_lv", { n: aw.lv }) + " · " : "") + sayText(sk, mx.pow) + act, pas, s2 };
@@ -186,9 +219,11 @@
       return;
     }
     watched.next = now + 150;
-    const name = [advName(v),t("kind." + v.kind)].filter(Boolean).join(" · ");
+    const name = [advName(v), t("kind." + v.kind), v.persona ? t("persona." + v.persona) : ""].filter(Boolean).join(" · ");
     label.textContent = name + "\n" + t("hp") + " " + nf(v.hp) + " / " + nf(v.hpMax)
-      + "　" + t("sp") + " " + nf(v.sp) + " / " + nf(v.spMax);
+      + "　" + t("sp") + " " + nf(v.sp) + " / " + nf(v.spMax)
+      + "\n" + t("watch_pile", { n: nf(Math.round(v.pile || 0)), d: Math.round(Math.min(1, (v.door || 0) / (B.door_need || 10)) * 100) })
+      + (v.persona ? "\n" + t("persona_desc." + v.persona, { n: (G.DATA.personas.find(p => p.id === v.persona) || {}).leave_at || 2 }) : "");
   }
   const lastBump = new WeakMap();
   function bump(el, kind) {

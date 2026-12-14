@@ -1,5 +1,5 @@
 {
- "version": 17,
+ "version": 18,
  "balance": {
   "region_steps": 10,
   "tier_hp": [
@@ -103,12 +103,10 @@
   "finish_dead_mult": 1.8,
   "finish_dual_mult": 2.5,
   "cross_floor_mult": 1.25,
-  "cross_rx_step": 0,
-  "cross_rx_cap": 12,
   "mob_revive_s": 14,
-  "boss_revive_s": 70,
+  "boss_revive_s": 15,
   "revive_lord_step": 0.96,
-  "tick_s": 1.0,
+  "tick_s": 3,
   "item_rarity_mult": [
    1.0,
    1.5,
@@ -245,7 +243,7 @@
   "raid_gate": 8,
   "raid_heat": 9,
   "item_dmg_k": 0.4,
-  "party_hold_k": 0.5,
+  "party_hold_k": 1,
   "mob_xp_base": 6,
   "mob_xp_step": 2,
   "mob_lv_max": 20,
@@ -254,11 +252,6 @@
   "tier_max": 7,
   "tier_step": 0.25,
   "carve_dust": 20,
-  "socket_kinds": [
-   "do",
-   "if",
-   "mod"
-  ],
   "ilvl_mult": 1.04,
   "ilvl_per_region": 10,
   "ilvl_raid": 1,
@@ -282,24 +275,7 @@
   ],
   "start_mob_ilvl": 15,
   "pack_first_s": 20,
-  "item_sockets": [
-   0,
-   1,
-   2,
-   2,
-   3,
-   4
-  ],
-  "mob_sockets": [
-   0,
-   1,
-   1,
-   2,
-   2,
-   3
-  ],
   "glyph_p": 0.2,
-  "start_sockets": 0,
   "time_scale": 0.5,
   "item_cd_s": 3,
   "party_heat_step": 3,
@@ -313,20 +289,21 @@
   "boss_xp_bench": 0.333,
   "say_w": {
    "enter": 0.7,
-   "strike": 0.6,
-   "strike_self": 1.15,
+   "attack": 0.6,
+   "attack_self": 1.15,
    "cast": 3.7,
    "apply": 0.4,
    "down": 1.1,
-   "mdown": 0.9,
-   "mdown_self": 1.75,
+   "down_self": 1.75,
    "rise": 0.9,
    "rise_self": 1.75,
    "boss": 4.0,
    "leave": 0.95,
    "heal": 0.45,
    "flee": 2.15,
-   "pulse": 1.0
+   "pulse": 1.0,
+   "react": 0.5,
+   "drop": 1.0
   },
   "form_step": 0.5,
   "ilvl_dust": 0,
@@ -337,10 +314,9 @@
    "8": "boss_pt"
   },
   "gold_k": 0.25,
-  "dot_k": 0.3,
+  "dot_k": 0.9,
   "boss_skill_k": 0.25,
   "mob_glyph_k": 0.3,
-  "rx_bonus_aw": 0.5,
   "innate_stack": true,
   "aw_souls": [
    3,
@@ -394,8 +370,6 @@
   "side_x": 1,
   "rune_cost_k": 1,
   "offline_stash_s": 1800,
-  "syn_and_x": 1.5,
-  "syn_ally_nth": 3,
   "auto_every_s": 15,
   "auto_region_back_s": 180,
   "auto_region_fwd_s": 60,
@@ -410,7 +384,40 @@
    2
   ],
   "step_rar_k": 0.08,
-  "spec_w": 4
+  "spec_w": 4,
+  "beat_s": 3,
+  "poison_k": 1.25,
+  "fear_k": 1.0,
+  "vuln_cap": 3,
+  "door_need": 10,
+  "door_leak": 1,
+  "door_work": 1,
+  "flee_at": 0.15,
+  "treasure_k": 0.2,
+  "depth_k": 0.5,
+  "rx_k": 0.25,
+  "lost_runs": 3,
+  "sac_k": 4,
+  "down_cap": 10,
+  "soul_cap": 3,
+  "line_n": [
+   1,
+   1,
+   2,
+   2,
+   3,
+   3
+  ],
+  "line_open": [
+   0,
+   1,
+   1,
+   2,
+   2,
+   3
+  ],
+  "rare_def_p": 0.1,
+  "event_cap": 10
  },
  "runes": [
   {
@@ -1928,72 +1935,45 @@
    "id": "hurt"
   },
   {
-   "id": "hurt_prev",
-   "key": "hurtPrev",
-   "prev_of": "hurt"
+   "id": "laden",
+   "hold": "stack",
+   "max": 10
   },
   {
-   "id": "laden"
+   "id": "oil",
+   "vuln": {
+    "fire": 0.5
+   }
   },
   {
-   "id": "oil"
-  },
-  {
-   "id": "dark"
+   "id": "fear",
+   "hold": "stack",
+   "max": 10,
+   "vuln": {
+    "all": 0.05
+   },
+   "decay": 1
   },
   {
    "id": "burn",
    "hold": "stack",
    "max": 10,
-   "over": {
-    "id": "overburn",
-    "gate": "rx_overburn",
-    "fear": 2
-   }
+   "decay": 1
   },
   {
    "id": "poison",
    "hold": "stack",
    "max": 10,
-   "full": "poison_full"
+   "decay": 1,
+   "decay_every": 2
   },
   {
-   "id": "burn_ready",
-   "hold": "ready",
-   "of": "burn",
-   "prime": [
-    2,
-    4,
-    6
-   ],
-   "eat": [
-    1,
-    2,
-    3
-   ]
-  },
-  {
-   "id": "poison_ready",
-   "hold": "ready",
-   "of": "poison",
-   "prime": [
-    2,
-    4,
-    6
-   ],
-   "eat": [
-    1,
-    2,
-    3
-   ]
-  },
-  {
-   "id": "iced",
-   "hold": "mark",
-   "of": "ice",
-   "max": 3,
-   "slow": 0.5,
-   "secs": 6
+   "id": "ice",
+   "hold": "stack",
+   "max": 10,
+   "vuln": {
+    "blade": 0.1
+   }
   },
   {
    "id": "fear_half",
@@ -2029,71 +2009,30 @@
  ],
  "reactions": [
   {
-   "id": "fumble",
-   "on": "blade",
-   "need": "laden",
-   "harm": 2,
-   "base": 0,
-   "mult": 0.5,
-   "color": "#e3a23c",
-   "show": {
-    "sig": "crit",
-    "a": "blade",
-    "b": "gold"
-   }
-  },
-  {
-   "id": "scare",
-   "on": "dark",
-   "need": "hurt",
-   "fear": 2,
-   "base": 0,
-   "mult": 0.3,
-   "color": "#8e74d4"
-  },
-  {
-   "id": "dread_gold",
-   "on": "dark",
-   "need": "laden",
-   "fear": 2,
-   "base": 0,
-   "mult": 0.25,
-   "color": "#9d7ae0"
-  },
-  {
-   "id": "terror_break",
-   "on": "dark",
-   "need": "hurt_prev",
-   "fear": 3,
-   "base": 0,
-   "mult": 0.35,
-   "color": "#b36be8"
-  },
-  {
    "id": "ignite",
-   "on": "fire",
-   "need": "oil",
-   "consume": "oil",
-   "harm": 6.0,
-   "burn": 4,
-   "base": 0,
-   "mult": 0.35,
+   "a": "oil",
+   "b": "burn",
+   "eat": "oil",
+   "add": {
+    "burn": 3
+   },
    "color": "#eb6734",
-   "all": 2,
    "show": {
     "sig": "flame",
-    "a": "fire",
-    "b": "oil"
+    "a": "oil",
+    "b": "fire"
    }
   },
   {
    "id": "plague_blast",
-   "on": "fire",
-   "need": "poison",
-   "consume": "poison",
-   "harm_per": 1.0,
-   "mult_per": 0.06,
-   "base": 0,
+   "a": "poison",
+   "b": "burn",
+   "at_a": 5,
+   "at_b": 5,
+   "eat": "poison",
+   "dmg": "poison",
+   "k": 3,
+   "elem": "poison",
    "color": "#a8c938",
    "show": {
     "sig": "bubble",
@@ -2102,35 +2041,100 @@
    }
   },
   {
-   "id": "spread_fire",
-   "on": "enter",
-   "need": "burn",
-   "burn": 1,
-   "harm_burn": 2,
-   "base": 0,
-   "mult": 0.2,
-   "color": "#ff8338",
-   "burn_all": 3
+   "id": "quench",
+   "a": "ice",
+   "b": "burn",
+   "eat": "burn",
+   "dmg": "burn",
+   "k": 2,
+   "elem": "ice",
+   "leave": {
+    "ice": 1
+   },
+   "color": "#8fd3ff"
   },
   {
-   "id": "despair",
-   "on": "finish",
-   "need": "dual",
-   "base": 5,
-   "mult": 0.5,
-   "mana": 1,
-   "color": "#ffd36a"
+   "id": "shatter",
+   "a": "ice",
+   "b": "hurt",
+   "eat": "ice",
+   "dmg": "ice",
+   "k": 2,
+   "elem": "blade",
+   "sunder": true,
+   "color": "#bfe9ff",
+   "show": {
+    "sig": "crit",
+    "a": "ice",
+    "b": "blade"
+   }
   },
   {
-   "id": "toxic_burst",
-   "on": "poison_full",
-   "need": "poison",
-   "consume": "poison",
-   "harm_per": 1.5,
-   "mult_per": 0.05,
-   "base": 0,
-   "color": "#7fd34a",
-   "gate": "rx_toxic"
+   "id": "toxic_oil",
+   "a": "oil",
+   "b": "poison",
+   "eat": "oil",
+   "mul": {
+    "poison": 2
+   },
+   "color": "#7fd34a"
+  },
+  {
+   "id": "slip",
+   "a": "oil",
+   "b": "ice",
+   "eat": "oil",
+   "stun": 1,
+   "color": "#9aa8b4"
+  },
+  {
+   "id": "burden",
+   "a": "laden",
+   "b": "oil",
+   "keep": "door_half",
+   "color": "#c79a4a"
+  },
+  {
+   "id": "seal",
+   "a": "ice",
+   "b": "poison",
+   "keep": "seal",
+   "color": "#6fb7a8"
+  },
+  {
+   "id": "fright_fire",
+   "a": "fear",
+   "b": "burn",
+   "keep": "fear_burn",
+   "k": 1,
+   "color": "#ff8338"
+  },
+  {
+   "id": "unnerve",
+   "a": "fear",
+   "b": "hurt",
+   "keep": "fear_lost",
+   "k": 0.3,
+   "color": "#b36be8"
+  },
+  {
+   "id": "drop_loot",
+   "a": "fear",
+   "b": "laden",
+   "at_a": 5,
+   "eat": "laden",
+   "drop": true,
+   "sub": {
+    "fear": 3
+   },
+   "color": "#e3a23c"
+  },
+  {
+   "id": "bleed",
+   "a": "hurt",
+   "b": "poison",
+   "tick": "poison",
+   "color": "#c0392b"
   }
  ],
  "kinds": [
@@ -2189,9 +2193,7 @@
    "atk": 4,
    "aspd": 1.2,
    "armor": 1,
-   "traits": [
-    "wary"
-   ],
+   "traits": [],
    "elem": "blade",
    "act": [],
    "innate": [
@@ -2632,11 +2634,7 @@
     "ratking"
    ],
    "unique": "gallows",
-   "affix_w": {
-    "vs_laden": 3,
-    "add_gold": 2,
-    "add_blade": 2
-   },
+   "affix_w": {},
    "flow_cap": 20,
    "no_traits": true,
    "camps": [
@@ -2768,11 +2766,7 @@
     "lich"
    ],
    "unique": "weeping",
-   "affix_w": {
-    "vs_raid": 3,
-    "add_dark": 2,
-    "vs_hurt": 2
-   },
+   "affix_w": {},
    "flow_cap": 30,
    "camps": [
     {
@@ -2913,11 +2907,7 @@
     "doppel"
    ],
    "unique": "scales",
-   "affix_w": {
-    "vs_laden": 3,
-    "add_oil": 2,
-    "splash": 2
-   },
+   "affix_w": {},
    "flow_cap": 45
   },
   {
@@ -2987,11 +2977,7 @@
     "lich"
    ],
    "unique": "maiden",
-   "affix_w": {
-    "vs_burn": 3,
-    "add_fire": 2,
-    "every": 2
-   },
+   "affix_w": {},
    "flow_cap": 60
   },
   {
@@ -3063,12 +3049,7 @@
     "doppel"
    ],
    "unique": "reliquary",
-   "affix_w": {
-    "vs_raid": 2,
-    "add_poison": 2,
-    "every": 2,
-    "splash": 2
-   },
+   "affix_w": {},
    "flow_cap": 80
   }
  ],
@@ -3083,18 +3064,29 @@
      "n": 2
     }
    ],
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "hit": "blade",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "torch",
@@ -3106,18 +3098,29 @@
      "n": 2
     }
    ],
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "tag": "dark",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "chest",
@@ -3129,18 +3132,29 @@
      "n": 5
     }
    ],
-   "rare": [
-    {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "hit": "gold",
-       "n": 2
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "laden",
+     "fear"
+    ],
+    "cond": [
+     "laden",
+     "fear",
+     "oil",
+     "down"
+    ],
+    "when": [
+     "",
+     "laden",
+     "leave",
+     "down"
+    ],
+    "rare": [
+     "base2",
+     "deep3",
+     "drop"
+    ]
+   }
   },
   {
    "id": "skeleton_t",
@@ -3148,7 +3162,7 @@
    "art": "bones",
    "say": [
     {
-     "at": "mdown",
+     "at": "down",
      "who": "all",
      "do": [
       {
@@ -3158,18 +3172,29 @@
      ]
     }
    ],
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "hit": "blade",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "bat_t",
@@ -3187,47 +3212,63 @@
      ]
     }
    ],
-   "rare": [
-    {
-     "at": "flee",
-     "who": "all",
-     "do": [
-      {
-       "tag": "dark",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "altar",
    "tag": "gold",
    "art": "altar",
-   "say": [
+   "fx": [
     {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "hit": "gold",
-       "n": 5
-      }
-     ]
+     "sac": 4
     }
    ],
-   "rare": [
-    {
-     "at": "mdown",
-     "who": "all",
-     "do": [
-      {
-       "hit": "gold",
-       "n": 2
-      }
-     ]
-    }
-   ]
+   "cd": 9,
+   "pool": {
+    "do": [
+     "laden",
+     "fear"
+    ],
+    "cond": [
+     "laden",
+     "fear",
+     "oil",
+     "down"
+    ],
+    "when": [
+     "",
+     "laden",
+     "leave",
+     "down"
+    ],
+    "rare": [
+     "base2",
+     "deep3",
+     "drop"
+    ]
+   }
   },
   {
    "id": "barrel",
@@ -3236,50 +3277,73 @@
    "fx": [
     {
      "hit": "oil",
-     "n": 2
+     "n": 1
     }
    ],
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "tag": "oil",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "oil",
+     "burn"
+    ],
+    "cond": [
+     "oil",
+     "burn",
+     "poison",
+     "leave"
+    ],
+    "when": [
+     "",
+     "oil",
+     "enter",
+     "leave"
+    ],
+    "rare": [
+     "oil_keep",
+     "full",
+     "lord_cast"
+    ]
+   }
   },
   {
    "id": "brazier",
    "tag": "fire",
    "art": "brazier",
+   "role": "setup",
    "fx": [
     {
      "hit": "fire",
      "n": 2
     }
    ],
-   "role": "setup",
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "tag": "burn",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "burn",
+     "oil"
+    ],
+    "cond": [
+     "burn",
+     "oil",
+     "fear",
+     "cast"
+    ],
+    "when": [
+     "",
+     "burn",
+     "rise",
+     "cast"
+    ],
+    "rare": [
+     "burn3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "wisp_t",
    "tag": "fire",
    "art": "good-lantern",
+   "role": "setup",
    "say": [
     {
      "at": "rise",
@@ -3292,8 +3356,8 @@
      ]
     },
     {
-     "at": "consume",
-     "who": "all",
+     "at": "enter",
+     "who": "it",
      "do": [
       {
        "tag": "burn",
@@ -3302,83 +3366,103 @@
      ]
     }
    ],
-   "role": "setup",
-   "rare": [
-    {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "tag": "burn",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "burn",
+     "oil"
+    ],
+    "cond": [
+     "burn",
+     "oil",
+     "fear",
+     "cast"
+    ],
+    "when": [
+     "",
+     "burn",
+     "rise",
+     "cast"
+    ],
+    "rare": [
+     "burn3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "ember",
    "tag": "fire",
    "art": "candle",
+   "role": "payoff",
    "fx": [
     {
      "hit": "fire",
      "n": 1
     },
     {
-     "consume": "burn",
-     "n": 1.5
+     "tag": "burn",
+     "n": 1
     }
    ],
-   "role": "payoff",
-   "rare": [
-    {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "hit": "fire",
-       "n": 2
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "burn",
+     "oil"
+    ],
+    "cond": [
+     "burn",
+     "oil",
+     "fear",
+     "cast"
+    ],
+    "when": [
+     "",
+     "burn",
+     "rise",
+     "cast"
+    ],
+    "rare": [
+     "burn3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "shroom",
    "tag": "poison",
    "art": "shroom",
+   "role": "setup",
    "fx": [
     {
      "hit": "poison",
      "n": 2
     }
    ],
-   "say": [
-    {
-     "at": "apply",
-     "who": "it",
-     "do": [
-      {
-       "hit": "poison",
-       "n": 1
-      }
-     ]
-    }
-   ],
-   "role": "setup",
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "tag": "poison",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "poison",
+     "oil"
+    ],
+    "cond": [
+     "poison",
+     "oil",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "poison",
+     "heal",
+     "down"
+    ],
+    "rare": [
+     "poison2x",
+     "full",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "web",
@@ -3396,53 +3480,74 @@
      ]
     }
    ],
-   "rare": [
-    {
-     "at": "flee",
-     "who": "all",
-     "do": [
-      {
-       "hit": "oil",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "laden",
+     "fear"
+    ],
+    "cond": [
+     "laden",
+     "fear",
+     "oil",
+     "down"
+    ],
+    "when": [
+     "",
+     "laden",
+     "leave",
+     "down"
+    ],
+    "rare": [
+     "base2",
+     "deep3",
+     "drop"
+    ]
+   }
   },
   {
    "id": "slime_t",
    "tag": "poison",
    "art": "pool",
+   "role": "payoff",
    "fx": [
     {
-     "if": "poison_ready",
+     "hit": "poison",
+     "n": 1
+    },
+    {
+     "if": "poison",
      "then": [
       {
-       "consume": "poison",
-       "n": 1.5
-      }
-     ],
-     "else": [
-      {
-       "hit": "poison",
-       "n": 1
-      }
-     ]
-    }
-   ],
-   "role": "payoff",
-   "rare": [
-    {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "tag": "poison",
+       "hit": "blade",
        "n": 2
       }
-     ]
+     ],
+     "else": []
     }
-   ]
+   ],
+   "pool": {
+    "do": [
+     "poison",
+     "oil"
+    ],
+    "cond": [
+     "poison",
+     "oil",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "poison",
+     "heal",
+     "down"
+    ],
+    "rare": [
+     "poison2x",
+     "full",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "coffin",
@@ -3468,7 +3573,7 @@
    "say": [
     {
      "at": "leave",
-     "who": "party",
+     "who": "it",
      "do": [
       {
        "hit": "dark",
@@ -3477,18 +3582,29 @@
      ]
     }
    ],
-   "rare": [
-    {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "tag": "dark",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "wraith",
@@ -3506,27 +3622,35 @@
      ]
     }
    ],
-   "rare": [
-    {
-     "at": "enter",
-     "who": "it",
-     "do": [
-      {
-       "hit": "dark",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "gallows",
    "tag": "blade",
    "art": "trap",
    "unique": "village",
-   "innate": [
-    "remains"
-   ],
    "say": [
     {
      "at": "enter",
@@ -3539,40 +3663,81 @@
       }
      ]
     }
-   ]
+   ],
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "weeping",
    "tag": "dark",
    "art": "shrine",
    "unique": "border",
-   "innate": [
-    "aftershock"
-   ],
    "fx": [
     {
      "hit": "dark",
      "n": 3
     },
     {
-     "if": "hurt_prev",
+     "if": "hurt",
      "then": [
       {
-       "mult": 0.5
+       "hit": "dark",
+       "n": 1
       }
      ],
      "else": []
     }
-   ]
+   ],
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "scales",
    "tag": "gold",
    "art": "good-amulet",
    "unique": "trade",
-   "innate": [
-    "gilded"
-   ],
    "fx": [
     {
      "hit": "gold",
@@ -3581,16 +3746,36 @@
     {
      "base_x": 1.2
     }
-   ]
+   ],
+   "pool": {
+    "do": [
+     "laden",
+     "fear"
+    ],
+    "cond": [
+     "laden",
+     "fear",
+     "oil",
+     "down"
+    ],
+    "when": [
+     "",
+     "laden",
+     "leave",
+     "down"
+    ],
+    "rare": [
+     "base2",
+     "deep3",
+     "drop"
+    ]
+   }
   },
   {
    "id": "maiden",
    "tag": "blade",
    "art": "icicle",
    "unique": "outpost",
-   "innate": [
-    "backtrack"
-   ],
    "fx": [
     {
      "hit": "blade",
@@ -3600,21 +3785,43 @@
      "if": "laden",
      "then": [
       {
-       "mult": 0.6
+       "hit": "blade",
+       "n": 2
       }
      ],
      "else": []
     }
-   ]
+   ],
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "reliquary",
    "tag": "fire",
    "art": "font",
    "unique": "citadel",
-   "innate": [
-    "resonance"
-   ],
+   "role": "setup",
    "say": [
     {
      "at": "heal",
@@ -3627,28 +3834,37 @@
      ]
     }
    ],
-   "role": "setup"
+   "pool": {
+    "do": [
+     "burn",
+     "oil"
+    ],
+    "cond": [
+     "burn",
+     "oil",
+     "fear",
+     "cast"
+    ],
+    "when": [
+     "",
+     "burn",
+     "rise",
+     "cast"
+    ],
+    "rare": [
+     "burn3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "bell",
    "tag": "dark",
    "art": "bell",
-   "cd": 6,
    "say": [
     {
-     "at": "pulse",
-     "self": true,
-     "who": "self",
-     "do": [
-      {
-       "raise": 1
-      }
-     ]
-    }
-   ],
-   "rare": [
-    {
-     "at": "mdown",
+     "at": "down",
      "who": "all",
      "do": [
       {
@@ -3657,7 +3873,30 @@
       }
      ]
     }
-   ]
+   ],
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "banner",
@@ -3674,311 +3913,169 @@
      ]
     }
    ],
-   "rare": [
-    {
-     "at": "rise",
-     "who": "all",
-     "do": [
-      {
-       "tag": "dark",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "frost",
    "tag": "ice",
    "art": "frost",
    "borrow": "spikes",
+   "role": "setup",
    "fx": [
     {
      "hit": "ice",
      "n": 2
-    },
-    {
-     "mark": "ice",
-     "n": 1
     }
    ],
-   "role": "setup",
-   "rare": [
-    {
-     "at": "down",
-     "who": "all",
-     "do": [
-      {
-       "hit": "ice",
-       "n": 1
-      }
-     ]
-    }
-   ]
+   "pool": {
+    "do": [
+     "ice",
+     "burn"
+    ],
+    "cond": [
+     "ice",
+     "burn",
+     "oil",
+     "attack"
+    ],
+    "when": [
+     "",
+     "ice",
+     "enter",
+     "attack"
+    ],
+    "rare": [
+     "ice_stun",
+     "per_down",
+     "lord_cast"
+    ]
+   }
   }
  ],
  "affixes": [
   {
-   "id": "add_blade",
-   "slot": "do",
-   "op": {
-    "hit": "blade"
-   },
-   "range": [
-    1,
-    3
-   ],
-   "lv": 1
-  },
-  {
-   "id": "add_dark",
-   "slot": "do",
-   "op": {
-    "hit": "dark"
-   },
-   "range": [
-    1,
-    3
-   ],
-   "lv": 6
-  },
-  {
-   "id": "add_fire",
-   "slot": "do",
-   "op": {
-    "hit": "fire"
-   },
-   "range": [
-    1,
-    2
-   ],
-   "lv": 1
-  },
-  {
-   "id": "add_oil",
-   "slot": "do",
-   "op": {
-    "hit": "oil"
-   },
-   "range": [
-    1,
-    3
-   ],
-   "lv": 11
-  },
-  {
-   "id": "add_gold",
-   "slot": "do",
-   "op": {
-    "hit": "gold"
-   },
-   "range": [
-    1,
-    2
-   ],
-   "lv": 11
-  },
-  {
-   "id": "add_poison",
-   "slot": "do",
-   "op": {
-    "hit": "poison"
-   },
-   "range": [
-    1,
-    3
-   ],
-   "lv": 16
-  },
-  {
-   "id": "vs_hurt",
-   "slot": "if",
-   "cond": "hurt",
-   "range": [
-    1.3,
-    2.0
-   ],
-   "lv": 1
-  },
-  {
-   "id": "vs_laden",
-   "slot": "if",
-   "cond": "laden",
-   "range": [
-    1.3,
-    2.0
-   ],
-   "lv": 11
-  },
-  {
-   "id": "vs_burn",
-   "slot": "if",
-   "cond": "burn",
-   "range": [
-    1.4,
-    2.2
-   ],
-   "lv": 16
-  },
-  {
-   "id": "vs_raid",
-   "slot": "if",
-   "cond": "raid",
-   "range": [
-    1.5,
-    2.5
-   ],
-   "lv": 6
-  },
-  {
-   "id": "every",
-   "slot": "when",
-   "range": [
-    8,
-    4
-   ],
-   "only": "item",
-   "lv": 21
-  },
-  {
-   "id": "splash",
-   "slot": "who",
-   "range": [
-    0.4,
-    0.8
-   ],
-   "lv": 6
-  },
-  {
-   "id": "pair",
-   "slot": "pair",
-   "range": [
-    1.3,
-    1.8
-   ],
-   "lv": 11
-  },
-  {
-   "id": "when_mdown",
-   "slot": "when",
-   "at": "mdown",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
+   "id": "burn",
+   "fam": "state",
+   "n": 2,
+   "k": 0.1,
    "lv": 1,
-   "gate": "syn_when"
+   "elem": "fire"
   },
   {
-   "id": "when_rise",
-   "slot": "when",
-   "at": "rise",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
+   "id": "poison",
+   "fam": "state",
+   "n": 2,
+   "k": 0.1,
+   "lv": 1
+  },
+  {
+   "id": "oil",
+   "fam": "state",
+   "n": 1,
+   "k": 0.1,
+   "lv": 1
+  },
+  {
+   "id": "hurt",
+   "fam": "state",
+   "n": 3,
+   "k": 0.1,
+   "lv": 1,
+   "elem": "blade"
+  },
+  {
+   "id": "fear",
+   "fam": "state",
+   "n": 2,
+   "k": 0.1,
+   "lv": 1,
+   "elem": "dark"
+  },
+  {
+   "id": "ice",
+   "fam": "state",
+   "n": 2,
+   "k": 0.1,
    "lv": 6,
-   "gate": "syn_when"
+   "elem": "ice"
   },
   {
-   "id": "when_flee",
-   "slot": "when",
-   "at": "flee",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
-   "lv": 11,
-   "gate": "syn_when"
-  },
-  {
-   "id": "when_down",
-   "slot": "when",
-   "at": "down",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
-   "lv": 11,
-   "gate": "syn_when"
-  },
-  {
-   "id": "when_heal",
-   "slot": "when",
-   "at": "heal",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
-   "lv": 16,
-   "gate": "syn_when"
-  },
-  {
-   "id": "when_boss",
-   "slot": "when",
-   "at": "boss",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
-   "lv": 16,
-   "gate": "syn_when"
-  },
-  {
-   "id": "when_apply",
-   "slot": "when",
-   "at": "apply",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
+   "id": "laden",
+   "fam": "state",
+   "n": 2,
+   "k": 0.1,
    "lv": 6,
-   "gate": "syn_when"
+   "elem": "gold"
   },
   {
-   "id": "when_leave",
-   "slot": "when",
-   "at": "leave",
-   "range": [
-    1,
-    1
-   ],
-   "only": "item",
-   "lv": 11,
-   "gate": "syn_when"
-  }
- ],
- "specials": [
-  {
-   "id": "aftershock"
+   "id": "attack",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 11
   },
   {
-   "id": "remains"
+   "id": "enter",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 11
   },
   {
-   "id": "gilded"
+   "id": "leave",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 11
   },
   {
-   "id": "resonance"
+   "id": "down",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 11
   },
   {
-   "id": "decoy"
+   "id": "rise",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 16
   },
   {
-   "id": "backtrack"
+   "id": "heal",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 16
   },
   {
-   "id": "selfburn"
+   "id": "cast",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 16
   },
   {
-   "id": "mirror"
+   "id": "flee",
+   "fam": "event",
+   "k": 0.05,
+   "lv": 16
   }
  ],
  "mobs": [
@@ -3992,10 +4089,9 @@
    "skill": {
     "id": "bonecut"
    },
-   "revive": 1.2,
    "say": [
     {
-     "at": "mdown",
+     "at": "down",
      "self": true,
      "who": "by",
      "do": [
@@ -4010,12 +4106,12 @@
     {
      "id": "shard",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
       {
-       "at": "mdown",
+       "at": "down",
        "self": true,
        "who": "all",
        "do": [
@@ -4036,7 +4132,7 @@
      },
      "say": [
       {
-       "at": "mdown",
+       "at": "down",
        "self": true,
        "who": "by",
        "do": [
@@ -4047,7 +4143,7 @@
        ]
       },
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "if": "hurt",
@@ -4061,49 +4157,32 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "down",
-      "who": "all",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "rise",
-      "self": true,
-      "who": "all",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 36,
    "armor": 1,
-   "traits": []
+   "traits": [],
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "bat",
@@ -4115,12 +4194,11 @@
    "skill": {
     "id": "shriek"
    },
-   "revive": 0.35,
    "say": [
     {
      "at": "rise",
      "self": true,
-     "who": "fight",
+     "who": "all",
      "do": [
       {
        "hit": "dark",
@@ -4133,10 +4211,9 @@
     {
      "id": "nightcry",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
-     "revive": 0.25,
      "say": [
       {
        "at": "rise",
@@ -4162,7 +4239,7 @@
       {
        "at": "rise",
        "self": true,
-       "who": "fight",
+       "who": "all",
        "do": [
         {
          "hit": "dark",
@@ -4183,49 +4260,32 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "tag": "dark",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "flee",
-      "who": "all",
-      "do": [
-       {
-        "hit": "dark",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "rise",
-      "self": true,
-      "who": "all",
-      "do": [
-       {
-        "tag": "dark",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 13,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "zombie",
@@ -4237,12 +4297,11 @@
    "skill": {
     "id": "bite"
    },
-   "revive": 1.0,
    "say": [
     {
      "at": "rise",
      "self": true,
-     "who": "fight",
+     "who": "all",
      "do": [
       {
        "tag": "poison",
@@ -4255,10 +4314,9 @@
     {
      "id": "tide",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
-     "revive": 1.3,
      "say": [
       {
        "at": "rise",
@@ -4284,7 +4342,7 @@
       {
        "at": "rise",
        "self": true,
-       "who": "fight",
+       "who": "all",
        "do": [
         {
          "tag": "poison",
@@ -4305,50 +4363,33 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "tag": "poison",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "mdown",
-      "self": true,
-      "who": "by",
-      "do": [
-       {
-        "tag": "poison",
-        "n": 2
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "down",
-      "who": "all",
-      "do": [
-       {
-        "tag": "poison",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 54,
    "armor": 0,
    "traits": [],
-   "role": "setup"
+   "role": "setup",
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "rat",
@@ -4360,10 +4401,9 @@
    "skill": {
     "id": "plague"
    },
-   "revive": 0.35,
    "say": [
     {
-     "at": "strike",
+     "at": "attack",
      "self": true,
      "who": "it",
      "do": [
@@ -4378,13 +4418,12 @@
     {
      "id": "swarm",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
-     "revive": 0.25,
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "do": [
@@ -4405,19 +4444,8 @@
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
-       "who": "it",
-       "do": [
-        {
-         "tag": "poison",
-         "n": 1
-        }
-       ]
-      },
-      {
-       "at": "apply",
-       "tag": "poison",
        "who": "it",
        "do": [
         {
@@ -4429,51 +4457,33 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "apply",
-      "tag": "poison",
-      "who": "it",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "mdown",
-      "other": true,
-      "who": "by",
-      "do": [
-       {
-        "tag": "poison",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 10,
    "armor": 0,
    "traits": [],
-   "role": "setup"
+   "role": "setup",
+   "pool": {
+    "do": [
+     "poison",
+     "oil"
+    ],
+    "cond": [
+     "poison",
+     "oil",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "poison",
+     "heal",
+     "down"
+    ],
+    "rare": [
+     "poison2x",
+     "full",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "slime",
@@ -4485,10 +4495,9 @@
    "skill": {
     "id": "goo"
    },
-   "revive": 1.0,
    "say": [
     {
-     "at": "strike",
+     "at": "attack",
      "self": true,
      "who": "it",
      "do": [
@@ -4499,7 +4508,7 @@
      ]
     },
     {
-     "at": "mdown",
+     "at": "down",
      "self": true,
      "who": "all",
      "do": [
@@ -4514,7 +4523,7 @@
     {
      "id": "bog",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
@@ -4540,7 +4549,7 @@
      },
      "say": [
       {
-       "at": "mdown",
+       "at": "down",
        "self": true,
        "who": "by",
        "do": [
@@ -4563,50 +4572,32 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "tag": "oil",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "mdown",
-      "self": true,
-      "who": "all",
-      "do": [
-       {
-        "hit": "oil",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "rise",
-      "self": true,
-      "who": "all",
-      "do": [
-       {
-        "tag": "oil",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 42,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "pool": {
+    "do": [
+     "oil",
+     "burn"
+    ],
+    "cond": [
+     "oil",
+     "burn",
+     "poison",
+     "leave"
+    ],
+    "when": [
+     "",
+     "oil",
+     "enter",
+     "leave"
+    ],
+    "rare": [
+     "oil_keep",
+     "full",
+     "lord_cast"
+    ]
+   }
   },
   {
    "id": "wisp",
@@ -4618,10 +4609,9 @@
    "skill": {
     "id": "flare"
    },
-   "revive": 0.35,
    "say": [
     {
-     "at": "mdown",
+     "at": "down",
      "self": true,
      "who": "all",
      "do": [
@@ -4636,12 +4626,12 @@
     {
      "id": "swarm",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
       {
-       "at": "mdown",
+       "at": "down",
        "self": true,
        "who": "all",
        "do": [
@@ -4673,7 +4663,7 @@
      },
      "say": [
       {
-       "at": "mdown",
+       "at": "down",
        "self": true,
        "who": "all",
        "do": [
@@ -4696,52 +4686,35 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "tag": "burn",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "apply",
-      "tag": "burn",
-      "who": "it",
-      "do": [
-       {
-        "hit": "fire",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "down",
-      "who": "all",
-      "do": [
-       {
-        "tag": "burn",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 17,
    "armor": 0,
    "traits": [
     "res_fire"
    ],
-   "role": "setup"
+   "role": "setup",
+   "pool": {
+    "do": [
+     "burn",
+     "oil"
+    ],
+    "cond": [
+     "burn",
+     "oil",
+     "fear",
+     "cast"
+    ],
+    "when": [
+     "",
+     "burn",
+     "rise",
+     "cast"
+    ],
+    "rare": [
+     "burn3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "mimic",
@@ -4753,10 +4726,9 @@
    "skill": {
     "id": "greed"
    },
-   "revive": 1.3,
    "say": [
     {
-     "at": "strike",
+     "at": "attack",
      "self": true,
      "who": "it",
      "if": "laden",
@@ -4776,12 +4748,12 @@
     {
      "id": "maw",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "if": "laden",
@@ -4817,7 +4789,7 @@
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "do": [
@@ -4830,48 +4802,32 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "hit": "gold",
-        "n": 2
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "down",
-      "who": "all",
-      "do": [
-       {
-        "hit": "gold",
-        "n": 2
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "flee",
-      "who": "it",
-      "do": [
-       {
-        "hit": "gold",
-        "n": 3
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 30,
    "armor": 1,
-   "traits": []
+   "traits": [],
+   "pool": {
+    "do": [
+     "laden",
+     "fear"
+    ],
+    "cond": [
+     "laden",
+     "fear",
+     "oil",
+     "down"
+    ],
+    "when": [
+     "",
+     "laden",
+     "leave",
+     "down"
+    ],
+    "rare": [
+     "base2",
+     "deep3",
+     "drop"
+    ]
+   }
   },
   {
    "id": "ghoul",
@@ -4883,7 +4839,6 @@
    "skill": {
     "id": "devour"
    },
-   "revive": 1.0,
    "say": [
     {
      "at": "down",
@@ -4899,7 +4854,7 @@
     {
      "id": "digger",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
@@ -4952,50 +4907,32 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "mdown",
-      "other": true,
-      "who": "by",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 2
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "rise",
-      "other": true,
-      "who": "all",
-      "do": [
-       {
-        "hit": "blade",
-        "n": 1
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 33,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
   },
   {
    "id": "fox",
@@ -5007,10 +4944,9 @@
    "skill": {
     "id": "kindle"
    },
-   "revive": 0.55,
    "say": [
     {
-     "at": "strike",
+     "at": "attack",
      "self": true,
      "who": "it",
      "do": [
@@ -5026,12 +4962,12 @@
     {
      "id": "flare",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "do": [
@@ -5045,7 +4981,7 @@
       {
        "at": "rise",
        "self": true,
-       "who": "fight",
+       "who": "all",
        "do": [
         {
          "hit": "fire",
@@ -5064,7 +5000,7 @@
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "do": [
@@ -5099,50 +5035,33 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "tag": "burn",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "down",
-      "who": "all",
-      "do": [
-       {
-        "hit": "fire",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "rise",
-      "self": true,
-      "who": "all",
-      "do": [
-       {
-        "tag": "burn",
-        "n": 2
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 22,
    "armor": 0,
    "traits": [],
-   "role": "setup"
+   "role": "setup",
+   "pool": {
+    "do": [
+     "burn",
+     "oil"
+    ],
+    "cond": [
+     "burn",
+     "oil",
+     "fear",
+     "cast"
+    ],
+    "when": [
+     "",
+     "burn",
+     "rise",
+     "cast"
+    ],
+    "rare": [
+     "burn3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   },
   {
    "id": "moth",
@@ -5154,10 +5073,9 @@
    "skill": {
     "id": "dust"
    },
-   "revive": 0.55,
    "say": [
     {
-     "at": "strike",
+     "at": "attack",
      "self": true,
      "who": "it",
      "do": [
@@ -5173,12 +5091,12 @@
     {
      "id": "mist",
      "need": {
-      "key": "strike",
+      "key": "attack",
       "n": 80
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "do": [
@@ -5192,7 +5110,7 @@
       {
        "at": "rise",
        "self": true,
-       "who": "fight",
+       "who": "all",
        "do": [
         {
          "tag": "poison",
@@ -5211,7 +5129,7 @@
      },
      "say": [
       {
-       "at": "strike",
+       "at": "attack",
        "self": true,
        "who": "it",
        "do": [
@@ -5246,49 +5164,32 @@
      ]
     }
    ],
-   "innate": [
-    [
-     {
-      "at": "strike",
-      "self": true,
-      "who": "it",
-      "do": [
-       {
-        "tag": "poison",
-        "n": 1
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "flee",
-      "who": "all",
-      "do": [
-       {
-        "tag": "poison",
-        "n": 2
-       }
-      ]
-     }
-    ],
-    [
-     {
-      "at": "apply",
-      "tag": "poison",
-      "who": "it",
-      "do": [
-       {
-        "hit": "dark",
-        "n": 1
-       }
-      ]
-     }
-    ]
-   ],
    "sp": 16,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   }
   }
  ],
  "bosses": [
@@ -5304,12 +5205,11 @@
     "id": "dread",
     "cd": 6
    },
-   "enter_sp": 0.25,
    "skill2": {
     "id": "nightfall",
     "say": [
      {
-      "at": "strike",
+      "at": "attack",
       "who": "it",
       "do": [
        {
@@ -5325,21 +5225,15 @@
     "rise_x",
     "mob_regen"
    ],
-   "rx_bonus": [
-    {
-     "fear": true,
-     "mult": 0.3
-    }
-   ],
    "say": [
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "adv",
      "do": [
       {
-       "hit": "dark",
-       "n": 6
+       "tag": "fear",
+       "n": 2
       }
      ]
     }
@@ -5347,118 +5241,25 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 6
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "if": "fear_half",
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 6
-        }
-       ]
-      }
-     ],
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 6
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "if": "fear_half",
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 6
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 4
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 9
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "if": "fear_half",
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 9
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 6
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
    "sp": 120,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "domain": {
+    "cls": "keep",
+    "souls": 1
+   }
   },
   {
    "id": "salamander",
@@ -5476,7 +5277,7 @@
     "id": "kindle",
     "say": [
      {
-      "at": "strike",
+      "at": "attack",
       "who": "it",
       "do": [
        {
@@ -5492,21 +5293,15 @@
     "rise_x",
     "mob_revive"
    ],
-   "rx_bonus": [
-    {
-     "on": "fire",
-     "mult": 0.3
-    }
-   ],
    "say": [
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "adv",
      "do": [
       {
-       "hit": "fire",
-       "n": 4
+       "tag": "burn",
+       "n": 2
       }
      ]
     }
@@ -5514,88 +5309,15 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "fire",
-         "n": 4
-        },
-        {
-         "tag": "burn",
-         "n": 1
-        }
-       ]
-      }
-     ],
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "fire",
-         "n": 4
-        },
-        {
-         "tag": "burn",
-         "n": 1
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "tag": "burn",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "fire",
-         "n": 6
-        },
-        {
-         "tag": "burn",
-         "n": 2
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "tag": "burn",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
@@ -5603,7 +5325,12 @@
    "armor": 0,
    "traits": [
     "res_fire"
-   ]
+   ],
+   "domain": {
+    "cls": "immune",
+    "immune": "burn",
+    "hot_atk": 0.15
+   }
   },
   {
    "id": "lich",
@@ -5618,8 +5345,7 @@
     "cd": 12
    },
    "skill2": {
-    "id": "undying",
-    "revive_x": 2
+    "id": "undying"
    },
    "own": [
     "mob_revive",
@@ -5641,107 +5367,25 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 2
-        }
-       ]
-      },
-      {
-       "at": "rise",
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 2
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 9
-        }
-       ]
-      },
-      {
-       "at": "rise",
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 3
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 9
-        }
-       ]
-      },
-      {
-       "at": "rise",
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
    "sp": 108,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "domain": {
+    "cls": "keep",
+    "second": 0.5
+   }
   },
   {
    "id": "manticore",
@@ -5780,11 +5424,11 @@
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "adv",
      "do": [
       {
-       "hit": "poison",
-       "n": 4
+       "tag": "poison",
+       "n": 2
       }
      ]
     }
@@ -5792,94 +5436,25 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "poison",
-         "n": 4
-        },
-        {
-         "tag": "poison",
-         "n": 1
-        }
-       ]
-      }
-     ],
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "poison",
-         "n": 4
-        },
-        {
-         "tag": "poison",
-         "n": 2
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "tag": "poison",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "poison",
-         "n": 6
-        },
-        {
-         "tag": "poison",
-         "n": 3
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "tag": "poison",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
    "sp": 144,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "domain": {
+    "cls": "keep",
+    "hold": "poison"
+   }
   },
   {
    "id": "doppel",
@@ -5916,7 +5491,7 @@
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "adv",
      "do": [
       {
        "items_again": 1
@@ -5927,87 +5502,26 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "items_again": 1.5
-        }
-       ]
-      }
-     ],
      "cd_x": 0.8,
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "items_again": 2
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "items_again": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "items_again": 3
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "items_again": 3
-        }
-       ]
-      },
-      {
-       "at": "enter",
-       "who": "it",
-       "do": [
-        {
-         "items_again": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
    "sp": 120,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "domain": {
+    "cls": "make",
+    "free_first": true
+   }
   },
   {
    "id": "succubus",
@@ -6045,23 +5559,11 @@
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "adv",
      "do": [
       {
-       "hit": "dark",
-       "n": 3
-      }
-     ]
-    },
-    {
-     "at": "cast",
-     "self": true,
-     "if": "fear_half",
-     "who": "all",
-     "do": [
-      {
-       "hit": "blade",
-       "n": 3
+       "tag": "fear",
+       "n": 2
       }
      ]
     }
@@ -6069,116 +5571,25 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 4
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "if": "fear_half",
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 4
-        }
-       ]
-      }
-     ],
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 4
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "if": "fear_half",
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 4
-        }
-       ]
-      },
-      {
-       "at": "heal",
-       "who": "it",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 6
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "if": "fear_half",
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 6
-        }
-       ]
-      },
-      {
-       "at": "heal",
-       "who": "it",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
    "sp": 114,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "domain": {
+    "cls": "turn",
+    "charm": 3
+   }
   },
   {
    "id": "ratking",
@@ -6205,11 +5616,15 @@
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "adv",
      "do": [
       {
-       "hit": "blade",
-       "n": 2
+       "tag": "oil",
+       "n": 1
+      },
+      {
+       "tag": "poison",
+       "n": 1
       }
      ]
     }
@@ -6217,120 +5632,25 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 1
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 2.0
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 2
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "tag": "poison",
-         "n": 2
-        }
-       ]
-      },
-      {
-       "at": "mdown",
-       "who": "by",
-       "do": [
-        {
-         "hit": "poison",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 4.0
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 2
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "tag": "poison",
-         "n": 3
-        }
-       ]
-      },
-      {
-       "at": "boss",
-       "self": true,
-       "who": "self",
-       "do": [
-        {
-         "raise": 9
-        }
-       ]
-      },
-      {
-       "at": "mdown",
-       "who": "by",
-       "do": [
-        {
-         "hit": "poison",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 8.0
     }
    ],
    "sp": 126,
    "armor": 0,
-   "traits": []
+   "traits": [],
+   "domain": {
+    "cls": "pass",
+    "relay": true
+   }
   },
   {
    "id": "hero_knight",
@@ -6352,7 +5672,7 @@
     "id": "fall",
     "say": [
      {
-      "at": "strike",
+      "at": "attack",
       "who": "it",
       "do": [
        {
@@ -6384,79 +5704,22 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "fight",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 5
-        }
-       ]
-      }
-     ],
      "pow_x": 2
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "fight",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 5
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 4
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "fight",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 5
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8
     }
-   ]
+   ],
+   "domain": {
+    "cls": "immune",
+    "rx_guard": 0.5
+   }
   },
   {
    "id": "hero_priest",
@@ -6478,7 +5741,7 @@
     "id": "fall",
     "say": [
      {
-      "at": "strike",
+      "at": "attack",
       "who": "it",
       "do": [
        {
@@ -6498,11 +5761,10 @@
     {
      "at": "cast",
      "self": true,
-     "who": "all",
+     "who": "self",
      "do": [
       {
-       "hit": "blade",
-       "n": 3
+       "raise": 1
       }
      ]
     }
@@ -6510,76 +5772,15 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 2
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 3
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 4
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 3
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8
     }
    ],
@@ -6595,7 +5796,11 @@
       }
      ]
     }
-   ]
+   ],
+   "domain": {
+    "cls": "turn",
+    "heal_hurts": true
+   }
   },
   {
    "id": "hero_mage",
@@ -6617,7 +5822,7 @@
     "id": "fall",
     "say": [
      {
-      "at": "strike",
+      "at": "attack",
       "who": "it",
       "do": [
        {
@@ -6649,79 +5854,22 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "fire",
-         "n": 5
-        }
-       ]
-      }
-     ],
      "pow_x": 2
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "fire",
-         "n": 5
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 4
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "fire",
-         "n": 5
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8
     }
-   ]
+   ],
+   "domain": {
+    "cls": "make",
+    "rx_burn": 1
+   }
   },
   {
    "id": "hero_bounty",
@@ -6745,7 +5893,7 @@
     "id": "fall",
     "say": [
      {
-      "at": "strike",
+      "at": "attack",
       "who": "it",
       "do": [
        {
@@ -6781,91 +5929,22 @@
    "aw": [
     {
      "lv": 5,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "fight",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 6
-        },
-        {
-         "tag": "poison",
-         "n": 2
-        }
-       ]
-      }
-     ],
      "pow_x": 2
     },
     {
      "lv": 10,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "fight",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 6
-        },
-        {
-         "tag": "poison",
-         "n": 2
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 4
     },
     {
      "lv": 20,
      "human": true,
-     "say": [
-      {
-       "at": "cast",
-       "self": true,
-       "who": "fight",
-       "do": [
-        {
-         "hit": "blade",
-         "n": 6
-        },
-        {
-         "tag": "poison",
-         "n": 2
-        }
-       ]
-      },
-      {
-       "at": "cast",
-       "self": true,
-       "who": "all",
-       "do": [
-        {
-         "hit": "dark",
-         "n": 3
-        }
-       ]
-      }
-     ],
      "pow_x": 8
     }
-   ]
+   ],
+   "domain": {
+    "cls": "turn",
+    "hurt_poison": 1
+   }
   }
  ],
  "skills": [
@@ -6915,7 +5994,8 @@
    "cd": 15,
    "fx": [
     {
-     "mult": 0.8
+     "hit": "gold",
+     "n": 4
     }
    ]
   },
@@ -6959,68 +6039,6 @@
   ],
   "glyphs": []
  },
- "words": [
-  {
-   "id": "aftershock",
-   "need": [
-    "add_blade",
-    "splash",
-    "vs_hurt"
-   ]
-  },
-  {
-   "id": "remains",
-   "need": [
-    "add_dark",
-    "vs_raid"
-   ]
-  },
-  {
-   "id": "decoy",
-   "need": [
-    "vs_raid",
-    "add_oil",
-    "splash"
-   ]
-  },
-  {
-   "id": "gilded",
-   "need": [
-    "add_gold",
-    "vs_laden"
-   ]
-  },
-  {
-   "id": "selfburn",
-   "need": [
-    "add_fire",
-    "add_oil",
-    "vs_burn"
-   ]
-  },
-  {
-   "id": "backtrack",
-   "need": [
-    "add_dark",
-    "vs_burn"
-   ]
-  },
-  {
-   "id": "resonance",
-   "need": [
-    "add_poison",
-    "every"
-   ]
-  },
-  {
-   "id": "mirror",
-   "need": [
-    "pair",
-    "every",
-    "splash"
-   ]
-  }
- ],
  "boss_tree": [
   {
    "id": "pow",
@@ -7133,108 +6151,6 @@
    "region": "border"
   }
  },
- "item_extra": [
-  {
-   "at": "enter",
-   "who": "it",
-   "do": [
-    {
-     "hit": "blade",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "enter",
-   "who": "it",
-   "do": [
-    {
-     "tag": "burn",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "enter",
-   "who": "it",
-   "do": [
-    {
-     "tag": "poison",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "enter",
-   "who": "it",
-   "do": [
-    {
-     "hit": "fire",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "down",
-   "who": "all",
-   "do": [
-    {
-     "hit": "gold",
-     "n": 2
-    }
-   ]
-  },
-  {
-   "at": "down",
-   "who": "all",
-   "do": [
-    {
-     "tag": "poison",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "flee",
-   "who": "all",
-   "do": [
-    {
-     "hit": "dark",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "flee",
-   "who": "all",
-   "do": [
-    {
-     "tag": "dark",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "mdown",
-   "who": "all",
-   "do": [
-    {
-     "hit": "blade",
-     "n": 1
-    }
-   ]
-  },
-  {
-   "at": "rise",
-   "who": "all",
-   "do": [
-    {
-     "tag": "burn",
-     "n": 1
-    }
-   ]
-  }
- ],
  "drop_common": [
   [
    "item",
@@ -7376,5 +6292,144 @@
    "moth",
    1
   ]
+ ],
+ "personas": [
+  {
+   "id": "plain",
+   "pay": 1.0
+  },
+  {
+   "id": "brawler",
+   "pay": 1.5,
+   "aim": "lord"
+  },
+  {
+   "id": "content",
+   "pay": 1.5,
+   "leave_at": 2
+  },
+  {
+   "id": "cleric",
+   "pay": 1.3,
+   "heal": 0.04
+  },
+  {
+   "id": "timid",
+   "pay": 1.0,
+   "door_hurt": true,
+   "flee_x": 2,
+   "fear_x": 1.5
+  },
+  {
+   "id": "wary",
+   "pay": 1.0,
+   "strip": 1
+  },
+  {
+   "id": "greedy",
+   "pay": 0.8,
+   "door_only": true,
+   "no_flee": true
+  }
+ ],
+ "rare_defs": [
+  {
+   "id": "sunder",
+   "pos": "do",
+   "elem": "blade",
+   "n": 3,
+   "sunder": true
+  },
+  {
+   "id": "fear3",
+   "pos": "do",
+   "tag": "fear",
+   "n": 3
+  },
+  {
+   "id": "base2",
+   "pos": "do",
+   "base_x": 2
+  },
+  {
+   "id": "oil_keep",
+   "pos": "do",
+   "tag": "oil",
+   "n": 1,
+   "keep": true
+  },
+  {
+   "id": "burn3",
+   "pos": "do",
+   "tag": "burn",
+   "n": 3
+  },
+  {
+   "id": "poison2x",
+   "pos": "do",
+   "mul": "poison"
+  },
+  {
+   "id": "ice_stun",
+   "pos": "do",
+   "tag": "ice",
+   "n": 2,
+   "stun": 1
+  },
+  {
+   "id": "low_hp",
+   "pos": "cond",
+   "k": 1,
+   "need": "maimed"
+  },
+  {
+   "id": "per_kind",
+   "pos": "cond",
+   "k": 0.2,
+   "kinds": true
+  },
+  {
+   "id": "deep3",
+   "pos": "cond",
+   "k": 1,
+   "deep": 2
+  },
+  {
+   "id": "full",
+   "pos": "cond",
+   "k": 1,
+   "full": true
+  },
+  {
+   "id": "per_down",
+   "pos": "cond",
+   "k": 0.1,
+   "downs": true
+  },
+  {
+   "id": "nth3",
+   "pos": "when",
+   "nth": 3,
+   "w": 2.5
+  },
+  {
+   "id": "any_rx",
+   "pos": "when",
+   "at": "react",
+   "w": 1.2
+  },
+  {
+   "id": "drop",
+   "pos": "when",
+   "at": "drop",
+   "w": 1.5
+  },
+  {
+   "id": "lord_cast",
+   "pos": "when",
+   "at": "cast",
+   "lord": true,
+   "w": 1.5
+  }
  ]
 }

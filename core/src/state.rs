@@ -46,6 +46,61 @@ pub struct Glyph {
     pub lock: Option<bool>,
 }
 
+/// 词条句的一个位置：掉落时随机到的默认值，上面可以盖一块符文（卸下恢复默认值）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Slot {
+    /// 默认值：符文 id（标签）、稀有默认值 id，或空（时机位空着 = 按节拍）。
+    pub def: Id,
+    /// 默认值的阶（和符文的 v 一样读）。
+    pub dv: Fx,
+    /// 稀有默认值（只能随机到，界面金色）。
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rare: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rune: Option<Glyph>,
+}
+
+impl Slot {
+    /// 现在生效的值：盖着的符文，没有就是默认值。
+    pub fn eff(&self) -> (Id, Fx, bool) {
+        match &self.rune {
+            Some(g) => (g.id, g.v, false),
+            None => (self.def, self.dv, self.rare),
+        }
+    }
+}
+
+/// 一句词条句：时机、条件、做什么三个位置（06b）。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Line {
+    #[serde(rename = "do")]
+    pub do_: Slot,
+    pub cond: Slot,
+    pub when: Slot,
+    /// 时机位“每第三次”的计数。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub n: Option<Fx>,
+}
+
+impl Line {
+    pub fn pos(&self, i: usize) -> &Slot {
+        match i {
+            0 => &self.do_,
+            1 => &self.cond,
+            _ => &self.when,
+        }
+    }
+    pub fn pos_mut(&mut self, i: usize) -> &mut Slot {
+        match i {
+            0 => &mut self.do_,
+            1 => &mut self.cond,
+            _ => &mut self.when,
+        }
+    }
+}
+
 /// 战绩（每样东西的计数，键如 strike、f:down、rx:fumble）。
 pub type Rec = Map<Fx>;
 
@@ -56,28 +111,19 @@ pub struct Item {
     pub id: Id,
     pub rar: Fx,
     pub enh: Fx,
-    pub affixes: Vec<Affix>,
+    /// 词条句（按稀有度 1、1、2、2、3、3 句），每句三个位置。
+    pub lines: Vec<Line>,
     pub trig: Fx,
     pub earned: Fx,
-    pub bonus: Fx,
     pub lock: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ilvl: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub sockets: Option<Fx>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub word: Option<Id>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub cd_t: Option<Fx>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub every_t: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rec: Option<Rec>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_new: Option<bool>,
-    /// 史诗、传说随机加的句子：内容表 `item_extra` 的下标。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub xs: Option<Vec<u32>>,
     /// 换装（界面的记号，跟存档走）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub costumes: Option<Value>,
@@ -94,18 +140,23 @@ pub struct Mob {
     pub rar: Fx,
     pub star: Fx,
     pub ilvl: Fx,
-    pub affixes: Vec<Affix>,
+    /// 词条句（和道具同一套）。
+    pub lines: Vec<Line>,
     pub hp: Fx,
+    /// 倒着（大于 0）：等层主拉起来。
     pub revive: Fx,
     pub atk_t: Fx,
     pub hits: Fx,
     pub earned: Fx,
+    /// 身上的标签（池子里不分敌我）。
+    pub st: Status,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dp: Option<Map<Fx>>,
+    /// 巫妖的领域：已经再站起来过一次。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub half: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<Uid>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sockets: Option<Fx>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub word: Option<Id>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revive_max: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -142,6 +193,10 @@ pub struct Boss {
     pub atk_t: Fx,
     pub cd: Fx,
     pub earned: Fx,
+    /// 身上的标签（池子里不分敌我）。
+    pub st: Status,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dp: Option<Map<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xp: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -181,9 +236,17 @@ pub struct Floor {
     pub item_buys: Fx,
     pub mob_buys: Fx,
     pub remains: Fx,
-    /// 痕：件留在这层的东西，按元素记道数（冰痕，流放之路 2 调研 12-13）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub marks: Option<IdMap<Fx>>,
+    /// 丢在这层的财宝（份数），下一个进层的人捡走。
+    pub loot: Fx,
+    /// 这一拍还剩几秒、这一层走过几拍。
+    pub beat_t: Fx,
+    pub beat_n: Fx,
+    /// 残魂（死神的领域）。
+    pub souls: Fx,
+    /// 本层这一阵倒下的单位数（倒下触发的上限、“每倒下一个增强”）。没人在场时清零。
+    pub downs: Fx,
+    /// 本层这一阵发生过的反应（幻术师：第一次不消耗）。
+    pub rx_seen: Vec<Id>,
 }
 
 /// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。
@@ -191,15 +254,15 @@ pub mod tag {
     pub const HURT: u32 = 0;
     pub const LADEN: u32 = 1;
     pub const OIL: u32 = 2;
-    pub const DARK: u32 = 3;
+    pub const FEAR: u32 = 3;
     pub const BURN: u32 = 4;
     pub const POISON: u32 = 5;
-    pub const HURT_PREV: u32 = 6;
-    /// 按编号排的存档名。
-    pub const NAMES: [&str; 7] = ["hurt", "laden", "oil", "dark", "burn", "poison", "hurtPrev"];
+    pub const ICE: u32 = 6;
+    /// 按编号排的存档名。七种状态（12-14 定稿）：受伤、携宝、沾油、惊恐、燃烧、中毒、冰痕。
+    pub const NAMES: [&str; 7] = ["hurt", "laden", "oil", "fear", "burn", "poison", "ice"];
     /// 带层数的（存档里写数，其余写真假）。
     pub fn stacks(t: u32) -> bool {
-        t == BURN || t == POISON
+        matches!(t, LADEN | FEAR | BURN | POISON | ICE)
     }
     pub fn of(key: &str) -> Option<u32> {
         NAMES.iter().position(|&n| n == key).map(|i| i as u32)
@@ -348,6 +411,16 @@ pub struct Purse {
 pub struct Visitor {
     pub id: Uid,
     pub kind: Id,
+    /// 性格：先打谁、什么时候走、报酬系数。
+    pub persona: Id,
+    /// 自己这道门开到哪（到 `door_need` 开）。
+    pub door: Fx,
+    /// 还要停几拍（滑倒）。
+    pub stun: Fx,
+    /// 身后那堆赏金：现在倒下能兑多少（界面看）。
+    pub pile: Fx,
+    /// 本层护甲失效（碎冰、稀有默认值）。
+    pub sunder: bool,
     pub party: Uid,
     pub is_raid: bool,
     pub region: Id,
@@ -425,6 +498,8 @@ pub struct Party {
     pub vids: Vec<Uid>,
     pub done: bool,
     pub spawn_at: Fx,
+    /// 这一队本次入侵里每种事发生了几次（事件符文放在条件位按它增强）。
+    pub ev: IdMap<Fx>,
 }
 
 /// 背包里的宝箱。
@@ -619,6 +694,9 @@ pub struct State {
     /// 不在玩的档位的地区进度（换档时互换）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tiers: Option<Vec<Option<TierSave>>>,
+    /// 连续几队有人走出去（到 `lost_runs` 自动退一阶）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lost_run: Option<Fx>,
 }
 
 /// 一档的地区进度：开了哪些区、打退过哪些、各区到第几步、拦下多少队、阶梯奖励领过哪些。

@@ -14,7 +14,7 @@
   function arm(k) { armKey = k; armUntil = performance.now() + 4000; dirty = true; setTimeout(() => { if (armKey === k) { armKey = null; dirty = true; } }, 4050); }
   const dIco = `<i class="ico-dust"></i>`;
   const gradeOf = (k, o) => k === "boss" ? (B.rar_unique ?? 3) : rarOf(k, o);
-  const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
+  const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.lines || [])].join("|");
   function wkList() {
     const st = S(), out = [], stacks = new Map();
     if (bagKind === "glyph") {
@@ -79,7 +79,7 @@
     if (!peek) return "";
     const k = peek.kind, o = findAny(k, peek.uid), pl = G.placeOf(k, o.uid);
     const base = k === "item" ? itemText(o) : mobText(o).stat;
-    const affs = (o.affixes || []).filter(a => G.AFFIX[a.id].slot !== "pair").map(a => `<div class="pk-af">${affixText(a)}</div>`).join("");
+    const affs = linesText(o).map(x => `<div class="pk-af">${x}</div>`).join("");
     return `<div class="wk-peek"><div class="wk-head">${icon(artOf(k, o))}<div><b class="rar${gradeOf(k, o)}">${nameOf(k, o)}</b><div class="rr">${LOC.rar[rarOf(k, o)]} · ${ilvl(o)}${pl ? " · " + t("floor", { n: S().floors[pl.fi].depth }) : ""}</div></div><button class="sm x" data-peekx="1">✕</button></div>
       <div class="pk-body"><div>${base}</div>${affs}</div>
       <div class="pk-btns"><button class="${o.lock ? "" : "gold"}" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button><button data-info="${k}:${o.uid}">${t("wk_open_store")}</button></div></div>`;
@@ -137,17 +137,14 @@
     return `<div class="wk-body"><div class="cb-bench">${scope}${tiers}${sum}${btn}${auto}</div><div class="cb-side">${side}</div></div>${peekCard()}`;
   }
   function glyphCard(gl) {
-    const A = G.AFFIX[gl.id], m = G.glyphMergeable(gl.uid).length + 1, canM = (gl.t || 1) < G.tierMax();
-    const nWords = (DATA.words || []).filter(w => w.need.includes(gl.id)).length;
-    const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="tx2">${affixText(gl)}</span></div>`];
-    if (A.only) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_only", { k: t("tab_" + A.only) })}</span></div>`);
-    if (nWords) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_words", { n: nWords })}</span></div>`);
-    // 能插它的上阵件：点一下跳到层主页选中那一格（镶嵌在层主页做）
+    const m = G.glyphMergeable(gl.uid).length + 1, canM = (gl.t || 1) < G.tierMax();
+    const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="tx2">${runeText(gl)}</span></div>`];
+    // 有空位的上阵件：点一下跳到层主页选中那一格（镶嵌在层主页做）
     const st = S(), to = [];
     st.floors.forEach((fl, fi) => [["mob", fl.mobs], ["item", fl.items]].forEach(([k, arr]) => arr.forEach((u, si) => {
       const o = u != null && findAny(k, u);
-      if (!o || G.usedSockets(o) >= G.socketsOf(o) || (A.only && A.only !== k) || o.affixes.some(a => a.id === gl.id)) return;
-      to.push(`<button class="sm ${wordIfAdd(o, gl.id) ? "gold" : ""}" data-gjump="${k}:${fi}:${si}">${t("floor", { n: fl.depth })} ${nameOf(k, o)} ${G.usedSockets(o)}/${G.socketsOf(o)}${wordIfAdd(o, gl.id) ? " ★" : ""}</button>`);
+      if (!o || G.usedSockets(o) >= G.socketsOf(o)) return;
+      to.push(`<button class="sm" data-gjump="${k}:${fi}:${si}">${t("floor", { n: fl.depth })} ${nameOf(k, o)} ${G.usedSockets(o)}/${G.socketsOf(o)}</button>`);
     })));
     if (to.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_h")}</span></div><div class="qs-to">${to.slice(0, 8).join("")}</div>`);
     else rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_none")}</span></div>`);
@@ -158,15 +155,34 @@
       <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}<button data-gscrap="${gl.uid}">${t("gl_scrap", { n: Math.round((B.glyph_dust || 5) * (gl.t || 1) * (1 + DATA.regions.findIndex(r => r.id === S().region))) })}</button></div>
     </div>`;
   }
+  // 词条句：每句一行，三个位置按 时机 · 条件 · 做什么 读。开着的位置能点（选中后镶嵌或卸下）
+  const LPOS = ["do", "cond", "when"];
+  const slotAt = (o, k) => { const ln = (o.lines || [])[Math.floor(k / 3)]; return ln ? ln[LPOS[k % 3]] || {} : null; };
+  function linesBlock(o, opt) {
+    opt = opt || {};
+    const open = openN(o), now = performance.now();
+    if (!(o.lines || []).length) return `<div class="wr skill"><span class="tx2">${t("ln_none")}</span></div>`;
+    return (o.lines || []).map((ln, li) => {
+      const chips = [2, 1, 0].map(p => {
+        const k = li * 3 + p, sl = ln[LPOS[p]] || {}, e = slotEff(sl), isOpen = p < open;
+        const txt = posText(p, e, o), cls = `lc lc-${LPOS[p]}${isOpen ? " open" : " shut"}${sl.rune ? " rn" : ""}${e.rare ? " rare" : ""}${opt.pick && affSel === k ? " on" : ""}${flash && flash.uid === o.uid && flash.ai === k && now < flash.until ? " flash" : ""}`;
+        const tb = sl.rune ? `<i class="tb t${sl.rune.t || 1}">${tierLab(sl.rune.t)}</i>` : "";
+        const lab = `<small>${t("line.pos_" + LPOS[p])}${isOpen ? (sl.rune ? "" : " · " + t("ln_free")) : ""}</small>`;
+        return opt.pick && isOpen ? `<button class="${cls}" data-aff="${k}">${lab}${tb}<span>${txt}</span></button>` : `<span class="${cls}">${lab}${tb}<span>${txt}</span></span>`;
+      }).join("");
+      return `<div class="ln"><span class="ln-n">${li + 1}</span>${chips}</div>`;
+    }).join("");
+  }
   let gpick = false;
   function defAff(o) {
-    const socks = (o.affixes || []).map((a, ai) => [a, ai]).filter(([a]) => !a.innate && G.AFFIX[a.id].slot !== "special");
-    if (socks.length) return socks[0][1];
-    return G.usedSockets(o) < G.socketsOf(o) ? "e" : null;
+    const open = openN(o);
+    for (let li = 0; li < (o.lines || []).length; li++) for (let p = 0; p < open; p++) return li * 3 + p;
+    return null;
   }
   function wkCard(kind, o) {
     const st = S(), placed = G.placeOf(kind, o.uid), now = performance.now();
-    if (affSel == null || (affSel !== "e" && !(o.affixes || [])[affSel]) || (affSel === "e" && G.usedSockets(o) >= G.socketsOf(o))) affSel = kind === "boss" ? null : defAff(o);
+    if (kind === "boss") affSel = null;
+    else if (affSel == null || !slotAt(o, affSel) || affSel % 3 >= openN(o)) affSel = defAff(o);
     const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
     const fl = ai => flash && flash.uid === o.uid && flash.ai === ai && now < flash.until ? (flash.up ? " flash2" : " flash") : "";
     const up = ai => fl(ai) ? (flash.old ? `<span class="was">${t("wk_was", { text: flash.old })}</span>` : "") + (flash.up ? `<span class="tier-up">${flash.up}</span>` : "") : "";
@@ -196,24 +212,16 @@
           rows.push(`<div class="wr skill" style="color:${open ? "#e8dcc4" : "#7a6a5a"}">${on ? "◆" : "◇"} <span class="tx2">${nm}${prog ? " · " + prog : ""}${f.say ? "<br><small>" + sayText(f.say) + "</small>" : ""}</span>${btn}</div>`);
         }
       }
-      const socks = [];
-      if (o.word) rows.push(`<div class="wr word"><span class="tx2">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</span></div>`);
-      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; if (sl === "special" || a.innate) rows.push(`<div class="wr fixed">${a.innate ? tb(a) : ""}<span class="tx2">${affixText(a)}</span></div>`); else socks.push([a, ai]); });
-      const nS = G.socketsOf(o);
-      if (gpick && affSel === "e") {
-        // 镶嵌：从符文栏里挑；能凑成符文之语的标 ★
-        const fit = glyphs().filter(gl => (!G.AFFIX[gl.id].only || G.AFFIX[gl.id].only === kind) && !o.affixes.some(a => a.id === gl.id)).sort((a, b) => (wordIfAdd(o, b.id) ? 1 : 0) - (wordIfAdd(o, a.id) ? 1 : 0) || b.t - a.t);
+      const nS = G.socketsOf(o), cur = affSel != null ? slotAt(o, affSel) : null;
+      if (gpick && cur) {
+        // 镶嵌：从符文栏里挑，放进选中的位置
+        const fit = glyphs().slice().sort((a, b) => (b.t || 1) - (a.t || 1) || a.id.localeCompare(b.id));
         rows.length = 0;
-        rows.push(`<div class="wk-pick-h">${t("gl_pick_h")}<button class="sm" data-gpick="0">${t("cancel2")}</button></div>`);
-        rows.push(fit.length ? `<div class="wk-pick">${fit.map(gl => glyphCell(gl, { star: !!wordIfAdd(o, gl.id) }).replace('data-k="glyph"', `data-k="glyph" data-sock="${o.uid}:${gl.uid}"`)).join("")}</div>` : `<div class="wr skill"><span class="tx2">${t("gl_none")}</span></div>`);
+        rows.push(`<div class="wk-pick-h">${t("gl_pick_h2", { pos: t("line.pos_" + LPOS[affSel % 3]), n: Math.floor(affSel / 3) + 1 })}<button class="sm" data-gpick="0">${t("cancel2")}</button></div>`);
+        rows.push(fit.length ? `<div class="wk-pick">${fit.map(gl => glyphCell(gl).replace('data-k="glyph"', `data-k="glyph" data-sock="${o.uid}:${gl.uid}:${affSel}"`)).join("")}</div>` : `<div class="wr skill"><span class="tx2">${t("gl_none")}</span></div>`);
       } else {
-        for (let n = 0; n < Math.max(nS, socks.length); n++) {
-          if (n < socks.length) {
-            const [a, ai] = socks[n], pst = a.id === "pair" ? (() => { const on = placed && G.pairOn(placed.fi, a); return `<span class="pst" style="color:${on ? "#ffd56a" : "#8f8478"}">${t(on ? "pair_on" : "pair_off")}</span>`; })() : "";
-            rows.push(`<div class="wr pick ${affSel === ai ? "on" : ""}${fl(ai)}" data-aff="${ai}">${slotLab(a)}${tb(a)}<span class="tx2">${affixText(a)}</span>${pst}${up(ai)}</div>`);
-          } else rows.push(`<div class="wr pick empty ${affSel === "e" && n === socks.length ? "on" : ""}" ${n === socks.length ? 'data-aff="e"' : ""}><span class="tx2">${t("sock_empty")}</span></div>`);
-        }
-        if (!nS && !socks.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_no_sock")}</span></div>`);
+        rows.push(`<div class="sh">${t("ln_head", { n: G.usedSockets(o), m: nS })}</div>` + linesBlock(o, { pick: true }));
+        if (!nS) rows.push(`<div class="wr skill"><span class="tx2">${t("ln_closed")}</span></div>`);
       }
       if (B.merge_same !== false && kind === "item" && o.rar < (B.rar_merge_max ?? 3) && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
       if (B.merge_same !== false && kind === "mob" && rarOf("mob", o) < (B.rar_merge_max ?? 3) && !B.mob_roster) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
@@ -228,9 +236,10 @@
       left += `<button class="gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>`;
       right = placed ? `<button data-off="boss:${o.uid}">${t("remove")}</button><button class="gold" data-goslot="boss:${placed.fi}:0">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : "";
     } else {
-      if (affSel === "e") left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
-      else if (affSel == null && G.ilvlUpCost(o)) left = cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), "gold wide");
-      else if (affSel != null) left = `<button class="wide" data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button>`;
+      const cs = affSel != null ? slotAt(o, affSel) : null;
+      if (cs && cs.rune) left = `<button data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button><button class="gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_swap")}</button>`;
+      else if (cs) left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
+      if (G.ilvlUpCost(o)) left += cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), cs ? "" : "gold wide");
       const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (placed ? `<button class="gold" data-goslot="${kind}:${placed.fi}:${placed.si}">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
@@ -254,43 +263,31 @@
     const r = e.target.closest && e.target.closest("[data-qsh]"), v = r ? +r.dataset.qsh : null;
     if (v !== qsHover && (r || !e.target.closest?.(".qs"))) { qsHover = v; dirty = true; }
   }, true);
-  // 句子里的孔：镶嵌的写词，空的写“空孔”（#50 P1，句子式详情卡）
+  // 详情里的词条句（只读）
   function sockInline(o) {
-    const socks = (o.affixes || []).filter(a => G.AFFIX[a.id].slot !== "special" && !a.innate && a.id !== "pair"), nS = G.socketsOf(o);
-    if (!nS && !socks.length) return "";
-    const chips = socks.map(a => `<span class="kw kw-sock" style="--c:${coinCol(a)}">${affixText(a)}</span>`);
-    for (let i = socks.length; i < nS; i++) chips.push(`<span class="kw kw-sock empty">${t("sock_empty")}</span>`);
-    return `<span class="sock-in">${chips.join("")}</span>`;
+    const l = linesText(o);
+    return l.length ? `<span class="sock-in">${l.map(x => `<span class="kw kw-sock">${x}</span>`).join("")}</span>` : "";
   }
+  // 层主页直接镶嵌：列能放进第一个空位的符文，点一下放上
   function quickSock(o) {
-    const k = G.gearKind(o), seen = new Set(), out = [];
-    const fit = glyphs().filter(gl => { const A = G.AFFIX[gl.id]; return !(A.only && A.only !== k) && !o.affixes.some(a => a.id === gl.id); })
-      .sort((a, b) => (wordIfAdd(o, b.id) ? 1 : 0) - (wordIfAdd(o, a.id) ? 1 : 0) || (b.t || 1) - (a.t || 1));
+    const k = G.gearKind(o), seen = new Set(), out = [], open = openN(o);
+    let free = null;
+    (o.lines || []).forEach((ln, li) => { for (let p = 0; p < open && free == null; p++) if (!(ln[LPOS[p]] || {}).rune) free = li * 3 + p; });
+    if (free == null) return "";
+    const fit = glyphs().slice().sort((a, b) => (b.t || 1) - (a.t || 1));
     for (const gl of fit) {
       const key = gl.id + ":" + (gl.t || 1);
       if (seen.has(key)) continue;
       seen.add(key);
       const n = fit.filter(x => x.id === gl.id && (x.t || 1) === (gl.t || 1)).length;
-      // 符文面上写词和数（#50）：阶 + 效果一句，不再只有阶和名字的最后一个字
-      out.push(`<button class="qs-r${wordIfAdd(o, gl.id) ? " star" : ""}${qsHover === gl.uid ? " hv" : ""}" data-qsh="${gl.uid}" data-lsock="${o.uid}:${gl.uid}"><i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="qs-tx">${affixText(gl)}</span>${n > 1 ? `<span class="qs-n">×${n}</span>` : ""}${wordIfAdd(o, gl.id) ? "★" : ""}</button>`);
+      const e = { id: gl.id, v: gl.v || gl.t || 1 };
+      out.push(`<button class="qs-r${qsHover === gl.uid ? " hv" : ""}" data-qsh="${gl.uid}" data-lsock="${o.uid}:${gl.uid}:${free}"><i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="qs-tx">${t("affix_name." + gl.id)}：${posText(free % 3, e, o)}</span>${n > 1 ? `<span class="qs-n">×${n}</span>` : ""}</button>`);
     }
-    const star = fit.some(gl => wordIfAdd(o, gl.id));
-    // 悬停一块符文：先看镶嵌后这一件多什么、本层多触发什么（#50 P1）
-    const hv = qsHover && fit.find(gl => gl.uid === qsHover), pl = G.placeOf(k, o.uid);
-    const pv = hv ? `<div class="qs-pv">${t("qs_pv", { d: affixText(hv) })}${pl ? chainPreview(pl.fi, k, Object.assign({}, o, { affixes: (o.affixes || []).concat([{ id: hv.id, v: hv.v, t: hv.t }]) }), o) : ""}</div>` : "";
-    return out.length ? `<div class="qs-h">${t(star ? "qs_h_star" : "qs_h")}</div>${pv}<div class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
+    return out.length ? `<div class="qs-h">${t("qs_h2", { pos: t("line.pos_" + LPOS[free % 3]), n: Math.floor(free / 3) + 1 })}</div><div class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
   }
   function gearAffixHtml(o, placed, st, ro) {
-      const tb = a => `<i class="tb t${a.t || 1}">${tierLab(a.t)}</i>`;
-      const fixed = [], socks = [], pairs = [];
-      o.affixes.forEach((a, ai) => { const sl = G.AFFIX[a.id].slot; (a.id === "pair" ? pairs : sl === "special" || a.innate ? fixed : socks).push([a, ai]); });
-      const nS = G.socketsOf(o), sockRows = [];
-      for (let n = 0; n < Math.max(nS, socks.length); n++) {
-        if (n < socks.length) { const [a, ai] = socks[n]; sockRows.push(`<div class="af">${slotLab(a)}${tb(a)} ${affixText(a)}${ro ? `<button class="sm pull" data-pull="${o.uid}:${ai}">${t("gl_pull")}</button>` : ""}</div>`); }
-        else if (!(ro && placed)) sockRows.push(`<div class="af empty">${t("sock_empty")}</div>`);   // 层主页下面直接列可镶嵌的符文，空孔不再一行行写
-      }
-      return (o.word ? `<div class="af sp">${t("gl_word", { name: t("special." + o.word), d: t("special_desc." + o.word) })}</div>` : "") + fixed.map(([a]) => `<div class="af ${G.AFFIX[a.id].slot === "special" ? "sp" : ""}">${a.innate ? tb(a) + " " : ""}${affixText(a)}</div>`).join("") +
-        (nS ? `<div class="sh">${t("sock_head", { n: socks.length, m: nS })}</div>` + sockRows.join("") : "") +
-        (ro && placed && socks.length < nS ? quickSock(o) : "") +
-        pairs.map(([a]) => `<div class="af pair ${placed && G.pairOn(placed.fi, a) ? "on" : ""}">${tb(a)} ${affixText(a)}</div>`).join("");
+    const nS = G.socketsOf(o);
+    return linesBlock(o, {}) +
+      (ro ? (o.lines || []).flatMap((ln, li) => LPOS.map((p, pi) => ln[p] && ln[p].rune ? `<div class="af">${t("line.pos_" + p)} ${li + 1}：${t("affix_name." + ln[p].rune.id)}<button class="sm pull" data-pull="${o.uid}:${li * 3 + pi}">${t("gl_pull")}</button></div>` : "")).join("") : "") +
+      (ro && placed && G.usedSockets(o) < nS ? quickSock(o) : "");
   }

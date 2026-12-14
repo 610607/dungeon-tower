@@ -13,6 +13,8 @@ pub mod fight;
 pub mod fx;
 pub mod game;
 pub mod grow;
+pub mod line;
+pub mod pool;
 pub mod state;
 pub mod tower;
 pub mod util;
