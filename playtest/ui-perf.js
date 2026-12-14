@@ -1,6 +1,6 @@
 // 界面流畅度（#139 第 1 步）：CPU 降速 4 倍（当慢手机、旧笔记本），量
 //   1. 停在层主页 ×1 八秒：帧率、主线程每秒忙多少、其中布局和样式重算、长任务（>50 毫秒）；
-//   2. 换页：点底栏每一页，从点下到画完的毫秒数（各点两次取慢的）。
+//   2. 换页：局面暂停，点底栏每一页，从点下到画完的毫秒数（各点三次取中间的）。
 // 超出下面的预算就失败。预算按 12-14 急修后的实测（8 小时存档）放宽，只拦大的退步（比如图集又挂回 CSS 变量，换页回到一两秒）。
 // 第 4–6 步做完后收紧。
 //   node playtest/ui-perf.js          （先 python3 web/build.py --dev）
@@ -41,21 +41,25 @@ async function idle(b, vp) {
 }
 
 async function tabs(b, vp) {
-  const { p, ctx, errs } = await open(b, vp, { pause: false });
+  // 换页只量界面自己：暂停局面，免得碰上某一拍推进（战斗结算）算到换页头上
+  const { p, ctx, errs } = await open(b, vp, { pause: true });
   const c = await ctx.newCDPSession(p);
   await c.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
   await p.waitForTimeout(800);
   const out = {};
-  for (const round of [0, 1]) for (const w of [...TABS.slice(1), 'here']) {
+  const all = {};
+  for (const round of [0, 1, 2]) for (const w of [...TABS.slice(1), 'here']) {
     // 点下到下一帧画完：click 事件里记时刻，两个 rAF 后再记
     const ms = await p.evaluate(w => new Promise(res => {
       const t0 = performance.now();
       document.querySelector(`#page-nav [data-w=${w}]`).click();
       requestAnimationFrame(() => requestAnimationFrame(() => res(performance.now() - t0)));
     }), w);
-    out[w] = Math.max(out[w] || 0, Math.round(ms));
+    (all[w] = all[w] || []).push(Math.round(ms));
     await p.waitForTimeout(500);
   }
+  // 三次取中间那次（头一次进页有缓存要建，偶尔还会碰上垃圾回收）
+  for (const [w, xs] of Object.entries(all)) out[w] = xs.sort((x, y) => x - y)[1];
   await ctx.close();
   return { tabs: out, errs };
 }

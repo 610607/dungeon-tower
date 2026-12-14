@@ -32,21 +32,8 @@
     else if (lockDig) lh += `<button class="lt dig lock" data-dig="lock" data-need="${lockDig.need}" title="${t("dig_lock", { n: st.floors.length + 1, name: runeName(lockDig.direct) })}" style="height:${th}px"><b>🔒</b><i>${t("floor", { n: st.floors.length + 1 })}</i></button>`;
     if (lh !== ltabsHtml) { $("ltabs").innerHTML = lh; ltabsHtml = lh; }
   }
-  // 下一层的开掘节点还没学到前置：层签底下留一个锁着的“＋”，点了去天赋页选中缺的那个
-  function digLock() {
-    const n = S().floors.length + 1, id = "dig_b" + n, r = G.RUNES[id];
-    if (!r || G.nodeLv(id) > 0 || !G.runeOpen(id)) return null;
-    // 标题写直接缺的那个；点了选中现在就能学的那一步（前置的前置）
-    let need = id, direct = null;
-    const chain = [id];
-    for (let guard = 0; guard < 20; guard++) {
-      const miss = Object.entries(G.RUNES[need].req || {}).find(([k, m]) => G.nodeLv(k) < m);
-      if (!miss) break;
-      need = miss[0]; direct = direct || need; chain.unshift(need);
-    }
-    // chain：从现在能学的那一步到开层，依次要学的
-    return direct ? { id, need, direct, chain } : null;
-  }
+  // 下一层的开掘节点还没学到前置：层签底下留一个锁着的“＋”，点了去天赋页选中缺的那个（核心算，G.digLock）
+  const digLock = () => G.digLock();
   $("dust-pill").addEventListener("click", () => toast(t("dust_tip")));
   $("ltabs").addEventListener("click", e => {
     const b = e.target.closest(".lt"); if (!b) return;
@@ -217,14 +204,8 @@
   }
   const newTabs = new Set();  // 刚开放、还没点进去过的页签（#646 试玩：只多一个红点看不出来）
   const TAB_LABEL = { here: "tab_dungeon", goal: "tab_goal", chain: "tab_chain", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
-  // 底栏红点：72 个天赋挨个问 wasm，每次重画都问太贵（审阅 12-14：每秒 206 次）。天赋没变时一秒最多问一次
-  let runeCnt = { at: -1e9, sig: "", n: 0 };
-  function affordableRuneCount() {
-    const now = performance.now(), sig = JSON.stringify(S().runes);
-    if (sig === runeCnt.sig && now - runeCnt.at < 1000) return runeCnt.n;
-    runeCnt = { at: now, sig, n: (DATA.runes || []).filter(r => G.canBuyRune(r.id)).length };
-    return runeCnt.n;
-  }
+  // 底栏红点：买得起的天赋个数，核心一次算完（原来界面挨个问 72 遍）
+  const affordableRuneCount = () => G.runesAffordable();
   const power = (kind, o) => o ? G.power(kind, o) : 0;
   // 和当前这件比强度：两倍以上写“×2.4”，不写“↑1148%”
   function cmpMark(kind, o, cur) {

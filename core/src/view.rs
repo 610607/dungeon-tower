@@ -303,6 +303,9 @@ impl Game {
             }
             "deployCount" => json!(self.deploy_count()),
             "digCost" => opt(self.dig_cost()),
+            "floorStatus" => self.floor_status(f(0).to_usize()),
+            "digLock" => self.dig_lock(),
+            "runesAffordable" => json!(self.runes_affordable()),
             "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
             "mobSlotCost" => opt(self.mob_slot_cost(f(0).to_usize())),
             "bossFood" => {
@@ -361,6 +364,91 @@ impl Game {
             "autoScrapMax" => num(self.auto_scrap_max()),
             _ => json!({ "err": "unknown", "name": name }),
         }
+    }
+
+    // ── 视图（#139 第 2 步）：界面要显示的结论在这里算，网页和以后的原生版都只管显示 ──
+
+    /// 本层状态一句话：`{kind: ok|half|bad, key, s?, n?}`。key 是文字的键，s 是复活读秒（秒），n 是个数。
+    pub fn floor_status(&self, fi: usize) -> Value {
+        let Some(fl) = self.s.floors.get(fi) else {
+            return Value::Null;
+        };
+        let boss = fl.boss.and_then(|u| self.boss_ref(u));
+        let boss_rev = boss.map_or(Fx::ZERO, |b| b.revive);
+        if !fl.mobs.iter().any(Option::is_some) && fl.boss.is_none() {
+            return json!({ "kind": "bad", "key": "why_bare" });
+        }
+        if self.floor_clear(fi) {
+            return if boss_rev > Fx::ZERO {
+                json!({ "kind": "bad", "key": "why_boss_rev", "s": num(boss_rev) })
+            } else {
+                json!({ "kind": "bad", "key": "open_floor" })
+            };
+        }
+        // 层主在复活就不算守住，部下都活着也一样
+        if boss_rev > Fx::ZERO {
+            return json!({ "kind": "bad", "key": "why_boss_rev2", "s": num(boss_rev) });
+        }
+        if fl.mobs.iter().any(Option::is_none)
+            && self
+                .s
+                .mobs
+                .iter()
+                .any(|m| self.place_of("mob", m.uid).is_none())
+        {
+            return json!({ "kind": "bad", "key": "why_empty" });
+        }
+        let dead = fl
+            .mobs
+            .iter()
+            .flatten()
+            .filter(|&&u| self.mob_ref(u).is_some_and(|m| m.revive > Fx::ZERO))
+            .count();
+        if dead > 0 {
+            return json!({ "kind": "half", "key": "why_mob_rev", "n": dead });
+        }
+        json!({ "kind": "ok", "key": "blocked" })
+    }
+
+    /// 下一层的开掘节点还没学到前置：`{id, need, direct, chain}`。
+    /// direct 是开掘节点直接缺的那个，need 是现在就能学的那一步，chain 从 need 排到开掘节点。
+    pub fn dig_lock(&self) -> Value {
+        let Some(id) = self.next_dig_rune() else {
+            return Value::Null;
+        };
+        if self.db.rune(id).is_none() || self.node_lv(id) > Fx::ZERO || !self.rune_open(id) {
+            return Value::Null;
+        }
+        let mut need = id.to_string();
+        let mut direct: Option<String> = None;
+        let mut chain = vec![need.clone()];
+        for _ in 0..20 {
+            let miss = self.db.rune(need.as_str()).and_then(|r| {
+                r.req.as_ref().and_then(|req| {
+                    req.iter()
+                        .find(|(&k, &m)| self.node_lv(k) < m)
+                        .map(|(k, _)| k.to_string())
+                })
+            });
+            let Some(m) = miss else { break };
+            direct.get_or_insert_with(|| m.clone());
+            chain.insert(0, m.clone());
+            need = m;
+        }
+        match direct {
+            Some(d) => json!({ "id": id, "need": need, "direct": d, "chain": chain }),
+            None => Value::Null,
+        }
+    }
+
+    /// 现在买得起的天赋有几个（底栏红点）。
+    pub fn runes_affordable(&self) -> usize {
+        self.db
+            .c
+            .runes
+            .iter()
+            .filter(|r| self.can_buy_rune(&r.id))
+            .count()
     }
 
     /// 形态开没开（界面用）：和 setForm 同一套判断。
