@@ -1,7 +1,6 @@
   // ---------- 地城页：槽区（钉住）+ 仓库格子（只这里滚）+ 对比栏 ----------
   let pick = null, dkKind = "mob", onlyBetter = null, lastBetter = false, dkDetail = false;
   const slotOcc = (k, fi, si) => { const fl = S().floors[fi]; return !fl ? null : k === "boss" ? fl.boss : (k === "item" ? fl.items : fl.mobs)[si]; };
-  const UP = B.cmp_up || 1.02;  // 和核心 cmp_up 同一个数（rewards.js 的开箱 ↑ 还在用）
   function curOf() { return slotSel ? findAny(slotSel.kind, slotOcc(slotSel.kind, slotSel.fi, slotSel.si)) : null; }
   function firstEmpty(kind, fi) {
     const fl = S().floors[fi]; if (!fl) return null;
@@ -74,13 +73,14 @@
     </div>`;
   }
   const sgn = (v, f) => (v > 0 ? "+" : v < 0 ? "−" : "±") + f(Math.abs(v));
+  // 对比栏的差值由核心算（G.compare），这里只排版
   function diffLine(k, a, b) {
     const part = (lab, v, f, inv) => `<span class="${(inv ? -v : v) > 0 ? "up" : (inv ? -v : v) < 0 ? "dn" : ""}">${t(lab, { v: sgn(v, f) })}</span>`;
     // 写和层上“战力”同一个数的增减，不写百分比（Opus 试玩：宝箱写强度 +277%，换上战力只 +3）
-    const pw = part("d_pw", Math.round(power(k, b)) - Math.round(power(k, a)), nf);
-    if (k === "mob") { const A = G.mobMax(a), Bm = G.mobMax(b); return pw + part("d_hp", Bm.hp - A.hp, nf) + part("d_atk", Bm.atk - A.atk, nf) + part("d_aspd", rt(Bm.aspd - A.aspd), x => x, true); }
-    if (k === "boss") return part("d_lv", b.lv - a.lv, x => x) + pw;
-    return pw + part("d_affix", (b.lines || []).length - (a.lines || []).length, x => x);
+    const d = G.compare(k, a.uid, b.uid), pw = part("d_pw", d.pw, nf);
+    if (k === "mob") return pw + part("d_hp", d.hp, nf) + part("d_atk", d.atk, nf) + part("d_aspd", rt(d.aspd), x => x, true);
+    if (k === "boss") return part("d_lv", d.lv, x => x) + pw;
+    return pw + part("d_affix", d.affix, x => x);
   }
   function statLine(k, o) { return k === "item" ? itemText(o) : k === "mob" ? mobText(o).stat : bossText(o).stat; }
   function pairLine(k, o, fi) {

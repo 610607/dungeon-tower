@@ -44,14 +44,10 @@
     const rk = e => wkRank.get(e.o.uid) ?? 1e9;
     return out.map((e, i) => [e, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
   }
-  const mobScrapDust = m => G.scrapMobValue(m);
-  // 批量分解会分掉哪些：条件和引擎 scrapAll 一致（锁定、上阵、独特的不动）
+  // 批量分解会分掉哪些、得多少：核心算（G.scrapPreview，和 scrapAll 同一套条件：锁定、上阵、独特的不动）
   function scrapPreview(r, kind) {
-    const st = S(), k = kind || scrapKind, list = [];
-    let d = 0, m = 0;
-    if (k !== "mob") for (const it of st.items) if (!it.lock && it.rar <= r && !G.ITEMS[it.id].unique && !G.placeOf("item", it.uid)) { list.push({ k: "item", o: it }); d += G.scrapValue(it); m += G.scrapMagic(it); }
-    if (k !== "item") for (const mb of st.mobs) if (!mb.lock && rarOf("mob", mb) <= r && !G.placeOf("mob", mb.uid)) { list.push({ k: "mob", o: mb }); d += mobScrapDust(mb); m += G.scrapMobMagic(mb); }
-    return { list, n: list.length, d, m };
+    const p = G.scrapPreview(r, kind || scrapKind);
+    return { ...p, list: p.list.map(({ k, uid }) => ({ k, o: findAny(k, uid) })) };
   }
   const cubeReady = () => G.featOpen("merge") && ["item", "mob"].some(k => [0, 1, 2].some(r => G.cubeMergeable(r, k).length >= G.cubeNeed(k)));
   function pageBag() {
@@ -244,7 +240,7 @@
       if (cs && cs.rune) left = `<button data-pull="${o.uid}:${affSel}">${t("gl_pull")}</button><button class="gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_swap")}</button>`;
       else if (cs) left = `<button class="wide gold ${gpick ? "on" : ""}" data-gpick="1">${t("gl_sock")}</button>`;
       if (G.ilvlUpCost(o)) left += cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), cs ? "" : "gold wide");
-      const sv = kind === "item" ? G.scrapValue(o) : mobScrapDust(o);
+      const sv = kind === "item" ? G.scrapValue(o) : G.scrapMobValue(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
       right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (placed ? `<button class="gold" data-goslot="${kind}:${placed.fi}:${placed.si}">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
     }
