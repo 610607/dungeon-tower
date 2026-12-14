@@ -70,6 +70,7 @@
   .offer-cells .cell { width:100%; min-width:0; }
 }
 /* 桌面：页签里不往下拉，改成左右分栏，各栏自己滚（设计者 12-14） */
+#floorpane { display:none; }
 @media (min-width: 981px) {
   #page-body[data-page=region], #page-body[data-page=chain], #page-body[data-page=team] { overflow:hidden; }
   #page-body .reg3 { grid-template-columns:repeat(3, minmax(0, 1fr)); height:100%; align-items:stretch; }
@@ -88,12 +89,31 @@
   #page-body .team-det { grid-template-columns:150px minmax(190px, 1fr) minmax(0, 1.25fr); align-content:start; }
   #page-body .team-det > div:first-child { grid-column:2; grid-row:1; }
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
-  /* 层主页：左边本层（层主、部下、道具），中间仓库，右边详情（设计者 12-14） */
+  /* 整页两栏（设计者 12-14）：左边战斗画面 + 本层布置常驻，右边其余页面和底栏 */
+  #app { display:grid; max-width:1680px; grid-template-columns:minmax(540px, 1fr) minmax(620px, 1.1fr);
+    grid-template-rows:auto 192px minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "floor nav"; }
+  #hud { grid-area:hud; }
+  #stage { grid-area:stage; min-width:0; }
+  #floorpane { grid-area:floor; display:block; min-height:0; overflow-y:auto; overscroll-behavior:contain; background:#363a72; border-right:2px solid var(--line); }
+  #pagewrap { grid-area:page; min-width:0; }
+  #page-nav { grid-area:nav; }
+  #page-nav .tab { flex:1 1 0; max-width:120px; }
+  #floorpane .dk { height:auto; min-height:100%; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
+  /* 右边层主页：上面筛选，左仓库右详情 */
   #page-body[data-page=here] { overflow:hidden; }
-  #page-body .dk { overflow:hidden; grid-template-columns:minmax(400px, 1.1fr) minmax(0, 1fr) clamp(286px, 28%, 340px); grid-template-rows:39px auto minmax(0, 1fr); grid-template-areas:"title filter bar" "chain grid bar" "slots grid bar"; }
-  #page-body .dk > .dk-slots { align-self:start; }
-  #page-body .dk-filter { border-left:1px solid var(--line); }
-  #page-body .dk-grid { border-left:1px solid var(--line); }
+  /* 提示放左栏底部空处，不压本层标题和战斗画面 */
+  #toast, #toast.portrait { position:fixed; top:auto; bottom:14px; right:auto; left:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); }
+  /* 右栏窄了：地区三块改成左两块叠、右边选地区；图鉴详情的技能放到名字下面 */
+  #page-body[data-page=region] { overflow-y:auto; }
+  #page-body .reg3 { grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-areas:"a c" "b c"; height:auto; align-items:start; }
+  #page-body .reg3 > .col { overflow:visible; }
+  #page-body .reg3 > .col:nth-child(1) { grid-area:a; }
+  #page-body .reg3 > .col:nth-child(2) { grid-area:b; }
+  #page-body .reg3 > .col:nth-child(3) { grid-area:c; }
+  #page-body .team-det { grid-template-columns:150px minmax(0, 1fr); }
+  #page-body .team-det .team-ab { grid-column:1 / -1; grid-row:auto; }
+  #page-body .dk.dk-side { overflow:hidden; grid-template-columns:minmax(0, 1fr) clamp(260px, 44%, 330px); grid-template-rows:42px minmax(0, 1fr); grid-template-areas:"filter bar" "grid bar"; }
+  #page-body .wk-filter { flex-wrap:wrap; row-gap:4px; }
   #page-body .wk-finline { display:flex; align-items:center; gap:4px; margin-left:auto; }
   #page-body .wk-finline .seg { margin-left:4px; }
   #page-body .wearer-seg { display:flex; flex-wrap:wrap; justify-content:center; gap:3px; }
