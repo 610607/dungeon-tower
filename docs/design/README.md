@@ -1,0 +1,80 @@
+# tower 玩法策划案
+
+改玩法先改这里，再写代码。总览（给设计者看的一页）在 Claude 文档 [tower 玩法策划案](https://claude.ai/artifact/RMukKoB2sc1QAB2nB8BBVL)；这个目录是分系统的正文、数值表和画曲线的脚本。
+
+## 怎么读
+
+每条规则标了三种状态之一：
+
+- **已定**：设计者定过，出处是 [../decisions.md](../decisions.md)。
+- **建议**：这份策划案提出的，没定。设计者点头以后才写代码，点头时记进 `decisions.md`。
+- **待定**：有两种以上做法，列在 [11-open.md](11-open.md)。
+
+每个文件能单独读。数不写在正文里重复：现状的数在 `data/`，建议的数在 `plan/`，正文只写规则、目标和为什么。
+
+## 文件
+
+| 文件 | 内容 |
+|---|---|
+| [00-pillars.md](00-pillars.md) | 一句话、五条支柱、不做什么、核心循环 |
+| [01-combat.md](01-combat.md) | 战斗规则：两条命、伤害类型、状态、冒险者的对策、守方 |
+| [02-sentences.md](02-sentences.md) | 句子：时机、条件、对象、动作，以及怎么定一句的强度 |
+| [03-reactions.md](03-reactions.md) | 反应体系：四类反应、六条规矩、整张表、链 |
+| [04-builds.md](04-builds.md) | 流派：七套流派各靠什么、缺什么 |
+| [05-equipment.md](05-equipment.md) | 装备：道具、部下、层主，稀有度、等级、定位 |
+| [06-affixes.md](06-affixes.md) | 词条和符文：五个槽、分组、阶、符文组合 |
+| [07-loot.md](07-loot.md) | 掉落和合成：宝箱、掉落池、合成、分解，产出和消耗 |
+| [08-numbers.md](08-numbers.md) | 数值框架：要多强、成长从哪来、时间表、天赋价 |
+| [09-progression.md](09-progression.md) | 地区、难度档、冒险者 |
+| [10-acceptance.md](10-acceptance.md) | 验收：改完玩法用什么判定行不行 |
+| [11-open.md](11-open.md) | 待定问题和实施分批 |
+| [12-sources.md](12-sources.md) | 写法参考了哪些资料 |
+
+## 数值表
+
+`data/` 是**现状**，由脚本从 `content/tower.json` 和 `locales/zh.json` 导出，不手改。内容表改了就重导，自动检查会拦没重导的。
+
+| 表 | 内容 |
+|---|---|
+| `data/items.csv` | 道具：伤害类型、定位、每 3 秒做什么、句子、固有句、在哪掉 |
+| `data/mobs.csv` | 部下：属性、句子、按稀有度解锁的固有句 |
+| `data/bosses.csv` | 层主：属性、技能、专精 |
+| `data/adventurers.csv` | 冒险者：属性、特质、自己的句子 |
+| `data/reactions.csv` | 反应 |
+| `data/affixes.csv`、`data/affix_sets.csv` | 符文和符文组合 |
+| `data/talents.csv` | 天赋：按加成合并，级数和点满总价 |
+| `data/regions.csv` | 地区：强度、赏金、来的人、特色掉落 |
+| `data/rarity.csv` | 稀有度：倍数、孔数、分解所得、各档掉落权重 |
+| `data/balance.csv` | 全部旋钮 |
+| `data/longrun/seed-*.csv` | 长局机器人每 20 分钟一行的读数 |
+
+`plan/` 是**建议**，手写，设计者定了以后搬进内容表：
+
+| 表 | 内容 |
+|---|---|
+| `plan/reactions.csv` | 要加的反应，分两批 |
+| `plan/reaction_class.csv` | 现有反应各算哪一类 |
+| `plan/builds.csv` | 七套流派的铺垫、转化、引爆、传播、加压 |
+| `plan/affix_groups.csv` | 符文分组和缺的符文 |
+| `plan/power_budget.csv` | 每一档的成长从哪几样来，各占多少 |
+| `plan/schedule.csv` | 时间表：每个节点目标几小时 |
+
+## 脚本
+
+在仓库根目录跑。画图要 `pip install matplotlib`。
+
+```sh
+python3 docs/design/tools/export.py            # 重导 data/*.csv
+python3 docs/design/tools/export.py --check    # 核对（自动检查跑这个）
+python3 docs/design/tools/coverage.py          # 反应和流派的覆盖表，打印到屏幕
+python3 docs/design/tools/coverage.py --plan 1 # 算上第一批建议
+node docs/design/tools/longrun.js 120 7        # 长局机器人：120 小时，种子 7
+python3 docs/design/tools/curves.py            # 重画 charts/*.png
+```
+
+## 怎么改
+
+1. 想改或想加一个系统：先改对应的 md 和 `plan/` 里的表，标“建议”，开合并请求给设计者看。
+2. 设计者定了：标“已定”，记进 `decisions.md`，开 issue 写代码。
+3. 代码合并后：重导 `data/`，把 `plan/` 里已经做完的行删掉。
+4. 机器人读数明显变了（时间表、流派占比）：重跑 `longrun.js` 和 `curves.py`，一起提交。

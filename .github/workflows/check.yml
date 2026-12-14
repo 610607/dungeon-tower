@@ -27,6 +27,8 @@ jobs:
       - run: pip install pillow
       - run: node playtest/manifest.js --remote
       - run: node --check web/core.js
+      # 策划案的现状表（docs/design/data）要和内容表一致：改了内容表就重导。
+      - run: python3 docs/design/tools/export.py --check
       - run: python3 web/build.py
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7

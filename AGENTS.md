@@ -18,6 +18,7 @@
 - **截图、画稿、草图不进仓库**，放项目文件夹。买来的素材不进仓库。
 - 一个合并请求只做一个 issue 的事。顺手看到的别的问题另开 issue。
 - 设计决定记在 `docs/decisions.md`，一行一条，带日期。
+- **改玩法先改策划案**（`docs/design/`，设计者 2026-12-14）：分系统的正文、数值表（`data/` 现状，脚本导出；`plan/` 建议）和画曲线的脚本。新系统先在那里写成“建议”，设计者定了再写代码；怎么改见 `docs/design/README.md`。
 
 ## 目录
 
@@ -39,6 +40,7 @@
 ```sh
 node playtest/manifest.js   # 发布清单核对
 node --check web/core.js
+python3 docs/design/tools/export.py --check   # 策划案的现状表；改了内容表先 python3 docs/design/tools/export.py 重导
 python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/bot.js 5 7
