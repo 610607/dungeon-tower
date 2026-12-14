@@ -230,3 +230,51 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 .tdet-h > .art-icon { box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10; border-radius:50%; background:#4d3a1c; margin:5px; }
 .tdet-d { background:#1f2149; border-radius:7px; padding:8px 10px; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
 @media (prefers-reduced-motion:reduce) { .tn.can { animation:none; } }
+
+/* 其余页面换部件（#77）：面板圆角厚底、凹槽放字、金只给当前和可做的 */
+.box-card, .jail-bar, .cb-bench, .wk-filter, .wk-peek, .offer-sum, .camp-card { border:0 !important; border-radius:10px; background:var(--panel); box-shadow:0 4px 0 var(--pnd), inset 0 2px 0 var(--stone); }
+.box-card { padding:12px; margin-bottom:12px; }
+.box-card.cur-fl { box-shadow:0 4px 0 var(--pnd), inset 0 3px 0 var(--gold); }
+.lsec-h { font-size:12px; font-weight:400; margin-bottom:8px; }
+.lsec-h::before { content:""; width:10px; height:10px; border-radius:50%; background:var(--gold); box-shadow:0 2px 0 #8a5a10; margin-right:4px; }
+.eff-card, .rgrow, .camp-card { border:0 !important; border-radius:7px; background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
+.eff-card b { font-size:24px; line-height:28px; font-weight:400; color:var(--gold); }
+.rgrow.cur { background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3), 0 0 0 3px var(--gold); }
+/* 难度台阶：没到过的是坑，到过的是石阶，当前一级是金币 */
+.ladder { gap:6px; margin:8px 0; }
+.ladder i { width:30px; height:28px; border:0; border-radius:7px; font-weight:400; background:var(--well); color:#6970d3; box-shadow:inset 0 3px 0 rgba(0,0,0,.35); }
+.ladder i.got { background:var(--stone); color:#fff; box-shadow:0 3px 0 var(--pnd), inset 0 2px 0 rgba(255,255,255,.2); }
+.ladder i.cur { background:var(--gold); color:#3a2400; box-shadow:0 3px 0 #8a5a10, inset 0 2px 0 #ffe7a6; transform:translateY(-2px); }
+.ladder i.gate { outline:0; box-shadow:0 0 0 2px var(--crim), 0 3px 0 var(--pnd); }
+/* 营地图：石板地面，营地是立着的牌子 */
+.camp-map { border:0; border-radius:7px; background:#1f2149 radial-gradient(#2a2d5e 1.5px, transparent 2px) 0 0/16px 16px; box-shadow:inset 0 4px 0 rgba(0,0,0,.35); }
+.camp { border:0; border-radius:9px; background:var(--panel); box-shadow:0 4px 0 var(--pnd), inset 0 2px 0 var(--stone); padding:7px 10px; }
+.camp.cur { background:var(--crim); color:#fff; box-shadow:0 4px 0 var(--crimd), inset 0 3px 0 var(--gold); }
+.camp.cur small { color:#ffe1e5; }
+.camp.locked { opacity:1; background:var(--well); color:#8388c9; box-shadow:inset 0 3px 0 rgba(0,0,0,.35); }
+.camp-card > b { font-size:24px; line-height:28px; font-weight:400; color:#fff; }
+/* 仓库详情：卡头压暗，属性放凹槽，照层主页的详情卡 */
+.wk-card { overflow:hidden; }
+.wk-head { height:auto; min-height:52px; padding:8px 6px 8px 12px; gap:10px; border-bottom:0; background:var(--well); box-shadow:inset 0 -3px 0 rgba(0,0,0,.3); }
+.wk-head .rr { margin-top:2px; color:var(--dim); }
+.wk-base { margin:8px 8px 4px; padding:7px 9px; border-radius:7px; background:var(--well); color:var(--ink); line-height:1.75; }
+.wk-card .wr { margin:4px 8px; }
+.wk-card .wr.skill, .wk-card .wr.fixed { box-shadow:none; background:none; }
+.wk-card .wr.empty { background:none; box-shadow:inset 0 0 0 2px var(--pnd); color:#8388c9; }
+.wk-card .wr.on { background:var(--well); box-shadow:inset 0 0 0 2px var(--gold); }
+.wk-card .wr.on::after { display:none; }
+.wk-btns { border-top:0; background:var(--pnd); }
+/* 图鉴：三块内容各成面板，说明行放凹槽 */
+.team-det > div { border:0; border-radius:10px; background:var(--panel); box-shadow:0 4px 0 var(--pnd), inset 0 2px 0 var(--stone); padding:10px; }
+.team-pic .big { border:0; border-radius:7px; box-shadow:inset 0 0 0 3px var(--pnd); }
+.team-h::after { height:2px; background:var(--pnd); }
+.team-ab .ability-row { margin-top:4px; padding:6px 9px; border-bottom:0; border-radius:7px; background:var(--well); }
+.team-head { border-radius:9px; }
+.jail-bar { padding:6px 12px; }
+.jail-c.empty { opacity:1; background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3) !important; }
+/* 设置：一行一条凹槽 */
+.set-row { margin-bottom:4px; padding:0 10px; border:0 !important; border-radius:7px; background:var(--well); }
+.set-row b { font-weight:400; color:var(--ink); }
+/* 符文格：阶数牌原先白底白字，改成暗牌；币面上的字用白 */
+.cell.gl .c-lv { background:var(--pnd); color:#fff; text-shadow:none; white-space:nowrap; border-radius:0 0 6px 0; padding:0 4px; }
+.cell.gl .g-rune, .g-rune.hd { color:#fff; text-shadow:0 1px 0 #2a1650, 0 0 2px #2a1650; }
