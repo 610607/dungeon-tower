@@ -1,0 +1,16 @@
+id,名字,key,prev_of,hold,max,over.id,over.gate,over.fear,full,of,prime,eat,slow,secs,below,at_most,ends
+hurt,生命不满,,,,,,,,,,,,,,,,
+hurt_prev,上一层受过伤,hurtPrev,hurt,,,,,,,,,,,,,,
+laden,携宝,,,,,,,,,,,,,,,,
+oil,沾油,,,,,,,,,,,,,,,,
+dark,,,,,,,,,,,,,,,,,
+burn,燃烧,,,stack,10,overburn,rx_overburn,2,,,,,,,,,
+poison,中毒,,,stack,10,,,,poison_full,,,,,,,,
+burn_ready,预备燃烧,,,ready,,,,,,burn,"[2, 4, 6]","[1, 2, 3]",,,,,
+poison_ready,预备中毒,,,ready,,,,,,poison,"[2, 4, 6]","[1, 2, 3]",,,,,
+iced,本层有冰痕,,,mark,3,,,,,ice,,,0.5,6,,,
+fear_half,士气低于一半,,,band,,,,,,sp,,,,,0.5,,
+maimed,生命低于一半,,,band,,,,,,hp,,,,,0.5,,
+raid,勇者小队,isRaid,,role,,,,,,,,,,,,,
+down,倒下,,,band,,,,,,hp,,,,,,0,dead
+routed,溃逃,,,band,,,,,,sp,,,,,,0,fled

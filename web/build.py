@@ -10,6 +10,9 @@ def data_uri(path):
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import court
+# 数值表（content/tables/*.csv）是数的源头：打包前先写回 content/tower.json
+import subprocess
+subprocess.run([sys.executable, os.path.join(ROOT, "content/tables.py"), "push"], check=True)
 with open(os.path.join(ROOT, "content/tower.json"), encoding="utf-8") as f:
     data = json.load(f)
 liba, libm = court.build(data)

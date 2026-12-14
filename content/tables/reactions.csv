@@ -1,0 +1,10 @@
+id,名字,on,need,harm,base,mult,color,show.sig,show.a,show.b,fear,consume,burn,all,harm_per,mult_per,harm_burn,burn_all,mana,gate
+fumble,暴击,blade,laden,2,0,0.5,#e3a23c,crit,blade,gold,,,,,,,,,,
+scare,惊吓,dark,hurt,,0,0.3,#8e74d4,,,,2,,,,,,,,,
+dread_gold,惊慌,dark,laden,,0,0.25,#9d7ae0,,,,2,,,,,,,,,
+terror_break,崩溃,dark,hurt_prev,,0,0.35,#b36be8,,,,3,,,,,,,,,
+ignite,点燃,fire,oil,6.0,0,0.35,#eb6734,flame,fire,oil,,oil,4,2,,,,,,
+plague_blast,毒爆,fire,poison,,0,,#a8c938,bubble,fire,poison,,poison,,,1.0,0.06,,,,
+spread_fire,蔓延,enter,burn,,0,0.2,#ff8338,,,,,,1,,,,2,3,,
+despair,绝望,finish,dual,,5,0.5,#ffd36a,,,,,,,,,,,,1,
+toxic_burst,毒满引爆,poison_full,poison,,0,,#7fd34a,,,,,poison,,,1.5,0.05,,,,rx_toxic

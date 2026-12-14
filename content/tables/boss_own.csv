@@ -1,0 +1,5 @@
+id,名字,max,step
+mob_atk,部下攻击,5,0.2
+mob_regen,部下回复,3,0.02
+mob_revive,部下复活,3,0.3
+rise_x,登场强化,5,0.5

@@ -22,7 +22,8 @@
 
 ## 目录
 
-- `content/tower.json`：内容和数值。只放 id 和数字。
+- `content/tables/*.csv`：**数的源头**（设计者 2026-12-14：改表重编就能改平衡）。调数只改这里，`python3 content/tables.py push` 或打包时写回 `content/tower.json`；说明在 `content/tables/README.md`。
+- `content/tower.json`：内容和结构（有哪些道具、哪些句子）。里面的数由数值表写出来，不直接改数；加了新东西、新句子以后跑 `python3 content/tables.py pull` 重出表。
 - `locales/zh.json`：玩家看得到的文字。代码里不写死文字，文字里不写死数字。
 - `core/`：规则（Rust，2026-12-13 从 engine.js 写回）。网页和 node 都跑它编出的 WebAssembly，`web/core.js` 是垫片（界面照旧 `G.xxx`；直接改局面要用 `G.edit`），见 `docs/writeback.md`。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
 - `web/company48/`、`web/*.png`、`web/party48.js`、`web/party-layer.js`、`web/leaders.json`：美术成品包，按 `art.lock` 里的提交号从 `610607/art-tools` 取（`node playtest/art.js fetch <提交号>`），带清单 `web/company48/manifest.sha256`。这里不手改，见 `docs/art.md`。
@@ -40,7 +41,8 @@
 ```sh
 node playtest/manifest.js   # 发布清单核对
 node --check web/core.js
-python3 docs/design/tools/export.py --check   # 策划案的现状表；改了内容表先 python3 docs/design/tools/export.py 重导
+python3 content/tables.py check               # 数值表和内容表一致（改了表先 push，改了内容表的结构先 pull）
+python3 docs/design/tools/export.py --check   # 策划案的只读表和曲线表；数变了先 python3 docs/design/tools/export.py 重导
 python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/bot.js 5 7

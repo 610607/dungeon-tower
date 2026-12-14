@@ -32,7 +32,29 @@
 
 ## 数值表
 
-`data/` 是**现状**，由脚本从 `content/tower.json` 和 `locales/zh.json` 导出，不手改。内容表改了就重导，自动检查会拦没重导的。
+分三处，各管一件事：
+
+| 在哪 | 是什么 | 能不能改 |
+|---|---|---|
+| [`content/tables/`](../../content/tables/README.md) | **源头**。游戏里所有的数：旋钮、难度档、地区、冒险者、道具、部下、层主、句子里的数、反应、符文、天赋 | 改这里，重编生效 |
+| `data/` | 给人看的只读表：把句子写成中文、把每一级每一星算出来 | 不手改，脚本导出 |
+| `plan/` | 建议的数，还没进游戏 | 手写，设计者定了以后搬进源头 |
+
+调平衡的流程：改 `content/tables/*.csv` → `python3 web/build.py`（或 `python3 content/tables.py push`）→ `python3 docs/design/tools/export.py` 重导只读表 → 要的话 `curves.py` 重画图、`longrun.js` 看机器人读数。自动检查核对三处一致。
+
+### 算出来的曲线表（`data/curves/`）
+
+| 表 | 内容 |
+|---|---|
+| `data/curves/stages.csv` | 三档 × 五区 × 10 星：血量倍数、赏金底数、掉落等级、装备等级倍数、每队人数 |
+| `data/curves/adventurers.csv` | 每一星来的每种冒险者：生命、士气、攻击、赏金；勇者小队单列 |
+| `data/curves/equip_level.csv` | 装备等级 1–150：等级倍数、六档稀有度各自的倍数、最早在哪掉 |
+| `data/curves/item_power.csv` | 每件道具在几个代表等级和稀有度下打一下的数 |
+| `data/curves/mob_level.csv` | 每个部下 1–20 级的生命和攻击 |
+| `data/curves/boss_level.csv` | 每个层主 1–20 级的生命、攻击、技能冷却、累计要的魂 |
+| `data/curves/talent_cost.csv` | 天赋 271 级按价钱排：每级价钱和累计 |
+
+### 只读表（`data/`）
 
 | 表 | 内容 |
 |---|---|
@@ -64,7 +86,9 @@
 在仓库根目录跑。画图要 `pip install matplotlib`。
 
 ```sh
-python3 docs/design/tools/export.py            # 重导 data/*.csv
+python3 content/tables.py push                 # 改完 content/tables 的数，写回内容表
+python3 content/tables.py pull                 # 改了内容表的结构，重出数值表
+python3 docs/design/tools/export.py            # 重导 data/ 的只读表和曲线表
 python3 docs/design/tools/export.py --check    # 核对（自动检查跑这个）
 python3 docs/design/tools/coverage.py          # 反应和流派的覆盖表，打印到屏幕
 python3 docs/design/tools/coverage.py --plan 1 # 算上第一批建议
