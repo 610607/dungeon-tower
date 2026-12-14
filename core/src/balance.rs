@@ -134,6 +134,12 @@ pub struct Balance {
     pub raid_souls: Option<Fx>,
     pub ransom_k: Option<Fx>,
     pub rarity_w: Option<Vec<Fx>>,
+    /// 三合一、合成最高合到哪档（往上的只能掉）
+    pub rar_merge_max: Option<Fx>,
+    /// 这档起只在金箱和勇者小队里掉，别处掉到降一档
+    pub rar_myth: Option<Fx>,
+    /// 唯一道具和勇者队长的稀有度
+    pub rar_unique: Option<Fx>,
     pub rarity_w_raid: Option<Vec<Fx>>,
     pub recruit_x: Option<Vec<Fx>>,
     pub revive_lord_step: Fx,

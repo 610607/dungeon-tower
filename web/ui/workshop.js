@@ -13,7 +13,7 @@
   const armed = k => armKey === k && performance.now() < armUntil;
   function arm(k) { armKey = k; armUntil = performance.now() + 4000; dirty = true; setTimeout(() => { if (armKey === k) { armKey = null; dirty = true; } }, 4050); }
   const dIco = `<i class="ico-dust"></i>`;
-  const gradeOf = (k, o) => k === "boss" ? 3 : rarOf(k, o);
+  const gradeOf = (k, o) => k === "boss" ? (B.rar_unique ?? 3) : rarOf(k, o);
   const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.affixes || [])].join("|");
   function wkList() {
     const st = S(), out = [], stacks = new Map();
@@ -100,9 +100,10 @@
       side = "";
     } else {
       const k = cubeKind, need = G.cubeNeed(k), have = r => G.cubeMergeable(r, k).length;
-      if (cubeRar == null || cubeRar < 0 || cubeRar > 2) { cubeRar = [0, 1, 2].find(r => have(r) >= need) ?? 0; }
+      const cubeTiers = Array.from({ length: B.rar_merge_max ?? 3 }, (_, i) => i);
+      if (cubeRar == null || cubeRar < 0 || cubeRar >= cubeTiers.length) { cubeRar = cubeTiers.find(r => have(r) >= need) ?? 0; }
       const r = cubeRar, list = G.cubeMergeable(r, k), eat = list.slice(0, need), ok = list.length >= need, od = G.cubeOdds(r, k), times = Math.floor(list.length / need);
-      const tiers = `<div class="cb-tiers">${[0, 1, 2].map(x => tierBtn(r === x, `data-cr="${x}"`, `${LOC.rar[x]}→${LOC.rar[x + 1]}<small>${have(x)}/${need}</small>`, have(x) >= need)).join("")}</div>`;
+      const tiers = `<div class="cb-tiers">${cubeTiers.map(x => tierBtn(r === x, `data-cr="${x}"`, `${LOC.rar[x]}→${LOC.rar[x + 1]}<small>${have(x)}/${need}</small>`, have(x) >= need)).join("")}</div>`;
       const last = cubeLast && cubeLast.kind === k && findAny(k, cubeLast.uid);
       const table = `<div class="cb-table">${eat.map(o => cellHtml(k, o, { nodrag: true })).join("")}${Array.from({ length: need - eat.length }, () => `<span class="cell empty"></span>`).join("")}<span class="cb-arrow">→</span>${last ? cellHtml(k, last, { nodrag: true, mark: "new" }).replace('class="cell', 'class="cell cb-out') : `<span class="cell empty cb-out r${r + 1}">?</span>`}</div>`;
       const hunt = (S().huntTargets || {})[S().region] || "";
@@ -214,8 +215,8 @@
         }
         if (!nS && !socks.length) rows.push(`<div class="wr skill"><span class="tx2">${t("gl_no_sock")}</span></div>`);
       }
-      if (B.merge_same !== false && kind === "item" && o.rar < 3 && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
-      if (B.merge_same !== false && kind === "mob" && rarOf("mob", o) < 3 && !B.mob_roster) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
+      if (B.merge_same !== false && kind === "item" && o.rar < (B.rar_merge_max ?? 3) && !G.ITEMS[o.id].unique) { const m = G.mergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-merge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[o.rar + 1] })}</button>`; }
+      if (B.merge_same !== false && kind === "mob" && rarOf("mob", o) < (B.rar_merge_max ?? 3) && !B.mob_roster) { const m = G.mobMergeable(o.uid).length + 1; extra = `<button class="sm ${m >= 3 ? "gold" : ""}" data-mmerge="${o.uid}" ${m >= 3 ? "" : "disabled"}>${t("wk_merge", { n: Math.min(3, m), r: LOC.rar[rarOf("mob", o) + 1] })}</button>`; }
     }
     // 卡底：左组跟着选中的词缀行，右组管整件
     const cost = (c, attr, lab, cls) => st.dust >= c ? `<button class="${cls || ""}" ${attr}>${lab}</button>` : `<button class="short ${cls || ""}" data-short="${c - st.dust}">${t("short_dust", { n: nf(c - st.dust) })}</button>`;

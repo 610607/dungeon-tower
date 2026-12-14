@@ -8,7 +8,7 @@ if (!saved) {
     state.open.push("border", "trade");
     state.magic = 500;
     state.feats = Object.assign(state.feats || {}, { tab_team: 1, tab_bag: 1 });
-    Object.assign(state.items[1], { id: "weeping", rar: 3, enh: 6 });
+    Object.assign(state.items[1], { id: "weeping", rar: DATA.balance.rar_unique ?? 3, enh: 6 });
   });
   G.uninstall("mob", G.state.floors[0].mobs[1]);
   G.drainFx();

@@ -6,7 +6,7 @@ use crate::fx::{fx, Fx};
 use crate::id::{Id, IdMap, IdMapExt, Key};
 use crate::state::{self, Affix, Boss, Floor, Item, Mob, State, Uid};
 use crate::util::pow;
-use crate::util::{max, or, round};
+use crate::util::{max, nn, or, round};
 use engine::kernel::rng::Rng;
 use serde_json::{json, Value};
 
@@ -393,6 +393,14 @@ impl Game {
             None => uid,
         }
     }
+    /// 三合一、合成最高合到的稀有度（再往上只能掉）。
+    pub fn rar_merge_max(&self) -> Fx {
+        nn(self.b().rar_merge_max, fx(3.0))
+    }
+    /// 唯一道具的稀有度。
+    pub fn rar_unique(&self) -> Fx {
+        nn(self.b().rar_unique, fx(3.0))
+    }
     pub fn mob_rar(m: &Mob) -> Fx {
         m.rar
     }
@@ -668,7 +676,7 @@ impl Game {
     }
 }
 
-/// 稀有度倍数（普通、精良、稀有、传说）。
+/// 稀有度倍数（普通、精良、稀有、史诗、传说、神话）。
 pub fn rar_mult(b: &Balance, rar: Fx) -> Fx {
     b.item_rarity_mult
         .as_ref()

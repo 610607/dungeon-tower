@@ -77,7 +77,7 @@ impl Game {
         let bb = self.bounty_bonus();
         let elite = !is_raid && self.rand() < min(fx(0.45), b.elite_p * (Fx::ONE + bb));
         let rar = if leader {
-            fx(3.0)
+            nn(b.rar_unique, fx(3.0))
         } else if elite {
             let w = b
                 .elite_rar_w

@@ -1,6 +1,6 @@
 /* 硬边：照 docs/art-style.md，不用圆角和发光 */
 /* 圆角由 theme.css 按风格规格（#59）给，这里不再一律清零 */
-.rnode.can, .fc.r2, .fc.r3, #pack-chip.ready { box-shadow:none !important; }
+.rnode.can, .fc.r2, .fc.r3, .fc.r4, .fc.r5, #pack-chip.ready { box-shadow:none !important; }
 
 #page-nav { height:62px; }
 #hud { height:50px; }

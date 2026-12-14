@@ -18,7 +18,7 @@
 .offer-cards { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; }
 .fc { width:126px; min-height:150px; padding:7px; border-radius:6px; background:#3b407e; border:2px solid var(--r0); display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px; animation:cardpop .2s ease-out both; }
 @keyframes cardpop { from { opacity:0; transform:scale(.9) translateY(6px); } to { opacity:1; transform:none; } }
-.fc.r1 { border-color:var(--r1); } .fc.r2 { border-color:var(--r2); box-shadow:0 0 12px #c47ef044; } .fc.r3 { border-color:var(--r3); box-shadow:0 0 16px #f4a62677; }
+.fc.r1 { border-color:var(--r1); } .fc.r2 { border-color:var(--r2); box-shadow:0 0 12px #c47ef044; } .fc.r3 { border-color:var(--r3); box-shadow:0 0 14px #b98cff66; } .fc.r4 { border-color:var(--r4); box-shadow:0 0 16px #f4a62677; } .fc.r5 { border-color:var(--r5); box-shadow:0 0 18px #ff5d5d88; }
 .fc.hunt-hit { border-color:#ffe082; background:#43488d; }
 .fc .fk { font-size:12px; color:var(--dim); }
 .fc.hunt-hit .fk { color:#ffe082; font-weight:800; }

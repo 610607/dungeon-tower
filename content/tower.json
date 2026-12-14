@@ -1,5 +1,5 @@
 {
- "version": 15,
+ "version": 16,
  "balance": {
   "fast_clear_s": 3,
   "start_magic": 60,
@@ -20,7 +20,9 @@
    1.0,
    1.5,
    2.2,
-   3.2
+   2.7,
+   3.2,
+   4.5
   ],
   "item_enh_step": 0.25,
   "item_enh_magic_max": 10,
@@ -28,13 +30,20 @@
    60,
    28,
    10,
-   2
+   1.5,
+   0.5,
+   0
   ],
+  "rar_merge_max": 4,
+  "rar_myth": 5,
+  "rar_unique": 4,
   "rarity_w_raid": [
    0,
    45,
    42,
-   13
+   9,
+   3,
+   1
   ],
   "mob_lv_step": 1.13,
   "boss_lv_step": 1.1,
@@ -92,13 +101,17 @@
    3,
    8,
    20,
-   60
+   35,
+   60,
+   150
   ],
   "alch_magic_base": [
    15,
    45,
    140,
-   450
+   250,
+   450,
+   1200
   ],
   "cube_merge_n": 5,
   "cube_merge_mob": 3,
@@ -164,13 +177,17 @@
    80,
    16,
    4,
+   0,
+   0,
    0
   ],
   "mob_rarity_w_raid": [
    40,
    40,
-   18,
-   2
+   17,
+   2,
+   0.8,
+   0.2
   ],
   "start_mob_ilvl": 8,
   "pack_first_s": 20,
@@ -178,13 +195,17 @@
    0,
    1,
    2,
-   3
+   2,
+   3,
+   4
   ],
   "mob_sockets": [
    0,
    1,
    1,
-   2
+   2,
+   2,
+   3
   ],
   "glyph_p": 0.2,
   "start_sockets": 0,
@@ -257,6 +278,8 @@
    0,
    70,
    30,
+   0,
+   0,
    0
   ],
   "jail_cap": 1,
@@ -264,7 +287,9 @@
    12,
    24,
    48,
-   96
+   72,
+   96,
+   192
   ],
   "ransom_k": 4,
   "capture_unlock": "trade",
