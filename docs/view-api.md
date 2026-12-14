@@ -29,12 +29,12 @@
 | `shelf(fi, kind, si, onlyBetter)` | `{counts, cur, curPower, list:[{uid, p, fi, mark, dim}]}`：仓库一栏，没上阵的在前、按战力从高到低；选了槽（`si`，-1 为没选）时比槽里那件强 `cmp_up` 倍以上标 `up`，弱的标 `down` 并压暗，没选槽只标 `new` | 层主页仓库 |
 | `autoPick(fi)` | `{kind, si, uid}` 或 null：这层第一个有更强替换的槽和那一件 | 进层主页、换层时自动选中 |
 | `floorPower(fi)` | 这层的总战力 | 层主页标题 |
+| `goals(fi, only)` | `[{icon, key, args, v?, max?, go?, need?}]`：目标页一层的行（主线、层主、部下形态，only 为假时再加营地、难度奖励、下一层）。`icon` 是 `chest`/`dig`/`{boss}`/`{mob}`；`args` 里 `region`、`boss`、`camp`、`rune`、`form`、`rec`、`ladder` 是 id，`rev`、`cd` 是秒，客户端翻成文字；`go` 是点了去哪（`region`/`rune`/`dig`） | 目标页 |
 | `heatTry(n)` | 在第 n 级难度跑一段模拟的结果 | 地区页预计 |
 | `digCost()`、`metrics()`、`power(kind, o)` 等 | 见 `core/src/view.rs` 的 `query` | 各页 |
 
 ## 待挪的（第 2 步后续）
 
-- 目标页那几行（`court-panels.js` 的 `goalRows`）
 - 层主页对比栏（属性差）
 - 合成、分解预览
 - 开箱结果的 ↑（`rewards.js` 还用 `UP`，读的是同一个 `cmp_up`）
