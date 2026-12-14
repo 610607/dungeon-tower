@@ -8,6 +8,10 @@ use crate::game::Game;
 use crate::id::IdMapExt;
 use crate::state::{Affix, Boss, Item, Mob, Uid};
 use crate::util::{max, min, or, r2, round};
+
+fn nn_or(x: Option<Fx>, d: Fx) -> Fx {
+    x.unwrap_or(d)
+}
 use serde_json::{json, Value};
 
 /// 数：有限的照写，无穷大和 NaN 写成字符串。
@@ -105,6 +109,76 @@ impl Game {
             "packIn": num(pack_in),
             "packCd": num(self.pack_cd_of(rid)),
             "packCap": num(self.pack_cap()),
+        })
+    }
+    /// 升难度前的试算：拿局面抄一份，在 n 级跑一段，看拦下几成、每分钟多少金币、层主倒没倒。
+    /// 抄的那份另起，不碰这一局（随机数也是抄的，同一局面算出来一样）。
+    /// 前 `heat_try_warm` 秒不算（换级前已经进门的冒险者还是旧难度），之后 `heat_try_s` 秒计数。
+    pub fn heat_try(&self, n: Fx) -> Value {
+        let mut g = Game {
+            db: self.db.clone(),
+            s: self.s.clone(),
+            rng: self.rng.clone(),
+            fx: Vec::new(),
+            cas: engine::rules::chain::Cascade::new(0),
+            bands: Default::default(),
+        };
+        let rid = g.s.region.clone();
+        let hm = max(g.heat_max_of(&rid), n);
+        g.s.heat
+            .get_or_insert_with(Default::default)
+            .insert(rid.clone(), n);
+        g.s.heat_max
+            .get_or_insert_with(Default::default)
+            .insert(rid, hm);
+        g.s.heat_run = Some(Fx::ZERO);
+        let warm = nn_or(self.b().heat_try_warm, fx(60.0));
+        let span = nn_or(self.b().heat_try_s, fx(240.0));
+        let dt = fx(0.1);
+        let (t0, mut m0) = (g.s.time, Fx::ZERO);
+        let dead = |g: &Game| -> Vec<bool> {
+            g.s.floors
+                .iter()
+                .map(|f| {
+                    f.boss
+                        .and_then(|u| g.boss_ref(u))
+                        .is_some_and(|b| b.revive > Fx::ZERO)
+                })
+                .collect()
+        };
+        let was = dead(&g);
+        let (mut ok, mut all, mut down) = (0u32, 0u32, false);
+        while g.s.time - t0 < warm + span {
+            g.step(dt);
+            g.fx.clear();
+            let counted = g.s.time - t0 > warm;
+            if !counted {
+                m0 = g.s.total_magic;
+            }
+            for p in g.s.recent_parties.drain(..) {
+                if counted {
+                    all += 1;
+                    ok += p.ok as u32;
+                }
+            }
+            if !down {
+                down = dead(&g)
+                    .iter()
+                    .zip(&was)
+                    .any(|(now, before)| *now && !before);
+            }
+        }
+        let rate = if all > 0 {
+            round(Fx::from(ok) / Fx::from(all) * fx(100.0))
+        } else {
+            fx(100.0)
+        };
+        json!({
+            "n": num(n),
+            "rate": num(rate),
+            "parties": all,
+            "magicPerMin": num(round((g.s.total_magic - m0) * fx(60.0) / span)),
+            "bossDown": down,
         })
     }
     pub fn cube_odds_view(&self, rar: Fx, kind: &str) -> Value {
@@ -266,6 +340,7 @@ impl Game {
                 .next_ladder(&s(0))
                 .map_or(Value::Null, |(lv, k)| json!({ "lv": num(lv), "kind": k })),
             "metrics" => self.metrics(),
+            "heatTry" => self.heat_try(f(0)),
             "raidReady" => json!(self.raid_ready()),
             "ilvlTarget" => num(self.ilvl_target()),
             "itemCd" => num(self.item_cd(&item(0).id)),

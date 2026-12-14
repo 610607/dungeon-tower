@@ -1,3 +1,26 @@
+  // 升难度前的预计（复试：盲升被打穿）。核心抄一份局面在那一级跑几分钟；阵容和难度不变时半分钟才重算一次
+  const tryMemo = new Map();
+  function heatTry(rid, n) {
+    const st = S(), sig = rid + "|" + n + "|" + JSON.stringify(st.floors.map(f => [f.boss, f.mobs, f.items])), now = Date.now();
+    const hit = tryMemo.get(sig);
+    if (hit && now - hit.at < 30000) return hit.r;
+    if (tryMemo.size > 40) tryMemo.clear();
+    const r = G.heatTry(n);
+    tryMemo.set(sig, { at: now, r });
+    return r;
+  }
+  function heatForecast(rid, hn, cap) {
+    if (S().raid) return "";
+    const lv = [hn, hn + 1 <= cap ? hn + 1 : null].filter(x => x != null);
+    let cur = heatTry(rid, hn);
+    if (hn > 0 && (cur.rate < 90 || cur.bossDown)) lv.unshift(hn - 1);
+    const bad = r => r.rate < 90 || r.bossDown;
+    const rows = lv.map(n => { const r = n === hn ? cur : heatTry(rid, n);
+      return `<div class="need ${bad(r) ? "no" : "ok"}">${t(n === hn ? "heat_try_now" : "heat_try_lv", { n, r: r.rate, g: nf(r.magicPerMin * TS) })}${r.bossDown ? t("heat_try_down") : ""}</div>`; });
+    const up = hn + 1 <= cap ? heatTry(rid, hn + 1) : null;
+    const tip = bad(cur) && hn > 0 ? t("heat_try_lower", { n: hn - 1 }) : up && bad(up) ? t("heat_try_warn", { n: hn + 1 }) : "";
+    return `<div class="heat-try"><div class="small dim">${t("heat_try_h")}</div>${rows.join("")}${tip ? `<div class="need no"><b>${tip}</b></div>` : ""}</div>`;
+  }
   // Page 4: 地区与刷图效率
   const huntName = key => t(key.replace(":", "."));
   function pageRegion() {
@@ -28,6 +51,7 @@
       <div class="box-card"><div class="lsec-h">${t("heat_h", { n: hn })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: hm }) : t("heat_cap", { m: hm, c: cap })}</span></div>
       <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${i}</i>`).join("")}</div>
       <div class="row-btns"><button data-heat="-1" ${hn <= 0 || st.raid ? "disabled" : ""}>${t("heat_down")}</button><button data-heat="1" ${hn >= hm || st.raid ? "disabled" : ""}>${t("heat_up")}</button></div>
+      ${heatForecast(rid, hn, cap)}
       ${hn >= hm && hm < cap ? `<div class="need no" style="margin-top:6px">${t("heat_up_why", { n: hm + 1, k: B.heat_auto_run, c: hn === hm ? (st.heatRun || 0) : 0 })}</div>` : ""}</div>
       <div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>
       <div class="need ${hm >= B.raid_gate ? "ok" : "no"}">${hm >= B.raid_gate ? "✓" : "✗"} ${t("need_heat", { n: B.raid_gate, m: hm })}</div>

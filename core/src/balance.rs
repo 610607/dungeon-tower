@@ -60,6 +60,9 @@ pub struct Balance {
     pub heat_hp_hi: Fx,
     pub heat_rewards: Option<Map<String>>,
     pub heat_soft: Option<Fx>,
+    /// 升难度试算：前几秒不算、之后算几秒（局内秒）。
+    pub heat_try_warm: Option<Fx>,
+    pub heat_try_s: Option<Fx>,
     pub heat_step_every: Option<Fx>,
     pub ilvl_dust: Fx,
     pub ilvl_heat: Option<Fx>,

@@ -286,6 +286,8 @@
   "auto_region_fwd_s": 60,
   "auto_region_retry_s": 300,
   "heat_soft": 10,
+  "heat_try_warm": 60,
+  "heat_try_s": 240,
   "heat_hp_hi": 1.6,
   "heat_gold_hi": 1.05,
   "heat_step_every": 2,
