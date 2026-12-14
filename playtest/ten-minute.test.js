@@ -70,49 +70,47 @@ test("开新层送层主，一键上阵的件数和真做的一样，不打乱�
   assert.equal(game.deployCount(), 0);
 });
 
-test("符文镶嵌：插上、拔出不损坏，装备被吃掉时符文退回", () => {
+test("符文镶嵌：放进词条句的位置，卸下恢复默认值，装备被吃掉时符文退回", () => {
   const game = withGlyphs(27, 2);
   const st = game.state;
   const item = st.items.find(it => game.socketsOf(it) > game.usedSockets(it));
-  assert.ok(item, "要有带空孔的道具");
-  const gl = st.glyphs.find(g => !content.affixes.find(a => a.id === g.id)?.only || content.affixes.find(a => a.id === g.id).only === "item");
-  const n0 = st.glyphs.length, a0 = item.affixes.length;
-  assert.ok(game.socketGlyph(item.uid, gl.uid).ok);
+  assert.ok(item, "要有开着空位的道具");
+  const gl = st.glyphs[0];
+  const n0 = st.glyphs.length, before = JSON.stringify(item.lines);
+  const k = game.openSlots(item)[0];
+  const slot = () => item.lines[Math.floor(k / 3)][["do", "cond", "when"][k % 3]];
+  const def0 = slot().def;
+  assert.ok(game.socketGlyph(item.uid, gl.uid, k).ok);
   assert.equal(st.glyphs.length, n0 - 1);
-  assert.equal(game.usedSockets(item), item.affixes.filter(a => a.gid != null).length);
-  // 同一种不能插两次
-  const dup = st.glyphs.find(g => g.id === gl.id);
-  if (dup) assert.equal(game.socketGlyph(item.uid, dup.uid).ok, false);
-  const ai = item.affixes.findIndex(a => a.gid === gl.uid);
-  const r = game.unsocketGlyph(item.uid, ai);
+  assert.equal(game.usedSockets(item), 1);
+  assert.equal(slot().rune.uid, gl.uid);
+  assert.equal(slot().def, def0, "默认值留着");
+  // 没开的位置放不进去
+  const shut = item.lines.length * 3 - 1;
+  if (!game.openSlots(item).includes(shut)) assert.equal(game.socketGlyph(item.uid, st.glyphs[0].uid, shut).ok, false);
+  const r = game.unsocketGlyph(item.uid, k);
   assert.ok(r.ok);
   assert.equal(r.glyph.id, gl.id);
   assert.equal(r.glyph.t, gl.t);
   assert.equal(st.glyphs.length, n0);
-  assert.equal(item.affixes.length, a0);
-  // 插回去再分解：符文回到符文栏
-  assert.ok(game.socketGlyph(item.uid, gl.uid).ok);
+  assert.equal(JSON.stringify(item.lines), before, "卸下以后恢复原样");
+  // 放回去再分解：符文回到符文栏
+  assert.ok(game.socketGlyph(item.uid, gl.uid, k).ok);
   game.uninstall("item", item.uid);
   game.edit(() => { item.lock = false; });
   assert.ok(game.scrap(item.uid).ok);
   assert.ok(st.glyphs.some(g => g.uid === gl.uid));
 });
 
-test("符文组合：凑齐种类就生效，拔掉一块就没了", () => {
+test("词条句：句数和开放位置按稀有度，部下也有", () => {
   const game = createGame(content, null, { seed: 5 });
-  const st = game.state;
-  const word = content.words.find(w => w.need.length === 2) || content.words[0];
-  const item = st.items[0];
-  game.edit(s => {
-    item.sockets = word.need.length;
-    for (const id of word.need) s.glyphs.push({ uid: s.uidSeq++, id, t: 1, v: 1 });
-  });
-  let made = null;
-  for (const id of word.need) { const r = game.socketGlyph(item.uid, st.glyphs.find(g => g.id === id).uid); assert.ok(r.ok, id); made = r.word; }
-  assert.equal(made, word.id);
-  assert.equal(item.word, word.id);
-  game.unsocketGlyph(item.uid, item.affixes.findIndex(a => a.id === word.need[0]));
-  assert.notEqual(item.word, word.id);
+  const st = game.state, B = content.balance;
+  for (const it of st.items) {
+    assert.equal(it.lines.length, B.line_n[it.rar], it.id);
+    assert.equal(game.socketsOf(it), it.lines.length * B.line_open[it.rar]);
+    for (const ln of it.lines) assert.ok(ln.do.def, "做什么位有默认值");
+  }
+  for (const m of st.mobs) assert.equal(m.lines.length, B.line_n[m.rar], m.id);
 });
 
 test("功能按开关表露出：开局只有本层，宝箱、天赋、讨伐依次出现，开过不收回", () => {
@@ -259,7 +257,7 @@ test("火狐和月蛾可以追踪、开箱、上阵、化形并打出对应属�
     const mob = st.mobs.find(m => m.id === id);
     assert.ok(mob);
     assert.ok(game.install("mob", mob.uid, 0, slot).ok);
-    game.edit(s => { (s.mrec ??= {})[id] = { strike: 80, part: 1200 }; });
+    game.edit(s => { (s.mrec ??= {})[id] = { attack: 80, part: 1200 }; });
     assert.ok(game.setForm(mob.uid, game.MOBS[id].forms[1].id).ok);
   }
   const elements = new Set();

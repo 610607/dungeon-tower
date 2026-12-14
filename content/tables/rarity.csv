@@ -1,7 +1,7 @@
-稀有度,名字,item_rarity_mult,rarity_w,rarity_w_raid,dust_rarity,alch_magic_base,mob_rarity_w,mob_rarity_w_raid,item_sockets,mob_sockets,elite_rar_w,recruit_x
-0,普通,1.0,60,0,3,15,80,40,0,0,0,12
-1,精良,1.5,28,45,8,45,16,40,1,1,70,24
-2,稀有,2.2,10,42,20,140,4,17,2,1,30,48
-3,史诗,2.7,1.5,9,35,250,0,2,2,2,0,72
-4,传说,3.2,0.5,3,60,450,0,0.8,3,2,0,96
-5,神话,4.5,0,1,150,1200,0,0.2,4,3,0,192
+稀有度,名字,item_rarity_mult,rarity_w,rarity_w_raid,dust_rarity,alch_magic_base,mob_rarity_w,mob_rarity_w_raid,elite_rar_w,recruit_x,line_n,line_open
+0,普通,1.0,60,0,3,15,80,40,0,12,1,0
+1,精良,1.5,28,45,8,45,16,40,70,24,1,1
+2,稀有,2.2,10,42,20,140,4,17,30,48,2,1
+3,史诗,2.7,1.5,9,35,250,0,2,0,72,2,2
+4,传说,3.2,0.5,3,60,450,0,0.8,0,96,3,2
+5,神话,4.5,0,1,150,1200,0,0.2,0,192,3,3

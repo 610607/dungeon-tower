@@ -6,11 +6,12 @@ auto_region_back_s,180
 auto_region_fwd_s,60
 auto_region_retry_s,300
 aw_souls,"[3, 8, 20]"
+beat_s,3
 boss_feed_souls,2
 boss_lv_max,20
 boss_lv_step,1.1
 boss_regen,0.02
-boss_revive_s,70
+boss_revive_s,15
 boss_roster,True
 boss_skill2_lv,5
 boss_skill_k,0.25
@@ -23,25 +24,31 @@ capture_unlock,trade
 carve_dust,20
 chain_cap,3
 cross_floor_mult,1.25
-cross_rx_cap,12
-cross_rx_step,0
 cube_merge_mob,3
 cube_merge_n,5
+depth_k,0.5
 dig_costs,"[650, 18000]"
-dot_k,0.3
+door_leak,1
+door_need,10
+door_work,1
+dot_k,0.9
+down_cap,10
 drop_new_w,6
 dust_rarity,"[3, 8, 20, 35, 60, 150]"
 elite_gold,3
 elite_p,0.07
 elite_rar_w,"[0, 70, 30, 0, 0, 0]"
+event_cap,10
 extra_trait_p,0.25
 extra_traits,"[""wary"", ""brave"", ""res_fire"", ""res_poison"", ""res_blade"", ""purify""]"
 fast_clear_s,3
+fear_k,1
 finish_dead_mult,1.8
 finish_dual_mult,2.5
 finish_fled_mult,1.6
 first_item_slots,2
 first_mob_slots,2
+flee_at,0.15
 form_step,0.5
 glyph_dust,5
 glyph_p,0.2
@@ -71,11 +78,13 @@ item_rarity_mult,"[1.0, 1.5, 2.2, 2.7, 3.2, 4.5]"
 item_slot_cap,4
 item_slot_cost,150
 item_slot_mult,4
-item_sockets,"[0, 1, 2, 2, 3, 4]"
 jail_cap,1
 ladder_souls,2
 leader_lv,"[1, 3, 6, 10, 14]"
 leader_unlock,outpost
+line_n,"[1, 1, 2, 2, 3, 3]"
+line_open,"[0, 1, 1, 2, 2, 3]"
+lost_runs,3
 max_parties,4
 merge_same,False
 mob_glyph_k,0.3
@@ -91,7 +100,6 @@ mob_roster,False
 mob_slot_cap,4
 mob_slot_cost,250
 mob_slot_mult,4
-mob_sockets,"[0, 1, 1, 2, 2, 3]"
 mob_star_max,4
 mob_star_step,0.6
 mob_xp_base,6
@@ -123,7 +131,8 @@ pack_tier_picks,"[1, 1, 2, 3]"
 pack_tier_w,"[60, 28, 10, 2]"
 party_gap_s,1
 party_heat_step,3
-party_hold_k,0.5
+party_hold_k,1
+poison_k,1.25
 raid_cd_s,180
 raid_gate,8
 raid_heat,9
@@ -133,6 +142,7 @@ ransom_k,4
 rar_merge_max,4
 rar_myth,5
 rar_unique,4
+rare_def_p,0.1
 rarity_w,"[60, 28, 10, 1.5, 0.5, 0]"
 rarity_w_raid,"[0, 45, 42, 9, 3, 1]"
 rarity_w_raid_tier,"[[], [0, 30, 42, 18, 8, 2], [0, 15, 40, 28, 13, 4]]"
@@ -141,20 +151,18 @@ recruit_x,"[12, 24, 48, 72, 96, 192]"
 region_steps,10
 revive_lord_step,0.96
 rune_cost_k,1
-rx_bonus_aw,0.5
 rx_formula_n,3
-say_w,"{""enter"": 0.7, ""strike"": 0.6, ""strike_self"": 1.15, ""cast"": 3.7, ""apply"": 0.4, ""down"": 1.1, ""mdown"": 0.9, ""mdown_self"": 1.75, ""rise"": 0.9, ""rise_self"": 1.75, ""boss"": 4.0, ""leave"": 0.95, ""heal"": 0.45, ""flee"": 2.15, ""pulse"": 1.0}"
+rx_k,0.25
+sac_k,4
+say_w,"{""enter"": 0.7, ""attack"": 0.6, ""attack_self"": 1.15, ""cast"": 3.7, ""apply"": 0.4, ""down"": 1.1, ""down_self"": 1.75, ""rise"": 0.9, ""rise_self"": 1.75, ""boss"": 4.0, ""leave"": 0.95, ""heal"": 0.45, ""flee"": 2.15, ""pulse"": 1.0, ""react"": 0.5, ""drop"": 1.0}"
 side_x,1
 skill_slot_costs,"[0, 700, 3500]"
-socket_kinds,"[""do"", ""if"", ""mod""]"
+soul_cap,3
 spec_w,4
 start_magic,60
 start_mob_ilvl,15
-start_sockets,0
 step_rar_k,0.08
-syn_ally_nth,3
-syn_and_x,1.5
-tick_s,1
+tick_s,3
 tier_gold,"[1, 3000, 1000000]"
 tier_hp,"[1, 1800, 3200000]"
 tier_ilvl,"[0, 50, 100]"
@@ -162,7 +170,9 @@ tier_max,7
 tier_myth,2
 tier_step,0.25
 time_scale,0.5
+treasure_k,0.2
 treasure_p,0.05
 unique_chance,0.5
 visitor_jitter,0.2
+vuln_cap,3
 walk_s,1.25

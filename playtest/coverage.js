@@ -3,8 +3,8 @@
 // 每件事至少 3 件接收、来自两类以上，不够就列出来。node playtest/coverage.js [--strict]
 const fs = require("fs"), path = require("path");
 const D = JSON.parse(fs.readFileSync(path.join(__dirname, "../content/tower.json"), "utf8"));
-const EVENTS = ["enter", "hit", "apply", "heal", "leave", "down", "flee", "mdown", "rise", "boss", "strike", "cast"];
-const INNER = ["hit", "strike", "cast"];  // 自己出手、打中：句子读得到，但不算一件“世面上的事”
+const EVENTS = ["enter", "attack", "apply", "heal", "leave", "down", "flee", "rise", "cast", "react", "drop"];
+const INNER = ["attack", "cast"];  // 自己出手、打中：句子读得到，但不算一件“世面上的事”
 const HITS = Object.keys(D.hits || {});
 const lis = {}, mk = {};
 for (const e of EVENTS) { lis[e] = []; mk[e] = []; }
@@ -17,8 +17,8 @@ const scan = (cat, list) => {
     for (const e of x.makes || []) add(mk, e, cat, x.id);
   }
 };
-scan("mob", D.mobs); scan("item", D.items); scan("boss", D.bosses); scan("kind", D.kinds); scan("glyph", D.affixes); scan("rule", D.rules);
-for (const r of D.reactions || []) add(lis, HITS.includes(r.on) ? "hit" : r.on === "finish" ? "down" : r.on, "rx", r.id);
+scan("mob", D.mobs); scan("item", D.items); scan("boss", D.bosses); scan("kind", D.kinds); scan("glyph", (D.affixes || []).map(a => Object.assign({ at: a.fam === "event" ? a.id : "apply" }, a))); scan("rule", D.rules);
+for (const r of D.reactions || []) add(lis, "apply", "rx", r.id);
 let bad = 0;
 const rows = EVENTS.map(e => {
   const cats = new Set(lis[e].map(x => x.split(":")[0]));

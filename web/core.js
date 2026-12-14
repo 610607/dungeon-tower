@@ -50,7 +50,7 @@
     const RUNES = byId(DATA.runes || []);
     const recruitable = k => k && !k.ransom_x;
     for (const k of DATA.kinds) if (recruitable(k) && !MOBS[k.id]) MOBS[k.id] = { id: k.id, from: k.id, elem: k.elem || "blade", hp: k.hp * (B.side_x || 1), sp: k.sp * (B.side_x || 1), atk: k.atk * (B.side_x || 1), aspd: k.aspd, armor: k.armor || 0, traits: (k.traits || []).filter(t => t.startsWith("res_")), skill: { id: k.id }, revive: 1, say: [], innate: [] };
-    const AFFIX = byId(DATA.affixes.concat(DATA.specials.map(s => Object.assign({ slot: "special" }, s)))), REACTIONS = byId(DATA.reactions);
+    const AFFIX = byId(DATA.affixes), REACTIONS = byId(DATA.reactions), RARE = byId(DATA.rare_defs || []), PERSONAS = byId(DATA.personas || []);
     const BT = Object.fromEntries((DATA.boss_tree || []).map(n => [n.id, n]));
     const OWN_POS = [[1, 0], [2, 0], [2, -1]];
     const TAGS = byId(DATA.tags || []), FEATS = DATA.feats || {};
@@ -162,7 +162,6 @@
     const isMobObj = o => !!(o && MOBS[o.id] && !ITEMS[o.id] && !BOSSES[o.id]);
     const recOf = (o, need) => { o = o && ownMob(o); const r = !o ? {} : isMobObj(o) ? (st().mrec || {})[o.id] || {} : o.rec || {}; return r[need.key] || 0; };
     const sayW = sy => { const w = B.say_w || {}; return (sy.self && w[sy.at + "_self"]) || w[sy.at] || 1; };
-    const whenOf = it => { const a = it.affixes.find(x => AFFIX[x.id] && AFFIX[x.id].at); return a ? AFFIX[a.id] : null; };
     const awTier = b => q("awTier", b);
     const awOf = b => (BOSSES[b.id].aw || [])[awTier(b) - 1] || null;
     const mobInnate = m => { m = ownMob(m); const r = mobRar(m); return B.innate_stack ? (MOBS[m.id].innate || []).slice(0, r).flat() : (r > 0 && (MOBS[m.id].innate || [])[r - 1]) || []; };
@@ -188,16 +187,16 @@
     const who = m => m && m.uid !== undefined ? m : m && m.id;
 
     return {
-      DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RUNES, BT, TAGS, FEATS, SOCK, AUTO_FEATS,
+      DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RARE, PERSONAS, RUNES, BT, TAGS, FEATS, SOCK, AUTO_FEATS,
       get state() { return state(); },
       step, drainFx, exportSave, loadSave, edit, free,
       // 查找
       region, findItem, findMob, findGear, gearKind, findBoss, findGlyph, findJail, placeOf, ownMob, heatOf, heatMaxOf, stopsIn, campOf, campOpen, kindsIn, poolIn, nodeLv, raidNeed, rosterNeed, heroOf,
-      btLv, bossTree, btNode, formIdOf, formOf, recOf, sayW, whenOf, awTier, awOf, mobInnate, mobSays, bossSays, huntInfo, regionInfo,
+      btLv, bossTree, btNode, formIdOf, formOf, recOf, sayW, awTier, awOf, mobInnate, mobSays, bossSays, huntInfo, regionInfo,
       troopSize: m => 1 + Math.min(2, mobRar(m)),
       // 查询（Rust 算）
       itemSc: it => q("itemSc", it), mobMax: m => q("mobMax", m), bossMax: b => q("bossMax", b), power: (kind, o) => o ? q("power", kind, o.uid) : 0,
-      socketsOf: g => q("socketsOf", g), usedSockets: g => q("usedSockets", g), ilvlUpCost: o => q("ilvlUpCost", o),
+      socketsOf: g => q("socketsOf", g), usedSockets: g => q("usedSockets", g), openSlots: g => q("openSlots", g), ilvlUpCost: o => q("ilvlUpCost", o),
       canBuyRune: id => q("canBuyRune", id), runeCost: id => q("runeCost", id), runeReqOk: id => q("runeReqOk", id), runeOpen: id => q("runeOpen", id),
       runeLv: s => q("runeLv", s), statSum: s => q("statSum", s), statMax: s => q("statMax", s), statOf: id => q("statOf", id), unlocked: s => q("unlocked", s),
       autoOn: id => q("autoOn", id), featOpen: id => q("featOpen", id), autoScrapCap: () => q("autoScrapCap"), autoScrapMax: () => q("autoScrapMax"), tierMax: () => q("tierMax"), cubeNeed: k => q("cubeNeed", k), pw: () => q("pw"),
@@ -209,7 +208,7 @@
       bossFood: uid => objs(findBoss, q("bossFood", uid)), mergeable: uid => objs(findItem, q("mergeable", uid)), mobMergeable: uid => objs(findMob, q("mobMergeable", uid)), glyphMergeable: uid => objs(findGlyph, q("glyphMergeable", uid)),
       floorClear: fl => q("floorClear", floorIx(fl)), formOpen: (m, f) => q("formOpen", who(m), f && f.id),
       goalBonus: rid => q("goalBonus", rid), goalTier: (rid, k) => q("goalTier", rid, k), heatCapOf: rid => q("heatCapOf", rid), nextLadder: rid => q("nextLadder", rid),
-      metrics: () => q("metrics"), heatTry: n => q("heatTry", n), raidReady: () => q("raidReady"), ilvlTarget: () => q("ilvlTarget"), itemCd: it => q("itemCd", it), pairOn: (fi, a) => q("pairOn", fi, a),
+      metrics: () => q("metrics"), heatTry: n => q("heatTry", n), raidReady: () => q("raidReady"), ilvlTarget: () => q("ilvlTarget"), itemCd: it => q("itemCd", it),
       ransomOf: e => q("ransomOf", e), recruitCost: e => q("recruitCost", e), scrapValue: it => q("scrapValue", it), scrapMagic: it => q("scrapMagic", it),
       scrapMobValue: m => q("scrapMobValue", m), scrapMobMagic: m => q("scrapMobMagic", m), magicPerSec: () => q("magicPerSec"),
       // 操作（Rust 做）

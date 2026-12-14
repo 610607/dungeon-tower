@@ -6,7 +6,7 @@
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::id::IdMapExt;
-use crate::state::{Affix, Boss, Item, Mob, Uid};
+use crate::state::{Boss, Item, Mob, Uid};
 use crate::util::{max, min, or, r2, round};
 
 fn nn_or(x: Option<Fx>, d: Fx) -> Fx {
@@ -122,6 +122,7 @@ impl Game {
             fx: Vec::new(),
             cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
+            rx_depth: 0,
         };
         let rid = g.s.region.clone();
         let hm = max(g.heat_max_of(&rid), n);
@@ -146,7 +147,7 @@ impl Game {
                 })
                 .collect()
         };
-        let was = dead(&g);
+        let mut was = dead(&g);
         let (mut ok, mut all, mut down) = (0u32, 0u32, false);
         while g.s.time - t0 < warm + span {
             g.step(dt);
@@ -161,11 +162,11 @@ impl Game {
                     ok += p.ok as u32;
                 }
             }
+            // 层主从站着到倒下算一次（试算开始时正倒着的，复活以后再倒也算）
             if !down {
-                down = dead(&g)
-                    .iter()
-                    .zip(&was)
-                    .any(|(now, before)| *now && !before);
+                let now = dead(&g);
+                down = now.iter().zip(&was).any(|(n, b)| *n && !b);
+                was = now;
             }
         }
         let rate = if all > 0 {
@@ -344,10 +345,7 @@ impl Game {
             "raidReady" => json!(self.raid_ready()),
             "ilvlTarget" => num(self.ilvl_target()),
             "itemCd" => num(self.item_cd(&item(0).id)),
-            "pairOn" => {
-                let x = serde_json::from_value::<Affix>(a(1)).unwrap_or_default();
-                json!(self.pair_on(f(0).to_usize(), &x))
-            }
+            "openSlots" => gear(self, 0).map_or(json!([]), |g| json!(self.open_slots(g))),
             "ransomOf" => num(self
                 .ransom_of(u(0).max(a(0).get("id").and_then(Value::as_u64).unwrap_or(0) as Uid))),
             "recruitCost" => opt(self.recruit_cost(

@@ -98,15 +98,12 @@
     const pw = part("d_pw", Math.round(power(k, b)) - Math.round(power(k, a)), nf);
     if (k === "mob") { const A = G.mobMax(a), Bm = G.mobMax(b); return pw + part("d_hp", Bm.hp - A.hp, nf) + part("d_atk", Bm.atk - A.atk, nf) + part("d_aspd", rt(Bm.aspd - A.aspd), x => x, true); }
     if (k === "boss") return part("d_lv", b.lv - a.lv, x => x) + pw;
-    return pw + part("d_affix", b.affixes.length - a.affixes.length, x => x);
+    return pw + part("d_affix", (b.lines || []).length - (a.lines || []).length, x => x);
   }
   function statLine(k, o) { return k === "item" ? itemText(o) : k === "mob" ? mobText(o).stat : bossText(o).stat; }
   function pairLine(k, o, fi) {
     if (k === "boss") return `<div class="bar-l">${bossText(o).skill}</div>`;
-    const a = (o.affixes || []).find(x => x.id === "pair");
-    if (!a) return `<div class="bar-l">${sockInline(o) || t("cmp_affix", { n: (o.affixes || []).length })}</div>`;
-    const on = G.pairOn(fi, a);
-    return `<div class="bar-l ${on ? "pair-on" : "pair-off"}">${t("cmp_pair", { text: affixText(a), state: t(on ? "pair_on" : "pair_off") })}</div>`;
+    return `<div class="bar-l">${sockInline(o) || t("cmp_affix", { n: (o.lines || []).length })}</div>`;
   }
   const nmLv = (k, o) => `<b class="rar${rarOf(k, o)}">${nameOf(k, o)}</b> ${k === "boss" ? t("lv", { n: o.lv }) : ilvl(o)}`;
   // 详情卡（设计者 12-14：点开道具详情不清楚）：头像 + 大号名字 + 战力，下面分“效果 / 属性 / 技能 / 符文孔”几块，按钮在最下

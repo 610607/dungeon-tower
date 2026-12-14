@@ -178,6 +178,11 @@
       shadow(sx, sy, 14);
       if (!drawAlly(look, m, now, sx, sy, lk, hk, engaged)) withFlash(hk, () => drawLib(ctx, key, fr, sx + stance(m,engaged,lk,hk,10), sy + Math.round(rk * 8) - idleLift(m, now), scale, false, 1 - rk * 0.7));
       if (m.hp < mx.hp) drawBar(sx - 11, Math.max(y0 + 2, sy - h - 4), 22, 3, m.hp / mx.hp, "#62c97a");
+      // 我方也会沾上标签（友伤不减轻）：小怪头上写层数
+      if (m.st) { let cx = sx - 11; const cy = Math.max(y0 + 2, sy - h - 4) - 11; ctx.font = "800 8px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (const [id, col] of ST_CHIPS) { const n = m.st[id]; if (!n || n === true) continue; const txt = String(Math.round(n)), w = Math.max(9, ctx.measureText(txt).width + 4);
+          ctx.fillStyle = "#09070c"; ctx.fillRect(cx - 1, cy - 1, w + 2, 11); ctx.fillStyle = col; ctx.fillRect(cx, cy, w, 9); ctx.fillStyle = "#140c08"; ctx.fillText(txt, cx + w / 2, cy + 5); cx += w + 3; }
+        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
     });
 
     // 中排右端：首领台（大一号，脚下一圈光）
@@ -215,19 +220,14 @@
     }
 
     // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
-    // 冰痕：冒险者进门的路上画几片冰，冰上写道数（流放之路 2 调研 12-13；手机试玩看不清，改画在地上）
-    const ice = (fl.marks && fl.marks.ice) || 0;
-    if (ice > 0) {
-      const iy = Math.min(yFront - 3, y0 + FH - EDGE - 6), tw = Math.sin(now / 420) * 0.12;
-      for (let j = 0; j < ice; j++) {
-        const x = X(0.08) + j * 32;
-        ctx.fillStyle = `rgba(190,232,255,${0.55 + tw})`; ctx.beginPath(); ctx.ellipse(x, iy, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#6cc4f5"; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.strokeStyle = "#ffffffd0"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 7, iy - 1); ctx.lineTo(x - 2, iy - 1); ctx.moveTo(x + 3, iy + 1); ctx.lineTo(x + 8, iy + 1); ctx.stroke();
-      }
+    // 丢下的财宝：留在本层地上，下一个进层的人捡走（丢包反应）
+    const loot = Math.round(fl.loot || 0);
+    if (loot > 0) {
+      const iy = Math.min(yFront - 3, y0 + FH - EDGE - 6);
+      for (let j = 0; j < Math.min(loot, 4); j++) drawLib(ctx, "chest.2", 0, X(0.08) + j * 16, iy, 0.3);
       ctx.font = "800 10px sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; ctx.textBaseline = "middle";
-      const lab = t("mark_ice") + " " + ice, lx = X(0.08) - 15, ly = iy - 12;
-      ctx.strokeText(lab, lx, ly); ctx.fillStyle = "#bfe8ff"; ctx.fillText(lab, lx, ly); ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+      const lab = t("loot_here", { n: loot }), lx = X(0.08) - 8, ly = iy - 14;
+      ctx.strokeText(lab, lx, ly); ctx.fillStyle = "#ffe08a"; ctx.fillText(lab, lx, ly); ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
     }
     const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
     // 手机条窄，2 倍图只放得下 3 个冒险者，其余记在左边 +N
@@ -248,8 +248,8 @@
       shadow(sx, ty - 2, 13);
       ctx.strokeStyle = v.isRaid ? "#ff5b49" : v.elite ? "#ffd35a" : "#ff6a5a90"; ctx.lineWidth = v.isRaid || v.elite ? 2 : 1.2;
       ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
-      // 踩了冰痕变慢：脚下多一圈冰
-      if (v.hasteT > 0 && v.hasteX < 1) { ctx.fillStyle = "#bfe8ff70"; ctx.beginPath(); ctx.ellipse(sx, ty - 3, 15, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
+      // 停一拍（滑倒、冻结）：脚下一圈冰
+      if (v.stun > 0) { ctx.fillStyle = "#bfe8ff70"; ctx.beginPath(); ctx.ellipse(sx, ty - 3, 15, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
       const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
       if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, speed * TS, RM, acc)) {
         withFlash(hk, () => drawLib(ctx, guyKey(v.kind), 0, sx + Math.round(lk * 6) - Math.round(hk * 3), ty, 1, false));
@@ -258,25 +258,24 @@
       ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
       ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
+      // 门的进度：头顶一条金线，满了就过门（最底层没有门）
+      if (fi < st.floors.length - 1) { ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by + 6, bw + 2, 3); ctx.fillStyle = "#ffd36a"; ctx.fillRect(bx, by + 6, bw * Math.max(0, Math.min(1, (v.door || 0) / (B.door_need || 10))), 2); }
       if (v.treasure) drawLib(ctx, "chest.2", 0, bx + bw + 7, by + 8, 0.35);
+      // 身后的赏金：结局时兑现，走出去就全带走
+      if (v.pile > 0) { ctx.font = "800 9px sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; const px = bx - (v.armorPct > 0 ? 12 : 3), txt = nf(Math.round(v.pile)); ctx.strokeText(txt, px, by + 3); ctx.fillStyle = "#ffd36a"; ctx.fillText(txt, px, by + 3); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
       if (v.rar) { const nm = advName(v); ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; const ny = by - (v.traits && v.traits.length ? 12 : 2); ctx.strokeText(nm, sx, ny); ctx.fillStyle = RAR_COL[v.rar]; ctx.fillText(nm, sx, ny); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
       if (v.armorPct > 0) { const a = Math.round(v.armorPct * 10); ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 9, by - 2, 8, 9); ctx.fillStyle = a >= 5 ? "#e8e4dc" : a >= 3 ? "#b8b2a6" : "#8a8478"; ctx.beginPath(); ctx.moveTo(bx - 8, by - 1); ctx.lineTo(bx - 2, by - 1); ctx.lineTo(bx - 2, by + 3); ctx.lineTo(bx - 5, by + 6); ctx.lineTo(bx - 8, by + 3); ctx.closePath(); ctx.fill(); }
       if (v.traits && v.traits.length) { ctx.font = "bold 8px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top"; let tx2 = bx; for (const tr of v.traits) { const c = LOC.trait_short[tr]; if (!c) continue; ctx.fillStyle = "#09070ce8"; ctx.fillRect(tx2 - 1, by - 11, 10, 10); ctx.fillStyle = "#ffd98a"; ctx.fillText(c, tx2, by - 10); tx2 += 11; } ctx.textBaseline = "alphabetic"; }
-      // 状态层数：带数字的小牌，放在血条和头之间；层数到这人档次的门槛（预备）描白边、闪，跳一次“预备燃烧！”（流放之路 2 调研，12-13）
-      const ready = id => { const p = (G.TAGS[id + "_ready"] || {}).prime; return !!p && (v.st[id] || 0) >= p[Math.min(p.length - 1, v.rank ?? 1)]; };
+      // 状态层数：带数字的小牌，放在血条和头之间（七种状态，沾油、受伤只有有没有）
       const chips = [];
-      for (const [id, col] of [["burn", "#ff8338"], ["poison", "#7fd44a"]]) {
-        const n = Math.round(v.st[id] || 0); if (n <= 0) { delete readySeen[v.id + id]; continue; }
-        const hi = ready(id);
-        if (hi && !readySeen[v.id + id] && fi === activeFi && tags.length < 8) tags.push({ vid: v.id, txt: t("ready_tag", { tag: t("cond." + id + "_ready") }), col, t: now, dur: 1100 });
-        readySeen[v.id + id] = hi; chips.push([col, String(n), hi]);
+      for (const [id, col] of ST_CHIPS) {
+        const n = v.st[id]; if (!n) continue;
+        chips.push([col, n === true ? "" : String(Math.round(n)), false]);
       }
-      if (v.st.oil) chips.push(["#c8a070", ""]);
-      if (v.st.laden) chips.push(["#ebb946", ""]);
       ctx.font = "800 8px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       let cx = bx;
       for (const [col, txt, hi] of chips) {
-        const w = txt ? Math.max(9, ctx.measureText(txt).width + 4) : 5, cy = by + 8;
+        const w = txt ? Math.max(9, ctx.measureText(txt).width + 4) : 5, cy = by + 10;
         if (hi) { ctx.globalAlpha = RM ? 1 : 0.65 + 0.35 * Math.sin(now / 120); ctx.fillStyle = "#fff"; ctx.fillRect(cx - 2, cy - 2, w + 4, 13); ctx.globalAlpha = 1; }
         ctx.fillStyle = "#09070c"; ctx.fillRect(cx - 1, cy - 1, w + 2, 11);
         ctx.fillStyle = col; ctx.fillRect(cx, cy, w, 9);
@@ -305,6 +304,7 @@
     }
   }
 
+  const ST_CHIPS = [["burn", "#ff8338"], ["poison", "#7fd44a"], ["fear", "#a382f0"], ["ice", "#8fd3ff"], ["laden", "#ebb946"], ["oil", "#c8a070"], ["hurt", "#e8695c"]];
   // ---------- 反应演出六拍（#59）----------
   // 施加的币弹出 → 出手光束（hit 事件已画）→ 命中白十字 → 两枚币相撞成章 → 招牌特效 + 滚动数字 → 章飞进连锁条
   // 分档：×3 缩短、去掉飞章（连锁条直接跳一下）；×10 只留章和数字。一名冒险者同时只挂一枚章，同种反应叠成 ×N

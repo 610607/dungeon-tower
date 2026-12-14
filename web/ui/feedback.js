@@ -2,7 +2,7 @@
   let lastJailToast = -1e9, lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
   // 反应在本次打开页面后头顶写过几次；条件写成纯文字（画在画布上）
   const rxTold = {};
-  const rxPlainNeed = r => [["blade", "dark", "fire", "poison", "gold", "oil", "ice"].includes(r.on) ? t("tag." + r.on) : r.on === "enter" ? t("kw_on_enter") : r.on === "poison_full" ? t("kw_on_poison_full") : "", r.need === "dual" ? t("kw_need_dual") : LOC.cond[r.need] ? t("cond." + r.need) : ""].filter(Boolean).join(" + ");
+  const rxPlainNeed = r => t("cond." + r.a) + " + " + t("cond." + r.b);
   function ingestFx() {
     const now = performance.now();
     let mpR = null, pkR = null, cvR = null;
@@ -81,7 +81,7 @@
       } else if (fx.type === "react") {
         // 连锁逐环亮：每环间隔 420ms×0.85^i，最短 110ms
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
-        const lbl = fx.spill ? "+" + nf(fx.spill) : fx.mult ? "+" + fx.mult : "";
+        const lbl = fx.n > 0 ? "−" + nf(Math.round(fx.n)) : "";
         let at = now;
         if (!RM && speed < 10) {
           const c = chains[fx.vid] && now < chains[fx.vid].next + 600 ? chains[fx.vid] : (chains[fx.vid] = { i: 0, next: now });
@@ -93,7 +93,7 @@
         const txt = r && seenN <= (B.rx_formula_n || 3) && speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
         if (p && fx.fi === activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && (g.txt === nm || g.txt === txt) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt, col: (r && r.color) || "#ffe08a", t: at, dur: txt === nm ? 650 : 1300 });
         // 有演出的反应（点燃、毒爆、暴击）走六拍，数字在章上滚；其余照旧闪环、飘字
-        const val = fx.spill || fx.mult || 0, fmt = fx.spill ? v => "+" + nf(Math.round(v)) : v => "+" + Math.round(v * 100) / 100;
+        const val = fx.n || 0, fmt = v => "−" + nf(Math.round(v));
         const shown = r && r.show && p && fx.fi === activeFi && rxShow(fx, r, at, val, fmt);
         if (lbl && !shown) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
         if (p && fx.fi === activeFi && !shown) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
@@ -142,8 +142,6 @@
         }
         if (fx.type === "pack_drop" && fx.tier >= 2) toast(t("toast_pack_t", { tier: LOC.tier[fx.tier] }));
         dirty = true;
-      } else if (fx.type === "word") {
-        wordPop(fx.id);
       } else if (fx.type === "capture") {
         const inmate = S().jail?.find(e => e.visitorId === fx.vid);
         const face = inmate && dolls.badge(dolls.member(inmate,fx.kind,"captive",S().seed));

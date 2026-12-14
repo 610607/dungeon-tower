@@ -214,9 +214,25 @@ impl Game {
             vids: vec![],
             done: false,
             spawn_at: self.s.time,
+            ev: Default::default(),
         };
+        // 性格：一队里各不相同（人比性格多时再从头抽）
+        let mut deck: Vec<Id> = db.c.personas.iter().map(|x| x.id).collect();
+        let mut pick = Vec::with_capacity(members.len());
+        for _ in 0..members.len() {
+            if deck.is_empty() {
+                deck = db.c.personas.iter().map(|x| x.id).collect();
+            }
+            if deck.is_empty() {
+                pick.push(Id::default());
+                continue;
+            }
+            let j = self.below(deck.len());
+            pick.push(deck.swap_remove(j));
+        }
         for (i, (k, x, leader)) in members.iter().enumerate() {
             let mut v = self.make_visitor(k, *x, is_raid, pid, *leader, treasure);
+            v.persona = pick[i];
             self.st("spawn", Fx::ONE);
             self.st("spawnhp", v.hp_max);
             self.st("spawnsp", v.sp_max);
@@ -562,6 +578,27 @@ impl Game {
             };
             for &u in &p.defenders {
                 self.award_mob_xp(u, xp);
+            }
+            // 连续几队全员走出去：自动退一阶（01e）
+            if !p.is_raid {
+                if !vs.is_empty() && esc.len() == vs.len() {
+                    let n = or(self.s.lost_run, Fx::ZERO) + Fx::ONE;
+                    self.s.lost_run = Some(n);
+                    let need = self.b().lost_runs;
+                    let rid = p.region.clone();
+                    if need > Fx::ZERO && n >= need && rid == self.s.region {
+                        let h = self.heat_of(&rid);
+                        if h > Fx::ZERO {
+                            self.set_heat(h - Fx::ONE, false);
+                            self.push_fx(
+                                json!({ "type": "heat_back", "region": rid, "n": h - Fx::ONE }),
+                            );
+                        }
+                        self.s.lost_run = Some(Fx::ZERO);
+                    }
+                } else {
+                    self.s.lost_run = Some(Fx::ZERO);
+                }
             }
             let held_sum = |g: &Game| {
                 vs.iter()

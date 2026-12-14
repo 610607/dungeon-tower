@@ -186,25 +186,24 @@ impl Game {
         self.s.dust += d;
         Some(d)
     }
-    pub fn unsocket_glyph(&mut self, gear_uid: Uid, ai: usize) -> bool {
+    /// 卸下位置 k（句号 × 3 + 位置号）上的符文，恢复默认值。
+    pub fn unsocket_glyph(&mut self, gear_uid: Uid, k: usize) -> bool {
         let Some(g) = self.find_gear(gear_uid) else {
             return false;
         };
-        let Some(a) = self.gear_affixes(g).get(ai).cloned() else {
+        let Some(gl) = self.take_rune(g, k) else {
             return false;
         };
-        if !self.is_socket(&a) {
-            return false;
-        }
-        self.gear_affixes_mut(g).remove(ai);
-        self.return_glyph(&a);
-        self.refresh_word(g);
+        let gid = gl.id;
+        self.s.glyphs.push(gl);
         let kind = if matches!(g, Gear::Mob(_)) {
             "mob"
         } else {
             "item"
         };
-        self.push_fx(json!({ "type": "unsocket", "kind": kind, "uid": gear_uid, "glyph": a.id }));
+        self.push_fx(
+            json!({ "type": "unsocket", "kind": kind, "uid": gear_uid, "glyph": gid, "k": k }),
+        );
         true
     }
 
@@ -287,12 +286,11 @@ impl Game {
         self.s.items.retain(|x| !others.contains(&x.uid));
         let mut it = self.item_ref(uid).unwrap().clone();
         it.rar += Fx::ONE;
-        it.sockets = None;
         let rar = it.rar;
         it.enh = max(it.enh, enh);
         it.ilvl = Some(max(or(it.ilvl, Fx::ONE), ilvl));
-        self.top_up_xs(&mut it);
         *self.item_mut(uid).unwrap() = it;
+        self.top_up_lines(Gear::Item(uid));
         self.st(&format!("merge:item:{rar}"), Fx::ONE);
         self.push_fx(json!({ "type": "levelup", "kind": "item", "uid": uid }));
         true
@@ -365,7 +363,7 @@ impl Game {
         m.lv = vet.0;
         m.xp = vet.1;
         m.ilvl = max(or(Some(m.ilvl), Fx::ONE), ilvl);
-        m.sockets = None;
+        self.top_up_lines(Gear::Mob(uid));
         self.st(&format!("merge:mob:{rar}"), Fx::ONE);
         if self.mob_ref(uid).unwrap().revive <= Fx::ZERO {
             let hp = self.mob_max(self.mob_ref(uid).unwrap()).hp;
@@ -378,7 +376,7 @@ impl Game {
     }
 
     // ---------- 提装备等级 ----------
-    fn gear_rar(&self, g: Gear) -> Fx {
+    pub(crate) fn gear_rar(&self, g: Gear) -> Fx {
         match g {
             Gear::Item(u) => self.item_ref(u).unwrap().rar,
             Gear::Mob(u) => self.mob_ref(u).unwrap().rar,
@@ -1042,15 +1040,12 @@ impl Game {
             "uninstall" => ok(self.uninstall(&s(0), u(1))),
             "mergeGlyph" => ok(self.merge_glyph(u(0))),
             "socketGlyph" => {
-                if !self.socket_glyph(u(0), u(1)) {
-                    return ok(false);
-                }
-                let w = match self.find_gear(u(0)) {
-                    Some(Gear::Item(x)) => self.item_ref(x).unwrap().word.clone(),
-                    Some(Gear::Mob(x)) => self.mob_ref(x).unwrap().word.clone(),
-                    None => None,
+                // 第三个参数是位置（句号 × 3 + 位置号），不给就镶到第一个空位
+                let done = match args.get(2).and_then(|v| v.as_u64()) {
+                    Some(k) => self.socket_at(u(0), u(1), k as usize),
+                    None => self.socket_glyph(u(0), u(1)),
                 };
-                json!({ "ok": true, "word": w })
+                ok(done)
             }
             "unsocketGlyph" => {
                 if !self.unsocket_glyph(u(0), ix(1)) {

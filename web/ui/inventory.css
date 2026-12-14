@@ -174,3 +174,18 @@
 .dust-red { color:#ff6a5a !important; }
 .wk-how { padding:4px 8px 6px; color:#c9cbef; line-height:1.45; }
 .offer-cells .cell.gone { opacity:.45; filter:grayscale(.7); pointer-events:none; }
+
+/* 词条句（06b）：一句一组，三个位置按 时机 · 条件 · 做什么 竖排 */
+.ln { display:grid; grid-template-columns:18px 1fr; gap:3px 6px; margin:4px 0 6px; align-items:start; }
+.ln .ln-n { grid-row:span 3; font-weight:800; color:var(--dim, #9a90b8); text-align:center; padding-top:4px; }
+.ln .lc { display:flex; align-items:center; gap:6px; text-align:left; font-size:12.5px; line-height:1.35; padding:3px 6px; border-radius:4px; background:#ffffff0c; border:1px solid transparent; color:inherit; min-height:0; width:100%; }
+.ln .lc small { flex:0 0 auto; min-width:44px; font-size:10.5px; color:#a99fc8; }
+.ln .lc.shut { opacity:.55; }
+.ln .lc.open { border-color:#8f7ad855; border-style:dashed; }
+.ln .lc.rn { border-style:solid; border-color:#c79bff; background:#6b4bb033; }
+.ln .lc.rare span { color:#ffd56a; }
+.ln .lc.on { outline:2px solid #ffd56a; }
+.ln .lc.flash { animation:lcflash .9s ease-out; }
+@keyframes lcflash { from { background:#ffd56a66; } to { background:#ffffff0c; } }
+.cell .c-sk.txt { flex-direction:row; font:800 9px sans-serif; color:#ffd56a; background:#09070cd0; padding:0 2px; border-radius:2px; }
+.cell .c-sk.txt.free { color:#8fe07a; }

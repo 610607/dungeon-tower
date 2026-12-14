@@ -86,7 +86,7 @@
     else if (d.team) { const [k, id] = d.team.split(":"); teamSel = { kind: k, id }; teamJump = true; dirty = true; return; }
     else if (d.jailtog) { jailOpen = !jailOpen; dirty = true; return; }
     else if (d.gpick) { gpick = d.gpick === "1" && !gpick; dirty = true; return; }
-    else if (d.lsock) { const [gu, lu] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu); if (r.ok) { toast(t("qs_done", { name: affixFace(gl) })); if (r.word) wordPop(r.word); } }
+    else if (d.lsock) { const [gu, lu, k] = d.lsock.split(":").map(Number), gl = findGlyph(lu); r = G.socketGlyph(gu, lu, k); if (r.ok) toast(t("qs_done", { name: affixFace(gl) })); }
     else if (d.pull) { const [u, a] = d.pull.split(":").map(Number); r = G.unsocketGlyph(u, a); if (r.ok) { toast(t("gl_pulled", { name: affixFace(r.glyph) })); affSel = null; } }
     else if (d.gmerge) { r = G.mergeGlyph(+d.gmerge); if (r.ok) toast(t("gl_merged", { name: affixFace(findGlyph(+d.gmerge)), t: findGlyph(+d.gmerge).t })); }
     else if (d.off) { const [k, u] = d.off.split(":"); r = G.uninstall(k, +u); }
@@ -168,16 +168,16 @@
     }
     const sk = tab === "bag" && e.target.closest(".cell[data-sock]");
     if (sk) {
-      const [gu, lu] = sk.dataset.sock.split(":").map(Number), o = G.findGear(gu), r = G.socketGlyph(gu, lu);
-      if (r.ok) { gpick = false; affSel = o.affixes.findIndex(a => a.gid === lu); flash = { uid: gu, ai: affSel, until: performance.now() + 900, up: "" }; save(); if (r.word) wordPop(r.word); }
+      const [gu, lu, k] = sk.dataset.sock.split(":").map(Number), r = G.socketGlyph(gu, lu, k);
+      if (r.ok) { gpick = false; affSel = k; flash = { uid: gu, ai: k, until: performance.now() + 900, up: "" }; save(); }
       else toast(t("drop_no"));
       dirty = true; return;
     }
     const wc = tab === "bag" && e.target.closest(".cell[data-uid]");
     if (wc && wkTab !== "store") { if (wc.dataset.k !== "glyph") { const u = +wc.dataset.uid; peek = peek && peek.uid === u ? null : { kind: wc.dataset.k, uid: u }; dirty = true; } return; }
     if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; setSel(sel && sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
-    const row = tab === "bag" && e.target.closest(".wr[data-aff]");
-    if (row) { affSel = row.dataset.aff === "e" ? "e" : +row.dataset.aff; gpick = false; dirty = true; return; }
+    const row = tab === "bag" && e.target.closest("[data-aff]");
+    if (row) { affSel = +row.dataset.aff; gpick = false; dirty = true; return; }
     const hb = e.target.closest("[data-huntset]");
     if (hb) { const [rid, k] = hb.dataset.huntset.split("|"); G.setHunt(rid, k); save(); dirty = true; return; }
     const b = e.target.closest("button"); if (b) act(b);
@@ -221,15 +221,6 @@
     const pic = k => `<div class="art-icon" style="display:inline-block;${artStyle(k, px, 4)}"></div>`;
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("awaken_t", { name: nameOf("boss", b), n: b.aw })}</h2></div><div class="aw-pop">${pic(a0)}<span class="aw-arrow">→</span>${pic(a1)}</div><div class="small dim" style="margin-top:8px;text-decoration:line-through">${s0}</div><div style="font-size:13.5px;margin:4px 0 12px;line-height:1.6">${s1}</div><button class="gold" data-close="1">${t("ok")}</button>`;
     $("modal").classList.add("on");
-  }
-  let wordPopT = 0;
-  function wordPop(id) {
-    const now = performance.now(); if (now - wordPopT < 800) return; wordPopT = now;
-    const el = document.createElement("div"); el.className = "word-pop";
-    el.innerHTML = `${t("word_made", { name: t("special." + id) })}<small>${t("special_desc." + id)}</small>`;
-    document.body.appendChild(el);
-    if (el.animate && !RM) el.animate([{ transform: "translate(-50%,-50%) scale(.7)", opacity: 0 }, { transform: "translate(-50%,-50%) scale(1.05)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-50%) scale(1)", opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 1600, easing: "ease-out", fill: "forwards" });
-    setTimeout(() => el.remove(), 1650);
   }
   // ---------- 天赋长按连升 ----------
   let runeHold = null;
