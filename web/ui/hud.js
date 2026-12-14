@@ -28,7 +28,7 @@
       const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(artOf("boss", b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
       return `<button class="lt s-${s}${fi === activeFi ? " on" : ""}${alarm ? " alarm" : ""}" data-fi="${fi}" title="${(b ? nameOf("boss", b) : t("lm_none")) + " · " + t("lst_" + s)}" style="height:${th}px">${face}<b>${t("floor", { n: fl.depth })}</b></button>`;
     }).join("");
-    if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋</b><i>${nf(dc)}</i></button>`;
+    if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋B${st.floors.length + 1}</b><i>${nf(dc)}</i></button>`;
     else if (lockDig) lh += `<button class="lt dig lock" data-dig="lock" data-need="${lockDig.need}" title="${t("dig_lock", { n: st.floors.length + 1, name: runeName(lockDig.direct) })}" style="height:${th}px"><b>🔒</b><i>${t("floor", { n: st.floors.length + 1 })}</i></button>`;
     if (lh !== ltabsHtml) { $("ltabs").innerHTML = lh; ltabsHtml = lh; }
   }
@@ -38,12 +38,14 @@
     if (!r || G.nodeLv(id) > 0 || !G.runeOpen(id)) return null;
     // 标题写直接缺的那个；点了选中现在就能学的那一步（前置的前置）
     let need = id, direct = null;
+    const chain = [id];
     for (let guard = 0; guard < 20; guard++) {
       const miss = Object.entries(G.RUNES[need].req || {}).find(([k, m]) => G.nodeLv(k) < m);
       if (!miss) break;
-      need = miss[0]; direct = direct || need;
+      need = miss[0]; direct = direct || need; chain.unshift(need);
     }
-    return direct ? { id, need, direct } : null;
+    // chain：从现在能学的那一步到开层，依次要学的
+    return direct ? { id, need, direct, chain } : null;
   }
   $("dust-pill").addEventListener("click", () => toast(t("dust_tip")));
   $("ltabs").addEventListener("click", e => {
