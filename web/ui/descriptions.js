@@ -73,16 +73,22 @@
     }
     return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   };
+  // 稀有起本种固定一句，史诗、传说再随机加（设计者 12-14）
+  function itemInnate(it) {
+    const d = G.ITEMS[it.id], r = rarOf("item", it);
+    const lines = [...(r >= 1 ? d.rare || [] : []), ...(it.xs || []).map(k => (DATA.item_extra || [])[k]).filter(Boolean)];
+    return lines.length ? "。" + t("innate", { r: LOC.rar[r], d: sayText(lines, G.itemSc(it)) }) : "";
+  }
   function itemText(it) {
     const d = G.ITEMS[it.id], role = d.role ? t("role." + d.role) + " · " : "";
-    if (!d.fx) return role + sayText(d.say, G.itemSc(it));
+    if (!d.fx) return role + sayText(d.say, G.itemSc(it)) + itemInnate(it);
     const w = G.whenOf(it);
     let s = role + (w ? t("say.at_" + w.at) + t("say.who_all") : t("fx.when_every", { s: rt(G.itemCd(it)) })) + fxText(d.fx, G.itemSc(it), it);
     if (d.grow) s += "。" + t("fx.grow_" + d.grow.on, { n: d.grow.v });
     // 收尾件写预备要几层（按冒险者档次）
     const cm = JSON.stringify(d.fx).match(/"consume":"(\w+)"/), rp = cm && G.TAGS[cm[1] + "_ready"];
     if (rp && rp.prime) s += "。" + t("fx.ready_need", { tag: kwSt(cm[1]), a: rp.prime[0], b: rp.prime[1], c: rp.prime[2] });
-    return s;
+    return s + itemInnate(it);
   }
   function affixText(a) {
     const A = G.AFFIX[a.id];

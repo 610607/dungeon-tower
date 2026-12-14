@@ -286,12 +286,17 @@
   "auto_region_fwd_s": 60,
   "auto_region_retry_s": 300,
   "heat_soft": 10,
+  "drop_new_w": 6,
   "heat_try_warm": 60,
   "heat_try_s": 240,
   "heat_hp_hi": 1.6,
   "heat_gold_hi": 1.05,
   "heat_step_every": 2,
-  "rx_formula_n": 3
+  "rx_formula_n": 3,
+  "ilvl_spread": [
+   -2,
+   2
+  ]
  },
  "runes": [
   {
@@ -3123,6 +3128,18 @@
      "hit": "blade",
      "n": 2
     }
+   ],
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 1
+      }
+     ]
+    }
    ]
   },
   {
@@ -3134,6 +3151,18 @@
      "hit": "dark",
      "n": 2
     }
+   ],
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "tag": "dark",
+       "n": 1
+      }
+     ]
+    }
    ]
   },
   {
@@ -3144,6 +3173,18 @@
     {
      "hit": "gold",
      "n": 5
+    }
+   ],
+   "rare": [
+    {
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "hit": "gold",
+       "n": 2
+      }
+     ]
     }
    ]
   },
@@ -3162,6 +3203,18 @@
       }
      ]
     }
+   ],
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 1
+      }
+     ]
+    }
    ]
   },
   {
@@ -3175,6 +3228,18 @@
      "do": [
       {
        "hit": "dark",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "rare": [
+    {
+     "at": "flee",
+     "who": "all",
+     "do": [
+      {
+       "tag": "dark",
        "n": 1
       }
      ]
@@ -3196,6 +3261,18 @@
       }
      ]
     }
+   ],
+   "rare": [
+    {
+     "at": "mdown",
+     "who": "all",
+     "do": [
+      {
+       "hit": "gold",
+       "n": 2
+      }
+     ]
+    }
    ]
   },
   {
@@ -3206,6 +3283,18 @@
     {
      "hit": "oil",
      "n": 2
+    }
+   ],
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "tag": "oil",
+       "n": 1
+      }
+     ]
     }
    ]
   },
@@ -3219,7 +3308,19 @@
      "n": 2
     }
    ],
-   "role": "setup"
+   "role": "setup",
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "tag": "burn",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "wisp_t",
@@ -3247,7 +3348,19 @@
      ]
     }
    ],
-   "role": "setup"
+   "role": "setup",
+   "rare": [
+    {
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "tag": "burn",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "ember",
@@ -3263,7 +3376,19 @@
      "n": 1.5
     }
    ],
-   "role": "payoff"
+   "role": "payoff",
+   "rare": [
+    {
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "hit": "fire",
+       "n": 2
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "shroom",
@@ -3287,7 +3412,19 @@
      ]
     }
    ],
-   "role": "setup"
+   "role": "setup",
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "tag": "poison",
+       "n": 1
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "web",
@@ -3301,6 +3438,18 @@
       {
        "hit": "oil",
        "n": 2
+      }
+     ]
+    }
+   ],
+   "rare": [
+    {
+     "at": "flee",
+     "who": "all",
+     "do": [
+      {
+       "hit": "oil",
+       "n": 1
       }
      ]
     }
@@ -3327,7 +3476,19 @@
      ]
     }
    ],
-   "role": "payoff"
+   "role": "payoff",
+   "rare": [
+    {
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "tag": "poison",
+       "n": 2
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "coffin",
@@ -3361,6 +3522,18 @@
       }
      ]
     }
+   ],
+   "rare": [
+    {
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "tag": "dark",
+       "n": 1
+      }
+     ]
+    }
    ]
   },
   {
@@ -3375,6 +3548,18 @@
       {
        "hit": "dark",
        "n": 2
+      }
+     ]
+    }
+   ],
+   "rare": [
+    {
+     "at": "enter",
+     "who": "it",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 1
       }
      ]
     }
@@ -3506,6 +3691,18 @@
       }
      ]
     }
+   ],
+   "rare": [
+    {
+     "at": "mdown",
+     "who": "all",
+     "do": [
+      {
+       "hit": "dark",
+       "n": 1
+      }
+     ]
+    }
    ]
   },
   {
@@ -3519,6 +3716,18 @@
      "do": [
       {
        "emit": "down"
+      }
+     ]
+    }
+   ],
+   "rare": [
+    {
+     "at": "rise",
+     "who": "all",
+     "do": [
+      {
+       "tag": "dark",
+       "n": 1
       }
      ]
     }
@@ -3539,7 +3748,19 @@
      "n": 1
     }
    ],
-   "role": "setup"
+   "role": "setup",
+   "rare": [
+    {
+     "at": "down",
+     "who": "all",
+     "do": [
+      {
+       "hit": "ice",
+       "n": 1
+      }
+     ]
+    }
+   ]
   }
  ],
  "affixes": [
@@ -6957,5 +7178,107 @@
   "awaken": {
    "region": "border"
   }
- }
+ },
+ "item_extra": [
+  {
+   "at": "enter",
+   "who": "it",
+   "do": [
+    {
+     "hit": "blade",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "enter",
+   "who": "it",
+   "do": [
+    {
+     "tag": "burn",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "enter",
+   "who": "it",
+   "do": [
+    {
+     "tag": "poison",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "enter",
+   "who": "it",
+   "do": [
+    {
+     "hit": "fire",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "down",
+   "who": "all",
+   "do": [
+    {
+     "hit": "gold",
+     "n": 2
+    }
+   ]
+  },
+  {
+   "at": "down",
+   "who": "all",
+   "do": [
+    {
+     "tag": "poison",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "flee",
+   "who": "all",
+   "do": [
+    {
+     "hit": "dark",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "flee",
+   "who": "all",
+   "do": [
+    {
+     "tag": "dark",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "mdown",
+   "who": "all",
+   "do": [
+    {
+     "hit": "blade",
+     "n": 1
+    }
+   ]
+  },
+  {
+   "at": "rise",
+   "who": "all",
+   "do": [
+    {
+     "tag": "burn",
+     "n": 1
+    }
+   ]
+  }
+ ]
 }

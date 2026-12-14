@@ -60,6 +60,10 @@ pub struct Balance {
     pub heat_hp_hi: Fx,
     pub heat_rewards: Option<Map<String>>,
     pub heat_soft: Option<Fx>,
+    /// 开箱时没拿到过的种类权重乘几。
+    pub drop_new_w: Option<Fx>,
+    /// 掉落等级在本区等级上浮动：[下, 上]。
+    pub ilvl_spread: Option<Vec<Fx>>,
     /// 升难度试算：前几秒不算、之后算几秒（局内秒）。
     pub heat_try_warm: Option<Fx>,
     pub heat_try_s: Option<Fx>,

@@ -808,7 +808,7 @@ impl Game {
                 continue;
             };
             let d = db.item(&it.id);
-            for sy in &d.say {
+            for sy in Self::item_says(&db, it) {
                 if self.say_fits(sy, &e, Who::Item(uid)) {
                     self.run_say(sy, &e, Who::Item(uid), Some(si));
                 }
@@ -1520,6 +1520,20 @@ impl Game {
         };
         let mut out = base;
         out.extend(self.mob_innate(db, o));
+        out
+    }
+    /// 道具的句子：底版、稀有起本种固定的、史诗起随机加的。
+    pub fn item_says<'a>(db: &'a crate::game::Db, it: &crate::state::Item) -> Vec<&'a Say> {
+        let d = db.item(&it.id);
+        let mut out: Vec<&Say> = d.say.iter().collect();
+        if it.rar >= Fx::ONE {
+            out.extend(d.rare.iter());
+        }
+        for &k in it.xs.iter().flatten() {
+            if let Some(s) = db.c.item_extra.get(k as usize) {
+                out.push(s);
+            }
+        }
         out
     }
     pub fn boss_says<'a>(&self, db: &'a crate::game::Db, uid: Uid) -> Vec<&'a Say> {

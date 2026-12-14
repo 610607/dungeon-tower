@@ -75,6 +75,9 @@ pub struct Item {
     pub rec: Option<Rec>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_new: Option<bool>,
+    /// 史诗、传说随机加的句子：内容表 `item_extra` 的下标。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xs: Option<Vec<u32>>,
     /// 换装（界面的记号，跟存档走）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub costumes: Option<Value>,
