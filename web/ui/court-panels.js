@@ -91,7 +91,11 @@
     else {
       // 下一层锁在天赋上：写出缺的那个天赋，进度是现在能学的那一步的价钱（复试：B3 的前置链藏在天赋树顶上）
       const lk = digLock();
-      if (lk) { const c = G.runeCost(lk.need); add("icon.t.dig_b2", t("dig_lock", { n: st.floors.length + 1, name: runeName(lk.direct) }), Math.min(c, st.magic), c, `data-goto="rune" data-need="${lk.need}"`); }
+      // 复试：先写 1500 后变 21.0k，玩家不知道 B3 到底要多少。整条链写出来：几步、下一步、合计
+      if (lk) {
+        const steps = lk.chain.map(id => G.RUNES[id].costs[G.nodeLv(id)] || 0), c = steps[0], total = steps.reduce((a, x) => a + x, 0);
+        add("icon.t.dig_b2", t("dig_chain", { n: st.floors.length + 1, k: lk.chain.length, name: runeName(lk.need), total: nf(total) }), Math.min(c, st.magic), c, `data-goto="rune" data-need="${lk.need}"`);
+      }
     }
     return `<section class="milestones"><h3>${t("goal_h")}</h3>${rows.join("") || t("goal_none")}</section>`;
   }
