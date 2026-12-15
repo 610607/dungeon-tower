@@ -3,6 +3,7 @@
 //   node playtest/ui-audit.js            检查（先 python3 web/build.py --dev）
 //   node playtest/ui-audit.js --bless    有意改了界面后重记基线，和改动一起提交，合并请求里写为什么变
 //   node playtest/ui-audit.js --shots 目录   顺便存截图（不进仓库）
+//   node playtest/ui-audit.js --dump 文件    把每屏查出的全部条目存下来（对照用）
 const fs = require('node:fs'), path = require('node:path');
 const { root, open, TABS } = require('./ui-page.js');
 const BASE = path.join(__dirname, 'ui-audit.json');
@@ -108,11 +109,12 @@ const STATES = {
     }
   } finally { await b.close(); }
 
+  const di = process.argv.indexOf('--dump'); if (di > 0) fs.writeFileSync(process.argv[di + 1], JSON.stringify(res, null, 1));
   // 每页每项只记个数和前几条，基线比个数
   const sum = {};
   for (const [k, v] of Object.entries(res)) for (const [kind, list] of Object.entries(v)) {
     const n = Array.isArray(list) ? list.length : list;
-    if (n) sum[`${k} ${kind}`] = { n, eg: Array.isArray(list) ? [...new Set(list)].slice(0, 4) : undefined };
+    if (n) sum[`${k} ${kind}`] = { n, eg: Array.isArray(list) ? [...new Set(list)].slice(0, /offColor|fontSize/.test(kind) ? 99 : 4) : undefined };
   }
   if (bless) {
     fs.writeFileSync(BASE, JSON.stringify(Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v.n])), null, 1) + '\n');
