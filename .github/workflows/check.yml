@@ -27,6 +27,8 @@ jobs:
       - run: pip install pillow
       - run: node playtest/manifest.js --remote
       - run: node --check web/core.js
+      # 文字的 AI 腔检查（#160）：规则 playtest/zh-lint.json，判错的进 zh-lint-waivers.json
+      - run: node playtest/zh-lint.js
       # 数值表（content/tables）是源头，要和 content/tower.json 一致；策划案的只读表和曲线表（docs/design/data）要重导过。
       - run: python3 content/tables.py check
       - run: python3 docs/design/tools/export.py --check

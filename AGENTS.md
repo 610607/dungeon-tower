@@ -41,6 +41,7 @@
 ```sh
 node playtest/manifest.js   # 发布清单核对
 node --check web/core.js
+node playtest/zh-lint.js     # 文字的 AI 腔检查（禁/限/看上下文），判错的写进 playtest/zh-lint-waivers.json 带理由
 python3 content/tables.py check               # 数值表和内容表一致（改了表先 push，改了内容表的结构先 pull）
 python3 docs/design/tools/export.py --check   # 策划案的只读表和曲线表；数变了先 python3 docs/design/tools/export.py 重导
 python3 web/build.py
