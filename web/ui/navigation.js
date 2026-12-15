@@ -15,6 +15,42 @@
   });
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // 树的缩放：按钮、滚轮、双指。以指着的那一点为中心缩放，缩完那一点还在原处
+  const TZ_MIN = 0.5, TZ_MAX = 1.8;
+  function applyZoom() { document.documentElement.style.setProperty("--tz", ui.treeZoom); }
+  function zoomTree(tw, z, ax, ay) {
+    z = Math.min(TZ_MAX, Math.max(TZ_MIN, Math.round(z * 100) / 100)); if (z === ui.treeZoom) return;
+    const r = tw.getBoundingClientRect(), cs = getComputedStyle(tw), pl = parseFloat(cs.paddingLeft), pt = parseFloat(cs.paddingTop);
+    if (ax == null) { ax = r.width / 2; ay = r.height / 2; }
+    const cx = (tw.scrollLeft + ax - pl) / ui.treeZoom, cy = (tw.scrollTop + ay - pt) / ui.treeZoom;
+    ui.treeZoom = z; applyZoom();
+    tw.scrollLeft = cx * z + pl - ax; tw.scrollTop = cy * z + pt - ay;
+    saveUi();
+  }
+  applyZoom();
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-tz]"); if (!b) return;
+    const tw = b.closest(".tpage")?.querySelector(".twrap"); if (tw) zoomTree(tw, ui.treeZoom * (+b.dataset.tz > 0 ? 1.25 : 0.8));
+  });
+  document.addEventListener("wheel", e => {
+    const tw = e.target.closest?.(".twrap"); if (!tw) return;
+    e.preventDefault();
+    const r = tw.getBoundingClientRect();
+    zoomTree(tw, ui.treeZoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  let pinch = null;
+  const tDist = ts => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+  document.addEventListener("touchstart", e => {
+    const tw = e.target.closest?.(".twrap");
+    pinch = tw && e.touches.length === 2 ? { tw, d: tDist(e.touches), z: ui.treeZoom } : null;
+  }, { passive: true });
+  document.addEventListener("touchmove", e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const r = pinch.tw.getBoundingClientRect(), mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
+    zoomTree(pinch.tw, pinch.z * tDist(e.touches) / pinch.d, mx, my);
+  }, { passive: false });
+  document.addEventListener("touchend", e => { if (e.touches.length < 2) pinch = null; });
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
   const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />`, rune: () => html`<${RunePage} />`, bag: () => html`<${BagPage} />`, here: () => html`<${HerePage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽

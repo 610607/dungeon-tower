@@ -17,6 +17,7 @@
       filter: "all",      // 页面筛选
       teamSel: null,      // 图鉴选中的
       teamView: "unit",   // 图鉴看单位还是形态
+      treeZoom: 1,        // 天赋树的缩放（天赋页、层主天赋弹窗共用）
       runeSel: null,      // 天赋页选中的节点
       btUid: null,        // 层主专精看的哪个层主
       btSel: null,        // 层主专精选中的节点

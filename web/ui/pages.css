@@ -1,7 +1,7 @@
 /* 页面 A：符文树（四分支横向并排可视化树） */
 .rune-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:8px 12px; background:#292c56; border:1px solid #494e9b; border-radius:6px; font-size:12px; flex-wrap:wrap; }
 .rune-bar b { color:#ffe39e; font-size:12px; }
-.tpage { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; }
+.tpage { position:relative; display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; }
 .twrap { flex:none; padding:20px; cursor:grab; touch-action:pan-x pan-y; background:#2c2f5d; border:1px solid #494e9b; border-radius:6px; overflow:auto; max-width:100%; }
 .tree { position:relative; }
 .tree svg { position:absolute; left:0; top:0; }
@@ -183,3 +183,10 @@
 .camp-card > b { color:var(--gold); }
 .camp-drops { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
 .camp-drops span { display:flex; flex-direction:column; align-items:center; font-size:12px; color:#d2d5f2; width:52px; }
+
+/* 天赋树（设计者 12-15：不露滚动条，能放大缩小）：滚动条藏起来，照样拖、照样滚；缩放走 --tz（ui.treeZoom） */
+.twrap { scrollbar-width:none; }
+.twrap::-webkit-scrollbar { display:none; }
+.twrap .tree { zoom:var(--tz, 1); }
+.tzoom { position:absolute; left:8px; top:8px; z-index:2; display:flex; gap:4px; }
+.tzoom button { width:36px; padding:0; font-size:16px; }

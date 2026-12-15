@@ -36,5 +36,5 @@
     if (!ui.runeSel || !nodes.some(r => r.id === ui.runeSel)) ui.runeSel = (nodes.find(r => stOf(r.id) === "can") || nodes[0]).id;
     const o = { lv: G.nodeLv, st: stOf, ic: id => "icon.t." + G.statOf(id), name: runeName, cost: G.runeCost, attr: "data-tnode", gap: 1.5, sel: ui.runeSel, root: icon("icon.t.root") };
     return html`<div class="rune-bar"><b>${t("tab_rune")}</b><span class="small">${t("rune_total", { n: totalLv })} · ${t("magic")} ${nf(st.magic)}</span><button class="sm" data-reset="1">${t("reset")}</button></div>
-      <div class="tpage"><div class="twrap"><${Tree} nodes=${nodes} o=${o} /></div><${RuneDetail} r=${nodes.find(x => x.id === ui.runeSel)} /></div>`;
+      <div class="tpage"><div class="tzoom"><button class="sm" data-tz="-1">－</button><button class="sm" data-tz="1">＋</button></div><div class="twrap"><${Tree} nodes=${nodes} o=${o} /></div><${RuneDetail} r=${nodes.find(x => x.id === ui.runeSel)} /></div>`;
   }
