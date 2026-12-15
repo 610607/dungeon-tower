@@ -58,7 +58,9 @@
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
     if (typeof markDrop === "function") markDrop();
   }
+  let loggedTab = null;
   function renderPage() {
+    if (loggedTab !== ui.tab) { loggedTab = ui.tab; G.logMark("page", { tab: ui.tab }); }
     const rBuy = affordableRuneCount(), st = S();
     const nFresh = st.items.filter(o => o.isNew).length + st.mobs.filter(o => o.isNew).length + st.bosses.filter(o => o.isNew).length;
     const raidDot = G.raidReady() && !st.cleared.includes(st.region);

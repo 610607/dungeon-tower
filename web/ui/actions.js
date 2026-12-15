@@ -120,6 +120,7 @@
       ui.dkDetail = false;
     }
     else if (d.exp) { const raw = G.exportSave(), box = $("save-box"); if (box) box.value = raw; try { navigator.clipboard.writeText(raw).then(() => toast(t("save_copied")), () => {}); } catch (e) {} return; }
+    else if (d.logexp) { const raw = JSON.stringify(G.logGet()), box = $("save-box"); if (box) box.value = raw; try { navigator.clipboard.writeText(raw).then(() => toast(t("save_copied")), () => {}); } catch (e) {} return; }
     else if (d.imp) { const box = $("save-box"); if (box && box.value.trim() && window.__import(box.value.trim())) { toast(t("save_loaded")); lastTab = null; } else toast(t("save_bad")); return; }
     else if (d.reorder) { if (ui.slotSel && ui.slotSel.kind === "item") place("item", +d.reorder, ui.slotSel.fi, ui.slotSel.si); return; }
     else if (d.info) { const [k, u] = d.info.split(":"); ui.tab = "bag"; ui.wkTab = "store"; ui.peek = null; ui.bagKind = k; wkUnl = false; lastTab = null; saveUi(); setSel({ kind: k, uid: +u }); return; }

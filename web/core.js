@@ -100,7 +100,14 @@
     }
     // 操作以后马上并一次局面：界面常常拿着操作前的对象接着读
     const changed = () => { stale = 2; memo.clear(); fxNew = true; if (S) state(); };
-    const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); return r; };
+    const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
+    // 行为记录（#193）：opts.log 为真时记每次操作，另可记“回来”“翻页”这类记号（logMark），只在局面外面，不进存档。
+    // 一行：t 局内秒，k 操作或记号，其余是参数；snap 是局面摘要（区、档、星、拦截率、金币）。
+    const LOG = opts.log ? [] : null, LOG_MAX = opts.logMax || 5000;
+    const QUIET = { markSeen: 1, markAllSeen: 1, setCoach: 1, clearOffline: 1, setCostumes: 1 };
+    function note(k, o) { LOG.push(Object.assign({ t: +S.time.toFixed(1), k }, o)); if (LOG.length > LOG_MAX) LOG.splice(0, LOG.length - LOG_MAX); }
+    function snap() { const s = state(), m = q("metrics"); return { reg: s.region, tier: s.tier || 0, star: heatOf(s.region), stop: m.stopRate, gold: s.magic, mpm: m.magicPerMin }; }
+    function logMark(k, o) { if (LOG) note(k, Object.assign({ snap: snap() }, o || {})); }
     // 查询只看局面和参数：局面没动（没推进、没操作）时同样的问法直接用上次的答案。对象参数按对象本身认
     const memo = new Map(), objId = new WeakMap();
     let objN = 0;
@@ -200,6 +207,8 @@
       // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
       get loadErr() { return lastLoadErr; },
       step, drainFx, exportSave, loadSave, edit, free,
+      // 行为记录（opts.log）
+      logMark, logGet: () => LOG ? LOG.slice() : [], logPut: l => { if (LOG && Array.isArray(l)) { LOG.length = 0; LOG.push(...l.slice(-LOG_MAX)); } },
       // 查找
       region, findItem, findMob, findGear, gearKind, findBoss, findGlyph, findJail, placeOf, ownMob, heatOf, heatMaxOf, stopsIn, campOf, campOpen, kindsIn, poolIn, nodeLv, raidNeed, rosterNeed, heroOf,
       btLv, bossTree, btNode, formIdOf, formOf, recOf, sayW, awTier, awOf, mobInnate, mobSays, bossSays, huntInfo, regionInfo,
