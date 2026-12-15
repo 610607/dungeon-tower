@@ -87,6 +87,11 @@
     // 连锁页：每层当前层各比一次（当前层有高亮）
     S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`ChainPage ${fi}`, html`<${ChainPage} />`, pageChain()); });
     ui.activeFi = keep.fi;
+    // 天赋页：默认选中的一个，再挑几个状态不同的节点各比一次
+    const keepR = ui.runeSel;
+    cmp("RunePage", html`<${RunePage} />`, pageRune());
+    for (const r of (DATA.runes || []).filter(r => G.runeOpen(r.id)).filter((_, i) => i % 7 === 0)) { ui.runeSel = r.id; cmp(`RunePage ${r.id}`, html`<${RunePage} />`, pageRune()); }
+    ui.runeSel = keepR;
     // 图鉴页：词条页；每个层主、每种部下选中各比一次；牢房收着、开着各一次
     const keepT = { v: ui.teamView, sel: ui.teamSel, jail: jailOpen };
     ui.teamView = "words"; cmp("TeamPage words", html`<${TeamPage} />`, pageTeam());

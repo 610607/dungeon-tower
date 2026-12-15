@@ -1,25 +1,8 @@
   const pages = { here:() => hereHtml(WIDE() ? "side" : null), goal:pageGoal, chain:pageChain, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
   const dotSeen = {};
   let pageHtml = "", lastTab = null, revealForm = false, teamJump = false;
-  let treeBusyUntil = 0, treePan = null, treeSwallow = 0;
-  function patchRune(html) {
-    const body = $("page-body"), tw = body.querySelector(".twrap");
-    if (!tw) return false;
-    const tpl = document.createElement("template"); tpl.innerHTML = html;
-    const tw2 = tpl.content.querySelector(".twrap");
-    if (!tw2) return false;
-    if (tw.innerHTML !== tw2.innerHTML) {
-      if (treePan || performance.now() < treeBusyUntil) return true;
-      const x = tw.scrollLeft, y = tw.scrollTop; tw.innerHTML = tw2.innerHTML; tw.scrollLeft = x; tw.scrollTop = y;
-    }
-    for (const sel of [".rune-bar", ".tdet"]) {
-      const a = body.querySelector(sel), b = tpl.content.querySelector(sel);
-      if (a && b && a.outerHTML !== b.outerHTML) a.replaceWith(b);
-    }
-    return true;
-  }
+  let treePan = null, treeSwallow = 0;
   // 树框：手指拖动走原生滚动；鼠标按住也能拖。拖过了不算点
-  $("page-body").addEventListener("scroll", e => { if (e.target.classList?.contains("twrap")) treeBusyUntil = performance.now() + 500; }, true);
   $("page-body").addEventListener("pointerdown", e => {
     const tw = e.target.closest(".twrap"); if (!tw) return;
     if (e.pointerType === "mouse" && e.button === 0) treePan = { tw, x: e.clientX, y: e.clientY, l: tw.scrollLeft, t: tw.scrollTop, moved: false };
@@ -28,12 +11,12 @@
     const p = treePan; if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!p.moved && Math.hypot(dx, dy) > 6) { p.moved = true; p.tw.classList.add("panning"); }
-    if (p.moved) { p.tw.scrollLeft = p.l - dx; p.tw.scrollTop = p.t - dy; treeBusyUntil = performance.now() + 500; }
+    if (p.moved) { p.tw.scrollLeft = p.l - dx; p.tw.scrollTop = p.t - dy; }
   });
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
-  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />` };
+  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />`, rune: () => html`<${RunePage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
@@ -83,21 +66,22 @@
         revealForm = false;
       }
       if (teamJump && ui.tab === "team") body0.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
+      // 天赋页：刚进页时把选中的节点滚到树框中间（首屏不再是空白一角）；同页重画树框不换，位置自己留着
+      const tw = lastTab !== ui.tab && body0.querySelector(".twrap");
+      if (tw) {
+        const n = tw.querySelector(".tn.sel") || tw.querySelector(".tn.root");
+        if (n) { const a = n.getBoundingClientRect(), w = tw.getBoundingClientRect(); tw.scrollLeft += a.left - w.left - (w.width - a.width) / 2; tw.scrollTop += a.top - w.top - (w.height - a.height) / 2; }
+      }
       teamJump = false;
       pageHtml = ""; lastTab = ui.tab; glowUids.clear(); return;
     }
     if (body0.dataset.vdom === "1") { mount(null, body0); delete body0.dataset.vdom; }
     const html = pages[ui.tab]();
-    // 天赋页：金币一变整页就重画，会打断手指拖树。同页时只换变了的那几块，手正按着或刚滚过就先不动树
-    if (ui.tab === "rune" && lastTab === "rune" && html !== pageHtml && patchRune(html)) { pageHtml = html; return; }
     if (html !== pageHtml || lastTab !== ui.tab) {
       const body = $("page-body"), top = lastTab === ui.tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === ui.tab && g0 ? g0.scrollTop : 0;
       const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
       // 合成、分解分页（手机整页在 .wk-body 里滚）：同一分页重画时留住位置
       const wb0 = lastTab === ui.tab && body.querySelector(".wk-body"), wbAt = wb0 ? [wb0.closest(".wk").dataset.sub, wb0.scrollTop] : null;
-      // 天赋树在自己的框里滚：同页重画时留住位置，刚进页时把选中的节点滚到中间（首屏不再是空白一角）
-      // 看页上原来是不是天赋树（lastTab 有时被清空强制重画，不能拿它判断），点节点、学天赋都不让树挪
-      const tw0 = ui.tab === "rune" && body.querySelector(".twrap"), twAt = tw0 ? [tw0.scrollLeft, tw0.scrollTop] : null;
       // 战斗更新会重建编队。保留同一层、同一页的滚动位置。
       const sameFloor = ui.tab === "here" && lastTab === ui.tab && body.querySelector(".dk")?.dataset.floor === String(ui.activeFi);
       const offsets = new Map();
@@ -128,12 +112,6 @@
       // 手机合成页：背包不满一屏时，详情抽屉跟着往上提，不留一大块空、也不把详情压成一小条
       const wd = PHONE() && body.querySelector(".wk-detail:not(.none)"), wg = wd && body.querySelector("#wk-grid");
       if (wg) wd.style.top = Math.max(150, Math.min(300, wg.offsetTop + wg.scrollHeight + 2)) + "px";
-      const tw1 = body.querySelector(".twrap");
-      if (tw1 && twAt) { tw1.scrollLeft = twAt[0]; tw1.scrollTop = twAt[1]; }
-      else if (tw1) {
-        const n = tw1.querySelector(".tn.sel") || tw1.querySelector(".tn.root");
-        if (n) { const a = n.getBoundingClientRect(), w = tw1.getBoundingClientRect(); tw1.scrollLeft += a.left - w.left - (w.width - a.width) / 2; tw1.scrollTop += a.top - w.top - (w.height - a.height) / 2; }
-      }
       // 手机：选中的格子滚进抽屉上面露出的两行
       if (ui.tab === "bag" && ui.sel && ui.sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
       wkLastSel = ui.sel ? ui.sel.uid : 0;
