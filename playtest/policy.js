@@ -1,6 +1,9 @@
 // 机器人的操作：bot.js（曲线）和 trace.js（参考轨迹，#653）共用。只走玩家能点的接口。
-// makeBot(g, DATA) 返回 act()，每隔一段调一次。
-module.exports = function makeBot(g, DATA) {
+// makeBot(g, DATA, opts) 返回 act()，每隔一段调一次。
+// opts.pick 换装的看法（性格机器人，#194）：默认按件的分数；"rar" 只看稀有度（不管反应和分数）；
+// "try" 研究连锁：先照默认，再在每层挑几件换上试跑一段（heatTry），拦得更多或赚得更多才留。
+module.exports = function makeBot(g, DATA, opts = {}) {
+  const PICK = opts.pick || "score";
   const S = () => g.state;
   // 天赋树都是无损的：所有节点按价格从低到高点
   const RUNE_PRIO = DATA.runes.map(r => r.id);
@@ -31,17 +34,21 @@ module.exports = function makeBot(g, DATA) {
         g.socketGlyph(gear.uid, gl.uid);
       }
     }
-    // 同名道具换上底数更高的（装备等级/稀有度）
-    st.floors.forEach((f, fi) => f.items.forEach((uid, si) => {
-      const cur = uid && g.findItem(uid); if (!cur) return;
-      const better = st.items.filter(x => x.id === cur.id && !g.placeOf("item", x.uid) && g.itemSc(x) > g.itemSc(cur) * 1.05).sort((a, b) => g.itemSc(b) - g.itemSc(a))[0];
-      if (better) g.install("item", better.uid, fi, si);
-    }));
-    st.floors.forEach((f, fi) => f.mobs.forEach((uid, si) => {
-      const cur = uid && g.findMob(uid); if (!cur) return;
-      const better = st.mobs.filter(x => !g.placeOf("mob", x.uid) && g.mobMax(x).atk > g.mobMax(cur).atk * 1.05).sort((a, b) => g.mobMax(b).atk - g.mobMax(a).atk)[0];
-      if (better) g.install("mob", better.uid, fi, si);
-    }));
+    if (PICK === "rar") byRarity(st);
+    else {
+      // 同名道具换上底数更高的（装备等级/稀有度）
+      st.floors.forEach((f, fi) => f.items.forEach((uid, si) => {
+        const cur = uid && g.findItem(uid); if (!cur) return;
+        const better = st.items.filter(x => x.id === cur.id && !g.placeOf("item", x.uid) && g.itemSc(x) > g.itemSc(cur) * 1.05).sort((a, b) => g.itemSc(b) - g.itemSc(a))[0];
+        if (better) g.install("item", better.uid, fi, si);
+      }));
+      st.floors.forEach((f, fi) => f.mobs.forEach((uid, si) => {
+        const cur = uid && g.findMob(uid); if (!cur) return;
+        const better = st.mobs.filter(x => !g.placeOf("mob", x.uid) && g.mobMax(x).atk > g.mobMax(cur).atk * 1.05).sort((a, b) => g.mobMax(b).atk - g.mobMax(a).atk)[0];
+        if (better) g.install("mob", better.uid, fi, si);
+      }));
+      if (PICK === "try" && !st.raid) trySwaps(st);
+    }
     for (const [i, id] of st.slots.entries()) {
       const available = st.skills.find(s => !st.slots.includes(s));
       if (!id && available) g.setSkill(i, available);
@@ -66,6 +73,40 @@ module.exports = function makeBot(g, DATA) {
       else if (rate >= 95 && h < hm) { g.setHeat(h + 1); heatT = st.time; }
     }
     if (g.raidReady() && !st.cleared.includes(st.region)) g.startRaid();
+  }
+  // 只看稀有度：每个格位换上没上阵的、稀有度更高的那件（同稀有度不换）
+  function byRarity(st) {
+    for (const [kind, list, find] of [["item", "items", g.findItem], ["mob", "mobs", g.findMob]]) {
+      st.floors.forEach((f, fi) => f[list].forEach((uid, si) => {
+        const cur = uid && find(uid), r0 = cur ? cur.rar || 0 : -1;
+        const best = st[list].filter(x => !g.placeOf(kind, x.uid) && (x.rar || 0) > r0).sort((a, b) => (b.rar || 0) - (a.rar || 0))[0];
+        if (best) g.install(kind, best.uid, fi, si);
+      }));
+    }
+  }
+  // 研究连锁：随机挑几个格位，拿仓库里分数靠前、和格位里不同名的几件轮流换上，用 heatTry 试跑同一难度
+  let tryRng = (opts.seed || 1) >>> 0;
+  const rnd = n => { tryRng = (tryRng * 1103515245 + 12345) >>> 0; return tryRng % n; };
+  function trySwaps(st) {
+    const n = g.heatOf(st.region), score = r => r.rate * 1e12 + r.magicPerMin;
+    const slots = [];
+    st.floors.forEach((f, fi) => { f.items.forEach((u, si) => slots.push(["item", fi, si])); f.mobs.forEach((u, si) => slots.push(["mob", fi, si])); });
+    for (let k = 0; k < Math.min(opts.tries || 3, slots.length); k++) {
+      const [kind, fi, si] = slots.splice(rnd(slots.length), 1)[0];
+      const fl = S().floors[fi], cur = kind === "item" ? fl.items[si] : fl.mobs[si];
+      const curObj = cur && (kind === "item" ? g.findItem(cur) : g.findMob(cur));
+      const cands = (g.shelf(fi, kind, si, false).list || []).filter(o => o.fi == null).map(o => kind === "item" ? g.findItem(o.uid) : g.findMob(o.uid)).filter(o => o && (!curObj || o.id !== curObj.id)).slice(0, 3);
+      if (!cands.length) continue;
+      let best = cur, bestS = score(g.heatTry(n));
+      for (const c of cands) {
+        if (!g.install(kind, c.uid, fi, si).ok) continue;
+        const sc = score(g.heatTry(n));
+        if (sc > bestS) { bestS = sc; best = c.uid; }
+      }
+      const now = kind === "item" ? S().floors[fi].items[si] : S().floors[fi].mobs[si];
+      if (best && now !== best) g.install(kind, best, fi, si);
+      else if (!best && now) g.uninstall(kind, now);
+    }
   }
   return act;
 };
