@@ -729,6 +729,8 @@
     "wave_hp": "冒险者 {n} 人 · 生命 {hp}",
     "wave_pile": "赏金 {g}",
     "wave_clear": "击退",
+    "cards_none": "暂无冒险者",
+    "cards_revive": "复活 {s}s",
     "qs_pv": "镶嵌后：{d}",
     "kw_new_rx": "新发现反应：{name}（{a}）。图鉴里可查",
     "cx_units": "层主和部下",
