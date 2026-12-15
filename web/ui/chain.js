@@ -1,8 +1,11 @@
   // ---------- 连锁页（#50）：全塔每层提供什么、触发什么、缺什么、带入下层什么 ----------
   // 每分钟次数：每 10 秒记一次各层反应的累计数（核心按层记在 stat 的 rxf:层:反应），拿一分钟前的比
+  // 时钟只在没暂停时走：暂停后连锁页停在暂停前的数，不会一分钟后全变 0
   const rxSnaps = [];
+  let rxClk = 0, rxWall = performance.now();
+  function rxNow() { const n = performance.now(); if (!ui.paused) rxClk += n - rxWall; rxWall = n; return rxClk; }
   function rxSample() {
-    const now = performance.now(), last = rxSnaps[rxSnaps.length - 1];
+    const now = rxNow(), last = rxSnaps[rxSnaps.length - 1];
     if (last && now - last.t < 10000) return;
     const m = {}, stat = S().stat || {};
     for (const k in stat) if (k.startsWith("rxf:") || k.startsWith("dmgf:")) m[k] = stat[k];
@@ -14,18 +17,18 @@
   function rxRate(fi, id) {
     rxSample();
     const k = `rxf:${fi}:${id}`, now = (S().stat || {})[k] || 0;
-    const old = rxSnaps.find(s => performance.now() - s.t <= 61000) || rxSnaps[0];
+    const t = rxNow(), old = rxSnaps.find(s => t - s.t <= 61000) || rxSnaps[0];
     if (!old) return 0;
-    const dt = Math.max(10, (performance.now() - old.t) / 1000);
+    const dt = Math.max(10, (t - old.t) / 1000);
     return Math.round((now - (old.m[k] || 0)) * 60 / dt);
   }
   // 一层最近一分钟的伤害（核心按层记 dmgf:层）
   function dmgRate(fi) {
     rxSample();
     const k = `dmgf:${fi}`, now = (S().stat || {})[k] || 0;
-    const old = rxSnaps.find(s => performance.now() - s.t <= 61000) || rxSnaps[0];
+    const t = rxNow(), old = rxSnaps.find(s => t - s.t <= 61000) || rxSnaps[0];
     if (!old) return 0;
-    const dt = Math.max(10, (performance.now() - old.t) / 1000);
+    const dt = Math.max(10, (t - old.t) / 1000);
     return Math.round((now - (old.m[k] || 0)) * 60 / dt);
   }
   // 反应章：金边单色章，右上角绯红角标写次数；未触发是空座（#59）

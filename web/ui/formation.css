@@ -155,7 +155,7 @@
   :is(.dk:not(.idle), .dk.compact) .dk-slots { grid-template-columns:104px minmax(0,1fr); gap:5px 8px; padding:5px 8px; }
   :is(.dk:not(.idle), .dk.compact) .dk-col .cell { width:50px; height:50px; }
   :is(.dk:not(.idle), .dk.compact) .dk-col .cell .c-art { transform:scale(.7); top:-5px; }
-  :is(.dk:not(.idle), .dk.compact) .dk-col .cell .c-nm { font-size:12px; }
+  :is(.dk:not(.idle), .dk.compact) .dk-col .cell .c-nm { font-size:12px; letter-spacing:-1px; text-overflow:clip; }
   :is(.dk:not(.idle), .dk.compact) .dk-ch { width:13px; font-size:12px; letter-spacing:1px; }
   :is(.dk:not(.idle), .dk.compact) .lm-pic .art-icon { transform:scale(.7); }
   :is(.dk:not(.idle), .dk.compact) .lm-lv { display:none; }

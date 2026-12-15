@@ -136,7 +136,10 @@
     const side = `<div class="cb-h">${t("sc_list_h", { n: p.n })}</div><div class="wk-grid cb-grid" id="wk-grid">${p.list.map(({ k, o }) => cellHtml(k, o, { nodrag: true, sel: ui.peek && ui.peek.uid === o.uid })).join("") || `<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
     return `<div class="wk-body"><div class="cb-bench">${scope}${tiers}${sum}${btn}${auto}</div><div class="cb-side">${side}</div></div>${peekCard()}`;
   }
+  // 符文怎么用的说明只在第一次看符文的这一局里出（存在局面的 coach 里）
+  let glHowOn = false;
   function glyphCard(gl) {
+    if (!(S().coach || {}).gl_how) { G.setCoach("gl_how"); glHowOn = true; }
     const m = G.glyphMergeable(gl.uid).length + 1, canM = (gl.t || 1) < G.tierMax();
     const rows = [`<div class="wr fixed">${slotLab(gl)}<i class="tb t${gl.t || 1}">${tierLab(gl.t)}</i><span class="tx2">${runeText(gl)}</span></div>`];
     // 有空位的上阵件：点一下跳到层主页选中那一格（镶嵌在层主页做）
@@ -150,7 +153,7 @@
     else rows.push(`<div class="wr skill"><span class="tx2">${t("gl_to_none")}</span></div>`);
     return `<div class="wk-card">
       <div class="wk-head"><span class="g-rune hd t${gl.t || 1}">${t("affix_name." + gl.id).slice(-1)}</span><div><b>${t("affix_name." + gl.id)}</b><div class="rr">${t("tab_glyph")} · ${tierLab(gl.t)}</div></div><button class="sm x" data-desel="1">✕</button></div>
-      <div class="wk-base">${t("gl_how")}</div>
+      ${glHowOn ? `<div class="wk-base">${t("gl_how")}</div>` : ""}
       <div class="wk-rows">${rows.join("")}</div>
       <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}<button data-gscrap="${gl.uid}">${t("gl_scrap", { n: Math.round((B.glyph_dust || 5) * (gl.t || 1) * (1 + DATA.regions.findIndex(r => r.id === S().region))) })}</button></div>
     </div>`;

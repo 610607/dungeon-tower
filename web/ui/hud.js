@@ -120,6 +120,8 @@
     for (const [k, show, fin] of COACH) {
       if (done[k]) continue;
       if ((done["s_" + k] || k !== "deploy") && fin(st)) { mark(k); continue; }
+      // 已经在提示指的那一页上，就不再占一行
+      if ({ rune: "rune", dust: "bag", raid: "region" }[k] === ui.tab) continue;
       if (k === "deploy" && (ui.tab !== "here" || ui.slotSel || ui.pick || $("offer").classList.contains("on"))) continue;
       if (show(st)) { mark("s_" + k); cur = k; break; }
     }
