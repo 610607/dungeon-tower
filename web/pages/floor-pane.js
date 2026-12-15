@@ -62,13 +62,15 @@
   // 大厅：层主座加两边（老的 throne()）
   const Hall = ({ fi, b, selected }) => html`<div class="hall-stage"><${RoyalSeat} fi=${fi} b=${b} selected=${selected} /><${Flank} kind="mob" fi=${fi} /><${Flank} kind="item" fi=${fi} /></div>`;
 
+  // 层名、连锁条、槽和大厅：桌面左栏和手机本层页共用
+  function FloorHead({ fi }) {
+    const fl = S().floors[fi], lb = fl.boss && G.findBoss(fl.boss);
+    const bossSel = !!(ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.si === 0);
+    return html`<${FloorTitle} fi=${fi} /><${ChainStrip} fi=${fi} />
+      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b><${SlotRow} k="mob" fi=${fi} /></div><${Hall} fi=${fi} b=${lb} selected=${bossSel} /><div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b><${SlotRow} k="item" fi=${fi} /></div></div>`;
+  }
   // 整个左栏
   function FloorPane({ fi }) {
-    const fl = S().floors[fi], lb = fl.boss && G.findBoss(fl.boss);
     const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
-    const bossSel = !!(ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.si === 0);
-    return html`<div class="dk dk-floor idle" data-ready=${ready} data-floor=${fi}>
-      <${FloorTitle} fi=${fi} /><${ChainStrip} fi=${fi} />
-      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b><${SlotRow} k="mob" fi=${fi} /></div><${Hall} fi=${fi} b=${lb} selected=${bossSel} /><div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b><${SlotRow} k="item" fi=${fi} /></div></div>
-    </div>`;
+    return html`<div class="dk dk-floor idle" data-ready=${ready} data-floor=${fi}><${FloorHead} fi=${fi} /></div>`;
   }

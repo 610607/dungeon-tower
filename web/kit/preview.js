@@ -79,6 +79,19 @@
         cmp(`FloorPane ${fi} ${sel ? sel.kind : "-"}`, html`<${FloorPane} fi=${f} />`, hereHtml("floor"));
       }
     });
+    // 本层页（第 5 步）：每层；不选、选层主、选部下槽、挑了仓库里一件；仓库各分类；手机开着详情
+    const keepH = { kind: ui.dkKind, detail: ui.dkDetail, better: ui.onlyBetter };
+    const here = () => hereHtml(WIDE() ? "side" : null);
+    S().floors.forEach((_, fi) => {
+      for (const kind of ["mob", "item", "boss", "hunt"]) for (const sel of [null, { kind: "boss", fi, si: 0 }, { kind: "mob", fi, si: 0 }]) {
+        ui.activeFi = fi; ui.slotSel = sel; ui.pick = null; ui.dkKind = kind; ui.dkDetail = false;
+        cmp(`HerePage ${fi} ${kind} ${sel ? sel.kind : "-"}`, html`<${HerePage} />`, here());
+      }
+      ui.activeFi = fi; ui.slotSel = { kind: "mob", fi, si: 0 }; ui.dkKind = "mob";
+      const sh = G.shelf(fi, "mob", 0, false), u = sh.list[0] && sh.list[0].uid;
+      if (u) { ui.pick = { kind: "mob", uid: u }; ui.dkDetail = true; cmp(`HerePage ${fi} pick`, html`<${HerePage} />`, here()); ui.slotSel = null; cmp(`HerePage ${fi} pick only`, html`<${HerePage} />`, here()); }
+    });
+    Object.assign(ui, { dkKind: keepH.kind, dkDetail: keepH.detail, onlyBetter: keepH.better });
     Object.assign(ui, { activeFi: keep.fi, slotSel: keep.slotSel, pick: keep.pick });
     // 目标页（第 5 步）：每层当当前层各比一次
     S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`GoalPage ${fi}`, html`<${GoalPage} />`, pageGoal()); });

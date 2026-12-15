@@ -1,6 +1,6 @@
   const pages = { here:() => hereHtml(WIDE() ? "side" : null), goal:pageGoal, chain:pageChain, team:pageTeam, bag:pageBag, rune:pageRune, region:pageRegion, set:pageSet };
   const dotSeen = {};
-  let pageHtml = "", lastTab = null, revealForm = false, teamJump = false;
+  let pageHtml = "", lastTab = null, revealForm = false, teamJump = false, hereKey = "";
   let treePan = null, treeSwallow = 0;
   // 树框：手指拖动走原生滚动；鼠标按住也能拖。拖过了不算点
   $("page-body").addEventListener("pointerdown", e => {
@@ -16,7 +16,7 @@
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
-  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />`, rune: () => html`<${RunePage} />`, bag: () => html`<${BagPage} />` };
+  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />`, rune: () => html`<${RunePage} />`, bag: () => html`<${BagPage} />`, here: () => html`<${HerePage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
@@ -83,30 +83,21 @@
         wkLastSel = ui.sel ? ui.sel.uid : 0;
       }
       teamJump = false;
+      // 本层页：换了层或仓库分类时，各块滚回顶上（同一层同一类重画时位置自己留着）
+      if (ui.tab === "here") {
+        const dk = body0.querySelector(".dk"), g = dk && dk.querySelector(".dk-grid"), key = dk ? dk.dataset.floor + ":" + (g ? g.dataset.list : "") : "";
+        if (key !== hereKey && dk) for (const el of [dk, g, dk.querySelector(".dk-bar"), dk.querySelector(".dk-sheet")]) if (el) el.scrollTop = 0;
+        hereKey = key;
+        markDrop();  // 拖着时重新标一下能放的槽
+      } else hereKey = "";
       pageHtml = ""; lastTab = ui.tab; glowUids.clear(); return;
     }
     if (body0.dataset.vdom === "1") { mount(null, body0); delete body0.dataset.vdom; }
     const html = pages[ui.tab]();
-    // 还是拼字符串的只剩本层页（手机）和设置页
+    // 还是拼字符串的只剩设置页
     if (html !== pageHtml || lastTab !== ui.tab) {
-      const body = $("page-body"), top = lastTab === ui.tab ? body.scrollTop : 0, g0 = $("dk-grid"), gTop = lastTab === ui.tab && g0 ? g0.scrollTop : 0;
-      // 战斗更新会重建编队。保留同一层、同一页的滚动位置。
-      const sameFloor = ui.tab === "here" && lastTab === ui.tab && body.querySelector(".dk")?.dataset.floor === String(ui.activeFi);
-      const offsets = new Map();
-      if (sameFloor) {
-        for (const selector of [".dk", ".dk.idle .dk-bar", ".dk-grid.shelf", ".dk-sheet"]) {
-          const y = body.querySelector(selector)?.scrollTop;
-          if (y) offsets.set(selector, y);
-        }
-      }
+      const body = $("page-body"), top = lastTab === ui.tab ? body.scrollTop : 0;
       body.innerHTML = html; body.scrollTop = top;
-      for (const [selector, y] of offsets) {
-        const panel = body.querySelector(selector);
-        if (panel) panel.scrollTop = y;
-      }
-      const g1 = $("dk-grid");
-      if (g1 && sameFloor && g0?.dataset.list === g1.dataset.list) g1.scrollTop = gTop;
-      markDrop();
       pageHtml = html; lastTab = ui.tab;
     }
     glowUids.clear();
