@@ -1,0 +1,26 @@
+{
+ "_": "locales/zh.json 的 AI 腔检查（#160）。sev：ban 出现一次就算；limit 全文件超过 max 次才算；context 同一句里还有别的问题才算。规则来源写在 from。判错的写进 zh-lint-waivers.json，带理由。",
+ "rules": [
+  {"id": "套话", "sev": "ban", "re": "值得注意|需要注意|总的来说|换句话说|不仅|让我们|这正是|的魅力|简单来说|事实上", "from": "writing.md AI 腔清单"},
+  {"id": "破折号", "sev": "ban", "re": "——|—", "from": "writing.md AI 腔清单：破折号解释链"},
+  {"id": "不是X而是Y", "sev": "ban", "re": "不是.{0,12}而是", "from": "copy-tells 第二代套路"},
+  {"id": "既X又Y", "sev": "ban", "re": "既.{0,10}又", "from": "writing.md 排比和对仗"},
+  {"id": "页面谈自己", "sev": "ban", "re": "本节|本页|下面你会|你会看到|如下所示", "from": "copy-tells"},
+  {"id": "伤害句式", "sev": "ban", "re": "打掉|灌进|砍出|挨打|被人打|越高越疼", "fix": "造成 X 伤害；受到的伤害 +X%", "from": "writing.md 惯用句式"},
+  {"id": "回复句式", "sev": "ban", "re": "补血|回血|拉起来", "fix": "回复 X 生命", "from": "writing.md 惯用句式"},
+  {"id": "施加句式", "sev": "ban", "re": "挂上|刻入|打上|甩上", "fix": "施加 X 层 [状态]", "from": "writing.md 惯用句式"},
+  {"id": "消耗句式", "sev": "ban", "re": "拆掉|吃掉|烧掉", "fix": "消耗 [状态]", "from": "writing.md 惯用句式"},
+  {"id": "触发句式", "sev": "ban", "re": "一开打|开场给", "fix": "战斗开始时", "from": "writing.md 惯用句式"},
+  {"id": "对象句式", "sev": "ban", "re": "给自己|每个敌人身上", "fix": "自身；全体敌人", "from": "writing.md 惯用句式"},
+  {"id": "增减句式", "sev": "ban", "re": "多 ?\\{?\\w*\\}? ?点|掉了一截|只留到", "fix": "攻击 +X；防御降低；持续到", "from": "writing.md 惯用句式"},
+  {"id": "口语动词", "sev": "ban", "re": "守住|插上后|接得上|接不上", "from": "设计者 2026-12-13 22:00"},
+  {"id": "感叹号", "sev": "limit", "max": 2, "re": "！|!", "from": "writing.md 感叹"},
+  {"id": "省略号", "sev": "limit", "max": 2, "re": "……|\\.\\.\\.", "from": "copy-tells"},
+  {"id": "越X越Y", "sev": "limit", "max": 2, "re": "越.{1,6}越", "from": "copy-tells 套路"},
+  {"id": "直接", "sev": "limit", "max": 3, "re": "直接", "from": "copy-tells 填充词"},
+  {"id": "给", "sev": "context", "re": "给(?!予)", "from": "设计者 2026-12-13 22:00：单字口语动词"},
+  {"id": "起", "sev": "context", "re": "(?<![收站])起(?!来|手)", "from": "设计者 2026-12-13 22:00：单字口语动词"},
+  {"id": "括号补充", "sev": "context", "re": "（[^）]*[^\\d{}）×%+\\-/ 点个件次层秒级星][^）]*）", "from": "writing.md 说明：括号只放数值或范围"},
+  {"id": "冒号链", "sev": "context", "re": "：[^：]*：", "from": "writing.md 冒号解释链"}
+ ]
+}
