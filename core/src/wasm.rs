@@ -3,7 +3,7 @@
 //!
 //! 请求：
 //! 可以同时开好几局：`new` 给一个编号 `g`，以后的请求都带上它。
-//! - `{"op":"new","data":"<tower.json 文本>","seed":n,"saved":"<存档>"|null,"now":毫秒}` → `{"ok":true,"g":编号,"loaded":bool}`
+//! - `{"op":"new","data":"<tower.json 文本>","seed":n,"saved":"<存档>"|null,"now":毫秒}` → `{"ok":true,"g":编号,"loaded":bool,"loadErr":读不成的原因键|null}`
 //! - `{"op":"free","g":编号}` → 关掉这一局
 //! - `{"op":"step","n":步数,"dt":秒}` → `{"ok":true}`
 //! - `{"op":"state"}` → 局面 S
@@ -12,7 +12,7 @@
 //! - `{"op":"cmd","name":…,"args":[…]}` → 操作结果
 //! - `{"op":"q","name":…,"args":[…]}` → 查询结果
 //! - `{"op":"save","now":毫秒}` → 存档文本（lastSeen = now）
-//! - `{"op":"load","raw":"<存档>","now":毫秒}` → `{"ok":bool}`
+//! - `{"op":"load","raw":"<存档>","now":毫秒}` → `{"ok":bool,"err":原因键}`（键是 `err.save.*`）
 //! - `{"op":"put","S":局面}` → 整份换掉局面（测试和调试用）
 
 use crate::fx::Fx;
@@ -341,8 +341,11 @@ pub fn call(req: &str) -> String {
             Err(e) => return json!({ "ok": false, "err": e.to_string() }).to_string(),
         };
         let mut loaded = false;
+        let mut err: Option<&str> = None;
         if let Some(saved) = r["saved"].as_str() {
-            loaded = g.load_save(saved, Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)));
+            let res = g.try_load_save(saved, Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)));
+            loaded = res.is_ok();
+            err = res.err();
             if !loaded {
                 g.start_new(seed);
             }
@@ -353,7 +356,7 @@ pub fn call(req: &str) -> String {
             v.push(Some(g));
             v.len() - 1
         });
-        return json!({ "ok": true, "g": id, "loaded": loaded }).to_string();
+        return json!({ "ok": true, "g": id, "loaded": loaded, "loadErr": err }).to_string();
     }
     let gi = r["g"].as_u64().unwrap_or(0) as usize;
     if op == "free" {
@@ -366,7 +369,9 @@ pub fn call(req: &str) -> String {
     }
     GAMES.with(|x| {
         let mut b = x.borrow_mut();
-        let Some(g) = b.get_mut(gi).and_then(|s| s.as_mut()) else { return json!({ "ok": false, "err": "no game" }).to_string() };
+        let Some(g) = b.get_mut(gi).and_then(|s| s.as_mut()) else {
+            return json!({ "ok": false, "err": "no game" }).to_string();
+        };
         let args = r["args"].as_array().cloned().unwrap_or_default();
         let name = r["name"].as_str().unwrap_or("");
         match op {
@@ -394,7 +399,13 @@ pub fn call(req: &str) -> String {
                 }
                 Err(e) => json!({ "ok": false, "err": e.to_string() }).to_string(),
             },
-            "load" => json!({ "ok": g.load_save(r["raw"].as_str().unwrap_or(""), Fx::from_f64(r["now"].as_f64().unwrap_or(0.0))) }).to_string(),
+            "load" => match g.try_load_save(
+                r["raw"].as_str().unwrap_or(""),
+                Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)),
+            ) {
+                Ok(()) => json!({ "ok": true }).to_string(),
+                Err(k) => json!({ "ok": false, "err": k }).to_string(),
+            },
             _ => json!({ "ok": false, "err": "unknown op" }).to_string(),
         }
     })

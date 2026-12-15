@@ -12,6 +12,7 @@ pub mod data;
 pub mod fight;
 pub mod fx;
 pub mod game;
+pub mod gold;
 pub mod grow;
 pub mod line;
 pub mod pool;

@@ -22,6 +22,9 @@
   // Rust 把无穷大、NaN 写成字符串
   const NUMS = { Infinity: Infinity, "-Infinity": -Infinity, NaN: NaN };
   const revive = (k, v) => typeof v === "string" && v in NUMS ? NUMS[v] : v;
+  // 金币是大数，核心写成字符串 "<整数>e<指数>"（#180）；界面当普通的数用
+  const BIG = { magic: 1, totalMagic: 1 };
+  const reviveS = (k, v) => typeof v === "string" && BIG[k] ? Number(v) : v;
   const arg = v => v === undefined ? null : v;
 
   // 新局面并进旧对象：实体按 uid（没有就按 id）认，其余按位置和键；界面手里的引用不失效
@@ -63,6 +66,7 @@
     const made = JSON.parse(raw({ op: "new", data: JSON.stringify(DATA), seed, saved: saved == null ? null : typeof saved === "string" ? saved : JSON.stringify(saved), now: now0 }));
     if (!made.ok) throw new Error(made.err || "tower core");
     const gid = made.g;
+    let lastLoadErr = made.loadErr || null;
     const call = req => raw(Object.assign(req, { g: gid }));
     // 推进攒着，到要读局面、查询或操作时一次推完
     // 推完不马上并：拿着对象跨过推进的，先读一次 G.state（或任何查找）再看对象里的数
@@ -77,9 +81,9 @@
       if (stale === 2 || (stale === 1 && (!lag || clock() - at >= lag))) {
         at = clock();
         // 平时只拿变了的顶层键（道具栏这些大块多数帧没变）；第一次和整份写回以后拿整份
-        if (!S || whole) { const nw = JSON.parse(call({ op: "state" })); S = S ? merge(S, nw) : nw; whole = false; }
+        if (!S || whole) { const nw = JSON.parse(call({ op: "state" }), reviveS); S = S ? merge(S, nw) : nw; whole = false; }
         else {
-          const d = JSON.parse(call({ op: "diff" }));
+          const d = JSON.parse(call({ op: "diff" }), reviveS);
           for (const k in d.set) S[k] = merge(S[k], d.set[k]);
           for (const k of d.del) delete S[k];
           // 实体列表：只并变了的实体，再按新的先后排
@@ -112,8 +116,8 @@
 
     function step(dt) { if (dt !== pendDt) { flush(); pendDt = dt; } pend++; }
     function drainFx() { flush(); if (!fxNew) return []; fxNew = false; return JSON.parse(call({ op: "fx" })); }
-    function exportSave() { flush(); const s = call({ op: "save", now: Date.now() }); changed(); return s; }
-    function loadSave(r, now) { flush(); const ok = JSON.parse(call({ op: "load", raw: typeof r === "string" ? r : JSON.stringify(r), now: now ?? Date.now() })).ok; changed(); return ok; }
+    function exportSave(now) { flush(); const s = call({ op: "save", now: now ?? Date.now() }); changed(); return s; }
+    function loadSave(r, now) { flush(); const res = JSON.parse(call({ op: "load", raw: typeof r === "string" ? r : JSON.stringify(r), now: now ?? Date.now() })); lastLoadErr = res.err || null; changed(); return res.ok; }
     // 测试和调试用：直接改局面，改完整份写回 Rust
     function edit(fn) { flush(); stale = 2; const s = state(); fn(s); const r = JSON.parse(call({ op: "put", S: s })); if (!r.ok) throw new Error(r.err); whole = true; changed(); return s; }
     function free() { call({ op: "free" }); }
@@ -193,6 +197,8 @@
       get state() { return state(); },
       // 传了存档却没读成（版本不对或档坏了），开的是新局
       loaded: !!made.loaded,
+      // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
+      get loadErr() { return lastLoadErr; },
       step, drainFx, exportSave, loadSave, edit, free,
       // 查找
       region, findItem, findMob, findGear, gearKind, findBoss, findGlyph, findJail, placeOf, ownMob, heatOf, heatMaxOf, stopsIn, campOf, campOpen, kindsIn, poolIn, nodeLv, raidNeed, rosterNeed, heroOf,

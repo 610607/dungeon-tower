@@ -136,7 +136,7 @@ impl Game {
         let warm = nn_or(self.b().heat_try_warm, fx(60.0));
         let span = nn_or(self.b().heat_try_s, fx(240.0));
         let dt = fx(0.1);
-        let (t0, mut m0) = (g.s.time, Fx::ZERO);
+        let (t0, mut m0) = (g.s.time, crate::gold::Gold::ZERO);
         let dead = |g: &Game| -> Vec<bool> {
             g.s.floors
                 .iter()
@@ -178,7 +178,7 @@ impl Game {
             "n": num(n),
             "rate": num(rate),
             "parties": all,
-            "magicPerMin": num(round((g.s.total_magic - m0) * fx(60.0) / span)),
+            "magicPerMin": num(round((g.s.total_magic - m0).to_fx() * fx(60.0) / span)),
             "bossDown": down,
         })
     }
@@ -633,7 +633,7 @@ impl Game {
                 json!("dig"),
                 "goal_depth",
                 json!({ "n": num(depth) }),
-                Some(min(cost, self.s.magic)),
+                Some(min(cost, self.s.magic.to_fx())),
                 Some(cost),
                 Some("dig"),
             ));
@@ -651,7 +651,7 @@ impl Game {
                 json!("dig"),
                 "dig_chain",
                 json!({ "n": num(depth), "k": chain.len(), "rune": lk["need"], "total": num(total) }),
-                Some(min(c, self.s.magic)),
+                Some(min(c, self.s.magic.to_fx())),
                 Some(c),
                 Some("rune"),
             );

@@ -3,6 +3,7 @@
 
 use crate::data::Map;
 use crate::fx::Fx;
+use crate::gold::Gold;
 use crate::id::{Id, IdMap};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -563,6 +564,25 @@ pub struct AutoReg {
     pub retry: IdMap<Fx>,
 }
 
+/// 存档版本：局面的结构变了就加一，旧存档作废（不写迁移，设计者 12-15）。
+/// 和 `content/tower.json` 的 `version` 一致（测试核对）。
+pub const SAVE_VERSION: u32 = 20;
+
+impl engine::kernel::save::Saved for State {
+    const FORMAT: &'static str = "tower-save";
+    const VERSION: u32 = SAVE_VERSION;
+    /// 只存一份，不同步：按局内时间（毫秒）当先后。
+    fn revision(&self) -> u64 {
+        (self.time * crate::fx::fx(1000.0)).to_i64().max(0) as u64
+    }
+    fn device(&self) -> &str {
+        ""
+    }
+    fn saved_at(&self) -> i64 {
+        self.last_seen.to_i64() / 1000
+    }
+}
+
 /// 整个局面。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -573,8 +593,8 @@ pub struct State {
     pub uid_seq: Uid,
     pub vid_seq: Uid,
     pub pid_seq: Uid,
-    pub magic: Fx,
-    pub total_magic: Fx,
+    pub magic: Gold,
+    pub total_magic: Gold,
     pub dust: Fx,
     pub region: Id,
     pub open: Vec<Id>,

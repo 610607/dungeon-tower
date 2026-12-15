@@ -155,9 +155,9 @@ async function release(b, width) {
   await click('[data-recruit]');
   await p.waitForSelector('.team-pic [style*="party-crew-0-ivan-none-guard"]');
   const oldSave = await p.evaluate(() => {
-    const old = JSON.parse(window.__export());
-    old.S.mobs.find(m => m.visitorId === 1).costumes = { base: { outfit: 'noble', cape: 'dusk', gear: 'mage' } };
-    return window.__import(JSON.stringify(old));
+    // 存档带校验（#180），不能手改存档文字：改局面后导出再导入
+    window.__T.edit(s => { s.mobs.find(m => m.visitorId === 1).costumes = { base: { outfit: 'noble', cape: 'dusk', gear: 'mage' } }; });
+    return window.__import(window.__export());
   });
   assert(oldSave);
   await click('[data-team="mob:novice"]');

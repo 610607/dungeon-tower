@@ -74,6 +74,9 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   function t(path, args) { const i = path.indexOf("."); const [sec, key] = i < 0 ? ["ui", path] : [path.slice(0, i), path.slice(i + 1)]; return fmt(LOC[sec]?.[key] ?? key, args); }
   function nf(n) {
     n = Math.round(n);
+    // 金币是大数（#180），过了万亿写成科学计数
+    if (n >= 1e15) return n.toExponential(2).replace("e+", "e");
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + "T";
     if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
     if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
     if (n >= 1e4) return (n / 1e3).toFixed(1) + "k";
@@ -182,6 +185,11 @@ __PAGES__
   } catch (e) {}
   document.documentElement.classList.toggle("still",RM);
   renderHUD(); renderStrip(); renderPage(); showOffline();
+  // 旧档没读成（#180）：说原因，原档已另存
+  if (saved && !G.loaded) {
+    $("mbox").innerHTML = `<div class="mhead"><h2>${t("save_unread_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${t("save_unread_s", { why: t(G.loadErr || "err.save.unreadable") })}</div><button class="gold" data-close="1">${t("ok")}</button>`;
+    $("modal").classList.add("on");
+  }
   try {
     if (!saved && !localStorage.getItem(SAVE_KEY + "-intro")) {
       localStorage.setItem(SAVE_KEY + "-intro", "1");
