@@ -19,7 +19,8 @@
   const BOSS_X = 0.915;
   const FIGHT_X = [0.465, 0.405, 0.345, 0.285, 0.225];
   const MAX_VIS = 5;
-  const sfx = [], mpos = {}, tags = [];
+  const sfx = [], mpos = {}, tags = [], lastV = {};
+  const shownHp = v => (window.__beatHp ? window.__beatHp(v) : v.hp);
 
   const bgCache = {};
   // Tile wide screens instead of stretching the corridor across the desktop.
@@ -98,7 +99,12 @@
   function drawFloor(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
-    const vsHere = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0);
+    // 结局还在排队演的冒险者留在场上，演到结局才倒下（逐个结算）
+    const hold = window.__beatHold || {}, seen = new Set();
+    const vsHere = st.visitors.filter(v => v.fi === fi && v.progress >= 0 && (!v.done || hold[v.id]));
+    for (const v of vsHere) { lastV[v.id] = v; seen.add(v.id); }
+    for (const id in hold) { const v = lastV[id]; if (v && v.fi === fi && !seen.has(v.id)) vsHere.push(v); }
+    for (const id in lastV) if (!seen.has(+id) && !seen.has(id) && !hold[id]) delete lastV[id];
     const engaged = vsHere.some(v => v.state === "fight");
     const y0 = fi * FH, EDGE = 4;
     const last = fi === st.floors.length - 1, clear = G.floorClear(fl);
@@ -258,7 +264,7 @@
       }
       const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 72);   // 小人高 54（#87）
       ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
-      ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, v.hp / v.hpMax), 2);
+      ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, shownHp(v) / v.hpMax), 2);
       ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
       // 门的进度：头顶一条金线，满了就过门（最底层没有门）
       if (fi < st.floors.length - 1) { ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by + 6, bw + 2, 3); ctx.fillStyle = "#ffd36a"; ctx.fillRect(bx, by + 6, bw * Math.max(0, Math.min(1, (v.door || 0) / (B.door_need || 10))), 2); }
@@ -299,10 +305,28 @@
       // 前面画冒险者名字时可能把对齐改成了居中，这里先复位，不然层主名和状态字叠在一起（#645）
       ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
       ctx.font = PHONE() ? "800 11px sans-serif" : "800 12px sans-serif";
-      const w1 = ctx.measureText(lbl).width, w2 = ctx.measureText(why).width, bx = 24, by = y0 + 4;
-      ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
-      ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
-      ctx.fillStyle = cls === "ok" ? "#7de89a" : cls === "half" ? "#ffd07a" : "#ff8a7a"; ctx.fillText(why, bx + 12 + w1, by + 11);
+      const w1 = ctx.measureText(lbl).width, bx = 24, by = y0 + 4;
+      // 有冒险者在场时，层名右边换成来袭生命条（本层状态底下那行还写着）：生命合计随逐个结算一格格往下掉，像 Balatro 的目标分
+      if (vsHere.length) {
+        let hp = 0, mx = 0, pile = 0;
+        for (const v of vsHere) { hp += v.done ? 0 : shownHp(v); mx += v.hpMax; pile += v.pile || 0; }
+        const k = mx > 0 ? Math.max(0, Math.min(1, hp / mx)) : 0, gx = bx + w1 + 14, gw = Math.round(Math.max(90, Math.min(260, W - gx - 30)));
+        ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + gw + 22, 17);
+        ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
+        ctx.fillStyle = "#4a1712"; ctx.fillRect(gx, by, gw, 13);
+        ctx.fillStyle = "#c8392d"; ctx.fillRect(gx, by, Math.round(gw * k), 13);
+        ctx.fillStyle = "#ff8a7a"; ctx.fillRect(gx, by, Math.round(gw * k), 2);
+        ctx.font = "800 9px sans-serif"; ctx.textBaseline = "middle"; ctx.lineWidth = 2.5; ctx.strokeStyle = "#09070c";
+        const lab = t("wave_hp", { n: vsHere.length, hp: nf(Math.round(hp)) });
+        ctx.strokeText(lab, gx + 4, by + 7); ctx.fillStyle = "#fff2e0"; ctx.fillText(lab, gx + 4, by + 7);
+        if (pile > 0 && ctx.measureText(lab).width + 70 < gw) { const pl = t("wave_pile", { g: nf(Math.round(pile)) }); ctx.textAlign = "right"; ctx.strokeText(pl, gx + gw - 3, by + 7); ctx.fillStyle = "#ffd36a"; ctx.fillText(pl, gx + gw - 3, by + 7); ctx.textAlign = "left"; }
+        ctx.textBaseline = "alphabetic";
+      } else {
+        const w2 = ctx.measureText(why).width;
+        ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
+        ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
+        ctx.fillStyle = cls === "ok" ? "#7de89a" : cls === "half" ? "#ffd07a" : "#ff8a7a"; ctx.fillText(why, bx + 12 + w1, by + 11);
+      }
     }
   }
 
@@ -313,16 +337,17 @@
   const shows = [], flyMedals = [], rxParts = [];
   const SHOW_MS = [[300, 70, 160, 450, 400], [150, 30, 120, 300, 0], [0, 0, 0, 250, 0]];
   const coinOf = k => (typeof COIN !== "undefined" && COIN[k]) || "#c79bff";
-  function rxShow(fx, r, at, val, fmt) {
+  function rxShow(fx, r, at, val, fmt, cnt) {
     if (RM) return false;
     const tier = ui.speed >= 10 ? 2 : ui.speed >= 3 ? 1 : 0, p = vpos[fx.vid];
     const mine = shows.filter(s => s.vid === fx.vid);
     const same = mine.find(s => s.rid === fx.rid && at < s.b[3]);
-    if (same) { same.n++; same.val += val; same.b[3] = Math.max(same.b[3], at + SHOW_MS[tier][3] * 0.6); same.b[4] = same.b[3] + SHOW_MS[tier][4]; return true; }
+    if (same) { same.n += cnt || 1; same.val += val; same.b[3] = Math.max(same.b[3], at + SHOW_MS[tier][3] * 0.6); same.b[4] = same.b[3] + SHOW_MS[tier][4]; return true; }
     if (mine.length >= 2 || !p) return false;
     const t0 = Math.max(at, ...mine.map(s => s.b[2])), d = SHOW_MS[tier], b = [];
     let acc = t0; for (const x of d) b.push(acc += x);
     shows.push({ vid: fx.vid, rid: fx.rid, fi: fx.fi, tier, t0, b, n: 1, val, fmt, x: p[0], y: p[1], col: r.color || "#ffe08a", sig: r.show.sig, ca: coinOf(r.show.a), cb: coinOf(r.show.b), ga: r.show.a, gb: r.show.b, stage: 0 });
+    shows[shows.length - 1].n = cnt || 1;
     return true;
   }
   // 币面、章面的刻纹：5×5 点阵占位，正式图案归美术
