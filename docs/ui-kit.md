@@ -39,6 +39,8 @@
 页面组件放 `web/pages/`，`web/build.py` 排在部件库后面打进去。
 
 - 第 4 步（12-15）：桌面左栏本层布置 `web/pages/floor-pane.js` 的 `FloorPane`（层名一行、连锁条、两排槽、层主座和两边小人）。原来整块 innerHTML 重写，5 秒里重建约 585 个元素；现在只改变了的节点，5 秒 8 个。老的 `hereHtml("floor")` 留着给 kit-check 对照（每层、选中层主、选中部下槽各比一次）。连锁条里的词条小卡还是字符串，连锁页换部件时一起换。
+- 第 5 步起逐页：换成组件的页登记在 `navigation.js` 的 `PAGE_COMPONENTS`，`renderPage` 交给 Preact 挂到 `#page-body`（DOM 留着，滚动位置不丢）；没换的页照旧整页 innerHTML。老的拼字符串函数留着给 kit-check 对照，整页换完再删。
+  - 目标页 `web/pages/goal-page.js`（`GoalPage`、`GoalSection`，用 `Milestone`、`Section`）。
 
 ## 风格闸门（#159）
 

@@ -33,6 +33,7 @@
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
+  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
@@ -69,6 +70,15 @@
     $("page-body").dataset.page = ui.tab;
     $("page-body").classList.toggle("fixed", ui.tab === "here" || ui.tab === "bag");
     if (ui.tab === "here") deployN = G.deployCount();
+    // 换成组件的页（#139 第 5 步）：交给 Preact，DOM 留着、滚动位置自然不丢；其余页照旧整页 innerHTML
+    const body0 = $("page-body"), comp = PAGE_COMPONENTS[ui.tab];
+    if (comp) {
+      if (body0.dataset.vdom !== "1") { body0.innerHTML = ""; body0.dataset.vdom = "1"; }
+      if (lastTab !== ui.tab) body0.scrollTop = 0;
+      mount(comp(), body0);
+      pageHtml = ""; lastTab = ui.tab; glowUids.clear(); return;
+    }
+    if (body0.dataset.vdom === "1") { mount(null, body0); delete body0.dataset.vdom; }
     const html = pages[ui.tab]();
     // 天赋页：金币一变整页就重画，会打断手指拖树。同页时只换变了的那几块，手正按着或刚滚过就先不动树
     if (ui.tab === "rune" && lastTab === "rune" && html !== pageHtml && patchRune(html)) { pageHtml = html; return; }

@@ -78,6 +78,9 @@
       }
     });
     Object.assign(ui, { activeFi: keep.fi, slotSel: keep.slotSel, pick: keep.pick });
+    // 目标页（第 5 步）：每层当当前层各比一次
+    S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`GoalPage ${fi}`, html`<${GoalPage} />`, pageGoal()); });
+    ui.activeFi = keep.fi;
     return { n, bad };
   }
   window.__kitCheck = kitCheck;
