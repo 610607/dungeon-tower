@@ -37,7 +37,9 @@
   // 对照：部件画出来的和老的拼字符串函数画出来的，比 DOM（属性不论先后，style 按浏览器读出来的比）
   function sameDom(a, b) {
     if (a.nodeType !== b.nodeType) return "节点类型";
-    if (a.nodeType === 3) return a.data === b.data ? "" : `文字 “${a.data}” ≠ “${b.data}”`;
+    // 文字按显示比：连续空白算一个，首尾空白不算（htm 会去掉模板里的换行缩进）
+    const ws = x => x.replace(/\s+/g, " ").trim();
+    if (a.nodeType === 3) return ws(a.data) === ws(b.data) ? "" : `文字 “${a.data}” ≠ “${b.data}”`;
     if (a.tagName !== b.tagName) return `标签 ${a.tagName} ≠ ${b.tagName}`;
     const names = el => [...el.attributes].map(x => x.name).filter(n => n !== "style").sort().join(",");
     if (names(a) !== names(b)) return `${a.tagName} 属性 ${names(a)} ≠ ${names(b)}`;
@@ -81,6 +83,7 @@
     // 目标页（第 5 步）：每层当当前层各比一次
     S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`GoalPage ${fi}`, html`<${GoalPage} />`, pageGoal()); });
     ui.activeFi = keep.fi;
+    cmp("RegionPage", html`<${RegionPage} />`, pageRegion());
     return { n, bad };
   }
   window.__kitCheck = kitCheck;

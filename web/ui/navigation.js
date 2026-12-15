@@ -33,7 +33,7 @@
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
-  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />` };
+  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
