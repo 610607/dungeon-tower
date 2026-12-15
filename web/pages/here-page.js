@@ -18,5 +18,5 @@
   function HerePage() {
     const fi = floorPrep(), idle = !ui.pick && !ui.slotSel, ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
     if (WIDE()) return html`<div class=${`dk dk-side${idle ? " idle" : ""}`} data-ready=${ready} data-floor=${fi}><${HereSide} fi=${fi} /></div>`;
-    return html`<div class=${`dk${idle ? " idle" : ""}`} data-ready=${ready} data-floor=${fi}><${FloorHead} fi=${fi} /><${HereSide} fi=${fi} /></div>`;
+    return html`<div class=${`dk compact${idle ? " idle" : ""}`} data-ready=${ready} data-floor=${fi}><${FloorHead} fi=${fi} /><${HereSide} fi=${fi} /></div>`;
   }

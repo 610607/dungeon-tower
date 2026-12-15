@@ -30,6 +30,7 @@ button.sm { padding:3px 7px; font-size:12px; }
 #dust-pill { color:#cde0ff; font-weight:700; font-variant-numeric:tabular-nums; }
 .chip2 { min-height:32px; padding:0 10px; display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:800; white-space:nowrap; background:#363b74; border:1px solid #4c52a1; }
 #heat-chip { color:#ffb48e; }
+#heat-chip .hc-t::before { content:"·"; margin-right:6px; } #heat-chip .hc-c { text-decoration:none; }
 #heat-chip i { font-style:normal; font-size:12px; padding:1px 4px; background:#4b509f; color:#d8ccff; font-weight:700; }
 #pack-chip { position:relative; color:#ffe299; font-variant-numeric:tabular-nums; }
 #pack-chip .pk-bar { position:absolute; left:0; bottom:0; height:3px; background:#ffd56a; pointer-events:none; transition:width .3s linear; }

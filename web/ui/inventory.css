@@ -144,7 +144,7 @@
 .wr.pick { cursor:pointer; } .wr.pick:hover { background:#3a3e7b; }
 .wr .tx2 { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .wr.on { background:#3b407e; border-color:#4f55a8; }
-.wr.on .tx2 { white-space:normal; padding:4px 0; }
+.wr.on .tx2, .wr.fixed .tx2, .wr.skill .tx2 { white-space:normal; padding:4px 0; }
 .wr.on::after { content:""; position:absolute; inset:-1px; pointer-events:none;
   background:linear-gradient(#5eff7a,#5eff7a) left top / 8px 2px no-repeat, linear-gradient(#5eff7a,#5eff7a) left top / 2px 8px no-repeat,
   linear-gradient(#5eff7a,#5eff7a) right top / 8px 2px no-repeat, linear-gradient(#5eff7a,#5eff7a) right top / 2px 8px no-repeat,
