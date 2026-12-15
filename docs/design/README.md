@@ -35,6 +35,7 @@
 | [10-acceptance.md](10-acceptance.md) | 验收：改完玩法用什么判定行不行 |
 | [11-open.md](11-open.md) | 待定问题和实施分批 |
 | [15-growth.md](15-growth.md) | 每档的成长来源：现在差多少、TBH 后几档怎么排、补法和时间表（建议） |
+| [17-review-1215.md](17-review-1215.md) | 按 12-15 读数回看：推翻的设定、矛盾、缺的部分、时间表、要定的问题（建议） |
 | [12-sources.md](12-sources.md) | 写法参考了哪些资料 |
 | [13-spire.md](13-spire.md) | 照杀戮尖塔的七条，后续设计要对照 |
 
