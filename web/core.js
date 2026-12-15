@@ -191,6 +191,8 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RARE, PERSONAS, RUNES, BT, TAGS, FEATS, SOCK, AUTO_FEATS,
       get state() { return state(); },
+      // 传了存档却没读成（版本不对或档坏了），开的是新局
+      loaded: !!made.loaded,
       step, drainFx, exportSave, loadSave, edit, free,
       // 查找
       region, findItem, findMob, findGear, gearKind, findBoss, findGlyph, findJail, placeOf, ownMob, heatOf, heatMaxOf, stopsIn, campOf, campOpen, kindsIn, poolIn, nodeLv, raidNeed, rosterNeed, heroOf,

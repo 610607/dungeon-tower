@@ -13,6 +13,8 @@ use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Rem, Sub, Su
 
 /// 一的万分之一为单位。
 pub const SCALE: i64 = 10_000;
+/// 能表示的最大数（约 9.2e14），到这里就封顶，当 `Fx::MAX`。
+pub const CAP_F64: f64 = 9.2e14;
 
 #[derive(Clone, Copy, Default, Hash, PartialEq, Eq)]
 pub struct Fx(pub i64);
@@ -38,10 +40,10 @@ impl Fx {
         if x.is_nan() {
             return Fx::NAN;
         }
-        if x >= 9.2e14 {
+        if x >= CAP_F64 {
             return Fx::MAX;
         }
-        if x <= -9.2e14 {
+        if x <= -CAP_F64 {
             return Fx(i64::MIN + 1);
         }
         let v = x * SCALE as f64;
@@ -523,7 +525,11 @@ impl std::fmt::Display for Fx {
 
 impl Serialize for Fx {
     fn serialize<S: Serializer>(&self, se: S) -> Result<S::Ok, S::Error> {
-        if !self.is_nan() && self.0 % SCALE == 0 {
+        if *self == Fx::MAX || *self == Fx::NEG_INFINITY {
+            // 封顶的数（累计金币等加到顶）写成边界值，读回来还是封顶；
+            // 写成无穷大的话 JSON 里成了 null，存档读不回（#180）
+            se.serialize_f64(if self.0 > 0 { CAP_F64 } else { -CAP_F64 })
+        } else if !self.is_nan() && self.0 % SCALE == 0 {
             // 整数照旧写成 1.0 这样（和换芯前的存档一样）
             se.serialize_f64((self.0 / SCALE) as f64)
         } else {
@@ -547,6 +553,20 @@ pub fn fx(x: f64) -> Fx {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capped_value_round_trips_through_json() {
+        // #180：金币加到顶以后存档要读得回来
+        let top = Fx::MAX + Fx::int(5);
+        assert_eq!(top, Fx::MAX);
+        let s = serde_json::to_string(&top).unwrap();
+        assert_ne!(s, "null");
+        assert_eq!(serde_json::from_str::<Fx>(&s).unwrap(), Fx::MAX);
+        let s = serde_json::to_string(&Fx::NEG_INFINITY).unwrap();
+        assert_eq!(serde_json::from_str::<Fx>(&s).unwrap(), Fx::NEG_INFINITY);
+        // 封顶后花掉一些，又是普通的数
+        assert!((Fx::MAX - Fx::int(1000)).is_finite());
+    }
 
     #[test]
     fn arithmetic_rounds_half_away() {

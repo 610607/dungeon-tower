@@ -89,6 +89,8 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   let saved = null;
   try { saved = localStorage.getItem(SAVE_KEY); } catch (e) {}
   const G = TowerEngine.createGame(DATA, saved, { lag: 50 });
+  // 旧档没读成：先另存一份再开新局，别让新局的自动存档盖掉它（#180）
+  if (saved && !G.loaded) { try { localStorage.setItem(SAVE_KEY + "-unread", saved); } catch (e) {} }
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
