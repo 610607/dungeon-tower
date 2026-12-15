@@ -79,7 +79,7 @@
     // 桌面两栏：本层布置（层主、部下、道具）常驻左栏，这一页只剩仓库和详情
     if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}</div>`;
     if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">${side}</div>`;
-    return `<div class="dk${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
+    return `<div class="dk compact${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
       ${head}
       ${side}
     </div>`;
