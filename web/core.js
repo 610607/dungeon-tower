@@ -69,7 +69,9 @@
     // opts.lag（毫秒，网页用）：只是推进了的话，局面最多这么久并一次；操作、写回以后马上并
     const lag = opts.lag || 0, clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
     let pend = 0, pendDt = 0.1, stale = 2, S = null, whole = false, at = -1e9;
-    function flush() { if (pend) { call({ op: "step", n: pend, dt: pendDt }); pend = 0; stale = Math.max(stale, 1); memo.clear(); } }
+    // fxNew：推进或操作过以后才可能有新的效果；没有就不去问 wasm（网页每帧都来取一次）
+    let fxNew = true;
+    function flush() { if (pend) { call({ op: "step", n: pend, dt: pendDt }); pend = 0; stale = Math.max(stale, 1); memo.clear(); fxNew = true; } }
     function state() {
       flush();
       if (stale === 2 || (stale === 1 && (!lag || clock() - at >= lag))) {
@@ -93,7 +95,7 @@
       return S;
     }
     // 操作以后马上并一次局面：界面常常拿着操作前的对象接着读
-    const changed = () => { stale = 2; memo.clear(); if (S) state(); };
+    const changed = () => { stale = 2; memo.clear(); fxNew = true; if (S) state(); };
     const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); return r; };
     // 查询只看局面和参数：局面没动（没推进、没操作）时同样的问法直接用上次的答案。对象参数按对象本身认
     const memo = new Map(), objId = new WeakMap();
@@ -109,7 +111,7 @@
     };
 
     function step(dt) { if (dt !== pendDt) { flush(); pendDt = dt; } pend++; }
-    function drainFx() { flush(); return JSON.parse(call({ op: "fx" })); }
+    function drainFx() { flush(); if (!fxNew) return []; fxNew = false; return JSON.parse(call({ op: "fx" })); }
     function exportSave() { flush(); const s = call({ op: "save", now: Date.now() }); changed(); return s; }
     function loadSave(r, now) { flush(); const ok = JSON.parse(call({ op: "load", raw: typeof r === "string" ? r : JSON.stringify(r), now: now ?? Date.now() })).ok; changed(); return ok; }
     // 测试和调试用：直接改局面，改完整份写回 Rust
