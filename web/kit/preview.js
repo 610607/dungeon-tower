@@ -84,6 +84,9 @@
     S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`GoalPage ${fi}`, html`<${GoalPage} />`, pageGoal()); });
     ui.activeFi = keep.fi;
     cmp("RegionPage", html`<${RegionPage} />`, pageRegion());
+    // 连锁页：每层当前层各比一次（当前层有高亮）
+    S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`ChainPage ${fi}`, html`<${ChainPage} />`, pageChain()); });
+    ui.activeFi = keep.fi;
     // 图鉴页：词条页；每个层主、每种部下选中各比一次；牢房收着、开着各一次
     const keepT = { v: ui.teamView, sel: ui.teamSel, jail: jailOpen };
     ui.teamView = "words"; cmp("TeamPage words", html`<${TeamPage} />`, pageTeam());
