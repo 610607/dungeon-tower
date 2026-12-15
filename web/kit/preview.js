@@ -84,6 +84,13 @@
     S().floors.forEach((_, fi) => { ui.activeFi = fi; cmp(`GoalPage ${fi}`, html`<${GoalPage} />`, pageGoal()); });
     ui.activeFi = keep.fi;
     cmp("RegionPage", html`<${RegionPage} />`, pageRegion());
+    // 图鉴页：词条页；每个层主、每种部下选中各比一次；牢房收着、开着各一次
+    const keepT = { v: ui.teamView, sel: ui.teamSel, jail: jailOpen };
+    ui.teamView = "words"; cmp("TeamPage words", html`<${TeamPage} />`, pageTeam());
+    ui.teamView = "unit";
+    const tsel = [...new Set(S().bosses.map(b => ({ kind: "boss", id: b.id })).map(JSON.stringify))].map(JSON.parse).concat(Object.keys(G.MOBS).map(id => ({ kind: "mob", id })));
+    for (const s of tsel) for (const j of [false, true]) { ui.teamSel = s; jailOpen = j; cmp(`TeamPage ${s.kind} ${s.id} ${j}`, html`<${TeamPage} />`, (companyPreview || G.captureOpen() ? crewControls() : "") + pageTeam()); }
+    Object.assign(ui, { teamView: keepT.v, teamSel: keepT.sel }); jailOpen = keepT.jail;
     return { n, bad };
   }
   window.__kitCheck = kitCheck;

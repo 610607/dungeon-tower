@@ -105,6 +105,12 @@ stage_js = re.sub(r"(?<![\w.$'\"])(" + "|".join(UI_KEYS) + r")\b(?!\s*:)", r"ui.
 # 演武面板按六种职业排来客，冒险者 12-14 涨到十二人后第 7 人起没有职业、画不出来：按职业轮。
 # 美术仓库修好（art-tools issue 32）以后这行就不再起作用，可以删掉。
 stage_js = stage_js.replace("kind:kinds[i]}", "kind:kinds[i%kinds.length]}")
+# 图鉴页换成组件以后（#139 第 5 步），“演武”和上阵按钮由 web/pages/team-page.js 的 CrewTools 画，
+# 去掉美术包里改写 pages.team 的那段（不然会和组件页叠两份；art-tools issue 33）。美术仓库删掉那段以后这里找不到就跳过。
+TEAM_OVERRIDE = re.compile(r"pages\.team = \(\) => \{\n  const body = pageTeam\(\);\n  return \(companyPreview \|\| G\.captureOpen\(\) \? crewControls\(\) : \"\"\)\+body;\n\};\n")
+stage_js, n_team = TEAM_OVERRIDE.subn("", stage_js)
+if n_team == 0 and "pages.team" in stage_js:
+    raise SystemExit("web/build.py：美术包 stage.js 改写 pages.team 的写法变了，图鉴页会叠两份，请对一下 CrewTools")
 scripts += "\n" + stage_js
 # 部件库（#139 第 3 步）：web/kit/，用 web/vendor/ 里的 Preact + htm
 def kit(name):
@@ -112,7 +118,7 @@ def kit(name):
         return f.read()
 scripts += "\n" + kit("kit.js") + "\n" + kit("preview.js")
 # 页面组件（#139 第 4 步起）：web/pages/，用部件库拼，排在部件库后面
-for name in ("floor-pane.js", "goal-page.js", "region-page.js"):
+for name in ("floor-pane.js", "goal-page.js", "region-page.js", "team-page.js"):
     with open(os.path.join(ROOT, "web", "pages", name), encoding="utf-8") as f:
         scripts += "\n" + f.read()
 styles += "\n" + kit("kit.css")

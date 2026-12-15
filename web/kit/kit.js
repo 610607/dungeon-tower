@@ -58,3 +58,6 @@
   const Section = ({ cls = "milestones", title, children }) => html`<section class=${cls}><h3>${title}</h3>${children}</section>`;
   // “还没有……”
   const Empty = ({ children }) => html`<div class="dk-none">${children}</div>`;
+  // 还是拼字符串的那一小段（词条小卡、效果句）：包在一个元素里原样放进去，只在字符串变了时重写。
+  // 词条小卡换成部件以后逐个去掉，新代码不用它。
+  const Raw = ({ as = "span", markup, ...at }) => h(as, { ...at, dangerouslySetInnerHTML: { __html: markup } });

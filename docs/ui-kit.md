@@ -42,6 +42,8 @@
 - 第 5 步起逐页：换成组件的页登记在 `navigation.js` 的 `PAGE_COMPONENTS`，`renderPage` 交给 Preact 挂到 `#page-body`（DOM 留着，滚动位置不丢）；没换的页照旧整页 innerHTML。老的拼字符串函数留着给 kit-check 对照，整页换完再删。
   - 目标页 `web/pages/goal-page.js`（`GoalPage`、`GoalSection`，用 `Milestone`、`Section`）。
   - 地区页 `web/pages/region-page.js`（`RegionPage`，分 `HeatBox`、`RaidBox`、`CampMap`、`EffBox`、`HuntBox`、`RegionList`、`KillGoals`；`Box` 是带标题的一块，`TargetShelf` 是追踪掉落，地城页仓库还用老的 `targetShelf()`）。
+  - 图鉴页 `web/pages/team-page.js`（`TeamPage`，分 `Codex`、`Jail`、`TeamMob`、`TeamBoss`、`UnitCloset`、`CrewTools`）。“演武”和收编者上阵那一行原来由美术包 stage.js 改写 `pages.team` 加上去，现在是 `CrewTools`，打包时去掉那段改写（art-tools issue 33）。换形态的进化动画放完就摘类名。
+  - 部件库加了 `Raw`：还是拼字符串的一小段（效果句、词条小卡）包在一个元素里原样放进去。词条小卡换成部件以后逐个去掉，新代码不用。
   - kit-check 的文字按显示比：连续空白算一个，首尾空白不算（htm 去掉了模板里的换行缩进）。
 
 ## 风格闸门（#159）
