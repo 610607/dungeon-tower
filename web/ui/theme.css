@@ -305,3 +305,39 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 /* 提示条的位置（审阅 12-14）：桌面放左栏底部空处；手机放底栏上面，不压本层标题和战力 */
 @media (min-width:981px) { #toast, #toast.portrait { position:fixed; top:auto; bottom:14px; right:auto; left:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); } }
 @media (max-width:760px) { #toast, #toast:not(.portrait), #toast.portrait { position:fixed; top:auto; bottom:calc(72px + env(safe-area-inset-bottom)); left:12px; right:12px; width:auto; max-width:none; } }
+
+/* ---------- 逐页收回色板（#159；设计者 12-15：随逐页换部件一起清） ----------
+   换成组件的页在 #page-body 上用 #59 规格的令牌，老颜色只留在还没换的页。换一页就把它加进 :is() 里。
+   令牌：夜紫 #221f52 页底、面板 #3a3c70、厚底 #17183c、凹槽 #1f2149、石 #5a5eaa、白 #f3f5ff、灰紫 #b3b7ea、金 #ffc94a、绯红 #d43a4c、橙 #ff8a3c。 */
+#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"]) {
+  --bg:#221f52; --deep:#17183c; --strip:#1f2149; --panel:#3a3c70; --panel2:#1f2149; --panel3:#5a5eaa; --line:#5a5eaa;
+  --ink:#f3f5ff; --dim:#b3b7ea; --gold:#ffc94a; --brass:#5a5eaa; --claret:#5a5eaa;
+  color:var(--ink);
+}
+#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"]) {
+  /* 面板、凹槽 */
+  & .box-card, & .milestone, & .team-list, & .team-pic, & .team-ab, & .team-det > div, & .jail-bar.has { background:var(--panel); }
+  & .xp-line, & .bar2, & .prog { background:var(--well, #1f2149); border-color:var(--stone, #5a5eaa); }
+  & .xp-line i, & .prog span, & .bar2 span { background:var(--gold); }
+  /* 字：标题金、正文白、次要灰紫 */
+  & h3, & .lsec-h, & .team-h { color:var(--gold); }
+  & strong, & b, & .shelf-title, & .team-name, & .chip, & small { color:var(--ink); }
+  & .small, & .dim, & .ability-row.off { color:var(--dim); }
+  & .need.no, & .eff-bad { color:var(--or); }
+  /* 档位梯子、角标、小牌 */
+  & .ladder i { color:var(--dim); }
+  & .ladder i.got, & .ladder i.cur { color:var(--ink); }
+  & .ladder i.cur { background:var(--gold); color:var(--deep); }
+  & .ladder i.boss { background:var(--crim); color:var(--ink); }
+  & .chip { background:var(--stone); border-color:var(--stone); }
+  & .bd { background:var(--crim); }
+  /* 金色主按钮上的字用厚底色 */
+  & button.gold:not(:disabled) { color:var(--deep); }
+  /* 图鉴头像格：凹槽，选中石色金边 */
+  & .team-head { background:var(--well); border-color:var(--stone); }
+  & .team-head.on { background:var(--stone); border-color:var(--gold); }
+  & .team-head.off { background:var(--well); }
+}
+#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"]) .seg button.on { color:var(--ink); }
+#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"]) :is(.eff-card b) { color:var(--gold); }
+#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"]) :is(.need.no b) { color:inherit; }
