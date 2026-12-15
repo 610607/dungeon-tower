@@ -158,7 +158,7 @@
       <div class="wk-btns">${canM ? `<button class="wide ${m >= 3 ? "gold" : ""}" data-gmerge="${gl.uid}" ${m >= 3 ? "" : "disabled"}>${t("gl_merge", { n: Math.min(3, m), t: (gl.t || 1) + 1 })}</button>` : `<button class="wide" disabled>${t("gl_top")}</button>`}<button data-gscrap="${gl.uid}">${t("gl_scrap", { n: Math.round((B.glyph_dust || 5) * (gl.t || 1) * (1 + DATA.regions.findIndex(r => r.id === S().region))) })}</button></div>
     </div>`;
   }
-  // 词条句：每句一行，三个位置按 时机 · 条件 · 做什么 读。开着的位置能点（选中后镶嵌或卸下）
+  // 词条句：每句一行，三个位置按 时机 · 做什么 · 条件 读（条件是加成，放最后）。开着的位置能点（选中后镶嵌或卸下）
   const LPOS = ["do", "cond", "when"];
   const slotAt = (o, k) => { const ln = (o.lines || [])[Math.floor(k / 3)]; return ln ? ln[LPOS[k % 3]] || {} : null; };
   function linesBlock(o, opt) {
@@ -166,7 +166,7 @@
     const open = openN(o), now = performance.now();
     if (!(o.lines || []).length) return `<div class="wr skill"><span class="tx2">${t("ln_none")}</span></div>`;
     return (o.lines || []).map((ln, li) => {
-      const chips = [2, 1, 0].map(p => {
+      const chips = [2, 0, 1].map(p => {
         const k = li * 3 + p, sl = ln[LPOS[p]] || {}, e = slotEff(sl), isOpen = p < open;
         const txt = posText(p, e, o), cls = `lc lc-${LPOS[p]}${isOpen ? " open" : " shut"}${sl.rune ? " rn" : ""}${e.rare ? " rare" : ""}${opt.pick && affSel === k ? " on" : ""}${flash && flash.uid === o.uid && flash.ai === k && now < flash.until ? " flash" : ""}`;
         const tb = sl.rune ? `<i class="tb t${sl.rune.t || 1}">${tierLab(sl.rune.t)}</i>` : "";

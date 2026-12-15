@@ -101,12 +101,12 @@
     if (p === 1) return A.fam === "event" ? t("line.cond_event", { ev: EV_OF(e.id), p: r2((A.k || 0.1) * tierK(e.v) * 100) }) : t("line.cond_state", { tag, p: r2((A.k || 0.1) * tierK(e.v) * 100) });
     return A.fam === "event" ? t("line.when_event", { ev: EV_OF(e.id) }) : t("line.when_state", { tag });
   }
-  // 一句词条句：时机，条件，做什么（条件、时机是空的不写）
+  // 一句词条句：时机，做什么；条件（条件是加成，放在后面读：“……时，造成 29 火伤害；目标生命低于一半时，效果翻倍”）
   function lineText(o, ln) {
     const e = POS.map((_, p) => slotEff(slotOf(ln, p)));
     if (!e[0].id) return "";
     const when = posText(2, e[2], o), cond = e[1].id ? posText(1, e[1], o) : "";
-    return when + "，" + (cond ? cond + "，" : "") + posText(0, e[0], o);
+    return when + "，" + posText(0, e[0], o) + (cond ? "；" + cond : "");
   }
   const linesText = o => (o.lines || []).map(ln => lineText(o, ln)).filter(Boolean);
   // 开着的位置数（按稀有度）
@@ -117,7 +117,7 @@
     const fake = { id: gl.id, v: gl.v || gl.t || 1 };
     const o = { lines: [], rar: 0, id: "" };
     const pw = A.elem ? t("line.do_hit", { n: Math.round((A.n || 1) * tierK(fake.v) * 10) / 10 + "×", elem: kwDmg(A.elem) }) : null;
-    return [t("line.pos_do") + "：" + (pw || posText(0, fake, o)), t("line.pos_cond") + "：" + posText(1, fake, o), t("line.pos_when") + "：" + posText(2, fake, o)].join("　");
+    return [t("line.pos_when") + "：" + posText(2, fake, o), t("line.pos_do") + "：" + (pw || posText(0, fake, o)), t("line.pos_cond") + "：" + posText(1, fake, o)].join("<br>");
   }
   function itemText(it) {
     const d = G.ITEMS[it.id], role = d.role ? t("role." + d.role) + " · " : "";
