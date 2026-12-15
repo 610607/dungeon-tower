@@ -16,6 +16,8 @@ async function open(b, width, name, save) {
   const body = fs.readFileSync(page('index.html'), 'utf8');
   await p.route(url, r => r.fulfill({ contentType: 'text/html', body }));
   await p.goto(url);
+  // 核心是异步编的 WebAssembly：等 __T 挂上再动（自动检查的机器慢，12-15 PR 158 在这里没等到）
+  await p.waitForFunction(() => window.__T, null, { timeout: 30000 });
   const click = s => mobile ? p.tap(s) : p.click(s);
   // 「同伴」页按进度解锁、牢房默认收起：测试里直接打开
   const team = async () => {
