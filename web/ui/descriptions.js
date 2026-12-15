@@ -186,7 +186,17 @@
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(LOC.rar.length - 1, (o.star || 1) - 1)) : (B.rar_unique ?? 3);
 
-  let watched = null;
+  let watched = null, toastPlace = 0;
+  // 手机上提示条贴在底部那排东西的上面：底栏，和选中东西时的详情条（高度随内容变，#181）
+  function placeToast(el) {
+    if (!matchMedia("(max-width:760px)").matches) { el.style.bottom = ""; return; }
+    let top = innerHeight;
+    for (const b of document.querySelectorAll("#page-nav, .dk-bar")) {
+      const r = b.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > innerHeight * 0.6 && r.top < top) top = r.top;
+    }
+    el.style.bottom = Math.max(0, Math.round(innerHeight - top + 6)) + "px";
+  }
   function toast(msg, badge) {
     watched = null;
     const el = $("toast");
@@ -199,6 +209,10 @@
       el.prepend(pic);
     }
     el.classList.add("on");
+    placeToast(el);
+    // 提示出来以后页面可能还在换（开层后跳到本层页、选中东西出详情条），在显示期间跟着挪
+    clearInterval(toastPlace);
+    toastPlace = setInterval(() => { if (!el.classList.contains("on")) clearInterval(toastPlace); else placeToast(el); }, 250);
     clearTimeout(toastTimer);
     // 字多就多停一会，试玩里长提示没读完就没了（#645）
     toastTimer = setTimeout(() => { watched = null; el.classList.remove("on"); }, Math.min(5000, 2200 + Math.max(0, String(msg).length - 10) * 120));

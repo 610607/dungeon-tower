@@ -395,9 +395,9 @@ impl Game {
                 json!({ "kind": "bad", "key": "open_floor" })
             };
         }
-        // 层主在复活就不算守住，部下都活着也一样
+        // 层主在复活就不算守住；部下还在拦人，只算一半，不报警（#181：拦截率八成多时不该说成出事）
         if boss_rev > Fx::ZERO {
-            return json!({ "kind": "bad", "key": "why_boss_rev2", "s": num(boss_rev) });
+            return json!({ "kind": "half", "key": "why_boss_rev2", "s": num(boss_rev) });
         }
         if fl.mobs.iter().any(Option::is_none)
             && self
