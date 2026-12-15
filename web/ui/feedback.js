@@ -3,15 +3,12 @@
   // 反应在本次打开页面后头顶写过几次；条件写成纯文字（画在画布上）
   const rxTold = {};
   const rxPlainNeed = r => t("cond." + r.a) + " + " + t("cond." + r.b);
-  function ingestFx() {
-    const now = performance.now();
-    let mpR = null, pkR = null, cvR = null;
-    const mpGet = () => mpR || (mpR = $("magic-pill").getBoundingClientRect());
-    const pkGet = () => pkR || (pkR = $("pack-chip").getBoundingClientRect());
-    const cvGet = () => cvR || (cvR = cv.getBoundingClientRect());
-    // 动效分档：×3 去掉 0 档（挨打闪白、出手前冲），×10 只留 2 档以上；不是选中层的也只留 1 档以上
-    const tier0 = fi => !RM && ui.speed < 3 && (fi == null || fi === ui.activeFi || ui.speed === 1);
-    const pop = (fi, pos, txt, col, big, key, at) => {
+  const mpGet = () => $("magic-pill").getBoundingClientRect();
+  const pkGet = () => $("pack-chip").getBoundingClientRect();
+  const cvGet = () => cv.getBoundingClientRect();
+  // 动效分档：×3 去掉 0 档（挨打闪白、出手前冲），×10 只留 2 档以上；不是选中层的也只留 1 档以上
+  const tier0 = fi => !RM && ui.speed < 3 && (fi == null || fi === ui.activeFi || ui.speed === 1);
+  const popAt = now => (fi, pos, txt, col, big, key, at) => {
       if (!pos) return;
       if (ui.speed >= 10 || (!big && ui.speed > 3)) return;
       if (key != null) { if (now - (popGate[key] || 0) < (big ? 460 : 280)) return; popGate[key] = now; }
@@ -21,7 +18,70 @@
       if (pops.filter(p => p.fi === fi && now - p.t < 700).length >= 3) return;
       if (pops.length > 18) pops.shift();
       pops.push({ fi, x: pos[0] + (Math.random() - 0.5) * 6, y: baseY - Math.min(stack, 2) * 14, txt, col, big, t: at ?? now });
-    };
+  };
+
+  // ---------- 逐个结算的排队 ----------
+  // 一次出手的道具、反应在核心里同一刻算完；这里按“先道具、再小反应、最后大反应、再结局”排开，
+  // 每拍 320ms×0.85^i（最短 70ms），×3 减半；同一道具合成一拍，同种反应合成一拍写“×N”，伤害前三的放大并多停一拍。
+  // 待演的伤害记在 beatOwe：头顶血条和层顶的来袭生命条先不扣这部分，演到才扣。×10 和减少动效不排队。
+  const beatQ = [], beatOwe = {}, beatHold = {};
+  let beatEnd = 0;
+  const queueable = fx => !RM && ui.speed < 10 && fx.fi === ui.activeFi && (fx.type === "hit" || fx.type === "react" || fx.type === "consume" || fx.type === "settle");
+  function owe(parts, k) { for (const [vid, n] of parts) { beatOwe[vid] = (beatOwe[vid] || 0) + k * n; if (beatOwe[vid] <= 0.5) delete beatOwe[vid]; } }
+  function enqueue(batch, now) {
+    const hits = {}, rxs = {}, cons = [], ends = [];
+    for (const fx of batch) {
+      const n = fx.n > 0 ? fx.n : 0;
+      if (fx.type === "hit") {
+        const k = fx.src + ":" + fx.uid, h = hits[k] || (hits[k] = { fx, n: 0, parts: [] });
+        h.n += n; h.parts.push([fx.vid, n]); if (n > (h.fx.n || 0)) h.fx = fx;
+      } else if (fx.type === "react") {
+        const r = rxs[fx.rid] || (rxs[fx.rid] = { fx, n: 0, cnt: 0, parts: [] });
+        r.n += n; r.cnt++; r.parts.push([fx.vid, n]); if (n > (r.fx.n || 0)) r.fx = fx;
+      } else if (fx.type === "consume") cons.push({ fx, n, parts: [[fx.vid, n]] });
+      else ends.push(fx);
+    }
+    const byN = (a, b) => a.n - b.n;
+    const rx = Object.values(rxs).sort(byN), top = new Set(rx.filter(r => r.n > 0).slice(-3));
+    const order = Object.values(hits).sort(byN).map(h => ({ ...h.fx, n: h.n, _parts: h.parts }))
+      .concat(cons.sort(byN).map(c => ({ ...c.fx, _parts: c.parts })))
+      .concat(rx.filter(r => !top.has(r)).map(r => ({ ...r.fx, n: r.n, _cnt: r.cnt, _parts: r.parts })))
+      .concat(rx.filter(r => top.has(r)).map(r => ({ ...r.fx, n: r.n, _cnt: r.cnt, _parts: r.parts, _big: true })))
+      .concat(ends);
+    const k = ui.speed >= 3 ? 0.5 : 1;
+    let at = Math.max(now, beatEnd);
+    // 积压超过 3 秒就加快，不让演出越拖越晚
+    const rush = at - now > 3000;
+    order.forEach((fx, i) => {
+      if (fx._big && !rush) at += 220 * k;
+      fx._at = at;
+      at += rush ? 30 : Math.max(70, 320 * Math.pow(0.85, i)) * k;
+      if (fx._parts) owe(fx._parts, 1);
+      if (fx.type === "settle") beatHold[fx.vid] = true;
+      beatQ.push(fx);
+    });
+    beatEnd = at;
+  }
+  function releaseBeats(now) {
+    const out = [];
+    // 切了层或调到 ×10：剩下的一次放完
+    const flush = RM || ui.speed >= 10 || (beatQ.length && beatQ[0].fi !== ui.activeFi);
+    while (beatQ.length && (flush || beatQ[0]._at <= now)) {
+      const fx = beatQ.shift();
+      if (fx._parts) owe(fx._parts, -1);
+      if (fx.type === "settle") delete beatHold[fx.vid];
+      fx._q = true; out.push(fx);
+    }
+    if (!beatQ.length) beatEnd = 0;
+    return out;
+  }
+  // 画血条用：还没演到的伤害先加回去
+  window.__beatHp = v => Math.min(v.hpMax, v.hp + (beatOwe[v.id] || 0));
+  window.__beatHold = beatHold;
+  window.__beatQ = () => beatQ.length;
+
+  function ingestFx() {
+    const now = performance.now();
     const st0 = S(), cc = st0.chainCut || 0;
     if (cc > chainSeen) { if (chainSeen >= 0 && now - lastChainToast > 60000) { lastChainToast = now; toast(t("chain_full", { name: t("rune.chain") })); } chainSeen = cc; } else if (chainSeen < 0) chainSeen = cc;
     if (now - lastHeatTip > 90000 && G.heatOf(st0.region) < G.heatCapOf(st0.region)) {
@@ -33,16 +93,25 @@
     for (const fx of fxs) if (fx.type === "react") rxN[fx.rid] = (rxN[fx.rid] || 0) + 1;
     // 第一次触发的反应提示一句（#50 P2）：本批次里的次数就是累计次数 = 刚发现
     for (const id in rxN) if ((stat["rx:" + id] || 0) <= rxN[id] && !rxTold["new:" + id]) { rxTold["new:" + id] = 1; toast(t("kw_new_rx", { name: t("reaction." + id), a: G.REACTIONS[id] ? rxPlainNeed(G.REACTIONS[id]) : "" })); }
-    for (const fx of fxs) {
-      if (fx.type === "raid_snapshot") { recordCrossing(fx); continue; }
-      if (fx.type === "feat") { toast(t("feat." + fx.id)); for (const w in TAB_FEAT) if (TAB_FEAT[w] === fx.id) newTabs.add(w); dirty = true; continue; }
+    // 逐个结算（设计者 12-15 选甲）：选中层这一帧的命中、反应、消耗、结局不一帧全出，排队一个个演
+    const live = [], batch = [];
+    for (const fx of fxs) (queueable(fx) ? batch : live).push(fx);
+    if (batch.length) enqueue(batch, now);
+    for (const fx of live) one(fx, now);
+    for (const b of releaseBeats(now)) one(b, now);
+  }
+  function one(fx, now) {
+    const pop = popAt(now);
+    {
+      if (fx.type === "raid_snapshot") { recordCrossing(fx); return; }
+      if (fx.type === "feat") { toast(t("feat." + fx.id)); for (const w in TAB_FEAT) if (TAB_FEAT[w] === fx.id) newTabs.add(w); dirty = true; return; }
       if (fx.type === "hit") {
         if (!RM && fx.fi === ui.activeFi && ui.speed < 10 && fx.src === "item") {
           const p = vpos[fx.vid];
           if (p && p[2] === fx.fi && G.findItem(fx.uid)?.id === "spikes")
             spawnFx("fx.spikes",p[0],p[1]-1,{vid:fx.vid,fps:20});
         }
-        if (!tier0(fx.fi)) continue;
+        if (!tier0(fx.fi)) return;
         if (fx.src === "item") {
           lunges["i" + fx.uid] = now;
           const ip = ipos[fx.fi + ":" + fx.si], vp = vpos[fx.vid];
@@ -84,19 +153,22 @@
         const r = G.REACTIONS[fx.rid], p = vpos[fx.vid];
         const lbl = fx.n > 0 ? "−" + nf(Math.round(fx.n)) : "";
         let at = now;
-        if (!RM && ui.speed < 10) {
+        if (!RM && ui.speed < 10 && !fx._q) {
           const c = chains[fx.vid] && now < chains[fx.vid].next + 600 ? chains[fx.vid] : (chains[fx.vid] = { i: 0, next: now });
           at = Math.max(now, c.next); c.next = at + Math.max(110, 420 * Math.pow(0.85, c.i)); c.i++;
         }
         // 反应名：头顶闪一下的小标（不飘、不写括号）；数字照常往上飘，和别的字错开一行
         // 头几次写成算式“沾油 + 火 → 点燃”，之后只写名字；×3 以上只写名字（#50 P1）
         const nm = t("reaction." + fx.rid), seenN = rxTold[fx.rid] = (rxTold[fx.rid] || 0) + 1;
-        const txt = r && seenN <= (B.rx_formula_n || 3) && ui.speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
+        const cnt = fx._cnt || 1;
+        const txt = cnt > 1 ? t("rx_times", { name: nm, n: cnt }) : r && seenN <= (B.rx_formula_n || 3) && ui.speed < 3 ? t("rx_formula", { a: rxPlainNeed(r), name: nm }) : nm;
         if (p && fx.fi === ui.activeFi && tags.length < 8 && !tags.some(g => g.vid === fx.vid && (g.txt === nm || g.txt === txt) && Math.abs(g.t - at) < 300)) tags.push({ vid: fx.vid, txt, col: (r && r.color) || "#ffe08a", t: at, dur: txt === nm ? 650 : 1300 });
         // 有演出的反应（点燃、毒爆、暴击）走六拍，数字在章上滚；其余照旧闪环、飘字
         const val = fx.n || 0, fmt = v => "−" + nf(Math.round(v));
-        const shown = r && r.show && p && fx.fi === ui.activeFi && rxShow(fx, r, at, val, fmt);
-        if (lbl && !shown) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", false, null, at);
+        // 排队来的：只有伤害前三的走六拍或大字，其余只写名字和小字
+        const shown = r && r.show && p && fx.fi === ui.activeFi && (!fx._q || fx._big) && rxShow(fx, r, at, val, fmt, cnt);
+        if (lbl && !shown) pop(fx.fi, p, lbl, (r && r.color) || "#ffe08a", !!fx._big, null, at);
+        if (fx._big && !shown && fx.fi === ui.activeFi) flashes.push({ fi: fx.fi, t: at, rgb: "255,224,138" });
         if (p && fx.fi === ui.activeFi && !shown) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
@@ -118,6 +190,11 @@
               crystals.push({ x0, y0, tx: mp.left + 16, ty: mp.top + 14, cx: (x0 + mp.left) / 2 + (Math.random() - 0.5) * 80, cy: Math.min(y0, mp.top) - 20, t0: now + k * 40, dur: 480 });
             }
           }
+        }
+        // 本层最后一个冒险者倒下：层顶写“击退”，画面一震
+        if (fx._q && fx.end !== "escaped" && fx.end !== "fled" && !Object.keys(beatHold).length && !S().visitors.some(v => !v.done && v.fi === fx.fi && v.progress >= 0)) {
+          banners.push({ fi: fx.fi, txt: t("wave_clear"), col: "#ffd36a", t: now });
+          if (!RM && $("tower").animate) $("tower").animate([{ transform: "translate(0,0)" }, { transform: "translate(-3px,1px)" }, { transform: "translate(3px,-1px)" }, { transform: "translate(0,0)" }], { duration: 220 });
         }
         delete vpos[fx.vid]; delete lunges["v" + fx.vid]; delete hurts["v" + fx.vid]; delete chains[fx.vid];
       } else if (fx.type === "cast") {
