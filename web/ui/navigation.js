@@ -33,7 +33,7 @@
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
-  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />` };
+  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
@@ -76,6 +76,14 @@
       if (body0.dataset.vdom !== "1") { body0.innerHTML = ""; body0.dataset.vdom = "1"; }
       if (lastTab !== ui.tab) body0.scrollTop = 0;
       mount(comp(), body0);
+      // 图鉴：换形态时放一次进化动画（类名放完就摘，下次还能放）；点了谁，详情滚进来
+      if (revealForm) {
+        const big = body0.querySelector(".team-pic .big");
+        if (big) { big.classList.remove("evolving"); void big.offsetWidth; big.classList.add("evolving"); setTimeout(() => big.classList.remove("evolving"), 600); }
+        revealForm = false;
+      }
+      if (teamJump && ui.tab === "team") body0.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
+      teamJump = false;
       pageHtml = ""; lastTab = ui.tab; glowUids.clear(); return;
     }
     if (body0.dataset.vdom === "1") { mount(null, body0); delete body0.dataset.vdom; }
