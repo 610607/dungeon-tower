@@ -111,6 +111,10 @@ def kit(name):
     with open(os.path.join(ROOT, "web", "kit", name), encoding="utf-8") as f:
         return f.read()
 scripts += "\n" + kit("kit.js") + "\n" + kit("preview.js")
+# 页面组件（#139 第 4 步起）：web/pages/，用部件库拼，排在部件库后面
+for name in ("floor-pane.js",):
+    with open(os.path.join(ROOT, "web", "pages", name), encoding="utf-8") as f:
+        scripts += "\n" + f.read()
 styles += "\n" + kit("kit.css")
 with open(os.path.join(ROOT, "web", "vendor", "htm-preact.umd.js"), encoding="utf-8") as f:
     htm_preact = f.read()
