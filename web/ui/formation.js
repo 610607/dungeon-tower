@@ -109,14 +109,16 @@
     if (kind === "item") h += sec(t("dc_fx"), `<div class="tx">${itemText(o)}</div>`) + sockSec(o);
     else if (kind === "mob") { const tx = mobText(o); h += sec(t("dc_stat"), `<div class="tx">${tx.stat}</div>`) + sec(t("dc_skill"), `<div class="tx">${tx.skill}</div>`) + sockSec(o); }
     else { const tx = bossText(o); h += sec(t("dc_stat"), `<div class="tx">${tx.stat}</div>`) + sec(t("dc_skill"), `<div class="tx">${tx.skill}</div>${tx.pas ? `<div class="tx">${tx.pas}</div>` : ""}`); }
-    return h + `<div class="acts">${kind === "item" ? "" : dressButton(kind,kind==="mob" ? G.ownMob(o) : o)}${kind === "boss" ? `<button class="sm gold" data-btree="${o.uid}">${t("btal_open", { n: G.bossTalPoints(o) })}</button>` : ""}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("wk_open_store")}</button>`}</div></div>`;
+    return h + `<div class="acts">${kind === "item" ? "" : dressButton(kind,kind==="mob" ? G.ownMob(o) : o)}${kind === "boss" ? "" : `<button class="sm" data-do="forge" data-u="${kind}:${o.uid}">${t("wk_open_store")}</button>`}</div></div>`;
   }
   // 选中后显示对比与操作，空闲时显示本层成长。
+  const treeBtn = b => { const n = G.bossTalPoints(b); return `<button class="${n ? "gold " : ""}main" data-btree="${b.uid}">${t("btal_open", { n })}</button>`; };
   function barHtml(fi) {
     const sk = ui.slotSel, occ = curOf(), pk = ui.pick && findAny(ui.pick.kind, ui.pick.uid);
     const cand = pk && (!sk || ui.pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : ui.pick ? ui.pick.kind : null;
     // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
-    if (!sk && !pk) { const lb = S().floors[fi].boss && G.findBoss(S().floors[fi].boss); return { main: !PHONE() && lb ? `<div class="dk-card">${readCard("boss", lb)}</div>` : `<div class="bar-tip">${t("dk_idle_tip")}</div>` }; }
+    // 桌面没选格位时放层主的卡，“专精”放在最底下一整条（设计者 12-15：卡里孤零零一个小按钮）
+    if (!sk && !pk) { const lb = S().floors[fi].boss && G.findBoss(S().floors[fi].boss); return { main: !PHONE() && lb ? `<div class="dk-card">${readCard("boss", lb)}</div><div class="bar-acts">${treeBtn(lb)}</div>` : `<div class="bar-tip">${t("dk_idle_tip")}</div>` }; }
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
@@ -128,8 +130,7 @@
     if (cand) lines += chainPreview(fi, k, cand, sk && occ ? occ : null);
     { const from = cand && G.placeOf(k, cand.uid); if (from && from.fi !== fi) lines += `<div class="bar-l warn">${t("dk_move_warn", { n: S().floors[from.fi].depth })}</div>`; }
     if (sk && cand) main = btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main");
-    // 桌面右栏的详情卡里已有“专精”，底下不再放第二个
-    else if (sk && occ && k === "boss") main = !PHONE() ? "" : `<button class="gold main" data-btree="${occ.uid}">${t("btal_open", { n: G.bossTalPoints(occ) })}</button>`;
+    else if (sk && occ && k === "boss") main = treeBtn(occ);
     else if (sk && occ) main = btn("off", t("dk_off"), "main");
     else if (sk) main = btn("put", t("dk_pick_card"), "main", true);
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);

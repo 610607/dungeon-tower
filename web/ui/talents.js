@@ -54,7 +54,7 @@
       <div class="tdet-d">${desc}</div>${sum}${reqs ? `<div class="tdet-req">${reqs}</div>` : ""}${!G.runeOpen(r.id) ? `<div class="tdet-req">${t("rune_open_need", { name: t("region." + r.open) })}</div>` : ""}
       <div class="tdet-f">${max ? `<button disabled>${t("rune_max")}</button>` : `<button class="${can ? "gold" : ""}" data-rune="${r.id}" ${can ? "" : "disabled"}>${can || !reqOk ? t("tal_buy", { c: nf(cost) }) : t("short_magic", { n: nf(cost - st.magic) })}</button>`}</div></div>`;
     return `<div class="rune-bar"><b>${t("tab_rune")}</b><span class="small">${t("rune_total", { n: totalLv })} · ${t("magic")} ${nf(st.magic)}</span><button class="sm" data-reset="1">${t("reset")}</button></div>
-      <div class="tpage"><div class="twrap">${tree}</div>${det}</div>`;
+      <div class="tpage"><div class="tzoom"><button class="sm" data-tz="-1">－</button><button class="sm" data-tz="1">＋</button></div><div class="twrap">${tree}</div>${det}</div>`;
   }
   // 首领天赋：弹窗里一棵小树
   function openBossTree(uid) { ui.btUid = uid; ui.btSel = null; renderBossTree(); $("modal").classList.add("on"); }
@@ -74,5 +74,5 @@
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("btal_t", { name: nameOf("boss", b), lv: b.lv })}</h2><button class="sm" data-close="1">✕</button></div>
       <div class="small" style="margin:-4px 0 8px">${t("btal_pts", { n: pts })} · ${t("souls_pool", { n: S().souls || 0 })}
       <button class="sm" data-btreset="1">${t("btal_reset")}</button></div>
-      <div class="tpage modal-t"><div class="twrap">${tree}</div>${det}</div>`;
+      <div class="tpage modal-t"><div class="tzoom"><button class="sm" data-tz="-1">－</button><button class="sm" data-tz="1">＋</button></div><div class="twrap">${tree}</div>${det}</div>`;
   }

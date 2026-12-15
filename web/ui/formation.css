@@ -63,6 +63,7 @@
 .target[aria-pressed=true]::before { content:""; position:absolute; top:5px; left:5px; width:6px; height:6px; background:var(--gold); transform:rotate(45deg); }
 .target:active .art-icon { transform:translateY(-3px); }
 .dk.idle .dk-bar { display:block; padding:12px; overflow-y:auto; }
+.dk.idle.dk-side .dk-bar { display:flex; overflow:hidden; }
 .milestones { display:grid; gap:8px; }
 .milestones h3 { color:#ffda95; letter-spacing:2px; margin:0; }
 .milestone { display:grid; gap:6px 10px; align-items:center; grid-template-columns:auto 1fr auto; padding:12px 10px; background:#464c96; box-shadow:inset 2px 0 #6970d3; }
