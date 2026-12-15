@@ -1,0 +1,187 @@
+{
+ "hours": 20,
+ "seeds": [
+  7,
+  17,
+  27,
+  37,
+  47
+ ],
+ "summary": {
+  "busy": {
+   "name": "勤快",
+   "every": 1,
+   "pick": "score",
+   "visits": 6000,
+   "G1_any": 95,
+   "G1_use": 93,
+   "G1_gain": 54,
+   "G3_firstReactMin": 0.06666666666666667,
+   "G4_felt": 70,
+   "G4_swaps": 1004,
+   "G5_gap1h": 5,
+   "G5_gapAfter": 13,
+   "gold": [
+    3648091060,
+    2074823579,
+    1622885150,
+    1839893432,
+    2035772394
+   ],
+   "cleared": [
+    4,
+    3,
+    4,
+    4,
+    4
+   ],
+   "star": [
+    0,
+    2,
+    2,
+    0,
+    2
+   ],
+   "clearNormalH": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "idle": {
+   "name": "挂机",
+   "every": 30,
+   "pick": "score",
+   "visits": 200,
+   "G1_any": 98,
+   "G1_use": 98,
+   "G1_gain": 78,
+   "G3_firstReactMin": 0.06666666666666667,
+   "G4_felt": 96,
+   "G4_swaps": 183,
+   "G5_gap1h": 30.003333333333334,
+   "G5_gapAfter": 30.00000000000003,
+   "gold": [
+    58380815,
+    78420846,
+    1100784843,
+    679906152,
+    589470032
+   ],
+   "cleared": [
+    1,
+    2,
+    3,
+    3,
+    3
+   ],
+   "star": [
+    2,
+    2,
+    8,
+    6,
+    0
+   ],
+   "clearNormalH": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "rarity": {
+   "name": "只看稀有度",
+   "every": 5,
+   "pick": "rar",
+   "visits": 1200,
+   "G1_any": 100,
+   "G1_use": 99,
+   "G1_gain": 79,
+   "G3_firstReactMin": 0.06666666666666667,
+   "G4_felt": 96,
+   "G4_swaps": 1107,
+   "G5_gap1h": 5.003333333333333,
+   "G5_gapAfter": 15,
+   "gold": [
+    7732497546,
+    1251706113,
+    7505452896,
+    11202680016,
+    731413369
+   ],
+   "cleared": [
+    4,
+    3,
+    3,
+    4,
+    3
+   ],
+   "star": [
+    3,
+    0,
+    3,
+    1,
+    2
+   ],
+   "clearNormalH": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "chain": {
+   "name": "研究连锁",
+   "every": 5,
+   "pick": "try",
+   "visits": 1200,
+   "G1_any": 100,
+   "G1_use": 100,
+   "G1_gain": 81,
+   "G3_firstReactMin": 0.06666666666666667,
+   "G4_felt": 97,
+   "G4_swaps": 1158,
+   "G5_gap1h": 5.003333333333333,
+   "G5_gapAfter": 5.000000000000028,
+   "gold": [
+    3619186000,
+    5978348980,
+    1024583024,
+    5809023369,
+    2257156531
+   ],
+   "cleared": [
+    4,
+    4,
+    3,
+    4,
+    3
+   ],
+   "star": [
+    0,
+    0,
+    4,
+    2,
+    0
+   ],
+   "clearNormalH": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "G6": [
+   0.02,
+   0.04,
+   0.68,
+   0.37,
+   0.29
+  ]
+ }
+}

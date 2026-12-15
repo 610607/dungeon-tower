@@ -1,0 +1,15 @@
+{
+ "note": "第一轮模型试玩答题打分（2026-12-15，main 98fcaff 后的试玩页）。原始截图、答案、标准答案在项目文件夹 research/closed-loop/round1/。",
+ "players": [
+  {"who": "Sonnet", "vp": "desktop", "minutes": 21.4, "rounds": 4, "quit": "20 分钟到了，没新东西", "first_want_quit_min": 11,
+   "G1": {"right": 4, "of": 4}, "G2": {"right": 0, "half": 1, "of": 4, "note": "四轮都有人漏，只答对层号一次（只有一层），原因都答不出"},
+   "G3": {"right": 0, "half": 2, "of": 4, "note": "答成“放血或破胆”“引燃或放血”，主力是放血/引燃，没把握"},
+   "G4": {"right": 0, "of": 2, "note": "换了丧钟、提灯，都说看不出变化"},
+   "G5": "想开 B2（4000 金币，觉得攒不到）；不懂升星的代价", "ten_min_gate": false},
+  {"who": "Haiku", "vp": "phone", "minutes": 16.4, "rounds": 3, "quit": "B2 部下位空着，不知道怎么放", "first_want_quit_min": 11.2,
+   "G1": {"right": 3, "of": 3}, "G2": {"right": 3, "of": 3, "note": "三轮都没人漏，答“没看到”算对，但没有信息"},
+   "G3": {"right": 0, "of": 3, "note": "三轮都答成层主鼠王，不是反应"},
+   "G4": {"right": 0, "of": 0, "note": "没换过装；宝箱“全部收下”的件说不出作用"},
+   "G5": "想放 B2 的部下和道具，不会放", "ten_min_gate": false}
+ ]
+}

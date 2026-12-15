@@ -39,7 +39,7 @@ const QS = [
   let shotN = 0, lastQuiz = Date.now(), round = 0, lastLogLen = 0;
   const truthNow = async () => p.evaluate(lastLen => {
     const G = window.__T, s = G.state, log = G.logGet(), m = G.metrics();
-    const lost = window.__ev.filter(e => e.type !== "party_stop").slice(-1)[0] || null;
+    const lost = window.__ev.filter(e => e.type === "escape").slice(-1)[0] || null;   // 逃走的那一下带层号，party_lost 不带
     const rx = {}; for (const k in s.stat || {}) { const mm = /^rxf:0:(.+)$/.exec(k); if (mm) rx[mm[1]] = s.stat[k]; }
     const topRx = Object.entries(rx).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ id, name: id, n }));
     const installs = log.filter(e => e.k === "install");
