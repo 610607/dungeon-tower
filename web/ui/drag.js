@@ -8,9 +8,11 @@
   }
   const onFloor = e => e.target.closest && e.target.closest("#floorpane");
   const dragStart = e => {
-    if ((ui.tab !== "here" && !onFloor(e)) || drag || e.button > 0) return;
+    // 桌面合成页的仓库也能拖：左栏一直是本层布置（设计者 12-15：仓库无法直接拖到本层）
+    const fromStore = ui.tab === "bag" && ui.wkTab === "store" && !PHONE() && e.target.closest("#wk-grid .cell[data-uid]");
+    if ((ui.tab !== "here" && !onFloor(e) && !fromStore) || drag || e.button > 0) return;
     if (e.target.closest(".lm-pt")) return;
-    const c = formationCell(e.target); if (!c?.hasAttribute("data-drag")) return;
+    const c = formationCell(e.target); if (!c || !(c.hasAttribute("data-drag") || (fromStore && ["mob", "item", "boss"].includes(c.dataset.k)))) return;
     const info = cellInfo(c); if (!info) return;
     drag = Object.assign(info, { el: c, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false, timer: 0 });
     if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.on) startDrag(); }, HOLD_MS);
