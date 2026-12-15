@@ -4,7 +4,7 @@
   let hitList = [], FH = 124, CW = 600, ZK = 1;
   const vpos = {}, ipos = {}, readySeen = {};
   const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, banners = [], popGate = {}, ghosts = [], chains = {};
-  const mobDeadAt = {}, riseAt = {};
+  const riseAt = {};
   const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#e0559b", "#f4a626", "#ff4d4d"];
   const TIER_COL = ["#b0885a", "#d69454", "#9ec4f0", "#ffd559"];
   const SC = 2, BSC = 1;
@@ -12,13 +12,6 @@
   corridor.src = "__BATTLE__";
   const TINT_OF = { village: null, border: null, trade: "rgba(255,200,120,0.10)", outpost: "rgba(80,110,170,0.16)", citadel: null };
   const WH = 40;
-  // 道道：后排道具、中排小怪、前排冒险者（离地面顶的距离）
-  const LANE = { back: 26, mid: 56, front: 84 };
-  const ITEM_X = [0.085, 0.185, 0.285, 0.385];
-  const MOB_X = [0.53, 0.625, 0.72, 0.815];
-  const BOSS_X = 0.915;
-  const FIGHT_X = [0.465, 0.405, 0.345, 0.285, 0.225];
-  const MAX_VIS = 5;
   const sfx = [], mpos = {}, tags = [], lastV = {};
   const shownHp = v => (window.__beatHp ? window.__beatHp(v) : v.hp);
 
@@ -61,28 +54,6 @@
     if (k > 0.45 && !RM) { ctx.save(); ctx.filter = "brightness(2.6)"; fn(); ctx.restore(); } else fn();
   }
   const shadow = (x, y, rx) => { ctx.fillStyle = "#0000004d"; ctx.beginPath(); ctx.ellipse(x, y - 1, rx, rx * 0.3, 0, 0, Math.PI * 2); ctx.fill(); };
-  // 复活中：淡蓝剪影（35%）+ 脚下读秒环
-  const silCache = {};
-  function drawSil(key, fr, x, y, sc) {
-    const f = LIBM[key]; if (!f || !LIBI.complete) return;
-    const i = ((fr % f.length) + f.length) % f.length, ck = key + ":" + i;
-    let c = silCache[ck];
-    if (!c) {
-      const [sx, sy, w, h] = f[i]; c = document.createElement("canvas"); c.width = w; c.height = h;
-      const o = c.getContext("2d"); o.drawImage(LIBI, sx, sy, w, h, 0, 0, w, h); o.globalCompositeOperation = "source-in"; o.fillStyle = "#c9d6ff"; o.fillRect(0, 0, w, h);
-      silCache[ck] = c;
-    }
-    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.35;
-    ctx.drawImage(c, Math.round(x - c.width * sc / 2), Math.round(y - c.height * sc), c.width * sc, c.height * sc);
-    ctx.globalAlpha = 1;
-  }
-  const reviveMax = {};
-  function reviveRing(uid, x, y, left) {
-    const mx = reviveMax[uid] = Math.max(reviveMax[uid] || 0, left), k = mx > 0 ? 1 - left / mx : 1;
-    ctx.lineWidth = 3; ctx.strokeStyle = "#0b0a12b0"; ctx.beginPath(); ctx.ellipse(x, y - 2, 15, 6, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "#9fc4ff"; ctx.beginPath(); ctx.ellipse(x, y - 2, 15, 6, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
-    // 读秒只写在下面的槽位格子上：战场上这里正是击退飘字出来的地方，写了会叠在一起（#645）
-  }
   function spawnFx(key, x, y, opt) {
     if (RM || sfx.length >= 24) return;
     sfx.push({ key, x, y, vid:opt?.vid, t: performance.now() + ((opt && opt.delay) || 0), fps: (opt && opt.fps) || 16, sc: (opt && opt.sc) || SC, flip: opt && opt.flip, fi: opt?.fi ?? ui.activeFi });
@@ -90,243 +61,225 @@
   const ELEM_FX = { blade: "fx.blade", fire: "fx.fire", poison: "fx.poison", dark: "fx.dark" };
   const guyKey = kind => LIBM["adv." + kind] ? "adv." + kind : "adv.novice";
 
-  function idleLift(unit, now) {
-    if (RM || unit.revive > 0) return 0;
-    const flying = ["bat","wisp","moth","shade","lich"].includes(unit.id);
-    const wave = Math.sin(now/(flying ? 170 : 320) + unit.uid*2);
-    return flying ? Math.round(5+wave*3) : wave>.45 ? 1 : 0;
+  // ---------- 卡牌战斗（设计者 12-15：战斗换成卡牌，用 48×48 头像，不用像素小人）----------
+  // 上排冒险者卡，中排层主卡 + 部下卡，下排道具牌。出手的卡往对面一冲，挨打的卡抖一下、闪白；
+  // 状态直接印在卡上（名字 + 层数），我方也印。特效层（飘字、反应章、光束）照旧按 vpos/mpos/ipos 落在卡上。
+  const CARD = { w: 54, h: 94, gap: 5, face: 48 };
+  const faceImg = {}, itemCdOf = {};
+  // 纸娃娃头像：party-layer 的 badge 把 48×48 头像写成 CSS 变量，这里读出来转成图，按 key 缓存
+  function faceOfLook(look) {
+    const key = look && dolls.badge(look);
+    if (!key) return null;
+    let im = faceImg[key];
+    if (!im) {
+      const url = getComputedStyle(document.documentElement).getPropertyValue("--" + key).trim().replace(/^url\(["']?/, "").replace(/["']?\)$/, "");
+      if (!url) return null;
+      im = faceImg[key] = new Image(); im.src = url;
+    }
+    return im.complete && im.naturalWidth ? im : null;
   }
-  function drawFloor(fi, W, now) {
+  function drawFace(look, libKey, x, y, s, alpha) {
+    const im = faceOfLook(look);
+    ctx.imageSmoothingEnabled = false;
+    if (alpha != null) ctx.globalAlpha = alpha;
+    if (im) ctx.drawImage(im, Math.round(x), Math.round(y), s, s);
+    else if (libKey && LIBM[libKey]) {
+      const f = LIBM[libKey][0], k = Math.min(s / f[2], s / f[3]), sc = k >= 1 ? Math.floor(k) : k;
+      drawLib(ctx, libKey, 0, x + s / 2, y + s - Math.max(0, (s - f[3] * sc) / 2), sc);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  // 卡底：深色面 + 4px 厚底（风格“地下城的宝藏”：不描细线，用色块和厚底）
+  function cardBase(x, y, w, h, face, edge, hi) {
+    ctx.fillStyle = "#07060b"; rr(x, y + 3, w, h, 5); ctx.fill();
+    ctx.fillStyle = edge; rr(x, y, w, h, 5); ctx.fill();
+    ctx.fillStyle = face; rr(x + 2, y + 2, w - 4, h - 4, 4); ctx.fill();
+    if (hi) { ctx.strokeStyle = hi; ctx.lineWidth = 2; rr(x - 2, y - 2, w + 4, h + 4, 6); ctx.stroke(); }
+  }
+  function cardBar(x, y, w, h, k, col) {
+    ctx.fillStyle = "#07060bd8"; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = col; ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, k))), h);
+  }
+  function cardText(txt, x, y, col, size, align) {
+    ctx.font = `800 ${size || 9}px sans-serif`; ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#07060b"; ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  }
+  // 状态牌：名字 + 层数，排在卡底两行，每行两块；多的写“…”
+  function stChips(st, x, y, w) {
+    if (!st) return;
+    const list = [];
+    for (const [id, col] of ST_CHIPS) { const n = st[id]; if (!n) continue; list.push([col, t("cond." + id) + (n === true ? "" : Math.round(n))]); }
+    ctx.font = "800 8px sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    const cw = Math.floor((w - 2) / 2);
+    list.slice(0, 4).forEach(([col, txt], i) => {
+      const cx = x + (i % 2) * (cw + 2), cy = y + Math.floor(i / 2) * 11;
+      ctx.fillStyle = col; ctx.fillRect(cx, cy, cw, 10);
+      ctx.fillStyle = "#140c08"; ctx.fillText(i === 3 && list.length > 4 ? "…" : txt, cx + cw / 2, cy + 5.5);
+    });
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  }
+  // 出手：卡往对面冲；挨打：左右抖 + 闪白
+  const cardMove = (lk, hk, dir) => [RM ? 0 : Math.round(hk > 0 ? Math.sin(hk * 30) * 3 * hk : 0), RM ? 0 : Math.round(dir * 8 * Math.sin(Math.min(1, lk) * Math.PI))];
+  function flashCard(x, y, w, h, hk) { if (hk > 0.3 && !RM) { ctx.fillStyle = `rgba(255,255,255,${(0.55 * hk).toFixed(2)})`; rr(x, y, w, h, 5); ctx.fill(); } }
+
+  function drawCards(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
-    // 结局还在排队演的冒险者留在场上，演到结局才倒下（逐个结算）
-    const hold = window.__beatHold || {}, seen = new Set();
-    const vsHere = st.visitors.filter(v => v.fi === fi && v.progress >= 0 && (!v.done || hold[v.id]));
-    for (const v of vsHere) { lastV[v.id] = v; seen.add(v.id); }
-    for (const id in hold) { const v = lastV[id]; if (v && v.fi === fi && !seen.has(v.id)) vsHere.push(v); }
-    for (const id in lastV) if (!seen.has(+id) && !seen.has(id) && !hold[id]) delete lastV[id];
-    const engaged = vsHere.some(v => v.state === "fight");
-    const y0 = fi * FH, EDGE = 4;
-    const last = fi === st.floors.length - 1, clear = G.floorClear(fl);
+    const y0 = fi * FH, C = CARD, phone = W < 420;
     const want = drag && drag.on ? drag.kind : null;
     const pulse = 0.55 + 0.4 * Math.sin(now / 170);
-    const yBack = y0 + WH + LANE.back, yMid = y0 + WH + LANE.mid, yFront = y0 + WH + LANE.front;
-    const X = u => Math.round(W * u);
     hitList.push({ kind: "floor", fi, x: 0, y: y0, w: W, h: FH });
-
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sceneBg(W), 0, y0);
-    const tint = TINT_OF[st.region];
-    if (tint) { ctx.fillStyle = tint; ctx.fillRect(0, y0, W, FH); }
-    // 越深越暗
-    if (fi) { ctx.fillStyle = `rgba(8,5,12,${Math.min(0.3, fi * 0.1).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
-    ctx.fillStyle = "#0b080e"; ctx.fillRect(0, y0 + FH - EDGE, W, EDGE);
+    ctx.drawImage(sceneBg(W), 0, y0, W, FH);
+    ctx.fillStyle = "#0b0912b8"; ctx.fillRect(0, y0, W, FH);
+    const hold = window.__beatHold || {}, seen = new Set();
+    const vsAll = st.visitors.filter(v => v.fi === fi && v.progress >= 0 && (!v.done || hold[v.id]));
+    for (const v of vsAll) { lastV[v.id] = v; seen.add(v.id); }
+    for (const id in hold) { const v = lastV[id]; if (v && v.fi === fi && !seen.has(v.id)) vsAll.push(v); }
+    for (const id in lastV) if (!seen.has(+id) && !seen.has(id) && !hold[id]) delete lastV[id];
+    const engaged = vsAll.some(v => v.state === "fight");
 
-    if (!RM) {
-      ctx.fillStyle="#ffbd7277";
-      for (let j=0; j<10; j++){
-        const phase=(now/1700+j*.73)%1;
-        ctx.fillRect(Math.round(W*((j*.37+.04)%1)+4*Math.sin(j+phase*4)),y0+Math.round(53-phase*46),1,2);
-      }
-    }
-    const ff = flashes.find(f => f.fi === fi && now - f.t < 420);
-    if (ff && !RM) { ctx.fillStyle = `rgba(${ff.rgb},${(0.22 * (1 - (now - ff.t) / 420)).toFixed(2)})`; ctx.fillRect(0, y0, W, FH - EDGE); }
+    // 头一行：层名 + 来袭生命条（没人时写层状态）
+    drawHead(fi, fl, vsAll, W, y0);
 
-    // 后排：道具摆件，固定①–④的位置
-    fl.items.forEach((uid, si) => {
-      const sx = X(ITEM_X[si] ?? 0.3), sy = yBack, it = uid && G.findItem(uid);
-      const selHere = ui.slotSel && ui.slotSel.kind === "item" && ui.slotSel.fi === fi && ui.slotSel.si === si;
-      ipos[fi + ":" + si] = [sx, sy - 16];
-      hitList.push({ kind: "item", fi, si, x: sx - 22, y: sy - 46, w: 44, h: 52 });
-      if (it) {
-        const key = itemKey(it), lp = lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
-        shadow(sx, sy, 14);
-        if (lk > 0 && !RM) { ctx.fillStyle = `rgba(255,224,138,${(0.35 * lk).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(sx, sy - 10, 18, 14, 0, 0, Math.PI * 2); ctx.fill(); }
-        const lift = key.endsWith(".leg") ? idleLift(it, now) : 0;
-        drawLib(ctx, key, 0, sx, sy - lift - Math.round(lk * 5), W < 420 ? .67 : .88);
-        const cd = G.itemCd(it);
-        if (it.cdT > 0 && cd > 0) drawBar(sx - 14, sy + 3, 28, 3, 1 - it.cdT / cd, "#ffd36a");
-      }
-      if (!it || selHere || want === "item") {
-        ctx.strokeStyle = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c8b89a99";
-        ctx.lineWidth = selHere || want === "item" ? 2 : 1.2;
-        if (!it) ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-        if (!it) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "item" ? "#ffe59c" : "#d8c8ac"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; }
-      }
+    // 上排：冒险者卡（先画在打的，再画走过来的，走过来的半透明）
+    const rowA = y0 + 22, slots = Math.max(1, Math.floor((W - 30) / (C.w + C.gap)));
+    const order = vsAll.filter(v => v.state !== "walk").concat(vsAll.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress));
+    const shown = order.slice(0, slots), hidden = order.length - shown.length;
+    const startA = Math.round((W - shown.length * (C.w + C.gap) + C.gap) / 2);
+    shown.forEach((v, i) => {
+      const look = dolls.appearance(v, st.seed), walk = v.state === "walk" && !v.done;
+      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
+      const [dx, dy] = cardMove(lk, hk, 1);
+      const x = startA + i * (C.w + C.gap) + dx, y = rowA + dy;
+      vpos[v.id] = [x + C.w / 2, y + 62, fi, look];
+      hitList.push({ kind: "visitor", fi, v, look, x, y, w: C.w, h: C.h });
+      const edge = v.isRaid ? "#d9473a" : v.elite ? "#e8b54a" : v.rar ? RAR_COL[v.rar] : "#7a3b3b";
+      ctx.globalAlpha = walk ? 0.55 : 1;
+      cardBase(x, y, C.w, C.h, "#2a1c24", edge);
+      drawFace(look, guyKey(v.kind), x + 3, y + 3, C.face);
+      flashCard(x, y, C.w, C.h, hk);
+      if (v.pile > 0) cardText(nf(Math.round(v.pile)), x + C.w - 3, y + 8, "#ffd36a", 8, "right");
+      if (v.treasure) drawLib(ctx, "chest.2", 0, x + 10, y + 14, 0.3);
+      const hp = v.done ? 0 : shownHp(v);
+      cardBar(x + 3, y + 53, C.w - 6, 5, hp / v.hpMax, "#e85042");
+      // 门的进度：金线，满了就过门（最底层没有门）
+      if (fi < st.floors.length - 1) cardBar(x + 3, y + 59, C.w - 6, 2, (v.door || 0) / (B.door_need || 10), "#ffd36a");
+      cardText(v.rar ? advName(v) : t("kind." + v.kind), x + C.w / 2, y + 68, v.rar ? RAR_COL[v.rar] : "#f0e2d0", 9);
+      stChips(v.st, x + 3, y + 74, C.w - 6);
+      if (v.stun > 0) { ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 2; rr(x + 1, y + 1, C.w - 2, C.h - 2, 5); ctx.stroke(); }
+      ctx.globalAlpha = 1;
     });
+    if (hidden > 0) cardText("+" + hidden, startA + shown.length * (C.w + C.gap) + 8, rowA + C.h / 2, "#bcd8ff", 12, "left");
+    if (!shown.length) cardText(t("cards_none"), W / 2, rowA + C.h / 2, "#8a8296", 11);
 
-    // 中排：小怪站成一道防线（行走帧原地踏步，朝左迎敌）
-    fl.mobs.forEach((uid, si) => {
-      const sx = X(MOB_X[si] ?? 0.65), sy = yMid + (si % 2 ? 4 : -2), m = uid && G.findMob(uid);
-      const selHere = ui.slotSel && ui.slotSel.kind === "mob" && ui.slotSel.fi === fi && ui.slotSel.si === si;
-      hitList.push({ kind: "mob", fi, si, x: sx - 20, y: sy - 54, w: 40, h: 60 });
-      if (!m || selHere || want === "mob") {
-        ctx.strokeStyle = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c0b0d099";
-        ctx.lineWidth = selHere || want === "mob" ? 2 : 1.2;
-        if (!m) ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-        if (!m) { ctx.font = "900 14px sans-serif"; ctx.fillStyle = want === "mob" ? "#ffe59c" : "#d4c6e6"; ctx.textAlign = "center"; ctx.fillText("+", sx, sy - 7); ctx.textAlign = "left"; return; }
-      }
-      const mx = G.mobMax(m), dead = m.revive > 0;
-      if (dead && !mobDeadAt[uid]) { mobDeadAt[uid] = now; spawnFx("fx.smoke", sx, sy - 18, { fps: 12 }); }
-      if (!dead && mobDeadAt[uid]) { delete mobDeadAt[uid]; if (!RM) riseAt[uid] = now; }
-      const fk = dead && !RM ? Math.min(1, (now - mobDeadAt[uid]) / 320) : dead ? 1 : 0;
-      const rk = riseAt[uid] ? Math.max(0, 1 - (now - riseAt[uid]) / 420) : 0;
-      const lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0;
-      const hk = hurtK("m" + uid, now);
-      const look = allyLook("mob", m), key = mobKey(m), scale = W < 420 ? .72 : .92, h = look ? 50 : libH(key, scale);
-      mpos[uid] = [sx, sy - h / 2];
-      const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 210) + si * 1.3);
-      if (!dead) { ctx.strokeStyle = "#6aa8ffb0"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(sx, sy - 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke(); }
-      if (dead) { if (!drawAlly(look, m, now, sx, sy, 0, 0, engaged)) drawSil(key, 0, sx, sy, scale); reviveRing(uid, sx, sy, m.revive); return; }
-      delete reviveMax[uid];
-      shadow(sx, sy, 14);
-      if (!drawAlly(look, m, now, sx, sy, lk, hk, engaged)) withFlash(hk, () => drawLib(ctx, key, fr, sx + stance(m,engaged,lk,hk,10), sy + Math.round(rk * 8) - idleLift(m, now), scale, false, 1 - rk * 0.7));
-      if (m.hp < mx.hp) drawBar(sx - 11, Math.max(y0 + 2, sy - h - 4), 22, 3, m.hp / mx.hp, "#62c97a");
-      // 我方也会沾上标签（友伤不减轻）：小怪头上写层数
-      if (m.st) { let cx = sx - 11; const cy = Math.max(y0 + 2, sy - h - 4) - 11; ctx.font = "800 8px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        for (const [id, col] of ST_CHIPS) { const n = m.st[id]; if (!n || n === true) continue; const txt = String(Math.round(n)), w = Math.max(9, ctx.measureText(txt).width + 4);
-          ctx.fillStyle = "#09070c"; ctx.fillRect(cx - 1, cy - 1, w + 2, 11); ctx.fillStyle = col; ctx.fillRect(cx, cy, w, 9); ctx.fillStyle = "#140c08"; ctx.fillText(txt, cx + w / 2, cy + 5); cx += w + 3; }
-        ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
-    });
-
-    // 中排右端：首领台（大一号，脚下一圈光）
+    // 中排：层主卡（宽一号）+ 部下卡
+    const rowB = rowA + C.h + 8, bw = C.w + 10;
+    const nM = fl.mobs.length, totB = bw + C.gap + nM * (C.w + C.gap) - C.gap;
+    let x = Math.round((W - totB) / 2);
     {
-      const sx = X(BOSS_X), sy = yFront - 4, b = fl.boss && G.findBoss(fl.boss);
+      const b = fl.boss && G.findBoss(fl.boss);
       const selHere = ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.fi === fi;
-      hitList.push({ kind: "boss", fi, si: 0, x: sx - 26, y: sy - 70, w: 52, h: 76 });
-      const col = b ? G.BOSSES[b.id].color : "#6b5534";
-      const g = ctx.createRadialGradient(sx, sy - 2, 2, sx, sy - 2, 26);
-      g.addColorStop(0, col + "70"); g.addColorStop(1, col + "00");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(sx, sy - 2, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
-      if (selHere || want === "boss" || !b) {
-        ctx.strokeStyle = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : "#c8a06099";
-        ctx.lineWidth = selHere || want === "boss" ? 2 : 1.2; if (!b) ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.ellipse(sx, sy - 2, 20, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-      }
-      if (!b) drawLib(ctx, "icon.boss", 0, sx, sy - 6, 0.75, false, 0.55);
+      hitList.push({ kind: "boss", fi, si: 0, x, y: rowB, w: bw, h: C.h });
+      const hi = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
+      if (!b) { cardBase(x, rowB, bw, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + bw / 2, rowB + C.h / 2, "#d4c6e6", 16); }
       else {
         const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
-        const rk = riseAt[b.uid] ? Math.max(0, 1 - (now - riseAt[b.uid]) / 420) : 0;
-        const look = allyLook("boss", b), key = bossKey(b), bsc = BSC, h = look ? 50 : libH(key, bsc);
-        mpos[b.uid] = [sx, sy - h / 2];
-        if (b.exposed && !dead) { ctx.fillStyle = "#d9554833"; ctx.fillRect(sx - 26, sy - h - 4, 52, h + 6); }
-        const fr = dead || RM ? 0 : Math.floor(now / (lk > 0 ? 90 : 240));
-        // 兽形层主（beasts.png）朝右，翻过来面向冒险者；出手、受击、倒地各有一格
-        const beast = !look && LIBM["boss." + b.id + ".down"], pose = p => beast ? "boss." + b.id + "." + p : key;
-        if (dead) { if (!drawAlly(look, b, now, sx, sy, 0, 0, b.exposed)) { if (beast) drawLib(ctx, pose("down"), 0, sx, sy, bsc, true, 0.55); else drawSil(key, 0, sx, sy, bsc); } reviveRing(b.uid, sx, sy, b.revive); }
-        else {
-          delete reviveMax[b.uid];
-          shadow(sx, sy, 18);
-          if (!drawAlly(look, b, now, sx, sy, lk, hk, b.exposed)) withFlash(hk, () => drawLib(ctx, lk > 0 && !RM ? pose("attack") : hk > 0 && !RM ? pose("hurt") : key, fr, sx + stance(b,b.exposed,lk,hk,12), sy + Math.round(rk * 10) - idleLift(b, now), bsc, !!beast, 1 - rk * 0.7));
-          const bm = G.bossMax(b), by = Math.max(y0 + 3, Math.min(sy - h - 8, y0 + FH - 30));
-          drawBar(sx - 16, by, 32, 3, b.hp / bm.hp, "#e86352");
-          drawBar(sx - 16, by + 5, 32, 2, 1 - Math.max(0, Math.min(1, b.cd / bm.cd)), "#a382f0");
+        const [dx, dy] = cardMove(lk, hk, -1), cx = x + dx, cy = rowB + dy;
+        mpos[b.uid] = [cx + bw / 2, cy + 30];
+        const look = allyLook("boss", b), col = G.BOSSES[b.id].color || "#c8a060";
+        cardBase(cx, cy, bw, C.h, b.exposed && !dead ? "#3a1a1c" : "#262033", "#e0b04a", hi);
+        drawFace(look, portraitOf("boss", b), cx + (bw - C.face) / 2, cy + 3, C.face, dead ? 0.3 : 1);
+        flashCard(cx, cy, bw, C.h, hk);
+        if (dead) {
+          // 层主复活中：卡变灰，中间大字读秒，不留空场
+          ctx.fillStyle = "#0b0912a0"; rr(cx, cy, bw, C.h, 5); ctx.fill();
+          cardText(t("cards_revive", { s: Math.ceil(b.revive / TS) }), cx + bw / 2, cy + 28, "#9fc4ff", 11);
+        } else {
+          stChips(b.st, cx + 3, cy + 74, bw - 6);
+          const bm = G.bossMax(b);
+          cardBar(cx + 3, cy + 53, bw - 6, 5, b.hp / bm.hp, "#62c97a");
+          cardBar(cx + 3, cy + 59, bw - 6, 2, 1 - b.cd / bm.cd, "#a382f0");
         }
+        cardText(nameOf("boss", b), cx + bw / 2, cy + 68, "#ffe5a3", 9);
+        void col;
       }
+      x += bw + C.gap;
     }
-
-    // 前排：冒险者排成单列，走到小怪前停下；最多画 5 个（侧视战斗帧，翻成朝右）
-    // 丢下的财宝：留在本层地上，下一个进层的人捡走（丢包反应）
-    const loot = Math.round(fl.loot || 0);
-    if (loot > 0) {
-      const iy = Math.min(yFront - 3, y0 + FH - EDGE - 6);
-      for (let j = 0; j < Math.min(loot, 4); j++) drawLib(ctx, "chest.2", 0, X(0.08) + j * 16, iy, 0.3);
-      ctx.font = "800 10px sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; ctx.textBaseline = "middle";
-      const lab = t("loot_here", { n: loot }), lx = X(0.08) - 8, ly = iy - 14;
-      ctx.strokeText(lab, lx, ly); ctx.fillStyle = "#ffe08a"; ctx.fillText(lab, lx, ly); ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
-    }
-    const fighting = vsHere.filter(v => v.state !== "walk"), walking = vsHere.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress);
-    // 手机条窄，2 倍图只放得下 3 个冒险者，其余记在左边 +N
-    const mv = W < 420 ? 3 : MAX_VIS, FX = W < 420 ? [0.47, 0.35, 0.23] : FIGHT_X;
-    const shown = fighting.slice(0, mv).concat(walking.slice(0, Math.max(0, mv - fighting.length)));
-    const hidden = vsHere.length - shown.length;
-    let fq = 0;
-    const fightEnd = FIGHT_X[0];
-    for (const v of shown) {
-      let tx;
-      if (v.state === "walk") tx = X(0.04 + (fightEnd - 0.04) * Math.max(0, Math.min(1, v.progress)));
-      else tx = X(FX[Math.min(fq++, FX.length - 1)]);
-      const ty = yFront, pv = vpos[v.id];
-      const sx = pv && pv[2] === fi ? pv[0] + (tx - pv[0]) * 0.25 : tx;
-      const look = dolls.appearance(v, st.seed);
-      vpos[v.id] = [sx, ty, fi, look];
-      if (look) hitList.push({kind:"visitor", fi, v, look, x:sx-17, y:ty-53, w:36, h:54});
-      shadow(sx, ty - 2, 13);
-      ctx.strokeStyle = v.isRaid ? "#ff5b49" : v.elite ? "#ffd35a" : "#ff6a5a90"; ctx.lineWidth = v.isRaid || v.elite ? 2 : 1.2;
-      ctx.beginPath(); ctx.ellipse(sx, ty - 3, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
-      // 停一拍（滑倒、冻结）：脚下一圈冰
-      if (v.stun > 0) { ctx.fillStyle = "#bfe8ff70"; ctx.beginPath(); ctx.ellipse(sx, ty - 3, 15, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
-      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
-      if (!dolls.actor(ctx, look, v, now, sx, ty, lk, hk, ui.speed * TS, RM, acc)) {
-        withFlash(hk, () => drawLib(ctx, guyKey(v.kind), 0, sx + Math.round(lk * 6) - Math.round(hk * 3), ty, 1, false));
-      }
-      const bw = 22, bx = Math.round(sx - bw / 2), by = Math.max(y0 + 2, ty - 72);   // 小人高 54（#87）
-      ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
-      ctx.fillStyle = "#e85042"; ctx.fillRect(bx, by, bw * Math.max(0, shownHp(v) / v.hpMax), 2);
-      ctx.fillStyle = "#a382f0"; ctx.fillRect(bx, by + 3, bw * Math.max(0, v.sp / v.spMax), 2);
-      // 门的进度：头顶一条金线，满了就过门（最底层没有门）
-      if (fi < st.floors.length - 1) { ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 1, by + 6, bw + 2, 3); ctx.fillStyle = "#ffd36a"; ctx.fillRect(bx, by + 6, bw * Math.max(0, Math.min(1, (v.door || 0) / (B.door_need || 10))), 2); }
-      if (v.treasure) drawLib(ctx, "chest.2", 0, bx + bw + 7, by + 8, 0.35);
-      // 身后的赏金：结局时兑现，走出去就全带走
-      if (v.pile > 0) { ctx.font = "800 9px sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; const px = bx - (v.armorPct > 0 ? 12 : 3), txt = nf(Math.round(v.pile)); ctx.strokeText(txt, px, by + 3); ctx.fillStyle = "#ffd36a"; ctx.fillText(txt, px, by + 3); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
-      if (v.rar) { const nm = advName(v); ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c"; const ny = by - (v.traits && v.traits.length ? 12 : 2); ctx.strokeText(nm, sx, ny); ctx.fillStyle = RAR_COL[v.rar]; ctx.fillText(nm, sx, ny); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; }
-      if (v.armorPct > 0) { const a = Math.round(v.armorPct * 10); ctx.fillStyle = "#09070ce8"; ctx.fillRect(bx - 9, by - 2, 8, 9); ctx.fillStyle = a >= 5 ? "#e8e4dc" : a >= 3 ? "#b8b2a6" : "#8a8478"; ctx.beginPath(); ctx.moveTo(bx - 8, by - 1); ctx.lineTo(bx - 2, by - 1); ctx.lineTo(bx - 2, by + 3); ctx.lineTo(bx - 5, by + 6); ctx.lineTo(bx - 8, by + 3); ctx.closePath(); ctx.fill(); }
-      if (v.traits && v.traits.length) { ctx.font = "bold 8px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top"; let tx2 = bx; for (const tr of v.traits) { const c = LOC.trait_short[tr]; if (!c) continue; ctx.fillStyle = "#09070ce8"; ctx.fillRect(tx2 - 1, by - 11, 10, 10); ctx.fillStyle = "#ffd98a"; ctx.fillText(c, tx2, by - 10); tx2 += 11; } ctx.textBaseline = "alphabetic"; }
-      // 状态层数：带数字的小牌，放在血条和头之间（七种状态，沾油、受伤只有有没有）
-      const chips = [];
-      for (const [id, col] of ST_CHIPS) {
-        const n = v.st[id]; if (!n) continue;
-        chips.push([col, n === true ? "" : String(Math.round(n)), false]);
-      }
-      ctx.font = "800 8px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      let cx = bx;
-      for (const [col, txt, hi] of chips) {
-        const w = txt ? Math.max(9, ctx.measureText(txt).width + 4) : 5, cy = by + 10;
-        if (hi) { ctx.globalAlpha = RM ? 1 : 0.65 + 0.35 * Math.sin(now / 120); ctx.fillStyle = "#fff"; ctx.fillRect(cx - 2, cy - 2, w + 4, 13); ctx.globalAlpha = 1; }
-        ctx.fillStyle = "#09070c"; ctx.fillRect(cx - 1, cy - 1, w + 2, 11);
-        ctx.fillStyle = col; ctx.fillRect(cx, cy, w, 9);
-        if (txt) { ctx.fillStyle = "#140c08"; ctx.fillText(txt, cx + w / 2, cy + 5); }
-        cx += w + (hi ? 5 : 3);
-      }
-      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    }
-    if (hidden > 0) {
-      const tx = X(0.035), ty = yFront - 22;
-      ctx.font = "800 11px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#09070c";
-      ctx.strokeText("+" + hidden, tx + 8, ty); ctx.fillStyle = "#bcd8ff"; ctx.fillText("+" + hidden, tx + 8, ty); ctx.textAlign = "left";
-    }
-
-    // 左上角：层名和状态
-    {
-      const [cls, why] = floorWhy(fl);
-      const lbB = fl.boss && G.findBoss(fl.boss), lbl = `${t("floor", { n: fl.depth })} · ${lbB ? nameOf("boss", lbB) : t("lm_none")}`;
-      // 前面画冒险者名字时可能把对齐改成了居中，这里先复位，不然层主名和状态字叠在一起（#645）
-      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-      ctx.font = PHONE() ? "800 11px sans-serif" : "800 12px sans-serif";
-      const w1 = ctx.measureText(lbl).width, bx = 24, by = y0 + 4;
-      // 有冒险者在场时，层名右边换成来袭生命条（本层状态底下那行还写着）：生命合计随逐个结算一格格往下掉，像 Balatro 的目标分
-      if (vsHere.length) {
-        let hp = 0, mx = 0, pile = 0;
-        for (const v of vsHere) { hp += v.done ? 0 : shownHp(v); mx += v.hpMax; pile += v.pile || 0; }
-        const k = mx > 0 ? Math.max(0, Math.min(1, hp / mx)) : 0, gx = bx + w1 + 14, gw = Math.round(Math.max(90, Math.min(260, W - gx - 30)));
-        ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + gw + 22, 17);
-        ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
-        ctx.fillStyle = "#4a1712"; ctx.fillRect(gx, by, gw, 13);
-        ctx.fillStyle = "#c8392d"; ctx.fillRect(gx, by, Math.round(gw * k), 13);
-        ctx.fillStyle = "#ff8a7a"; ctx.fillRect(gx, by, Math.round(gw * k), 2);
-        ctx.font = "800 9px sans-serif"; ctx.textBaseline = "middle"; ctx.lineWidth = 2.5; ctx.strokeStyle = "#09070c";
-        const lab = t("wave_hp", { n: vsHere.length, hp: nf(Math.round(hp)) });
-        ctx.strokeText(lab, gx + 4, by + 7); ctx.fillStyle = "#fff2e0"; ctx.fillText(lab, gx + 4, by + 7);
-        if (pile > 0 && ctx.measureText(lab).width + 70 < gw) { const pl = t("wave_pile", { g: nf(Math.round(pile)) }); ctx.textAlign = "right"; ctx.strokeText(pl, gx + gw - 3, by + 7); ctx.fillStyle = "#ffd36a"; ctx.fillText(pl, gx + gw - 3, by + 7); ctx.textAlign = "left"; }
-        ctx.textBaseline = "alphabetic";
+    fl.mobs.forEach((uid, si) => {
+      const m = uid && G.findMob(uid);
+      const selHere = ui.slotSel && ui.slotSel.kind === "mob" && ui.slotSel.fi === fi && ui.slotSel.si === si;
+      const hi = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
+      hitList.push({ kind: "mob", fi, si, x, y: rowB, w: C.w, h: C.h });
+      if (!m) { cardBase(x, rowB, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + C.w / 2, rowB + C.h / 2, "#d4c6e6", 16); x += C.w + C.gap; return; }
+      const dead = m.revive > 0, lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0, hk = hurtK("m" + uid, now);
+      const [dx, dy] = cardMove(lk, hk, -1), cx = x + dx, cy = rowB + dy;
+      mpos[uid] = [cx + C.w / 2, cy + 30];
+      cardBase(cx, cy, C.w, C.h, "#1e2233", RAR_COL[rarOf("mob", m)] || "#4a5a80", hi);
+      drawFace(allyLook("mob", m), portraitOf("mob", m), cx + 3, cy + 3, C.face, dead ? 0.3 : 1);
+      flashCard(cx, cy, C.w, C.h, hk);
+      if (dead) {
+        ctx.fillStyle = "#0b0912a0"; rr(cx, cy, C.w, C.h, 5); ctx.fill();
+        cardText(t("cards_revive", { s: Math.ceil(m.revive / TS) }), cx + C.w / 2, cy + 28, "#9fc4ff", 10);
       } else {
-        const w2 = ctx.measureText(why).width;
-        ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
-        ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
-        ctx.fillStyle = cls === "ok" ? "#7de89a" : cls === "half" ? "#ffd07a" : "#ff8a7a"; ctx.fillText(why, bx + 12 + w1, by + 11);
+        stChips(m.st, cx + 3, cy + 74, C.w - 6);
+        const mx = G.mobMax(m);
+        cardBar(cx + 3, cy + 53, C.w - 6, 5, m.hp / mx.hp, "#62c97a");
+        if (mx.aspd > 0) cardBar(cx + 3, cy + 59, C.w - 6, 2, 1 - (m.atkT || 0) / mx.aspd, "#8fc7e8");
       }
+      cardText(nameOf("mob", m), cx + C.w / 2, cy + 68, "#dfe6ff", 9);
+      x += C.w + C.gap;
+    });
+
+    // 下排：道具牌（图标 + 冷却条），到点出手时亮一下
+    const rowC = rowB + C.h + 6, iw = 40, ih = 30, nI = fl.items.length;
+    let ix = Math.round((W - nI * (iw + C.gap) + C.gap) / 2);
+    fl.items.forEach((uid, si) => {
+      const it = uid && G.findItem(uid);
+      const selHere = ui.slotSel && ui.slotSel.kind === "item" && ui.slotSel.fi === fi && ui.slotSel.si === si;
+      const hi = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
+      hitList.push({ kind: "item", fi, si, x: ix, y: rowC, w: iw, h: ih });
+      const lp = it && lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
+      const dy = RM ? 0 : -Math.round(5 * Math.sin(Math.min(1, lk) * Math.PI));
+      ipos[fi + ":" + si] = [ix + iw / 2, rowC + dy + 10];
+      if (!it) { cardBase(ix, rowC, iw, ih, "#1c1a28", "#3a3550", hi); cardText("+", ix + iw / 2, rowC + ih / 2, "#d4c6e6", 13); ix += iw + C.gap; return; }
+      cardBase(ix, rowC + dy, iw, ih, lk > 0.2 ? "#4a3a20" : "#231d2a", RAR_COL[it.rar] || "#6b5534", hi);
+      drawLib(ctx, itemKey(it), 0, ix + iw / 2, rowC + dy + 25, 0.66);
+      const cd = itemCdOf[it.id] ?? (itemCdOf[it.id] = G.itemCd(it));
+      if (cd > 0) cardBar(ix + 3, rowC + dy + ih - 5, iw - 6, 2, 1 - (it.cdT || 0) / cd, "#ffd36a");
+      ix += iw + C.gap;
+    });
+    const loot = Math.round(fl.loot || 0);
+    if (loot > 0) cardText(t("loot_here", { n: loot }), W - 6, rowC + ih / 2, "#ffe08a", 9, "right");
+    void engaged;
+  }
+  // 头一行：层名；有冒险者时右边换成来袭生命条（像 Balatro 的目标分，随逐个结算一格格往下掉）
+  function drawHead(fi, fl, vsHere, W, y0) {
+    const [cls, why] = floorWhy(fl);
+    const lbB = fl.boss && G.findBoss(fl.boss), lbl = `${t("floor", { n: fl.depth })} · ${lbB ? nameOf("boss", lbB) : t("lm_none")}`;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.font = PHONE() ? "800 11px sans-serif" : "800 12px sans-serif";
+    const w1 = ctx.measureText(lbl).width, bx = 6, by = y0 + 4;
+    if (vsHere.length) {
+      let hp = 0, mx = 0, pile = 0;
+      for (const v of vsHere) { hp += v.done ? 0 : shownHp(v); mx += v.hpMax; pile += v.pile || 0; }
+      const k = mx > 0 ? Math.max(0, Math.min(1, hp / mx)) : 0, gx = bx + w1 + 14, gw = Math.round(Math.max(90, Math.min(300, W - gx - 8)));
+      ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + gw + 22, 17);
+      ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
+      ctx.fillStyle = "#4a1712"; ctx.fillRect(gx, by, gw, 13);
+      ctx.fillStyle = "#c8392d"; ctx.fillRect(gx, by, Math.round(gw * k), 13);
+      ctx.fillStyle = "#ff8a7a"; ctx.fillRect(gx, by, Math.round(gw * k), 2);
+      const lab = t("wave_hp", { n: vsHere.length, hp: nf(Math.round(hp)) });
+      cardText(lab, gx + 4, by + 7, "#fff2e0", 9, "left");
+      ctx.font = "800 9px sans-serif";
+      if (pile > 0 && ctx.measureText(lab).width + 70 < gw) cardText(t("wave_pile", { g: nf(Math.round(pile)) }), gx + gw - 3, by + 7, "#ffd36a", 9, "right");
+    } else {
+      const w2 = ctx.measureText(why).width;
+      ctx.fillStyle = "#0b080ed0"; ctx.fillRect(bx, by - 2, w1 + w2 + 18, 17);
+      ctx.fillStyle = "#ffe5a3"; ctx.fillText(lbl, bx + 6, by + 11);
+      ctx.fillStyle = cls === "ok" ? "#7de89a" : cls === "half" ? "#ffd07a" : "#ff8a7a"; ctx.fillText(why, bx + 12 + w1, by + 11);
     }
   }
 
@@ -505,17 +458,18 @@
   }
 
   function drawFxLayer(now, W) {
+    // 倒下、逃走的冒险者：卡片往下落（倒下）或往左滑走（逃走），淡出
     for (let i = ghosts.length - 1; i >= 0; i--) {
       const g = ghosts[i], k = (now - g.t) / g.dur;
       if (k >= 1) { ghosts.splice(i, 1); continue; }
-      if (g.mode === "fall") {
-        const x = g.x - Math.round(9*(1-(1-Math.min(k*3,1))**3));
-        if (!dolls.depart(ctx, g, k, x, now)) drawLib(ctx, guyKey(g.kind), 0, x, g.y, 1, false, 1 - k * k);
-      } else {
-        const x = g.x - k * W * 0.25;
-        if (!dolls.depart(ctx, g, k, x, now)) drawLib(ctx, guyKey(g.kind), 0, x, g.y, 1, true, 1 - k * k);
-        ctx.font = "900 13px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#ffe08a"; ctx.fillText("!", x, g.y - 48); ctx.textAlign = "left";
-      }
+      const run = g.mode !== "fall", C = CARD;
+      const x = g.x - C.w / 2 - (run ? k * W * 0.2 : 0), y = g.y - 62 + (run ? 0 : Math.round(k * k * 18));
+      ctx.globalAlpha = Math.max(0, 1 - k * k);
+      cardBase(x, y, C.w, C.h, "#2a1c24", run ? "#8a7a50" : "#4a2a2a");
+      drawFace(g.look, guyKey(g.kind), x + 3, y + 3, C.face, Math.max(0, 1 - k * k) * (run ? 1 : 0.6));
+      ctx.globalAlpha = Math.max(0, 1 - k * k);
+      cardText(t(run ? "end_fled" : "end_dead"), x + C.w / 2, y + 62, run ? "#ffe08a" : "#ff8a7a", 10);
+      ctx.globalAlpha = 1;
     }
     for (let i = beams.length - 1; i >= 0; i--) {
       const b = beams[i], k = (now - b.t) / 260;
@@ -601,7 +555,7 @@
   function renderTower(now) {
     const st = S(), tw = $("tower");
     if (ui.activeFi >= st.floors.length) ui.activeFi = st.floors.length - 1;
-    FH = 128; ZK = PHONE() ? 1 : 1.5;  // 桌面整条放大 1.5 倍：小人 2 倍变 3 倍，还是整数像素
+    FH = 258; ZK = 1;  // 卡牌战斗：三排卡，头像按 48 像素原大画
     const W = Math.max(240, (towerW(tw) || 600) / ZK), H = FH;
     CW = W;
     const dpr = Math.min(2, devicePixelRatio || 1), k = dpr * ZK;
@@ -611,7 +565,7 @@
     ctx.setTransform(k, 0, 0, k, shx * k, (shy - ui.activeFi * FH) * k);
     ctx.clearRect(0, ui.activeFi * FH, W, H);
     hitList = [];
-    drawFloor(ui.activeFi, W, now);
+    drawCards(ui.activeFi, W, now);
     drawFxLayer(now, W);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     while (flashes.length && now - flashes[0].t > 500) flashes.shift();
