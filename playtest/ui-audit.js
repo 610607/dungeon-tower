@@ -3,6 +3,7 @@
 //   node playtest/ui-audit.js            检查（先 python3 web/build.py --dev）
 //   node playtest/ui-audit.js --bless    有意改了界面后重记基线，和改动一起提交，合并请求里写为什么变
 //   node playtest/ui-audit.js --shots 目录   顺便存截图（不进仓库）
+//   node playtest/ui-audit.js --dump 文件    把每屏查出的全部条目存下来（对照用）
 const fs = require('node:fs'), path = require('node:path');
 const { root, open, TABS } = require('./ui-page.js');
 const BASE = path.join(__dirname, 'ui-audit.json');
@@ -33,6 +34,51 @@ function audit(phone) {
   return { docOverflowX: Math.max(0, document.documentElement.scrollWidth - innerWidth), ...out };
 }
 
+// 风格闸门（#159，#59 的风格规格）：颜色只用令牌、不描 1px 细线、字号只用 12/24/48、手机按钮至少 40 高、图都画出来。
+// 颜色和字号按“这一屏有几种”记，细线、矮按钮、空图按元素记。
+function styleAudit({ phone, tokens }) {
+  // 动画、过渡停在中途时颜色是插值出来的，每次跑不一样：量之前全部停掉，量的是静止时的样子
+  const freeze = document.createElement('style');
+  freeze.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}';
+  document.head.appendChild(freeze); document.body.offsetHeight;
+  try { return scan(); } finally { freeze.remove(); }
+  function scan() {
+  const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const desc = el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
+  const roots = [...document.querySelectorAll('#hud, #stage, #pagewrap, #page-nav, #floorpane, #modal.on, #offer.on, #sheet.on, dialog[open]')];
+  const all = roots.flatMap(r => [r, ...r.querySelectorAll('*')]).filter(vis);
+  const ok = new Set(tokens.map(h => h.toLowerCase()));
+  const hex = c => { const m = c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/); if (!m) return null; const a = m[4] == null ? 1 : +m[4]; if (a === 0) return null; return '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') + (a < 1 ? '/' + a : ''); };
+  const colors = new Set(), sizes = new Set(), out = { offColor: [], fontSize: [], thinLine: [], shortBtn: [], emptyArt: [] };
+  for (const el of all) {
+    const cs = getComputedStyle(el), hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    const props = [cs.backgroundColor];
+    if (hasText) props.push(cs.color);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) if (parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== 'none') props.push(cs[`border${side}Color`]);
+    for (const c of props) { const h = hex(c); if (h && !ok.has(h)) colors.add(h); }
+    if (hasText) { const f = parseFloat(cs.fontSize); if (![12, 24, 48].includes(f)) sizes.add(f + 'px'); }
+    if (['Top', 'Right', 'Bottom', 'Left'].some(side => cs[`border${side}Width`] === '1px' && cs[`border${side}Style`] !== 'none' && hex(cs[`border${side}Color`]))) out.thinLine.push(desc(el));
+    if (phone && el.matches('button, .tab') && el.getBoundingClientRect().height < 40) out.shortBtn.push(desc(el));
+    if (el.matches('.art-icon') && cs.backgroundImage === 'none') out.emptyArt.push(desc(el) + '[' + el.dataset.k + ']');
+    if (el.matches('img') && el.complete && !el.naturalWidth) out.emptyArt.push(desc(el));
+    if (el.matches('canvas') && el.width && el.height) {
+      try { const g = el.getContext('2d'), d = g && g.getImageData(0, 0, el.width, el.height).data; if (d && !d.some((v, i) => i % 4 === 3 && v)) out.emptyArt.push(desc(el)); } catch (e) {}
+    }
+  }
+  out.offColor = [...colors].sort(); out.fontSize = [...sizes].sort();
+  return out;
+  }
+}
+
+// 风格令牌和豁免：判错的写进 ui-style.json 的 waivers（screen 可以写 * 或前缀，match 是值或元素描述的开头），带理由
+const STYLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-style.json'), 'utf8'));
+STYLE.tokens = Object.values(STYLE.colors).flatMap(g => Object.values(g));
+const waive = (screen, out) => {
+  for (const [kind, list] of Object.entries(out)) out[kind] = list.filter(v => !STYLE.waivers.some(w => w.kind === kind
+    && (w.screen === '*' || screen.startsWith(w.screen)) && v.startsWith(w.match)));
+  return out;
+};
+
 const STATES = {
   'here-slot': async p => p.locator('#floorpane [data-slot^="mob:"], #page-body [data-slot^="mob:"]').first().click({ timeout: 1500 }),
   'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
@@ -49,6 +95,7 @@ const STATES = {
         await p.waitForTimeout(300);
         if (shotDir) { fs.mkdirSync(shotDir, { recursive: true }); await p.screenshot({ path: path.join(shotDir, `${vp}-${name}.png`) }); }
         res[`${vp}/${name}`] = await p.evaluate(audit, vp === 'phone');
+        Object.assign(res[`${vp}/${name}`], waive(`${vp}/${name}`, await p.evaluate(styleAudit, { phone: vp === 'phone', tokens: STYLE.tokens })));
       };
       for (const w of TABS) { await tab(w); await check(w); }
       for (const [name, go] of Object.entries(STATES)) { await tab('here'); await go(p); await check(name); }
@@ -62,6 +109,21 @@ const STATES = {
     }
   } finally { await b.close(); }
 
+  // 颜色和字号随局面变（钱够不够决定按钮灰不灰），按屏计数不稳：改成和“已有的”比，全部画面里出现了已有清单外的才算。
+  // 已有清单在 ui-style.json 的 known，--bless 时重记；清掉一种颜色后它会从清单里消失。
+  const seen = { offColor: new Set(), fontSize: new Set() };
+  for (const v of Object.values(res)) for (const kind of Object.keys(seen)) for (const x of v[kind] || []) seen[kind].add(x);
+  if (bless) {
+    STYLE.known = Object.fromEntries(Object.entries(seen).map(([k, set]) => [k, [...set].sort()]));
+    const { tokens, ...keep } = STYLE;
+    fs.writeFileSync(path.join(__dirname, 'ui-style.json'), JSON.stringify(keep, null, 1) + '\n');
+    console.log(`已有的令牌外颜色 ${STYLE.known.offColor.length} 种、别的字号 ${STYLE.known.fontSize.length} 种 → playtest/ui-style.json`);
+  }
+  const known = STYLE.known || { offColor: [], fontSize: [] };
+  for (const v of Object.values(res)) for (const kind of Object.keys(seen)) if (v[kind]) v[kind] = v[kind].filter(x => !known[kind].includes(x));
+  const gone = Object.keys(seen).flatMap(kind => known[kind].filter(x => !seen[kind].has(x)).map(x => `${kind} ${x}`));
+  if (gone.length && !bless) console.log(`已有清单里 ${gone.length} 项这次没出现（清掉了的话 --bless 记下来）：${gone.slice(0, 12).join('、')}`);
+  const di = process.argv.indexOf('--dump'); if (di > 0) fs.writeFileSync(process.argv[di + 1], JSON.stringify(res, null, 1));
   // 每页每项只记个数和前几条，基线比个数
   const sum = {};
   for (const [k, v] of Object.entries(res)) for (const [kind, list] of Object.entries(v)) {
