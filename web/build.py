@@ -118,7 +118,7 @@ def kit(name):
         return f.read()
 scripts += "\n" + kit("kit.js") + "\n" + kit("preview.js")
 # 页面组件（#139 第 4 步起）：web/pages/，用部件库拼，排在部件库后面
-for name in ("floor-pane.js", "goal-page.js", "region-page.js", "team-page.js", "chain-page.js", "rune-page.js"):
+for name in ("floor-pane.js", "goal-page.js", "region-page.js", "team-page.js", "chain-page.js", "rune-page.js", "bag-page.js"):
     with open(os.path.join(ROOT, "web", "pages", name), encoding="utf-8") as f:
         scripts += "\n" + f.read()
 styles += "\n" + kit("kit.css")

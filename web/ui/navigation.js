@@ -16,7 +16,7 @@
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
   $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 桌面左栏的本层布置：不管右边开着哪一页都画；手机不用
-  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />`, rune: () => html`<${RunePage} />` };
+  const PAGE_COMPONENTS = { goal: () => html`<${GoalPage} />`, region: () => html`<${RegionPage} />`, team: () => html`<${TeamPage} />`, chain: () => html`<${ChainPage} />`, rune: () => html`<${RunePage} />`, bag: () => html`<${BagPage} />` };
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
@@ -58,7 +58,10 @@
     if (comp) {
       if (body0.dataset.vdom !== "1") { body0.innerHTML = ""; body0.dataset.vdom = "1"; }
       if (lastTab !== ui.tab) body0.scrollTop = 0;
+      // 合成页的详情卡还是整块字符串（Raw），内容一变就整块换：留住里面词条列表的滚动位置
+      const r0 = body0.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
       mount(comp(), body0);
+      const r1 = body0.querySelector(".wk-rows"); if (r1 && r1 !== r0 && rTop) r1.scrollTop = rTop;
       // 图鉴：换形态时放一次进化动画（类名放完就摘，下次还能放）；点了谁，详情滚进来
       if (revealForm) {
         const big = body0.querySelector(".team-pic .big");
@@ -72,16 +75,21 @@
         const n = tw.querySelector(".tn.sel") || tw.querySelector(".tn.root");
         if (n) { const a = n.getBoundingClientRect(), w = tw.getBoundingClientRect(); tw.scrollLeft += a.left - w.left - (w.width - a.width) / 2; tw.scrollTop += a.top - w.top - (w.height - a.height) / 2; }
       }
+      // 合成页（手机）：背包不满一屏时，详情抽屉跟着往上提；新选中的格子滚进抽屉上面露出的两行
+      if (ui.tab === "bag") {
+        const g1 = $("wk-grid"), wd = PHONE() && body0.querySelector(".wk-detail:not(.none)");
+        if (wd && g1) wd.style.top = Math.max(150, Math.min(300, g1.offsetTop + g1.scrollHeight + 2)) + "px";
+        if (ui.sel && ui.sel.uid !== wkLastSel && g1 && PHONE()) { const c = g1.querySelector(".cell.sel"); if (c) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
+        wkLastSel = ui.sel ? ui.sel.uid : 0;
+      }
       teamJump = false;
       pageHtml = ""; lastTab = ui.tab; glowUids.clear(); return;
     }
     if (body0.dataset.vdom === "1") { mount(null, body0); delete body0.dataset.vdom; }
     const html = pages[ui.tab]();
+    // 还是拼字符串的只剩本层页（手机）和设置页
     if (html !== pageHtml || lastTab !== ui.tab) {
-      const body = $("page-body"), top = lastTab === ui.tab ? body.scrollTop : 0, g0 = $("dk-grid") || $("wk-grid"), gTop = lastTab === ui.tab && g0 ? g0.scrollTop : 0;
-      const r0 = document.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
-      // 合成、分解分页（手机整页在 .wk-body 里滚）：同一分页重画时留住位置
-      const wb0 = lastTab === ui.tab && body.querySelector(".wk-body"), wbAt = wb0 ? [wb0.closest(".wk").dataset.sub, wb0.scrollTop] : null;
+      const body = $("page-body"), top = lastTab === ui.tab ? body.scrollTop : 0, g0 = $("dk-grid"), gTop = lastTab === ui.tab && g0 ? g0.scrollTop : 0;
       // 战斗更新会重建编队。保留同一层、同一页的滚动位置。
       const sameFloor = ui.tab === "here" && lastTab === ui.tab && body.querySelector(".dk")?.dataset.floor === String(ui.activeFi);
       const offsets = new Map();
@@ -92,29 +100,13 @@
         }
       }
       body.innerHTML = html; body.scrollTop = top;
-      if (revealForm) {
-        body.querySelector(".team-pic .big")?.classList.add("evolving");
-        revealForm = false;
-      }
       for (const [selector, y] of offsets) {
         const panel = body.querySelector(selector);
         if (panel) panel.scrollTop = y;
       }
-      const g1 = $("dk-grid") || $("wk-grid");
-      const subSame = !g0?.closest(".wk") || g0.closest(".wk").dataset.sub === g1?.closest(".wk")?.dataset.sub;
-      if (g1 && (ui.tab === "bag" && subSame || sameFloor && g0?.dataset.list === g1.dataset.list)) g1.scrollTop = gTop;
+      const g1 = $("dk-grid");
+      if (g1 && sameFloor && g0?.dataset.list === g1.dataset.list) g1.scrollTop = gTop;
       markDrop();
-      const r1 = document.querySelector(".wk-rows"); if (r1) r1.scrollTop = rTop;
-      const wb1 = body.querySelector(".wk-body"); if (wb1 && wbAt && wb1.closest(".wk").dataset.sub === wbAt[0]) wb1.scrollTop = wbAt[1];
-      // 图鉴：点了谁，详情滚进来（手机详情在列表下面）
-      if (teamJump && ui.tab === "team") body.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
-      teamJump = false;
-      // 手机合成页：背包不满一屏时，详情抽屉跟着往上提，不留一大块空、也不把详情压成一小条
-      const wd = PHONE() && body.querySelector(".wk-detail:not(.none)"), wg = wd && body.querySelector("#wk-grid");
-      if (wg) wd.style.top = Math.max(150, Math.min(300, wg.offsetTop + wg.scrollHeight + 2)) + "px";
-      // 手机：选中的格子滚进抽屉上面露出的两行
-      if (ui.tab === "bag" && ui.sel && ui.sel.uid !== wkLastSel && g1) { const c = g1.querySelector(".cell.sel"); if (c && PHONE()) g1.scrollTop = c.offsetTop - g1.offsetTop - 4; }
-      wkLastSel = ui.sel ? ui.sel.uid : 0;
       pageHtml = html; lastTab = ui.tab;
     }
     glowUids.clear();
