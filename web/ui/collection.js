@@ -82,7 +82,7 @@
       if (!best) return "";
       const left = `<div><div class="team-h">${t("team_how")}</div><div class="small">${t("team_where_jail")}</div></div>`;
       const mid = `<div class="team-pic"><div class="big"><div class="art-icon" style="${artStyle(artOf("mob", best, true), PHONE() ? 96 : 144, 3)}"></div></div><b>${advName(best) || t("mob." + id)}</b><span class="small">${t("mob." + id)}</span>${unitCloset("mob",best)}</div>`;
-      const inn = (k.innate || []).map((x, i) => x.length ? `<div class="ability-row" style="color:#9ad0ff">${LOC.rar[i + 1]}：<small>${actText(x, 0, k.elem)}</small></div>` : "");
+      const inn = (k.innate || []).map((x, i) => x.length ? `<div class="ability-row" style="color:#4db4ff">${LOC.rar[i + 1]}：<small>${actText(x, 0, k.elem)}</small></div>` : "");
       const right = `<div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("form_base")}</b><br><small>${kindAbility(k)}</small></div>${inn.join("")}</div>`;
       return `<div class="team-det">${left}${mid}${right}</div>`;
     }
@@ -98,10 +98,10 @@
       const open = !f.id || G.formOpen(o, f), on = (cur || null) === (f.id || null);
       const nm = f.id ? t("form." + id + "_" + f.id) : t("form_base");
       const say = f.id ? (f.say || d.say || []) : (d.say || []);
-      const btn = on ? `<b style="color:#ffcf7a">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${id}:${f.id || ""}">${t("form_use")}</button>` : "";
-      return `<div class="ability-row" style="color:${open ? "#e8dcc4" : "#a89ab4"}">${on ? "◆" : "◇"} <b>${nm}</b> ${btn}<br><small>${sayText(say)}</small></div>`;
+      const btn = on ? `<b style="color:#ffc94a">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${id}:${f.id || ""}">${t("form_use")}</button>` : "";
+      return `<div class="ability-row" style="color:${open ? "#f3f5ff" : "#b3b7ea"}">${on ? "◆" : "◇"} <b>${nm}</b> ${btn}<br><small>${sayText(say)}</small></div>`;
     });
-    const inn = (d.innate || []).map((x, i) => `<div class="ability-row" style="color:#9ad0ff">${LOC.rar[i + 1]}：<small>${sayText(x)}</small></div>`);
+    const inn = (d.innate || []).map((x, i) => `<div class="ability-row" style="color:#4db4ff">${LOC.rar[i + 1]}：<small>${sayText(x)}</small></div>`);
     const right = `<div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="small">${t("mob_plain", { r: LOC.rar[1], d: "" }).replace(/：$/, "")}</div>${rows.join("")}${inn.join("")}</div>`;
     return `<div class="team-det">${left}${mid}${right}</div>`;
   }
@@ -114,7 +114,7 @@
       ${ac != null ? `<button class="gold" data-awk="${b.uid}" ${(st.souls || 0) >= ac ? "" : "disabled"}>${t("awaken_btn", { c: ac, n: st.souls || 0 })}</button>` : nx && G.featOpen("awaken") ? `<button disabled>${t("awaken_at", { n: nx.lv })}</button>` : ""}
       <div class="small" style="color:var(--dim)">${t("soul_tip")}</div></div>`;
     const mid = `<div class="team-pic"><div class="big"><div class="art-icon" style="${artStyle(artOf("boss", b, true), PHONE() ? 96 : 144, 3)}"></div></div><b>${t("boss." + id)}</b><span class="small">${t("aw_n", { n: G.awTier(b) })}</span>${unitCloset("boss",b)}</div>`;
-    const rows = [`<div class="ability-row">◆ <b>${t("team_base")}</b><br><small>${sayText(d.say || [], G.bossMax(b).pow)}</small></div>`].concat((d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return `<div class="ability-row" style="color:${on ? "#ffcf7a" : "#a89ab4"}">${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br><small>${sayText(a.say, G.bossMax(b).pow)}</small></div>`; }));
+    const rows = [`<div class="ability-row">◆ <b>${t("team_base")}</b><br><small>${sayText(d.say || [], G.bossMax(b).pow)}</small></div>`].concat((d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return `<div class="ability-row" style="color:${on ? "#ffc94a" : "#b3b7ea"}">${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br><small>${sayText(a.say, G.bossMax(b).pow)}</small></div>`; }));
     const right = `<div class="team-ab"><div class="team-h">${t("team_ab")}</div>${rows.join("")}<button class="sm" data-btree="${b.uid}">${t("team_tree")}</button></div>`;
     return `<div class="team-det">${left}${mid}${right}</div>`;
   }

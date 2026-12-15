@@ -68,7 +68,7 @@
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
         <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
-        <div class="eff-card"><b style=${`color:${m.stopRate >= 90 ? "#8ef0a4" : "#ff9a86"}`}>${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
+        <div class="eff-card"><b style=${`color:${m.stopRate >= 90 ? "#f3f5ff" : "#ff8a3c"}`}>${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
       </div>
       <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></${Box}>`;
   }

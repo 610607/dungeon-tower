@@ -49,7 +49,7 @@
       if (!best) return null;
       return html`<div class="team-det"><div><div class="team-h">${t("team_how")}</div><div class="small">${t("team_where_jail")}</div></div>
         <div class="team-pic"><${Big} k=${artOf("mob", best, true)} /><b>${advName(best) || t("mob." + id)}</b><span class="small">${t("mob." + id)}</span><${UnitCloset} kind="mob" unit=${best} /></div>
-        <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("form_base")}</b><br /><${Raw} as="small" markup=${kindAbility(k)} /></div>${(k.innate || []).map((x, i) => x.length ? html`<div class="ability-row" style="color:#9ad0ff">${LOC.rar[i + 1]}：<${Raw} as="small" markup=${actText(x, 0, k.elem)} /></div>` : null)}</div></div>`;
+        <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("form_base")}</b><br /><${Raw} as="small" markup=${kindAbility(k)} /></div>${(k.innate || []).map((x, i) => x.length ? html`<div class="ability-row" style="color:#4db4ff">${LOC.rar[i + 1]}：<${Raw} as="small" markup=${actText(x, 0, k.elem)} /></div>` : null)}</div></div>`;
     }
     const nextF = fs.find(f => !G.formOpen(o, f)), unit = representative("mob", id);
     const curArt = unit ? artOf("mob", unit, true) : mobKey({ id });
@@ -61,8 +61,8 @@
       <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="small">${t("mob_plain", { r: LOC.rar[1], d: "" }).replace(/：$/, "")}</div>${[{ id: null }].concat(fs).map(f => {
         const open = !f.id || G.formOpen(o, f), on = (cur || null) === (f.id || null);
         const say = f.id ? (f.say || d.say || []) : (d.say || []);
-        return html`<div class="ability-row" style=${`color:${open ? "#e8dcc4" : "#a89ab4"}`}>${on ? "◆" : "◇"} <b>${f.id ? t("form." + id + "_" + f.id) : t("form_base")}</b> ${on ? html`<b style="color:#ffcf7a">${t("form_on")}</b>` : open ? html`<button class="sm gold" data-form=${`${id}:${f.id || ""}`}>${t("form_use")}</button>` : null}<br /><${Raw} as="small" markup=${sayText(say)} /></div>`;
-      })}${(d.innate || []).map((x, i) => html`<div class="ability-row" style="color:#9ad0ff">${LOC.rar[i + 1]}：<${Raw} as="small" markup=${sayText(x)} /></div>`)}</div></div>`;
+        return html`<div class="ability-row" style=${`color:${open ? "#f3f5ff" : "#b3b7ea"}`}>${on ? "◆" : "◇"} <b>${f.id ? t("form." + id + "_" + f.id) : t("form_base")}</b> ${on ? html`<b style="color:#ffc94a">${t("form_on")}</b>` : open ? html`<button class="sm gold" data-form=${`${id}:${f.id || ""}`}>${t("form_use")}</button>` : null}<br /><${Raw} as="small" markup=${sayText(say)} /></div>`;
+      })}${(d.innate || []).map((x, i) => html`<div class="ability-row" style="color:#4db4ff">${LOC.rar[i + 1]}：<${Raw} as="small" markup=${sayText(x)} /></div>`)}</div></div>`;
   }
   // 一种层主：等级、觉醒、样子、每一次觉醒的能力（老的 teamBoss()）
   function TeamBoss({ id }) {
@@ -74,7 +74,7 @@
       ${ac != null ? html`<button class="gold" data-awk=${b.uid} disabled=${(st.souls || 0) < ac}>${t("awaken_btn", { c: ac, n: st.souls || 0 })}</button>` : nx && G.featOpen("awaken") ? html`<button disabled>${t("awaken_at", { n: nx.lv })}</button>` : null}
       <div class="small" style="color:var(--dim)">${t("soul_tip")}</div></div>
       <div class="team-pic"><${Big} k=${artOf("boss", b, true)} /><b>${t("boss." + id)}</b><span class="small">${t("aw_n", { n: G.awTier(b) })}</span><${UnitCloset} kind="boss" unit=${b} /></div>
-      <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("team_base")}</b><br /><${Raw} as="small" markup=${sayText(d.say || [], pow)} /></div>${(d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return html`<div class="ability-row" style=${`color:${on ? "#ffcf7a" : "#a89ab4"}`}>${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br /><${Raw} as="small" markup=${sayText(a.say, pow)} /></div>`; })}<button class="sm" data-btree=${b.uid}>${t("team_tree")}</button></div></div>`;
+      <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("team_base")}</b><br /><${Raw} as="small" markup=${sayText(d.say || [], pow)} /></div>${(d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return html`<div class="ability-row" style=${`color:${on ? "#ffc94a" : "#b3b7ea"}`}>${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br /><${Raw} as="small" markup=${sayText(a.say, pow)} /></div>`; })}<button class="sm" data-btree=${b.uid}>${t("team_tree")}</button></div></div>`;
   }
   // 六人试玩和能俘虏以后：图鉴页顶上一行“演武”按钮和选中收编者的上阵按钮。
   // 原来在美术包 stage.js 里改写 pages.team 加上去（crewControls()），图鉴页换组件后搬到这里，打包时去掉那段改写（build.py）。
