@@ -182,5 +182,5 @@
       return `<div class="ch-share">${segs}</div><div class="ch-legend">${leg}</div>`;
     }
     const bar = (lab, v, c) => `<div class="ch-dm"><span class="ch-dl">${lab}</span><span class="ch-db"><i style="width:${Math.round(v / tot * 100)}%;background:${c}"></i></span><b>${Math.round(v / tot * 100)}%</b></div>`;
-    return `<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, id.startsWith("consume_") ? "#ff8338" : (G.REACTIONS[id] || {}).color || "#ffe08a")).join("")}${bar(t("ch_dmg_plain"), all, "#6c6488")}</div>`;
+    return `<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "#ffc94a")).join("")}${bar(t("ch_dmg_plain"), all, "#5a5eaa")}</div>`;
   }
