@@ -132,7 +132,7 @@
     const st = S(), rid = st.region, m = G.metrics();
     $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * ui.speed) }); if (!$("magic-pill").dataset.kw) $("mps-num").title = t("per_min_tip");
     $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); if (!$("dust-pill").dataset.kw) $("dust-pill").title = t("dust_tip");
-    const camp = G.campOf(rid), hc = `${regionName(rid)}${camp ? "·" + t("camp." + camp) : ""} · ${t("heat_chip", { t: LOC.tier_name[st.tier || 0], n: G.heatOf(rid) + 1 })}`;
+    const camp = G.campOf(rid), hc = `<span>${regionName(rid)}${camp ? `<s class="hc-c">·${t("camp." + camp)}</s>` : ""}</span><span class="hc-t">${t("heat_chip", { t: LOC.tier_name[st.tier || 0], n: G.heatOf(rid) + 1 })}</span>`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
     // 胶囊：顶栏唯一的待办。卡包满 > 有卡包 > 可迎战 > 都没有
     const np = st.packs.length, raidOk = G.raidReady() && !st.cleared.includes(rid);

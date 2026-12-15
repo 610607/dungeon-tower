@@ -71,7 +71,7 @@
 .milestone .xp-line { grid-column:2/-1; }
 .milestone:nth-of-type(even) .xp-line i { background:#89e8d6; }
 @media(max-width:760px) {
-  .dk { grid-template-columns:minmax(0,1fr); grid-template-rows:36px auto auto 40px minmax(86px,1fr) 76px; grid-template-areas:"title" "chain" "slots" "filter" "grid" "bar"; }
+  .dk { grid-template-columns:minmax(0,1fr); grid-template-rows:36px auto auto 40px minmax(86px,1fr) minmax(76px,auto); grid-template-areas:"title" "chain" "slots" "filter" "grid" "bar"; }
   .dk.idle { grid-template-rows:36px auto auto 40px minmax(92px,1fr) 149px; }
   .dk-title { padding:0 9px; }
   .dk-title .dim { display:none; }
@@ -93,7 +93,7 @@
   .target-list { grid-template-columns:repeat(4, minmax(0,1fr)); gap:5px; }
 }
 @media(max-height:780px) and (max-width:760px) {
-  .dk { grid-template-rows:34px auto auto 36px minmax(105px,1fr) 76px; }
+  .dk { grid-template-rows:34px auto auto 36px minmax(105px,1fr) minmax(76px,auto); }
   .dk.idle { grid-template-rows:34px auto auto 36px minmax(105px,1fr) 70px; }
   .milestones h3 { display:none; }
   .cell.lm { min-height:152px; }

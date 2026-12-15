@@ -103,7 +103,6 @@
       idle.push(`<div class="ch-miss">${kwRx(r.id)} ${t("ch_miss", { what: miss.map(kwAny).join(" ") })}${fix.length || glh ? `<div class="ch-fix">${t("ch_bag")}${goes}${glh}</div>` : `<div class="ch-fix dim">${t("ch_bag_none")}</div>`}</div>`);
     }
     const carry = ["burn", "poison"].filter(k => gives.st.has(k)).map(kwSt);
-    if (have.has("hurt")) carry.push(kwSt("hurt_prev"));
     const row = (lab, body) => `<div class="ch-row"><div class="ch-lab">${lab}</div><div class="ch-body">${body}</div></div>`;
     return `<div class="ch-floor${fi === ui.activeFi ? " on" : ""}"><div class="ch-head"><b class="flagx">${t("floor", { n: fl.depth })}</b> ${lb ? nameOf("boss", lb) : t("lm_none")}<span class="ch-dpm"><b>${nf(dmgRate(fi))}</b>${t("ch_per_min")}</span><button class="sm" data-chainfl="${fi}">${t("ch_open")}</button></div>`
       + row(t("ch_give"), giveRow.join("") || `<span class="dim">${t("ch_none")}</span>`)

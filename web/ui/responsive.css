@@ -14,6 +14,7 @@
   #dust-pill { grid-column:3; grid-row:1; min-height:28px; padding:0 6px; font-size:12px; }
   #heat-chip { grid-column:1; grid-row:2; width:124px; min-height:28px; padding:0 5px; gap:3px; font-size:12px; overflow:hidden; }
   #heat-chip i { display:none; }
+  #heat-chip .hc-t::before, #heat-chip .hc-c { display:none; }
   #pack-chip { grid-column:2; grid-row:2; min-height:28px; padding:0 6px; font-size:12px; justify-content:center; overflow:hidden; }
   #spd { grid-column:3; grid-row:2; }
   #set-btn { grid-column:2; grid-row:1; justify-self:end; min-height:28px; width:30px; }
@@ -29,6 +30,13 @@
   .dk-bar { flex-direction:row; align-items:center; gap:8px; padding:4px 8px; border-left:0; border-top:1px solid var(--line); }
   .bar-txt { flex:1 1 auto; }
   .bar-l { font-size:12px; line-height:1.35; }
+  /* 手机底栏的描述整句显示（设计者 12-15：描述被截断）：栏高随内容长，最多 150px，再长滚动；详情层打开时缩回 76px */
+  .dk:not(.idle) .dk-bar { max-height:150px; overflow-y:auto; }
+  .dk:not(.idle) .bar-l { white-space:normal; overflow:visible; text-overflow:clip; }
+  .dk:not(.idle) .bar-l.wrap { display:block; }
+  .dk:not(.idle) .bar-l .sock-in { display:flex; flex-direction:column; align-items:flex-start; gap:1px; }
+  .dk:not(.idle) .bar-l .kw-sock { display:block; white-space:normal; margin:0; padding:1px 6px; border-radius:6px; line-height:18px; }
+  .dk:has(.dk-sheet) .dk-bar { height:76px; overflow:hidden; }
   .bar-tip { font-size:12px; }
   .bar-acts { margin:0; padding:0; flex:none; }
   .bar-acts button { flex:none; width:72px; }
@@ -77,9 +85,9 @@
   #page-body .reg3 > .col { min-height:0; overflow-y:auto; overscroll-behavior:contain; }
   #page-body .reg3 .camp-map { height:150px; }
   #page-body .chain.chain-wide { flex-direction:row; max-width:none; height:100%; padding:0; gap:8px; align-items:stretch; }
-  #page-body .chain-wide .ch-side { flex:0 0 280px; display:flex; flex-direction:column; gap:6px; min-height:0; overflow-y:auto; }
+  #page-body .chain-wide .ch-side { flex:0 0 236px; display:flex; flex-direction:column; gap:6px; min-height:0; overflow-y:auto; }
   #page-body .chain-wide .ch-floors { flex:1 1 auto; display:flex; gap:4px; min-width:0; overflow-x:auto; align-items:stretch; }
-  #page-body .chain-wide .ch-floors > .ch-floor { flex:1 1 0; min-width:250px; overflow-y:auto; }
+  #page-body .chain-wide .ch-floors > .ch-floor { flex:1 1 0; min-width:330px; overflow-y:auto; }
   #page-body .chain-wide .ch-down { align-self:center; }
   #page-body .team { height:100%; grid-template-rows:auto auto minmax(0, 1fr); align-items:stretch; }
   #page-body .team > .cx-seg, #page-body .team > .team-jail { grid-column:1 / -1; }
@@ -120,7 +128,7 @@
 /* 触屏点击区（设计者 12-15：手机上很多按钮点一次不起作用）：小按钮外面各扩 6px 的透明点击区，
    指尖落在按钮边上或两个按钮的缝里也算点中。技能格本身裁切，直接放大到 40px。 */
 @media (pointer: coarse) {
-  :where(#hud [data-s], #pause, .lt, button.sm, .tog, .tn, [data-wtab], [data-teamv], [data-tier], [data-heat], [data-coach], .dress-open) { position: relative; }
+  :where(#hud [data-s], #pause, #set-btn, .lt, button.sm, .tog, .tn, [data-wtab], [data-teamv], [data-tier], [data-heat], [data-coach], .dress-open) { position: relative; }
   #hud [data-s]::before, #pause::before, .lt::before, button.sm::before, .tog::before, .tn::before, [data-wtab]::before,
   [data-teamv]::before, [data-tier]::before, [data-heat]::before, [data-coach]::before, .dress-open::before, #set-btn::after {
     content: ""; position: absolute; inset: -6px;

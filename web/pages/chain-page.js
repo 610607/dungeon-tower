@@ -26,7 +26,6 @@
       idle.push(html`<${Raw} as="div" class="ch-miss" markup=${miss.length ? chMissMarkup(r, miss, fi) : `${kwRx(r.id)} ${t(total ? "ch_quiet" : "ch_ready")}`} />`);
     }
     const carry = ["burn", "poison"].filter(k => gives.st.has(k)).map(kwSt);
-    if (have.has("hurt")) carry.push(kwSt("hurt_prev"));
     const roles = roleRows(fi);
     return html`<div class=${`ch-floor${fi === ui.activeFi ? " on" : ""}`}><div class="ch-head"><b class="flagx">${t("floor", { n: fl.depth })}</b> ${lb ? nameOf("boss", lb) : t("lm_none")}<span class="ch-dpm"><b>${nf(dmgRate(fi))}</b>${t("ch_per_min")}</span><button class="sm" data-chainfl=${fi}>${t("ch_open")}</button></div>
       <${ChRow} lab=${t("ch_give")}>${give.length ? give.map(m => html`<${Raw} class="ch-it" markup=${m} />`) : html`<${ChNone} />`}</${ChRow}>

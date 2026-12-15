@@ -128,7 +128,8 @@
     if (cand) lines += chainPreview(fi, k, cand, sk && occ ? occ : null);
     { const from = cand && G.placeOf(k, cand.uid); if (from && from.fi !== fi) lines += `<div class="bar-l warn">${t("dk_move_warn", { n: S().floors[from.fi].depth })}</div>`; }
     if (sk && cand) main = btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main");
-    else if (sk && occ && k === "boss") main = `<button class="gold main" data-btree="${occ.uid}">${t("btal_open", { n: G.bossTalPoints(occ) })}</button>`;
+    // 桌面右栏的详情卡里已有“专精”，底下不再放第二个
+    else if (sk && occ && k === "boss") main = !PHONE() ? "" : `<button class="gold main" data-btree="${occ.uid}">${t("btal_open", { n: G.bossTalPoints(occ) })}</button>`;
     else if (sk && occ) main = btn("off", t("dk_off"), "main");
     else if (sk) main = btn("put", t("dk_pick_card"), "main", true);
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);
