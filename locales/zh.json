@@ -307,7 +307,7 @@
     "fp_boss": "层主",
     "why_bare": "没有部下，冒险者直接走过",
     "boss_fell": "B{n} {name}倒下，{s} 后复活",
-    "why_boss_rev2": "层主倒下，{s} 后复活",
+    "why_boss_rev2": "层主倒下，{s} 后复活，部下照常拦截",
     "why_boss_rev": "层主倒下，{s} 后复活，这层没人拦",
     "why_empty": "部下位空着，背包里有怪",
     "why_mob_rev": "{n} 只部下在复活",
