@@ -309,12 +309,12 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 /* ---------- 逐页收回色板（#159；设计者 12-15：随逐页换部件一起清） ----------
    换成组件的页在 #page-body 上用 #59 规格的令牌，老颜色只留在还没换的页。换一页就把它加进 :is() 里。
    令牌：夜紫 #221f52 页底、面板 #3a3c70、厚底 #17183c、凹槽 #1f2149、石 #5a5eaa、白 #f3f5ff、灰紫 #b3b7ea、金 #ffc94a、绯红 #d43a4c、橙 #ff8a3c。 */
-#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"]) {
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) {
   --bg:#221f52; --deep:#17183c; --strip:#1f2149; --panel:#3a3c70; --panel2:#1f2149; --panel3:#5a5eaa; --line:#5a5eaa;
   --ink:#f3f5ff; --dim:#b3b7ea; --gold:#ffc94a; --brass:#5a5eaa; --claret:#5a5eaa;
   color:var(--ink);
 }
-#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"]) {
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) {
   /* 面板、凹槽 */
   & .box-card, & .milestone, & .team-list, & .team-pic, & .team-ab, & .team-det > div, & .jail-bar.has { background:var(--panel); }
   & .xp-line, & .bar2, & .prog { background:var(--well, #1f2149); border-color:var(--stone, #5a5eaa); }
@@ -338,9 +338,9 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
   & .team-head.on { background:var(--stone); border-color:var(--gold); }
   & .team-head.off { background:var(--well); }
 }
-#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"]) .seg button.on { color:var(--ink); }
-#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"]) :is(.eff-card b) { color:var(--gold); }
-#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"]) :is(.need.no b) { color:inherit; }
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) .seg button.on { color:var(--ink); }
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) :is(.eff-card b) { color:var(--gold); }
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) :is(.need.no b) { color:inherit; }
 /* 连锁页：每层一块面板，层号白字、数字金色，分隔线和条底用石色、凹槽 */
 #page-body[data-page="chain"] {
   & .ch-floor { background:var(--panel); border-color:var(--stone); }
@@ -367,4 +367,21 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
   & button.tog { background:var(--well); }
   & button.on, & button.sm.on, & .wk-tabs button.on { color:var(--ink); }
   & button.gold:not(:disabled) { color:var(--deep); }
+}
+/* 本层页和桌面左栏：面板、对比小卡、详情卡用面板底，边框用石色；增减用绿、橙；上阵的“在第几层”用绿字凹槽底 */
+:is(#page-body[data-page="here"], #floorpane) {
+  & .dk, & .dk-side, & .pm, & .insp-box.dcard, & .dk-bar { background:var(--panel); }
+  & .dk-bar, & .pm, & .power { border-color:var(--stone); }
+  & button.gold.main:not(:disabled) { background:var(--gold); color:var(--deep); }
+  & .dress-open { background:var(--stone); }
+  & .up, & .c-tr.up { color:#57d06a; }
+  & .c-tr.down { color:var(--dim); }
+  & .dn, & .bad { color:var(--or); }
+  & .where.on { background:var(--well); color:#57d06a; }
+  & .dk-ch { color:var(--gold); }
+  & .lm-nm, & button.sm, & .lm-pt { color:var(--ink); }
+  & .lm-rev { color:#4db4ff; }
+  & .lm-lv { color:var(--dim); }
+  & .lm-pt { background:var(--crim); }
+  & small { color:var(--dim); }
 }
