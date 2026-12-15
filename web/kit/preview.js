@@ -68,6 +68,16 @@
       const progress = m ? `<strong>${nf(v)} / ${nf(m)}</strong>${meter(v, m)}` : "";
       cmp(`Milestone ${v}/${m} ${go}`, html`<${Milestone} icon="chest.3" text="行" value=${v} max=${m} ...${at} />`, `<div class="milestone${go ? " go" : ""}" ${go}>${sprite("chest.3", 32)}<span>行</span>${progress}</div>`);
     }
+    // 左栏（#139 第 4 步）：每层、选中层主、选中第一个部下槽各比一次
+    const keep = { fi: ui.activeFi, slotSel: ui.slotSel, pick: ui.pick };
+    S().floors.forEach((_, fi) => {
+      for (const sel of [null, { kind: "boss", fi, si: 0 }, { kind: "mob", fi, si: 0 }]) {
+        ui.activeFi = fi; ui.slotSel = sel; ui.pick = null;
+        const f = floorPrep();
+        cmp(`FloorPane ${fi} ${sel ? sel.kind : "-"}`, html`<${FloorPane} fi=${f} />`, hereHtml("floor"));
+      }
+    });
+    Object.assign(ui, { activeFi: keep.fi, slotSel: keep.slotSel, pick: keep.pick });
     return { n, bad };
   }
   window.__kitCheck = kitCheck;

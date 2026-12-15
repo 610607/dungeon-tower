@@ -123,14 +123,15 @@
     return `<div class="chain">${top}<div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}${dmgSources()}</div>`;
   }
   // 层主页标题下的本层连锁条：最近一分钟触发的反应、缺一个条件的反应、垫场 → 预备 → 收尾；点了进连锁页
-  function chainStrip(fi) {
+  function chainStripInner(fi) {
     const stat = S().stat || {};
     const on = G.DATA.reactions.map(r => [r, stat[`rxf:${fi}:${r.id}`] ? rxRate(fi, r.id) : 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const can = floorCan(fi), miss = G.DATA.reactions.filter(r => rxFound(r.id) && !can.has(r.id) && !(fi === 0 && r.need === "hurt_prev")).slice(0, on.length ? 1 : 2);
     const prevHave = fi > 0 ? floorHave(fi - 1, floorGives(fi - 1), null) : null, have = floorHave(fi, floorGives(fi), prevHave);
     const items = on.map(([r, n]) => `${kwRx(r.id)}<b>${t("ch_rate", { n })}</b>`).concat(miss.map(r => `${kwRx(r.id)}<span class="dim">${t("ch_miss", { what: rxMissing(r, have, prevHave).map(kwAny).join(" ") })}</span>`));
-    return `<div class="ch-line" data-goto="chain">${items.length ? items.join(`<span class="ch-sep"></span>`) : `<span class="dim">${t("ch_strip_none")}</span>`}${roleRows(fi)}</div>`;
+    return `${items.length ? items.join(`<span class="ch-sep"></span>`) : `<span class="dim">${t("ch_strip_none")}</span>`}${roleRows(fi)}`;
   }
+  const chainStrip = fi => `<div class="ch-line" data-goto="chain">${chainStripInner(fi)}</div>`;
 
   // 一层现在能触发的反应（已发现、条件都有）：预览和连锁条用
   function floorCan(fi, sw) {

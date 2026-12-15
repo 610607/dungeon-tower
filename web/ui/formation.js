@@ -14,12 +14,30 @@
     ui.slotSel = { kind: r.kind, fi, si: r.si }; ui.dkKind = r.kind; ui.pick = { kind: r.kind, uid: r.uid, auto: fi };
     return true;
   }
-  function hereHtml(part) {
-    const st = S(), fi = Math.min(ui.activeFi, st.floors.length - 1), fl = st.floors[fi];
+  // 画本层之前先把选中状态理顺（换了层、那件没了、自动选一件），左栏组件和地城页共用
+  function floorPrep() {
+    const st = S(), fi = Math.min(ui.activeFi, st.floors.length - 1);
     if (ui.slotSel && (ui.slotSel.fi !== fi || ui.slotSel.fi >= st.floors.length)) ui.slotSel = null;
     if (ui.pick && (ui.pick.kind !== ui.dkKind || !findAny(ui.pick.kind, ui.pick.uid) || G.placeOf(ui.pick.kind, ui.pick.uid)?.fi === fi)) ui.pick = null;
     if (ui.pick && ui.pick.auto != null && ui.pick.auto !== fi) ui.pick = null;  // 自动选的那件只管它那一层
     if (dkAuto) { dkAuto = false; if (!ui.slotSel && !ui.pick && !autoPick(fi)) ui.dkKind = "mob"; }
+    return fi;
+  }
+  // 详情和换装按钮说的是哪一件：选中的候选 > 选中的槽 > 层主
+  function floorSubject(lb) {
+    const subject = ui.pick ? findAny(ui.pick.kind, ui.pick.uid) : ui.slotSel ? curOf() : lb;
+    return [ui.pick?.kind || ui.slotSel?.kind || "boss", subject];
+  }
+  // 开格子：有空格、或者仓库里没有闲着的，就先不让开（试玩里有人开了格没东西放）。返回 null（这格没有）、[原因] 或 [null, 价钱]
+  function slotLock(k, fl) {
+    const c = k === "item" ? G.itemSlotCost(fl) : G.mobSlotCost(fl);
+    if (c == null) return null;
+    const troopShort = B.mob_roster && fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });
+    const arr = k === "item" ? fl.items : fl.mobs, spare = S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)) || (k === "mob" && troopShort);
+    return [arr.some(u => !u) ? "slot_fill_first" : !spare ? "slot_no_spare" : null, c];
+  }
+  function hereHtml(part) {
+    const st = S(), fi = floorPrep(), fl = st.floors[fi];
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
     const lb = fl.boss && G.findBoss(fl.boss);
     const title = t("floor", { n: fl.depth });
@@ -29,16 +47,11 @@
       if (!o) return `<button class="cell empty${isSel(k, si) ? " sel" : ""}" data-slot="${key}"><span class="c-ph">${t("tab_" + k)}</span></button>`;
       return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? reviveTime(o.revive) : "", sock: true });
     };
-    // 本层有部队人数没站满（升星后多出来的人等空位）
-    const troopShort = fl => B.mob_roster && fl.mobs.some(u => { const m = u && G.findMob(u); return m && !m.body && fl.mobs.filter(x => { const b = x && G.findMob(x); return b && G.ownMob(b) === m; }).length < G.troopSize(m); });
     const lockCell = k => {
-      const c = k === "item" ? G.itemSlotCost(fl) : G.mobSlotCost(fl);
-      if (c == null) return `<span class="cell void"></span>`;
-      // 有空格、或者仓库里没有闲着的，就先不让开格（试玩里有人开了格没东西放）
-      const arr = k === "item" ? fl.items : fl.mobs, spare = S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)) || (k === "mob" && troopShort(fl));
-      const why = arr.some(u => !u) ? "slot_fill_first" : !spare ? "slot_no_spare" : null;
-      if (why) return `<span class="cell locked off"><span class="c-ph">${t(why)}</span></span>`;
-      return `<button class="cell locked" data-buy="${k}:${fi}"><span class="c-ph">${t("slot_buy")}<br>${nf(c)}</span></button>`;
+      const lk = slotLock(k, fl);
+      if (!lk) return `<span class="cell void"></span>`;
+      if (lk[0]) return `<span class="cell locked off"><span class="c-ph">${t(lk[0])}</span></span>`;
+      return `<button class="cell locked" data-buy="${k}:${fi}"><span class="c-ph">${t("slot_buy")}<br>${nf(lk[1])}</span></button>`;
     };
     const row = (k, arr) => Array.from({ length: 4 }, (_, si) => si < arr.length ? slotCell(k, si, arr[si]) : si === arr.length ? lockCell(k) : `<span class="cell void"></span>`).join("");
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗（排序和标记都由核心算，G.shelf）
@@ -55,8 +68,7 @@
     const lm = throne(fi, lb, !!isSel("boss", 0));
     const idle = !ui.pick && !ui.slotSel;
     const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
-    const subject = ui.pick ? findAny(ui.pick.kind,ui.pick.uid) : ui.slotSel ? curOf() : lb;
-    const subjectKind = ui.pick?.kind || ui.slotSel?.kind || "boss";
+    const [subjectKind, subject] = floorSubject(lb);
     const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
     const head = `<div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}
       <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>`;
