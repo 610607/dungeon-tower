@@ -58,7 +58,7 @@ function styleAudit({ phone, tokens }) {
     for (const c of props) { const h = hex(c); if (h && !ok.has(h)) colors.add(h); }
     if (hasText) { const f = parseFloat(cs.fontSize); if (![12, 24, 48].includes(f)) sizes.add(f + 'px'); }
     if (['Top', 'Right', 'Bottom', 'Left'].some(side => cs[`border${side}Width`] === '1px' && cs[`border${side}Style`] !== 'none' && hex(cs[`border${side}Color`]))) out.thinLine.push(desc(el));
-    if (phone && el.matches('button:not(:disabled), .tab') && el.getBoundingClientRect().height < 40) out.shortBtn.push(desc(el));
+    if (phone && el.matches('button, .tab') && el.getBoundingClientRect().height < 40) out.shortBtn.push(desc(el));
     if (el.matches('.art-icon') && cs.backgroundImage === 'none') out.emptyArt.push(desc(el) + '[' + el.dataset.k + ']');
     if (el.matches('img') && el.complete && !el.naturalWidth) out.emptyArt.push(desc(el));
     if (el.matches('canvas') && el.width && el.height) {
@@ -109,12 +109,26 @@ const STATES = {
     }
   } finally { await b.close(); }
 
+  // 颜色和字号随局面变（钱够不够决定按钮灰不灰），按屏计数不稳：改成和“已有的”比，全部画面里出现了已有清单外的才算。
+  // 已有清单在 ui-style.json 的 known，--bless 时重记；清掉一种颜色后它会从清单里消失。
+  const seen = { offColor: new Set(), fontSize: new Set() };
+  for (const v of Object.values(res)) for (const kind of Object.keys(seen)) for (const x of v[kind] || []) seen[kind].add(x);
+  if (bless) {
+    STYLE.known = Object.fromEntries(Object.entries(seen).map(([k, set]) => [k, [...set].sort()]));
+    const { tokens, ...keep } = STYLE;
+    fs.writeFileSync(path.join(__dirname, 'ui-style.json'), JSON.stringify(keep, null, 1) + '\n');
+    console.log(`已有的令牌外颜色 ${STYLE.known.offColor.length} 种、别的字号 ${STYLE.known.fontSize.length} 种 → playtest/ui-style.json`);
+  }
+  const known = STYLE.known || { offColor: [], fontSize: [] };
+  for (const v of Object.values(res)) for (const kind of Object.keys(seen)) if (v[kind]) v[kind] = v[kind].filter(x => !known[kind].includes(x));
+  const gone = Object.keys(seen).flatMap(kind => known[kind].filter(x => !seen[kind].has(x)).map(x => `${kind} ${x}`));
+  if (gone.length && !bless) console.log(`已有清单里 ${gone.length} 项这次没出现（清掉了的话 --bless 记下来）：${gone.slice(0, 12).join('、')}`);
   const di = process.argv.indexOf('--dump'); if (di > 0) fs.writeFileSync(process.argv[di + 1], JSON.stringify(res, null, 1));
   // 每页每项只记个数和前几条，基线比个数
   const sum = {};
   for (const [k, v] of Object.entries(res)) for (const [kind, list] of Object.entries(v)) {
     const n = Array.isArray(list) ? list.length : list;
-    if (n) sum[`${k} ${kind}`] = { n, eg: Array.isArray(list) ? [...new Set(list)].slice(0, /offColor|fontSize/.test(kind) ? 99 : 4) : undefined };
+    if (n) sum[`${k} ${kind}`] = { n, eg: Array.isArray(list) ? [...new Set(list)].slice(0, 4) : undefined };
   }
   if (bless) {
     fs.writeFileSync(BASE, JSON.stringify(Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v.n])), null, 1) + '\n');
