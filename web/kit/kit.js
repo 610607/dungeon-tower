@@ -29,8 +29,9 @@
     return html`<span class="c-sk">${Array.from({ length: nS }, (_, i) => i < used ? html`<i class="on" style=${`--c:${coinCol(on[i])}`}></i>` : html`<i class=${free ? "free" : ""}></i>`)}</span>`;
   }
   // 一件东西的格子（老的 cellHtml()）：kind = item / mob / boss
-  function Cell({ kind, o, slot, sel, dim, mark, tag, sock, count, nodrag }) {
-    const cls = `cell c-${kind} r${rarOf(kind, o)}${sel ? " sel" : ""}${dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}`;
+  // extra：紧跟在 cell 后面的类名（合成台的产出格 cb-out）
+  function Cell({ kind, o, slot, sel, dim, mark, tag, sock, count, nodrag, extra }) {
+    const cls = `cell ${extra ? extra + " " : ""}c-${kind} r${rarOf(kind, o)}${sel ? " sel" : ""}${dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}`;
     const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
     const at = slot ? { "data-slot": slot } : { "data-uid": o.uid, "data-k": kind };
     return html`<button class=${cls} aria-pressed=${slot || sel != null ? String(!!sel) : undefined} ...${at} data-drag=${nodrag ? undefined : "1"}>
