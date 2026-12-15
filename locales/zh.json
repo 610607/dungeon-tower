@@ -444,6 +444,7 @@
     "set_save_h": "存档",
     "save_export": "导出",
     "save_import": "导入",
+    "log_export": "导出记录",
     "save_ph": "存档串",
     "save_copied": "存档已复制",
     "save_loaded": "已读入存档",
