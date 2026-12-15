@@ -16,8 +16,9 @@
     const root = document.documentElement.style;
     for (const k of Object.keys(LIBM)) {
       if (!/^(icon\.(here|team|bag|rune|region|gear|gold|dust|glyph|lock)|chest\.3)$/.test(k)) continue;
-      const [x, y, w, h] = LIBM[k][0], c = document.createElement("canvas"); c.width = w; c.height = h;
-      c.getContext("2d").drawImage(LIBI, x, y, w, h, 0, 0, w, h);
+      // 宝箱是 32px 的图放大 1.5 倍存进 48 格（美术 12-15）：按最近邻缩回 32px，界面上只按 16、32px 显示才不糊
+      const [x, y, w, h] = LIBM[k][0], s = k === "chest.3" ? 2 / 3 : 1, c = document.createElement("canvas"); c.width = w * s; c.height = h * s;
+      const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(LIBI, x, y, w, h, 0, 0, w * s, h * s);
       root.setProperty("--" + k.replace(/\./g, "-"), `url(${c.toDataURL()})`);
     }
   }

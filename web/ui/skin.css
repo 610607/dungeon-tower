@@ -22,7 +22,7 @@
 .pill.res { background:#24274dd9; border-color:#8a6a32; }
 .pill.res::before { background:var(--icon-gold) center / 20px no-repeat; width:20px; height:20px; }
 #dust-pill::before { content:""; width:18px; height:18px; background:var(--icon-dust) center / 18px no-repeat; image-rendering:pixelated; flex:none; }
-#pack-chip::before { content:""; width:20px; height:18px; background:var(--chest-3) center / 20px no-repeat; image-rendering:pixelated; flex:none; }
+#pack-chip::before { content:""; width:16px; height:16px; background:var(--chest-3) center / 16px no-repeat; image-rendering:pixelated; flex:none; }
 #pack-chip.none::before { filter:grayscale(1) brightness(.7); }
 #stage { border-bottom:0; box-shadow:0 6px 0 -0px #10122300; }
 #stage::after { content:none; }
