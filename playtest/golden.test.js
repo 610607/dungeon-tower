@@ -114,7 +114,7 @@ function run(seed, minutes, per) {
         h = fnv(h, n + JSON.stringify(canon(normRes(g[n](...a)))));
       }
     }
-    if (t % 36000 === 0) { const d = JSON.parse(games[0].exportSave()); d.S.lastSeen = now0; saved = JSON.stringify(d); }
+    if (t % 36000 === 0) saved = games[0].exportSave(now0);
     if (saved && t % 36000 === 18000) { for (const g of games) { assert.ok(g.loadSave(saved, now0 + 4 * 3600e3)); g.drainFx(); } saved = null; }
     if (t % 600 === 0) {
       h = fnv(h, JSON.stringify(canon(clean(games[0].state))));
@@ -141,7 +141,7 @@ test("存档读回来一样；离线有收入；坏存档开新局", () => {
   const a = RS.createGame(DATA, null, { seed: 9 });
   for (let i = 0; i < 3000; i++) a.step(0.1);
   const raw = a.exportSave();
-  const b = RS.createGame(DATA, raw, { now: JSON.parse(raw).S.lastSeen });
+  const b = RS.createGame(DATA, raw, { now: JSON.parse(raw).state.lastSeen });
   assert.deepEqual(canon(clean(b.state)), canon(clean(a.state)));
   const c = RS.createGame(DATA, raw, { now: Date.now() + 2 * 3600e3 });
   assert.ok(c.state.offline && c.state.offline.gain > 0);

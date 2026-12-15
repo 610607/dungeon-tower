@@ -834,24 +834,20 @@ impl Game {
         self.b().offline_cap_s
             + self.rune_lv(id!("pack_stash")) * nn(self.b().offline_stash_s, fx(1800.0))
     }
-    /// 读 JS 或 Rust 存的档（`{ S }`），按离开的时间补离线收益。`now` 是毫秒。
+    /// 读存档（引擎的存档信封，#180），按离开的时间补离线收益。`now` 是毫秒。
     pub fn load_save(&mut self, raw: &str, now: Fx) -> bool {
-        let Ok(d) = serde_json::from_str::<Value>(raw) else {
-            return false;
-        };
-        let Some(sv) = d.get("S") else { return false };
-        if sv.get("version").and_then(Value::as_f64) != Some(self.db.c.version.to_f64()) {
-            return false;
-        }
-        let Ok(mut s) = serde_json::from_value::<State>(sv.clone()) else {
-            return false;
-        };
-        if sv.get("autoOpenOn").is_none() {
-            s.auto_open_on = true;
-        }
-        if sv.get("autoScrapOn").is_none() {
-            s.auto_scrap_on = true;
-        }
+        self.try_load_save(raw, now).is_ok()
+    }
+    /// 读不成时给原因的文字键（`err.save.*`，引擎 `kernel::save::SaveError::key`）。
+    pub fn try_load_save(&mut self, raw: &str, now: Fx) -> Result<(), &'static str> {
+        let mut s: State = engine::kernel::save::decode(raw).map_err(|e| {
+            // 信封以前的存档（`{ S }`）一律算旧版本
+            if serde_json::from_str::<Value>(raw).is_ok_and(|d| d.get("S").is_some()) {
+                "err.save.too_old"
+            } else {
+                e.key()
+            }
+        })?;
         let b = self.db.c.balance.clone();
         for m in s.mobs.iter_mut() {
             if !b.mob_xp_on {
@@ -940,7 +936,7 @@ impl Game {
         }
         self.s.last_seen = now;
         self.reopen_regions();
-        true
+        Ok(())
     }
     /// 旧存档打退过的地区后面新加了地区时，补开。
     pub fn reopen_regions(&mut self) {

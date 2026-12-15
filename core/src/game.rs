@@ -607,7 +607,7 @@ impl Game {
             uid_seq: 1,
             vid_seq: 1,
             pid_seq: 1,
-            magic: b.start_magic,
+            magic: crate::gold::Gold::of(b.start_magic),
             region: start.region.clone(),
             open: vec![start.region.clone()],
             visited: vec![start.region.clone()],
@@ -661,8 +661,9 @@ impl Game {
     }
 
     /// 存档：`{ S }`，和 JS 的 exportSave 同形（lastSeen 由外面给）。
+    /// 存档：引擎的存档信封（格式标签、版本、校验，#180）。
     pub fn export_save(&self) -> String {
-        serde_json::to_string(&json!({ "S": self.s })).unwrap()
+        engine::kernel::save::encode(&self.s)
     }
 }
 
