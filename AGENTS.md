@@ -48,6 +48,7 @@ python3 web/build.py
 node --test playtest/ten-minute.test.js
 node playtest/bot.js 5 7
 node --test playtest/golden.test.js   # 定型对照；有意改玩法时 GOLDEN_BLESS=1 重记
+node --test playtest/late-save.test.js   # 调试用后期存档读得回来；存档版本变了跑 node playtest/late-save.js 重出
 # 改了界面（web/）再跑这三条，要 Playwright：
 node playtest/ui-audit.js    # 界面巡检，和 playtest/ui-audit.json 比；有意改了界面 --bless 重记，合并请求里写为什么变
 node playtest/ui-perf.js     # 流畅度预算（CPU 降速 4 倍：帧率、主线程、换页毫秒）

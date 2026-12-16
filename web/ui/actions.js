@@ -128,6 +128,7 @@
     }
     else if (d.exp) { const raw = G.exportSave(), box = $("save-box"); if (box) box.value = raw; try { navigator.clipboard.writeText(raw).then(() => toast(t("save_copied")), () => {}); } catch (e) {} return; }
     else if (d.logexp) { const raw = JSON.stringify(G.logGet()), box = $("save-box"); if (box) box.value = raw; try { navigator.clipboard.writeText(raw).then(() => toast(t("save_copied")), () => {}); } catch (e) {} return; }
+    else if (d.late) { if (lateSave && window.__import(lateSave, 0)) { toast(t("save_loaded")); lastTab = null; } else toast(t("save_bad")); return; }
     else if (d.imp) { const box = $("save-box"); if (box && box.value.trim() && window.__import(box.value.trim())) { toast(t("save_loaded")); lastTab = null; } else toast(t("save_bad")); return; }
     else if (d.reorder) { if (ui.slotSel && ui.slotSel.kind === "item") place("item", +d.reorder, ui.slotSel.fi, ui.slotSel.si); return; }
     else if (d.info && WIDE()) { const [k, u] = d.info.split(":"); toStash(k, +u); return; }

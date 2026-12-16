@@ -132,6 +132,7 @@ out = (
     tpl.replace("__PAGES__", scripts)
        .replace("__COMPANY_PREVIEW__", "true" if company else "false")
        .replace("__DEV_BUILD__", "true" if dev else "false")
+       .replace("__LATE_SAVE__", json.dumps(open(os.path.join(ROOT, "web", "preview", "late.save"), encoding="utf-8").read()) if dev and os.path.exists(os.path.join(ROOT, "web", "preview", "late.save")) else "null")
        .replace("__ATLAS_HEIGHT__", str(height))
        .replace("__STYLE__", styles)
        .replace("__SKINS__", "")

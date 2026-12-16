@@ -36,6 +36,7 @@ jobs:
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
+      - run: TOWER_NO_BUILD=1 node --test playtest/late-save.test.js
   # 美术成品包进游戏点一遍：常规页和六人试玩页，手机和桌面两个宽度；再跑界面巡检和流畅度。
   art:
     runs-on: ubuntu-latest
