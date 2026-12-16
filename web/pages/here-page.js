@@ -1,5 +1,5 @@
   // ---------- 本层页（#139 第 5 步） ----------
-  // 桌面：右栏只放仓库（本层布置、对比和详情在左栏 FloorPane）；手机：本层布置在上，仓库和详情在下。
+  // 桌面：右栏只放仓库和详情（本层布置在左栏 FloorPane）；手机：本层布置在上，仓库和详情在下。
   // 分类条、对比栏、详情卡还是字符串（formation.js 的 reserveTabs、barHtml），用 Raw 包着；格子用部件库的 Cell。
   // 和老的 hereHtml() 逐个一致（kit-check 比）。
   function HereSide({ fi }) {
@@ -9,10 +9,10 @@
     const grid = showTargets ? html`<${TargetShelf} rid=${st.region} info=${G.huntInfo(st.region)} />` : sh.list.length ? sh.list.map(({ uid, mark, dim, fi: pfi }) =>
       html`<${Cell} key=${uid} kind=${k} o=${findAny(k, uid)} mark=${mark} dim=${dim} tag=${pfi != null ? t("floor", { n: st.floors[pfi].depth }) : ""} sel=${ui.pick && ui.pick.uid === uid} />`)
       : html`<div class="dk-none">${t("dk_none")}${st.packs.length ? html`<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : null}${better ? html`<button class="sm" data-better="1">${t("dk_all")}</button>` : null}</div>`;
-    const bar = barHtml(fi), wide = WIDE();
+    const bar = barHtml(fi);
     return html`<${Raw} as="div" class="dk-filter" markup=${reserveTabs(k, sh.counts, cur && sh.list.length, better)} />
       <div class=${`dk-grid${showTargets ? " shelf" : ""}`} id=${showTargets ? "hunt-grid" : "dk-grid"} data-list=${k}>${grid}</div>
-      ${wide ? null : html`<${Raw} as="div" class="dk-bar" markup=${bar.main} />`}
+      <${Raw} as="div" class="dk-bar" markup=${bar.main} />
       ${PHONE() && ui.dkDetail && bar.card ? html`<${Raw} as="div" class="dk-sheet" markup=${`<div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}`} />` : null}`;
   }
   function HerePage() {

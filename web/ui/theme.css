@@ -303,8 +303,7 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 .target[aria-pressed=true] { border-image-source:var(--bf-stone) !important; background:none; }
 
 /* 提示条的位置（审阅 12-14）：桌面放左栏底部空处；手机放底栏上面，不压本层标题和战力 */
-/* 桌面：左下放了对比和详情（12-16），提示条挪到右栏底栏上面 */
-@media (min-width:981px) { #toast, #toast.portrait { position:fixed; top:auto; bottom:76px; left:auto; right:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); } }
+@media (min-width:981px) { #toast, #toast.portrait { position:fixed; top:auto; bottom:14px; right:auto; left:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); } }
 @media (max-width:760px) { #toast, #toast:not(.portrait), #toast.portrait { position:fixed; top:auto; bottom:calc(72px + env(safe-area-inset-bottom)); left:12px; right:12px; width:auto; max-width:none; } }
 
 /* ---------- 逐页收回色板（#159；设计者 12-15：随逐页换部件一起清） ----------
