@@ -30,9 +30,10 @@ def build(data):
     required = {
         # borrow：美术包里还没有图的件先借别的件的图、换成冰蓝色（12-13 冰痕的霜石，等美术补图）
         "items": {o["id"] for o in data["items"] if not o.get("borrow")},
-        "mobs": {o["id"] for o in data["mobs"]},
-        "bosses": {o["id"] for o in data["bosses"] if not o.get("from")},
-        "kinds": {o["id"] for o in data["kinds"]},
+        # 12-16 #223 起部下、层主、冒险者也能 borrow（冰、毒的新件等美术补图）
+        "mobs": {o["id"] for o in data["mobs"] if not o.get("borrow")},
+        "bosses": {o["id"] for o in data["bosses"] if not o.get("from") and not o.get("borrow")},
+        "kinds": {o["id"] for o in data["kinds"] if not o.get("borrow")},
     }
     for group, ids in required.items():
         if set(layout[group]) != ids or len(layout[group]) != len(ids):
@@ -53,12 +54,15 @@ def build(data):
             raise ValueError(key)
         frames[key] = [libart._outline(im, border) if border else im]
 
-    def icy(im):
+    def icy(im, elem="ice"):
         r, g, b, a = im.convert("RGBA").split()
-        from PIL import ImageChops
         lum = Image.merge("RGB", (r, g, b)).convert("L")
-        # 按亮度上冰蓝：暗处深蓝、亮处近白
-        out = Image.merge("RGB", (lum.point(lambda v: int(v * 0.55)), lum.point(lambda v: min(255, int(40 + v * 0.85))), lum.point(lambda v: min(255, int(90 + v * 0.75)))))
+        if elem == "poison":
+            # 毒绿：暗处墨绿、亮处黄绿
+            out = Image.merge("RGB", (lum.point(lambda v: min(255, int(20 + v * 0.6))), lum.point(lambda v: min(255, int(50 + v * 0.8))), lum.point(lambda v: int(v * 0.35))))
+        else:
+            # 按亮度上冰蓝：暗处深蓝、亮处近白
+            out = Image.merge("RGB", (lum.point(lambda v: int(v * 0.55)), lum.point(lambda v: min(255, int(40 + v * 0.85))), lum.point(lambda v: min(255, int(90 + v * 0.75)))))
         out.putalpha(a)
         return out
 
@@ -74,16 +78,19 @@ def build(data):
             if own is not None:
                 tile(key, own)
             else:
-                frames[key] = [icy(frames[key][0])]
-            frames[key + ".leg"] = [icy(frames[key + ".leg"][0])]
+                frames[key] = [icy(frames[key][0], item.get("tag"))]
+            frames[key + ".leg"] = [icy(frames[key + ".leg"][0], item.get("tag"))]
     for mob in data["mobs"]:
-        i = MOBS.index(mob["id"])
+        i = MOBS.index(mob.get("borrow") or mob["id"])
         key = "mob." + mob["id"]
         tile(key, 24 + i)
         first, last = mob["forms"]
         tile(key + "." + first["id"], 24 + i, "#95d5fa")
         tile(key + "." + last["id"], 36 + i)
         tile(key + "." + last["id"] + ".portrait", 101 + i)
+        if mob.get("borrow"):
+            for k in (key, key + "." + first["id"], key + "." + last["id"], key + "." + last["id"] + ".portrait"):
+                frames[k] = [icy(frames[k][0], mob.get("elem"))]
         if mob["id"] == "skeleton":
             tile(key + ".portrait", 100)
             tile(key + "." + first["id"] + ".portrait", 100, "#95d5fa")
@@ -94,6 +101,13 @@ def build(data):
         tile(key, i)
         for lv, col in ((5, "#7cadff"), (10, "#be83ff"), (20, "#ffcd60")):
             tile(key + ".aw" + str(lv), i, col)
+    # 借图的层主：抄被借的那位的各格，换成本类型的颜色
+    for b in data["bosses"]:
+        src = b.get("borrow")
+        if not src:
+            continue
+        for k in [k for k in frames if k == "boss." + src or k.startswith("boss." + src + ".")]:
+            frames["boss." + b["id"] + k[len("boss." + src):]] = [icy(frames[k][0], b.get("elem"))]
     for i, k in enumerate(ICONS):
         tile("icon." + k, 52 + i)
     # 宝箱六档（普通…神话），关 144+档、开 150+档
@@ -123,4 +137,8 @@ def build(data):
         tile("adv." + kind, 118 + i)
         frames["mob." + kind] = frames["adv." + kind]
         frames["boss.hero_" + kind] = frames["adv." + kind]
+    for k in data["kinds"]:
+        if k.get("borrow"):
+            frames["adv." + k["id"]] = [icy(frames["adv." + k["borrow"]][0], k.get("elem"))] if k.get("elem") in ("ice", "poison") else frames["adv." + k["borrow"]]
+            frames["mob." + k["id"]] = frames["adv." + k["id"]]
     return libart.pack(frames)

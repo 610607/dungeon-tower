@@ -566,7 +566,7 @@ pub struct AutoReg {
 
 /// 存档版本：局面的结构变了就加一，旧存档作废（不写迁移，设计者 12-15）。
 /// 和 `content/tower.json` 的 `version` 一致（测试核对）。
-pub const SAVE_VERSION: u32 = 20;
+pub const SAVE_VERSION: u32 = 21;
 
 impl engine::kernel::save::Saved for State {
     const FORMAT: &'static str = "tower-save";

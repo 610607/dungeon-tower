@@ -139,6 +139,18 @@ impl Game {
                     }
                 }
                 dsum += self.harm(u, x, elem, None, fi);
+                // 冰霜巨人：这种反应溅到同层其他冒险者
+                let sk = dom
+                    .as_ref()
+                    .and_then(|d| d.splash.as_ref())
+                    .and_then(|m| m.get(&r.id).copied());
+                if let (Some(k), Unit::V(vi), true) = (sk, u, fl_ok) {
+                    for j in self.here(fi) {
+                        if j != vi && self.alive(Unit::V(j)) {
+                            dsum += self.harm(Unit::V(j), x * k, elem, None, fi);
+                        }
+                    }
+                }
             } else if r.sunder {
                 if let Unit::V(vi) = u {
                     self.s.visitors[vi].sunder = true;

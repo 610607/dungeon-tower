@@ -1269,6 +1269,10 @@ impl Game {
                     self.credit_to(u, &ctx.src);
                 }
             }
+            if let Some(b) = op.stun.filter(|&x| x > Fx::ZERO) {
+                self.stun(u, b);
+                self.credit_to(u, &ctx.src);
+            }
             if let (Some(bx), Unit::V(vi)) = (op.base_x.filter(|&x| x != Fx::ZERO), u) {
                 if self.once(vi, &ctx.src, "bx") {
                     let v = &mut self.s.visitors[vi];

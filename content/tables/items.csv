@@ -22,3 +22,8 @@ reliquary,圣遗物,fire,font,"[""burn"", ""oil""]","[""burn"", ""oil"", ""fear"
 bell,丧钟,dark,bell,"[""fear"", ""laden""]","[""fear"", ""laden"", ""hurt"", ""down""]","["""", ""fear"", ""flee"", ""down""]","[""fear3"", ""per_kind"", ""any_rx""]",,,,
 banner,战旗,dark,banner,"[""fear"", ""laden""]","[""fear"", ""laden"", ""hurt"", ""down""]","["""", ""fear"", ""flee"", ""down""]","[""fear3"", ""per_kind"", ""any_rx""]",,,,
 frost,霜石,ice,frost,"[""ice"", ""burn""]","[""ice"", ""burn"", ""oil"", ""attack""]","["""", ""ice"", ""enter"", ""attack""]","[""ice_stun"", ""per_down"", ""lord_cast""]",,setup,,spikes
+icicle,冰柱,ice,icicle,"[""ice"", ""burn""]","[""ice"", ""burn"", ""oil"", ""attack""]","["""", ""ice"", ""enter"", ""attack""]","[""ice_stun"", ""per_down"", ""lord_cast""]",,setup,,spikes
+cold_spring,寒泉,ice,cold_spring,"[""ice"", ""burn""]","[""ice"", ""burn"", ""oil"", ""attack""]","["""", ""ice"", ""enter"", ""attack""]","[""ice_stun"", ""per_down"", ""lord_cast""]",,setup,,slime_t
+ice_coffin,冰棺,ice,ice_coffin,"[""ice"", ""burn""]","[""ice"", ""burn"", ""oil"", ""attack""]","["""", ""ice"", ""enter"", ""attack""]","[""ice_stun"", ""per_down"", ""lord_cast""]",,,,coffin
+bog,毒沼,poison,bog,"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",,setup,,slime_t
+miasma,瘴气罐,poison,miasma,"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",,,,barrel

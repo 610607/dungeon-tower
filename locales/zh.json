@@ -905,6 +905,7 @@
     "payoff_tip": "消耗预备的状态造成伤害"
   },
   "fx": {
+    "stun": "冻结 {n} 拍",
     "hit": "造成 {n} {tag}伤害",
     "if": "若{cond}：",
     "else": "否则 ",
@@ -966,6 +967,8 @@
     "order": "骑士团"
   },
   "kind": {
+    "exorcist": "驱魔师",
+    "templar": "圣殿骑士",
     "novice": "见习剑士",
     "hunter": "弓手",
     "torchbearer": "斥候",
@@ -977,6 +980,8 @@
     "noble": "贵族"
   },
   "trait": {
+    "res_ice": "耐寒",
+    "res_dark": "暗抗性",
     "wary": "警觉",
     "brave": "勇敢",
     "res_fire": "火抗性",
@@ -985,6 +990,8 @@
     "purify": "净化"
   },
   "trait_desc": {
+    "res_ice": "冰伤减半",
+    "res_dark": "暗伤减半",
     "wary": "每层跳过第一件道具",
     "brave": "士气 ×{x}",
     "res_fire": "火伤减半",
@@ -1008,6 +1015,11 @@
     "ice": "冰"
   },
   "item": {
+    "icicle": "冰柱",
+    "cold_spring": "寒泉",
+    "ice_coffin": "冰棺",
+    "bog": "毒沼",
+    "miasma": "瘴气罐",
     "spikes": "钉板",
     "torch": "诅咒火把",
     "chest": "钱箱",
@@ -1033,6 +1045,9 @@
     "banner": "战旗"
   },
   "mob": {
+    "snow_wolf": "雪狼",
+    "exorcist": "驱魔师",
+    "templar": "圣殿骑士",
     "skeleton": "骷髅兵",
     "bat": "夜蝠",
     "zombie": "僵尸",
@@ -1059,6 +1074,7 @@
     "wisp": "复活快。复活时对交战的冒险者施加燃烧"
   },
   "mob_skill": {
+    "frostbite": "攻击附带冰痕",
     "crush": "每攻击 {every} 次，造成 ×{x} 伤害；对生命不满的更重",
     "shriek": "每攻击 {every} 次，对全队造成暗伤害",
     "bite": "攻击附带中毒 {poison}",
@@ -1068,6 +1084,8 @@
     "greed": "对携宝的伤害 ×{x}"
   },
   "boss": {
+    "yuki": "雪女",
+    "frost_giant": "冰霜巨人",
     "shade": "死神",
     "salamander": "炎魔",
     "lich": "巫妖",
@@ -1081,6 +1099,8 @@
     "hero_bounty": "猎魔人"
   },
   "boss_skill": {
+    "blizzard": "暴风雪：对在场冒险者施加 {n} 层冰痕",
+    "avalanche": "冰崩：对在场冒险者造成 {n} 冰伤害",
     "dread": "恐惧：对本层所有人造成 {n} 暗伤害",
     "blaze": "烈焰：对本层所有人造成 {n} 火伤害",
     "raise": "复活本层一名倒下的部下",
@@ -1129,6 +1149,8 @@
     "bleed": "受伤 + 中毒：立刻再结算一拍中毒"
   },
   "boss_skill2": {
+    "chill": "寒气：本层部下攻击附带冰痕",
+    "permafrost": "冻土：有单位倒下时，在场冒险者叠冰痕",
     "nightfall": "夜幕：本层部下攻击附带 暗",
     "kindle": "引燃：本层部下攻击附带燃烧",
     "undying": "不死：本层部下复活快一倍",
@@ -1212,6 +1234,8 @@
     "who_adv": "对在场冒险者"
   },
   "form": {
+    "snow_wolf_pack": "雪狼群",
+    "snow_wolf_alpha": "霜牙狼王",
     "skeleton_shard": "骷髅剑士",
     "skeleton_swordsman": "骷髅骑士",
     "zombie_tide": "僵尸战士",
@@ -1262,6 +1286,8 @@
     "rx_bleed": "在场时放血"
   },
   "trait_short": {
+    "res_ice": "寒",
+    "res_dark": "暗",
     "wary": "警",
     "brave": "勇",
     "res_fire": "火",
@@ -1442,6 +1468,8 @@
     "greedy": "只管开门，不逃跑"
   },
   "boss_domain": {
+    "yuki": "本层的冰痕不消退",
+    "frost_giant": "碎冰打在一名冒险者身上时，同层其他冒险者受到一半伤害",
     "shade": "本层有单位倒下留下残魂，下一拍变成在场冒险者的惊恐",
     "salamander": "本层我方不受燃烧伤害；带燃烧的部下攻击更高",
     "lich": "部下倒下后以一半生命再站起来一次",
