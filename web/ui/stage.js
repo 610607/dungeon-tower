@@ -2,6 +2,8 @@
   const cv = $("cv"), ctx = cv.getContext("2d");
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
   let hitList = [], FH = 124, CW = 600, ZK = 1;
+  // 和 responsive.css 收掉布置按钮行的宽度一致
+  const NO_BAR = matchMedia("(max-width: 760px)");
   const vpos = {}, ipos = {}, readySeen = {};
   const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, lungeTo = {}, cpos = {}, sparks = [], banners = [], popGate = {}, ghosts = [], chains = {};
   const riseAt = {};
@@ -206,7 +208,10 @@
     // 敌我两排（设计者 12-16）：上排冒险者，下排层主 + 部下；道具缩成小格竖排在左边，
     // 右边那一栏留给以后的冒险者道具（桌面先空着，手机放不下先不留）
     const IT = phone ? 28 : 32, itRows = Math.max(1, Math.floor((FH - 26) / (IT + 4)));
-    const nI = fl.items.length, itCols = Math.max(1, Math.ceil(nI / itRows));
+    // 手机没有布置按钮行（设计者 12-16 照 Fable 推荐）：能开的格位画成排尾带价钱的空卡，专精点挂在层主卡角上
+    const noBar = NO_BAR.matches, lkOk = k => { if (!noBar) return null; const lk = slotLock(k, fl); return lk && !lk[0] ? lk[1] : null; };
+    const buyMob = lkOk("mob"), buyItem = lkOk("item");
+    const nI = fl.items.length + (buyItem != null ? 1 : 0), itCols = Math.max(1, Math.ceil(nI / itRows));
     const L = 4 + itCols * (IT + 4), R = phone ? 4 : L, mid = (L + W - R) / 2, room = W - L - R;
     const want = drag && drag.on ? drag.kind : null;
     const pulse = 0.55 + 0.4 * Math.sin(now / 170);
@@ -225,14 +230,18 @@
     drawHead(fi, fl, vsAll, W, y0);
 
     // 上排：冒险者卡（先画在打的，再画走过来的，走过来的半透明）
-    const rowA = y0 + 22, slots = Math.max(1, Math.floor((room - 16) / (C.w + C.gap)));
+    // 手机放不下时卡叠着排（最多 6 张），多的写 +N
+    const rowA = y0 + 22, fitA = Math.max(1, Math.floor((room - 16) / (C.w + C.gap)));
     const order = vsAll.filter(v => v.state !== "walk").concat(vsAll.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress));
+    const slots = phone ? Math.max(fitA, 6) : fitA;
     const shown = order.slice(0, slots), hidden = order.length - shown.length;
-    const startA = Math.round(mid - (shown.length * (C.w + C.gap) - C.gap) / 2);
+    const padA = hidden > 0 ? 24 : 0;
+    const stepA = shown.length > 1 ? Math.min(C.w + C.gap, Math.floor((room - 8 - padA - C.w) / (shown.length - 1))) : C.w + C.gap;
+    const startA = Math.round(mid - ((shown.length - 1) * stepA + C.w + padA) / 2);
     // 正在冲的卡最后画，压在对面那排上面
     const lateV = [];
     shown.forEach((v, i) => {
-      const bx = startA + i * (C.w + C.gap);
+      const bx = startA + i * stepA;
       cpos["v" + v.id] = [bx + C.w / 2, rowA + C.h / 2];
       hitList.push({ kind: "visitor", fi, v, look: dolls.appearance(v, st.seed), x: bx, y: rowA, w: C.w, h: C.h });
       const f = cardFx("v" + v.id, now, 340, 1);
@@ -261,13 +270,15 @@
       ctx.globalAlpha = 1;
       if (pushed) ctx.restore();
     }
-    if (hidden > 0) cardText("+" + hidden, startA + shown.length * (C.w + C.gap) + 8, rowA + C.h / 2, "#bcd8ff", 12, "left");
+    if (hidden > 0) cardText("+" + hidden, startA + (shown.length - 1) * stepA + C.w + 4, rowA + C.h / 2, "#bcd8ff", 12, "left");
     if (!shown.length) cardText(t("cards_none"), mid, rowA + C.h / 2, "#8a8296", 11);
 
     // 下排：层主卡（宽一号）+ 部下卡
     const rowB = rowA + C.h + 8, bw = C.w + (phone ? 4 : 10);
-    const nM = fl.mobs.length, totB = bw + C.gap + nM * (C.w + C.gap) - C.gap;
-    let x = Math.round(mid - totB / 2);
+    const nM = fl.mobs.length + (buyMob != null ? 1 : 0);
+    const stepB = nM > 1 ? Math.min(C.w + C.gap, Math.floor((room - bw - C.gap - C.w) / (nM - 1))) : C.w + C.gap;
+    const totB = bw + C.gap + (nM ? (nM - 1) * stepB + C.w : -C.gap);
+    let x = Math.round(mid - Math.min(totB, room) / 2);
     {
       const b = fl.boss && G.findBoss(fl.boss);
       const selHere = ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.fi === fi;
@@ -297,6 +308,14 @@
         cardText(nameOf("boss", b), cx + bw / 2, cy + 68, "#ffe5a3", 9);
         if (pushed) ctx.restore();
         void col;
+        const pts = noBar ? G.bossTalPoints(b) : 0;
+        if (pts > 0) {
+          const px = x + bw - 6, py = rowB + 6;
+          ctx.fillStyle = "#07060b"; ctx.beginPath(); ctx.arc(px, py + 1, 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#e8b54a"; ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
+          cardText(String(pts), px, py, "#3a2400", 11);
+          hitList.push({ kind: "btree", fi, uid: b.uid, x: px - 16, y: py - 16, w: 32, h: 32 });
+        }
       }
       x += bw + C.gap;
     }
@@ -305,7 +324,7 @@
       const selHere = ui.slotSel && ui.slotSel.kind === "mob" && ui.slotSel.fi === fi && ui.slotSel.si === si;
       const hi = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
       hitList.push({ kind: "mob", fi, si, x, y: rowB, w: C.w, h: C.h });
-      if (!m) { cardBase(x, rowB, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + C.w / 2, rowB + C.h / 2, "#d4c6e6", 16); x += C.w + C.gap; return; }
+      if (!m) { cardBase(x, rowB, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + C.w / 2, rowB + C.h / 2, "#d4c6e6", 16); x += stepB; return; }
       cpos["m" + uid] = [x + C.w / 2, rowB + C.h / 2];
       const dead = m.revive > 0, f = cardFx("m" + uid, now, 320, -1), hk = f.hk, cx = x + f.dx, cy = rowB + f.dy;
       mpos[uid] = [cx + C.w / 2, cy + 30];
@@ -325,8 +344,19 @@
       }
       cardText(nameOf("mob", m), cx + C.w / 2, cy + 68, "#dfe6ff", 9);
       if (pushed) ctx.restore();
-      x += C.w + C.gap;
+      x += stepB;
     });
+    // 开格位的空卡：虚线框，写“+部下”和价钱
+    function buyCard(bx, by, w, h, k, cost) {
+      hitList.push({ kind: "buy", fi, k, x: bx, y: by, w, h });
+      ctx.fillStyle = "#14121c"; rr(bx, by, w, h, 5); ctx.fill();
+      ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "#8a7a50"; ctx.lineWidth = 2; rr(bx + 1, by + 1, w - 2, h - 2, 5); ctx.stroke(); ctx.restore();
+      const gold = S().magic >= cost ? "#ffd36a" : "#8a8296";
+      if (h > 40) { cardText("+" + t("lm_row_" + k), bx + w / 2, by + h / 2 - 8, "#d4c6e6", 10); cardText(nf(cost), bx + w / 2, by + h / 2 + 8, gold, 9); }
+      else { cardText("+", bx + w / 2, by + h / 2 - 4, "#d4c6e6", 12); cardText(nf(cost), bx + w / 2, by + h / 2 + 8, gold, 8); }
+    }
+    if (buyMob != null) buyCard(x, rowB, C.w, C.h, "mob", buyMob);
+    if (buyItem != null) { const si = fl.items.length; buyCard(4 + Math.floor(si / itRows) * (IT + 4), y0 + 24 + (si % itRows) * (IT + 4), IT, IT, "item", buyItem); }
 
     // 道具：左边一列小格（图标按半尺寸画），底下一条冷却；到点出手往右一跳、外圈亮一下
     fl.items.forEach((uid, si) => {
@@ -823,6 +853,8 @@
     if (!(e.pointerType === "mouse" && bp && !bpLock)) closeBp();
     if (h.kind === "visitor") { watchVisitor(h.v,h.look); return; }
     if (h.kind === "floor") return;
+    if (h.kind === "btree") { openBossTree(h.uid); return; }
+    if (h.kind === "buy") { const r = G.buySlot(h.fi, h.k); if (!r.ok) toast(t("need_magic")); else save(); dirty = true; return; }
     const occ = occOf(h);
     if (ui.pick && (ui.pick.auto != null || ui.pick.kind !== h.kind)) ui.pick = null;
     if (ui.pick && ui.pick.kind === h.kind && ui.pick.uid !== occ) { place(ui.pick.kind, ui.pick.uid, h.fi, h.si); ui.pick = null; return; }
@@ -835,7 +867,7 @@
     e.preventDefault();
     if (ui.sel) { setSel(null); return; }
     const h = hitAt(e);
-    if (h && h.kind !== "floor" && h.kind !== "chips") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
+    if (h && h.kind !== "floor" && h.kind !== "chips" && h.kind !== "buy" && h.kind !== "btree") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
   window.__rxShows = () => shows.map(s => s.rid + ":" + s.tier);
   window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor" && h.kind !== "visitor" && h.kind !== "chips").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
