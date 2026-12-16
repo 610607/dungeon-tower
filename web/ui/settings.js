@@ -10,5 +10,5 @@
       <div class="set-row"><b>${t("set_rm")}</b>${RM_SYS ? `<span class="small">${t("set_rm_sys")}</span>` : tog(rmUser, 'data-rmtog="1"')}</div></div>
       <div class="box-card"><div class="lsec-h">${t("set_save_h")}</div>
       <textarea id="save-box" spellcheck="false" placeholder="${t("save_ph")}"></textarea>
-      <div class="row-btns"><button data-exp="1">${t("save_export")}</button><button data-imp="1">${t("save_import")}</button><button data-logexp="1">${t("log_export")}</button><button class="sm" data-reset="1" style="margin-left:auto">${t("reset")}</button></div></div></div>`;
+      <div class="row-btns"><button data-exp="1">${t("save_export")}</button><button data-imp="1">${t("save_import")}</button><button data-logexp="1">${t("log_export")}</button>${lateSave && DEV ? `<button data-late="1">${t("save_late")}</button>` : ""}<button class="sm" data-reset="1" style="margin-left:auto">${t("reset")}</button></div></div></div>`;
   }

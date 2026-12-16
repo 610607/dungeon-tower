@@ -14,6 +14,7 @@
       wkTab: "store",     // 合成页的分页（仓库、合成、分解）
       peek: null,         // 合成、分解页点开看的那件
       bagKind: "all",     // 合成页仓库的分类
+      tagF: null,         // 仓库按词条筛（null = 不筛）
       filter: "all",      // 页面筛选
       teamSel: null,      // 图鉴选中的
       teamView: "unit",   // 图鉴看单位还是形态
