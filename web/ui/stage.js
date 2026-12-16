@@ -3,7 +3,7 @@
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
   let hitList = [], FH = 124, CW = 600, ZK = 1;
   const vpos = {}, ipos = {}, readySeen = {};
-  const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, banners = [], popGate = {}, ghosts = [], chains = {};
+  const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, lungeTo = {}, cpos = {}, sparks = [], banners = [], popGate = {}, ghosts = [], chains = {};
   const riseAt = {};
   const RAR_COL = ["#8f857b", "#5ca8eb", "#c47ef0", "#e0559b", "#f4a626", "#ff4d4d"];
   const TIER_COL = ["#b0885a", "#d69454", "#9ec4f0", "#ffd559"];
@@ -39,7 +39,7 @@
     ctx.fillStyle = "#09070c"; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = col; ctx.fillRect(x, y, Math.max(0, Math.min(1, ratio)) * w, h);
   }
-  const hurtK = (key, now) => { const t0 = hurts[key]; return t0 ? Math.max(0, 1 - (now - t0) / 180) : 0; };
+  const hurtK = (key, now) => { const t0 = hurts[key]; return t0 && now >= t0 ? Math.max(0, 1 - (now - t0) / 280) : 0; };
   // Static sprites lean back during the last tick and hold the impact briefly.
   // Only the drawing moves. Hitboxes, formation and engine ticks stay fixed.
   function stance(unit,engaged,attack,hurt,reach) {
@@ -111,28 +111,94 @@
     ctx.lineWidth = 2.5; ctx.strokeStyle = "#07060b"; ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y);
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
   }
-  // 状态筹码（设计者 12-16）：每种状态一枚筹码，按沾上的先后从下往上叠在卡右边，筹码左边写层数；
-  // 悬停（手机点按）筹码看详情。先后顺序界面自己记：第一次看到某状态时排到最上面，消失了就拿掉
-  const stOrder = {}, coinCache = {};
-  const COIN_GLYPH = { burn: "fire", poison: "poison", ice: "ice", oil: "oil", fear: "dark", laden: "gold", hurt: "blade" };
-  function stChips(key, st, x, yBottom, unit, kind) {
-    const ord = stOrder[key] || (stOrder[key] = []);
-    for (let i = ord.length - 1; i >= 0; i--) if (!st || !st[ord[i]]) ord.splice(i, 1);
-    if (st) for (const [id] of ST_CHIPS) if (st[id] && !ord.includes(id)) ord.push(id);
-    if (!ord.length) return;
-    const shown = ord.slice(-6);
-    shown.forEach((id, i) => {
-      const cy = yBottom - 6 - i * 7, n = st[id];
-      const cc = coinCache[id] || (coinCache[id] = (() => { const c = document.createElement("canvas"); c.width = c.height = 16; drawCoin(c.getContext("2d"), 8, 8, 5, COIN[id] || "#c79bff", COIN_GLYPH[id], 1, 1); return c; })());
-      ctx.drawImage(cc, Math.round(x) - 8, Math.round(cy) - 8);
-      if (n !== true && i === shown.length - 1 || (n !== true && n > 1)) cardText(String(Math.round(n)), x - 8, cy, "#fff2e0", 8, "right");
-    });
-    hitList.push({ kind: "chips", key, unit, ukind: kind, st, ord: ord.slice(), x: x - 16, y: yBottom - 12 - (shown.length - 1) * 7, w: 24, h: 14 + (shown.length - 1) * 7 });
+  // 状态筹码（设计者 12-16：一层一枚）：筹码侧着叠成一摞立在卡右边，每沾上一层就往顶上放一枚，
+  // 少一层从最早那枚拿掉，所以颜色从下到上就是沾上的先后。同一种满 5 层换一枚金边大面值；一摞最多画 12 枚，再多压在底下，
+  // 有大面值或压住了就在顶上那枚左边写总层数。
+  // 悬停（手机点按）看详情。先后由界面记（核心只给每种状态的层数）
+  const stStack = {}, chipCache = {}, STACK_MAX = 60, STACK_SHOW = 12, CHIP_BIG = 5;
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1, 7), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  function chipImg(id, big) {
+    let c = chipCache[id + (big ? "+" : "")];
+    if (c) return c;
+    const col = COIN[id] || "#c79bff";
+    c = chipCache[id + (big ? "+" : "")] = document.createElement("canvas"); c.width = 14; c.height = 7;
+    const o = c.getContext("2d");
+    o.fillStyle = "#17183c"; o.beginPath(); o.ellipse(7, 4, 7, 3, 0, 0, 7); o.fill(); o.fillRect(0, 2, 14, 3);
+    o.fillStyle = shade(col, 0.62); o.fillRect(1, 3, 12, 2); o.beginPath(); o.ellipse(7, 4.5, 6, 2, 0, 0, Math.PI); o.fill();
+    o.fillStyle = "rgba(255,255,255,.75)"; o.fillRect(3, 3, 2, 2); o.fillRect(9, 3, 2, 2);   // 侧边的白条，像赌场筹码
+    o.fillStyle = col; o.beginPath(); o.ellipse(7, 2.5, 6, 2, 0, 0, 7); o.fill();
+    // 大面值（一枚顶 CHIP_BIG 层）：金边，侧边白条换成金条
+    if (big) { o.strokeStyle = "#ffd36a"; o.lineWidth = 1; o.beginPath(); o.ellipse(7, 2.5, 5.5, 1.6, 0, 0, 7); o.stroke(); o.fillStyle = "#ffd36a"; o.fillRect(3, 3, 2, 2); o.fillRect(9, 3, 2, 2); }
+    return c;
   }
-  // 出手：卡往对面冲；挨打：左右抖 + 闪白
-  const cardMove = (lk, hk, dir) => [RM ? 0 : Math.round(hk > 0 ? Math.sin(hk * 30) * 3 * hk : 0), RM ? 0 : Math.round(dir * 8 * Math.sin(Math.min(1, lk) * Math.PI))];
-  function flashCard(x, y, w, h, hk) { if (hk > 0.3 && !RM) { ctx.fillStyle = `rgba(255,255,255,${(0.55 * hk).toFixed(2)})`; rr(x, y, w, h, 5); ctx.fill(); } }
-
+  function stChips(key, st, x, yBottom, unit, kind) {
+    const stack = stStack[key] || (stStack[key] = []);
+    for (const [id] of ST_CHIPS) {
+      const v = st && st[id], cur = Math.min(STACK_MAX, v === true ? 1 : v ? Math.max(1, Math.round(v)) : 0);
+      let prev = 0; for (const s of stack) if (s === id) prev++;
+      for (let k = prev; k > cur; k--) stack.splice(stack.indexOf(id), 1);
+      for (let k = prev; k < cur; k++) stack.push(id);
+    }
+    if (!stack.length) return;
+    // 同一种满 CHIP_BIG 层换成一枚大面值：最早的那些层合起来，放在凑满那一层的位置，先后不乱
+    const n = {}, c = {}, chips = [];
+    for (const id of stack) n[id] = (n[id] || 0) + 1;
+    for (const id of stack) {
+      const k = c[id] = (c[id] || 0) + 1, bigN = Math.floor(n[id] / CHIP_BIG) * CHIP_BIG;
+      if (k <= bigN) { if (k % CHIP_BIG === 0) chips.push([id, true]); } else chips.push([id, false]);
+    }
+    const shown = chips.slice(-STACK_SHOW), top = yBottom - 5 - (shown.length - 1) * 3;
+    shown.forEach(([id, big], i) => ctx.drawImage(chipImg(id, big), Math.round(x) - 7, yBottom - 7 - i * 3));
+    let total = 0; for (const [id] of ST_CHIPS) { const v = st[id]; if (v) total += v === true ? 1 : Math.round(v); }
+    // 总层数写在这一摞顶上那枚的左边，垫一块暗底，不碰卡角的数字
+    if (total > shown.length || shown.length < chips.length) { const tx = Math.round(x) - 9, ty = top; ctx.font = "800 8px sans-serif"; const tw = Math.ceil(ctx.measureText(String(total)).width) + 4; ctx.fillStyle = "#0b0912d0"; rr(tx - tw, ty - 5, tw, 10, 3); ctx.fill(); cardText(String(total), tx - 2, ty, "#fff2e0", 8, "right"); }
+    // 详情按最近一次沾上的先后列（新的在前）
+    const ord = []; for (let i = stack.length - 1; i >= 0; i--) if (!ord.includes(stack[i])) ord.push(stack[i]);
+    hitList.push({ kind: "chips", key, unit, ukind: kind, st, ord: ord.reverse(), x: x - 10, y: top - 12, w: 20, h: yBottom - top + 14 });
+  }
+  // 卡牌动效（设计者 12-16“卡牌对战动效也需要加入”）
+  // 出手：先往后收一下蓄力，再朝目标那张卡冲过去、放大一点、歪向目标，再弹回原位；
+  // 挨打：左右抖、歪一下，先闪白再泛红，命中点溅出碎屑。目标位置记在 lungeTo（feedback.js 按事件填）
+  const easeOut = k => 1 - (1 - k) * (1 - k), easeIO = k => k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+  function cardFx(key, now, dur, dirY) {
+    const f = { dx: 0, dy: 0, rot: 0, sc: 1, hk: hurtK(key, now), lk: 0 };
+    if (RM) return f;
+    const lp = lunges[key], k = lp ? (now - lp) / dur : 1;
+    if (k >= 0 && k < 1) {
+      const me = cpos[key], to = lungeTo[key];
+      let ux = 0, uy = dirY, dist = 16;
+      if (me && to) { const ax = to[0] - me[0], ay = to[1] - me[1], d = Math.hypot(ax, ay) || 1; ux = ax / d; uy = ay / d; dist = Math.max(12, Math.min(34, d * 0.45)); }
+      const m = k < 0.2 ? -0.22 * Math.sin(k / 0.2 * Math.PI / 2) : k < 0.42 ? -0.22 + 1.22 * easeOut((k - 0.2) / 0.22) : 1 - easeIO((k - 0.42) / 0.58);
+      f.dx = ux * dist * m; f.dy = uy * dist * m; f.lk = Math.max(0, m);
+      f.sc = 1 + 0.1 * f.lk; f.rot = ux * 0.08 * f.lk;
+    }
+    if (f.hk > 0) { f.dx += Math.sin(f.hk * 40) * 5 * f.hk; f.rot += Math.sin(f.hk * 26) * 0.06 * f.hk; }
+    f.dx = Math.round(f.dx); f.dy = Math.round(f.dy);
+    return f;
+  }
+  // 按 cardFx 的旋转、缩放套上画布变换（以卡中心为轴）；返回要不要 restore
+  function cardPush(f, x, y, w, h) {
+    if (!f.rot && f.sc === 1) return false;
+    const cx = x + w / 2, cy = y + h / 2;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(f.rot); ctx.scale(f.sc, f.sc); ctx.translate(-cx, -cy);
+    return true;
+  }
+  function flashCard(x, y, w, h, hk) {
+    if (hk <= 0 || RM) return;
+    ctx.fillStyle = hk > 0.7 ? `rgba(255,255,255,${(0.75 * hk).toFixed(2)})` : `rgba(255,60,40,${(0.5 * hk).toFixed(2)})`;
+    rr(x, y, w, h, 5); ctx.fill();
+  }
+  // 冲刺时卡后面拖一道残影
+  function trailCard(f, x, y, w, h, col) {
+    if (f.lk < 0.25) return;
+    ctx.save(); ctx.globalAlpha = 0.28 * f.lk; ctx.fillStyle = col;
+    rr(x - f.dx * 0.5, y - f.dy * 0.5, w, h, 5); ctx.fill(); ctx.restore();
+  }
+  // 命中碎屑：从命中点往外溅几块小方块
+  function spawnSparks(x, y, col, n = 7, delay = 0) {
+    if (RM || sparks.length > 120) return;
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 50 + Math.random() * 90; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, col, t: performance.now() + delay, life: 260 + Math.random() * 160 }); }
+  }
   function drawCards(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
@@ -158,14 +224,22 @@
     const order = vsAll.filter(v => v.state !== "walk").concat(vsAll.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress));
     const shown = order.slice(0, slots), hidden = order.length - shown.length;
     const startA = Math.round((W - shown.length * (C.w + C.gap) + C.gap) / 2);
+    // 正在冲的卡最后画，压在对面那排上面
+    const lateV = [];
     shown.forEach((v, i) => {
-      const look = dolls.appearance(v, st.seed), walk = v.state === "walk" && !v.done;
-      const lp = lunges["v" + v.id], lk = lp ? Math.max(0, 1 - (now - lp) / 240) : 0, hk = hurtK("v" + v.id, now);
-      const [dx, dy] = cardMove(lk, hk, 1);
-      const x = startA + i * (C.w + C.gap) + dx, y = rowA + dy;
+      const bx = startA + i * (C.w + C.gap);
+      cpos["v" + v.id] = [bx + C.w / 2, rowA + C.h / 2];
+      hitList.push({ kind: "visitor", fi, v, look: dolls.appearance(v, st.seed), x: bx, y: rowA, w: C.w, h: C.h });
+      const f = cardFx("v" + v.id, now, 340, 1);
+      if (f.lk > 0) lateV.push([v, bx, f]); else drawV(v, bx, f);
+    });
+    function drawV(v, bx, f) {
+      const look = dolls.appearance(v, st.seed), walk = v.state === "walk" && !v.done, hk = f.hk;
+      const x = bx + f.dx, y = rowA + f.dy;
       vpos[v.id] = [x + C.w / 2, y + 62, fi, look];
-      hitList.push({ kind: "visitor", fi, v, look, x, y, w: C.w, h: C.h });
       const edge = v.isRaid ? "#d9473a" : v.elite ? "#e8b54a" : v.rar ? RAR_COL[v.rar] : "#7a3b3b";
+      trailCard(f, x, y, C.w, C.h, edge);
+      const pushed = cardPush(f, x, y, C.w, C.h);
       ctx.globalAlpha = walk ? 0.55 : 1;
       cardBase(x, y, C.w, C.h, "#2a1c24", edge);
       drawFace(look, guyKey(v.kind), x + 3, y + 3, C.face);
@@ -180,7 +254,8 @@
       stChips("v" + v.id, v.st, x + C.w - 8, y + 50, v, "visitor");
       if (v.stun > 0) { ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 2; rr(x + 1, y + 1, C.w - 2, C.h - 2, 5); ctx.stroke(); }
       ctx.globalAlpha = 1;
-    });
+      if (pushed) ctx.restore();
+    }
     if (hidden > 0) cardText("+" + hidden, startA + shown.length * (C.w + C.gap) + 8, rowA + C.h / 2, "#bcd8ff", 12, "left");
     if (!shown.length) cardText(t("cards_none"), W / 2, rowA + C.h / 2, "#8a8296", 11);
 
@@ -196,9 +271,11 @@
       const hi = selHere ? "#ffe08a" : want === "boss" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
       if (!b) { cardBase(x, rowB, bw, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + bw / 2, rowB + C.h / 2, "#d4c6e6", 16); }
       else {
-        const dead = b.revive > 0, lp = lunges["b" + b.uid], lk = lp ? Math.max(0, 1 - (now - lp) / 220) : 0, hk = hurtK("b" + b.uid, now);
-        const [dx, dy] = cardMove(lk, hk, -1), cx = x + dx, cy = rowB + dy;
+        cpos["b" + b.uid] = [x + bw / 2, rowB + C.h / 2];
+        const dead = b.revive > 0, f = cardFx("b" + b.uid, now, 360, -1), hk = f.hk, cx = x + f.dx, cy = rowB + f.dy;
         mpos[b.uid] = [cx + bw / 2, cy + 30];
+        trailCard(f, cx, cy, bw, C.h, "#e0b04a");
+        const pushed = cardPush(f, cx, cy, bw, C.h);
         const look = allyLook("boss", b), col = G.BOSSES[b.id].color || "#c8a060";
         cardBase(cx, cy, bw, C.h, b.exposed && !dead ? "#3a1a1c" : "#262033", "#e0b04a", hi);
         drawFace(look, portraitOf("boss", b), cx + (bw - C.face) / 2, cy + 3, C.face, dead ? 0.3 : 1);
@@ -214,6 +291,7 @@
           cardBar(cx + 3, cy + 59, bw - 6, 2, 1 - b.cd / bm.cd, "#a382f0");
         }
         cardText(nameOf("boss", b), cx + bw / 2, cy + 68, "#ffe5a3", 9);
+        if (pushed) ctx.restore();
         void col;
       }
       x += bw + C.gap;
@@ -224,9 +302,11 @@
       const hi = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
       hitList.push({ kind: "mob", fi, si, x, y: rowB, w: C.w, h: C.h });
       if (!m) { cardBase(x, rowB, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + C.w / 2, rowB + C.h / 2, "#d4c6e6", 16); x += C.w + C.gap; return; }
-      const dead = m.revive > 0, lp = lunges["m" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 190) : 0, hk = hurtK("m" + uid, now);
-      const [dx, dy] = cardMove(lk, hk, -1), cx = x + dx, cy = rowB + dy;
+      cpos["m" + uid] = [x + C.w / 2, rowB + C.h / 2];
+      const dead = m.revive > 0, f = cardFx("m" + uid, now, 320, -1), hk = f.hk, cx = x + f.dx, cy = rowB + f.dy;
       mpos[uid] = [cx + C.w / 2, cy + 30];
+      trailCard(f, cx, cy, C.w, C.h, RAR_COL[rarOf("mob", m)] || "#4a5a80");
+      const pushed = cardPush(f, cx, cy, C.w, C.h);
       cardBase(cx, cy, C.w, C.h, "#1e2233", RAR_COL[rarOf("mob", m)] || "#4a5a80", hi);
       drawFace(allyLook("mob", m), portraitOf("mob", m), cx + 3, cy + 3, C.face, dead ? 0.3 : 1);
       flashCard(cx, cy, C.w, C.h, hk);
@@ -240,6 +320,7 @@
         if (mx.aspd > 0) cardBar(cx + 3, cy + 59, C.w - 6, 2, 1 - (m.atkT || 0) / mx.aspd, "#8fc7e8");
       }
       cardText(nameOf("mob", m), cx + C.w / 2, cy + 68, "#dfe6ff", 9);
+      if (pushed) ctx.restore();
       x += C.w + C.gap;
     });
 
@@ -252,8 +333,8 @@
       const selHere = ui.slotSel && ui.slotSel.kind === "item" && ui.slotSel.fi === fi && ui.slotSel.si === si;
       const hi = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
       hitList.push({ kind: "item", fi, si, x: ix, y: rowC, w: C.w, h: C.h });
-      const lp = it && lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 300) : 0;
-      const dy = RM ? 0 : -Math.round(6 * Math.sin(Math.min(1, lk) * Math.PI));
+      const lp = it && lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 360) : 0;
+      const dy = RM ? 0 : -Math.round(12 * Math.sin(Math.min(1, lk) * Math.PI));
       ipos[fi + ":" + si] = [ix + C.w / 2, rowC + dy + 24];
       if (!it) { cardBase(ix, rowC, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", ix + C.w / 2, rowC + C.h / 2, "#d4c6e6", 16); ix += C.w + C.gap; return; }
       cardBase(ix, rowC + dy, C.w, C.h, lk > 0.2 ? "#4a3a20" : "#231d2a", RAR_COL[it.rar] || "#6b5534", hi);
@@ -261,8 +342,11 @@
       const cd = itemCdOf[it.id] ?? (itemCdOf[it.id] = G.itemCd(it));
       if (cd > 0) cardBar(ix + 3, rowC + dy + 55, C.w - 6, 4, 1 - (it.cdT || 0) / cd, "#ffd36a");
       cardText(nameOf("item", it), ix + C.w / 2, rowC + dy + 68, RAR_COL[it.rar] || "#f0e2d0", 9);
+      // 出手时卡框外亮一圈，往外扩散
+      if (lk > 0 && !RM) { ctx.save(); ctx.globalAlpha = lk; ctx.strokeStyle = RAR_COL[it.rar] || "#ffe08a"; ctx.lineWidth = 2; const g = Math.round((1 - lk) * 8); rr(ix - g, rowC + dy - g, C.w + 2 * g, C.h + 2 * g, 6); ctx.stroke(); ctx.restore(); }
       ix += C.w + C.gap;
     });
+    for (const a of lateV) drawV(...a);
     const loot = Math.round(fl.loot || 0);
     if (loot > 0) cardText(t("loot_here", { n: loot }), W - 6, y0 + 30, "#ffe08a", 9, "right");
     void engaged;
@@ -483,12 +567,30 @@
       cardText(t(run ? "end_fled" : "end_dead"), x + C.w / 2, y + 62, run ? "#ffe08a" : "#ff8a7a", 10);
       ctx.globalAlpha = 1;
     }
+    // 道具出手：一颗光弹从道具卡飞向目标，拖尾，到了溅碎屑
     for (let i = beams.length - 1; i >= 0; i--) {
-      const b = beams[i], k = (now - b.t) / 260;
-      if (k >= 1) { beams.splice(i, 1); continue; }
-      ctx.save(); ctx.globalAlpha = 1 - k; ctx.strokeStyle = b.col; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); ctx.restore();
+      const b = beams[i], k = (now - b.t) / 240;
+      if (k >= 1) { if (!b.hit) spawnSparks(b.x1, b.y1, b.col, 5); beams.splice(i, 1); continue; }
+      if (k < 0) continue;
+      const e = easeIO(k), px = b.x0 + (b.x1 - b.x0) * e, py = b.y0 + (b.y1 - b.y0) * e - Math.sin(k * Math.PI) * 18;
+      ctx.save();
+      for (let j = 3; j >= 0; j--) {
+        const kk = Math.max(0, k - j * 0.06), ee = easeIO(kk), tx = b.x0 + (b.x1 - b.x0) * ee, ty = b.y0 + (b.y1 - b.y0) * ee - Math.sin(kk * Math.PI) * 18;
+        ctx.globalAlpha = j ? 0.5 - j * 0.12 : 1; ctx.fillStyle = j ? b.col : "#fff";
+        const r = j ? 3 - j * 0.5 : 2; ctx.fillRect(Math.round(tx - r), Math.round(ty - r), Math.ceil(r * 2), Math.ceil(r * 2));
+      }
+      ctx.globalAlpha = 0.6; ctx.fillStyle = b.col; ctx.fillRect(Math.round(px) - 4, Math.round(py) - 1, 8, 2); ctx.fillRect(Math.round(px) - 1, Math.round(py) - 4, 2, 8);
+      ctx.restore();
     }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i], k = (now - p.t) / p.life;
+      if (k >= 1 || RM) { sparks.splice(i, 1); continue; }
+      if (k < 0) continue;
+      const s = (now - p.t) / 1000, x = p.x + p.vx * s, y = p.y + p.vy * s + 260 * s * s;
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = p.col; const r = k < 0.5 ? 2 : 1;
+      ctx.fillRect(Math.round(x) - r, Math.round(y) - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
     for (let i = sfx.length - 1; i >= 0; i--) {
       const e = sfx[i], k = (now - e.t) * e.fps / 6000;
       if (k >= 1 || e.fi !== ui.activeFi || RM) { sfx.splice(i,1); continue; }

@@ -117,9 +117,13 @@
           const ip = ipos[fx.fi + ":" + fx.si], vp = vpos[fx.vid];
           if (ip && vp && vp[2] === fx.fi && beams.length < 16) beams.push({ fi: fx.fi, x0: ip[0], y0: ip[1], x1: vp[0], y1: vp[1] - 20, col: (G.DATA.hits[fx.elem]?.color) || "#ffe08a", t: now });
         }
-        if (fx.src === "mob") lunges["m" + fx.uid] = now;
-        if (fx.src === "boss") lunges["b" + fx.uid] = now;
-        hurts["v" + fx.vid] = now;
+        // 出手的卡冲向挨打的那张；挨打的卡抖、溅碎屑（道具的碎屑等光弹到了再溅）
+        const tgt = cpos["v" + fx.vid];
+        if (fx.src === "mob") { lunges["m" + fx.uid] = now; lungeTo["m" + fx.uid] = tgt; }
+        if (fx.src === "boss") { lunges["b" + fx.uid] = now; lungeTo["b" + fx.uid] = tgt; }
+        const hitT = RM ? 0 : fx.src === "item" ? 200 : 110;
+        hurts["v" + fx.vid] = now + hitT;
+        if (fx.src !== "item" && tgt && fx.fi === ui.activeFi) spawnSparks(tgt[0], tgt[1] - 10, (G.DATA.hits[fx.elem]?.color) || "#ffd0a0", 7, hitT);
         const vp = vpos[fx.vid];
         if (vp && vp[2] === fx.fi && fx.fi === ui.activeFi) {
           const cue = fx.elem === "blade" && fx.src === "mob" ? "fx.claw" : ELEM_FX[fx.elem] || "fx.impact";
@@ -129,8 +133,10 @@
         if (!RM && ui.speed < 10) lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now;
         // The hit event already paints the strike. Keep the lunge at 3x.
       } else if (fx.type === "v_atk") {
-        if (!RM && ui.speed < 10) lunges["v" + fx.vid] = now;
-        if (tier0(fx.fi)) { hurts[(fx.boss ? "b" : "m") + fx.uid] = now; const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
+        const tk = (fx.boss ? "b" : "m") + fx.uid;
+        const dash = !RM && ui.speed < 10;
+        if (dash) { lunges["v" + fx.vid] = now; lungeTo["v" + fx.vid] = cpos[tk]; }
+        if (tier0(fx.fi)) { hurts[tk] = now + (dash ? 120 : 0); if (cpos[tk] && fx.fi === ui.activeFi) spawnSparks(cpos[tk][0], cpos[tk][1] - 10, "#ff9a7a", 7, dash ? 120 : 0); const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
       } else if (fx.type === "boss_down") {
         // 层主倒下：提示条写哪层、多久复活，那层闪红
         const b = G.findBoss(fx.uid), fl = S().floors[fx.fi];
