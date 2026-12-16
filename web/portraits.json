@@ -1,0 +1,288 @@
+{
+ "size": 48,
+ "cols": 8,
+ "facing": "right",
+ "note": "key 是“谁.形态”。图都朝右；守方由游戏左右镜像成朝左。",
+ "tiles": {
+  "skeleton.base": {
+   "at": 0,
+   "name": "骷髅兵",
+   "side": "mob",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "bat.vampire": {
+   "at": 1,
+   "name": "吸血鬼伯爵",
+   "side": "mob",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "shade.base": {
+   "at": 2,
+   "name": "死神",
+   "side": "boss",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "lich.base": {
+   "at": 3,
+   "name": "巫妖",
+   "side": "boss",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "doppel.base": {
+   "at": 4,
+   "name": "幻术师",
+   "side": "boss",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "succubus.base": {
+   "at": 5,
+   "name": "魅魔",
+   "side": "boss",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "manticore.base": {
+   "at": 6,
+   "name": "美杜莎",
+   "side": "boss",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "hero_knight.base": {
+   "at": 7,
+   "name": "圣骑士",
+   "side": "boss",
+   "how": "parts",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "ratking.base": {
+   "at": 8,
+   "name": "鼠王",
+   "side": "boss",
+   "how": "single",
+   "eye": [
+    30,
+    22
+   ]
+  },
+  "salamander.base": {
+   "at": 9,
+   "name": "炎魔",
+   "side": "boss",
+   "how": "single",
+   "eye": [
+    31,
+    23
+   ]
+  },
+  "bat.base": {
+   "at": 10,
+   "name": "夜蝠",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    25
+   ]
+  },
+  "slime.base": {
+   "at": 11,
+   "name": "史莱姆",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    20
+   ]
+  },
+  "mimic.base": {
+   "at": 12,
+   "name": "宝箱怪",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    31,
+    27
+   ]
+  },
+  "skeleton.swordsman": {
+   "at": 13,
+   "name": "骷髅骑士",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    31,
+    22
+   ]
+  },
+  "wisp.base": {
+   "at": 14,
+   "name": "火精灵",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "rat.base": {
+   "at": 15,
+   "name": "疫鼠",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    30,
+    22
+   ]
+  },
+  "ghoul.base": {
+   "at": 16,
+   "name": "食尸鬼",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    22
+   ]
+  },
+  "fox.base": {
+   "at": 17,
+   "name": "火狐",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    30,
+    24
+   ]
+  },
+  "moth.base": {
+   "at": 18,
+   "name": "月蛾",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    32,
+    23
+   ]
+  },
+  "zombie.base": {
+   "at": 19,
+   "name": "僵尸",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    32,
+    21
+   ]
+  },
+  "zombie.doctor": {
+   "at": 20,
+   "name": "尸王",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    28,
+    21
+   ]
+  },
+  "rat.ratman": {
+   "at": 21,
+   "name": "鼠人刺客",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    26,
+    22
+   ]
+  },
+  "slime.slimegirl": {
+   "at": 22,
+   "name": "史莱姆女王",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    26,
+    22
+   ]
+  },
+  "wisp.lantern": {
+   "at": 23,
+   "name": "火精灵女王",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    27,
+    21
+   ]
+  },
+  "mimic.chestmaid": {
+   "at": 24,
+   "name": "大恶魔",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    26,
+    22
+   ]
+  },
+  "ghoul.mortician": {
+   "at": 25,
+   "name": "死灵领主",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    22
+   ]
+  },
+  "fox.kitsune": {
+   "at": 26,
+   "name": "三尾狐仙",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    27,
+    22
+   ]
+  },
+  "moth.luna": {
+   "at": 27,
+   "name": "月蛾妖精",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    27,
+    23
+   ]
+  }
+ }
+}

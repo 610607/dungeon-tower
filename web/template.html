@@ -67,6 +67,7 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   const lateSave = __LATE_SAVE__;  // 调试用后期存档（只在 --dev 打包里，playtest/late-save.js 出）
   const dolls = partyLayer(__PARTY_DATA__, __PARTY_IMG__, __FACE_IMG__, __COURT_IMG__, () => { dirty = true; }, __WORKSHOP__);
   const DATA = __DATA__, LOC = __LOCALE__, LIBA = __LIBA__, LIBM = __LIBM__;
+  const PTA = __PORTRAITS_IMG__, PTM = __PORTRAITS__;  // 头像图集（美术 portraits.png/json，设计者 12-16：全部按冒险者胸像统一）
   // 美术包还没画的冒险者先借别的种类的纸娃娃（kinds[].borrow，#223）
   {
     const lend = Object.fromEntries((DATA.kinds || []).filter(k => k.borrow).map(k => [k.id, k.borrow]));
