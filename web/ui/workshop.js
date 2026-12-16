@@ -53,8 +53,9 @@
   function pageBag() {
     const st = S(), mergeOn = G.featOpen("merge");
     if (ui.wkTab === "cube" && !mergeOn) ui.wkTab = "store";
+    if (WIDE() && ui.wkTab === "store") ui.wkTab = mergeOn ? "cube" : "scrap";
     if (ui.peek && !findAny(ui.peek.kind, ui.peek.uid)) ui.peek = null;
-    const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => `<button class="${ui.wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
+    const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => (w !== "cube" || mergeOn) && (w !== "store" || !WIDE())).map(w => `<button class="${ui.wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
     const body = ui.wkTab === "cube" ? pageCube(st) : ui.wkTab === "scrap" ? pageScrap(st) : pageStore(st);
     return `<div class="wk wk-${ui.wkTab}${ui.peek ? " has-peek" : ""}" data-sub="${ui.wkTab}">${tabs}${body}</div>`;
   }
@@ -197,23 +198,23 @@
       base = tx.stat;
       rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`);
       if (tx.pas) rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.pas}</span></div>`);
-      { const on = G.btLv(o, "skill2") > 0; rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">◇ <span class="tx2">${tx.s2}${on ? "" : " · " + t("s2_tal")}</span></div>`); }
-      rows.push(`<div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("soul_tip")}</span></div>`);
-      for (const [ai, a] of (G.BOSSES[o.id].aw || []).entries()) { const on = ai < G.awTier(o); rows.push(`<div class="wr skill" style="color:${on ? "#ffcf7a" : "#7a6a5a"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
+      { const on = G.btLv(o, "skill2") > 0; rows.push(`<div class="wr skill ${on ? "on" : "off"}">◇ <span class="tx2">${tx.s2}${on ? "" : " · " + t("s2_tal")}</span></div>`); }
+      rows.push(`<div class="wr skill note"><span class="tx2">${t("soul_tip")}</span></div>`);
+      for (const [ai, a] of (G.BOSSES[o.id].aw || []).entries()) { const on = ai < G.awTier(o); rows.push(`<div class="wr skill ${on ? "on" : "off"}">${on ? "★" : "☆"} <span class="tx2">${t("aw_lv", { n: a.lv })}${a.human ? " · " + t("human") : ""}：${sayText(a.say, G.bossMax(o).pow)}</span></div>`); }
     } else {
-      base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); if (tx.innate) rows.push(`<div class="wr skill" style="color:#9ad0ff">◆ <span class="tx2">${tx.innate}</span></div>`); return tx.stat; })();
+      base = kind === "item" ? itemText(o) : (() => { const tx = mobText(o); rows.push(`<div class="wr skill">◇ <span class="tx2">${tx.skill}</span></div>`); if (tx.innate) rows.push(`<div class="wr skill innate">◆ <span class="tx2">${tx.innate}</span></div>`); return tx.stat; })();
       if (kind === "mob") {
         // 名册：部队人数、形态（战绩到数解锁，随时换）
         const ow = G.ownMob(o), cur = G.formIdOf(ow) || null;
-        if (B.mob_roster) rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div><div class="wr skill" style="color:#8a7a68"><span class="tx2">${t("troop_tip")}</span></div>`);
+        if (B.mob_roster) rows.push(`<div class="wr skill"><span class="tx2">${t("troop", { n: G.troopSize(ow), c: ow.copies || 1, need: G.rosterNeed(rarOf("mob", ow)) })}</span></div><div class="wr skill note"><span class="tx2">${t("troop_tip")}</span></div>`);
         const forms = [{ id: null }].concat(G.MOBS[o.id].forms || []);
         for (const f of forms) {
           const open = !f.id || G.formOpen(ow, f), on = cur === f.id;
           const nm = f.id ? t("form." + o.id + "_" + f.id) + (f.human ? " · " + t("human") : "") : t("form_base");
           const fsl = G.MOBS[o.id].forms || [], fpi = fsl.indexOf(f), prevOk = fpi <= 0 || G.formOpen(ow, fsl[fpi - 1]);
           const prog = f.need ? (prevOk ? "" : t("form_prev") + " · ") + t("form_need", { what: t("rec." + f.need.key.replace(":", "_")), n: Math.min(G.recOf(ow, f.need), f.need.n), need: f.need.n }) : "";
-          const btn = on ? `<b style="color:#ffcf7a">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${ow.uid}:${f.id || ""}">${t("form_use")}</button>` : "";
-          rows.push(`<div class="wr skill" style="color:${open ? "#e8dcc4" : "#7a6a5a"}">${on ? "◆" : "◇"} <span class="tx2">${nm}${prog ? " · " + prog : ""}${f.say ? "<br><small>" + sayText(f.say) + "</small>" : ""}</span>${btn}</div>`);
+          const btn = on ? `<b class="on">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${ow.uid}:${f.id || ""}">${t("form_use")}</button>` : "";
+          rows.push(`<div class="wr skill ${open ? "" : "off"}">${on ? "◆" : "◇"} <span class="tx2">${nm}${prog ? " · " + prog : ""}${f.say ? "<br><small>" + sayText(f.say) + "</small>" : ""}</span>${btn}</div>`);
         }
       }
       const nS = G.socketsOf(o), cur = affSel != null ? slotAt(o, affSel) : null;

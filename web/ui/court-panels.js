@@ -85,7 +85,7 @@
     return `<div class="goal-page">${milestones(st.floors[ui.activeFi])}${st.floors.map((fl, fi) => fi === ui.activeFi ? "" : milestones(fl, true)).join("")}</div>`;
   }
   function reserveTabs(active, counts, filter, better) {
-    const tabs = ["hunt", "mob", "item", "boss"].map(k => {
+    const tabs = ["hunt", "mob", "item", "boss"].concat(counts.glyph != null ? ["glyph"] : []).map(k => {
       const badge = k === "hunt" ? sprite("icon.t.drop_rate", 18) : `<small>${counts[k]}</small>`;
       return `<button class="sm" aria-pressed="${active === k}" data-dk="${k}">${t("tab_" + k)}${badge}</button>`;
     });

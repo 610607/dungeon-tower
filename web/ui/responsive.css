@@ -58,7 +58,7 @@
   .wk-grid { grid-template-columns:repeat(5, 68px); padding:2px 9px 8px; }
   .wk-body { display:block; overflow-y:auto; overscroll-behavior:contain; }
   .cb-bench { overflow:visible; margin:0 9px; padding:6px 8px 8px; gap:6px; }
-  .cb-foot { overflow:visible; margin:8px 9px 0; border-top:1px solid #4d53a4; }
+  .cb-foot { overflow:visible; margin:8px 9px 0; border-top:2px solid #4d53a4; }
   .cb-kinds button { height:32px; min-height:32px; }
   .cb-btns button { height:44px; }
   .cb-side { padding:0 0 8px; }
@@ -85,7 +85,7 @@
   .offer-cells .cell { width:100%; min-width:0; }
 }
 /* 桌面：页签里不往下拉，改成左右分栏，各栏自己滚（设计者 12-14） */
-#floorpane { display:none; }
+#floorpane, #stash { display:none; }
 @media (min-width: 981px) {
   #page-body[data-page=region], #page-body[data-page=chain], #page-body[data-page=team] { overflow:hidden; }
   #page-body .reg3 { grid-template-columns:repeat(3, minmax(0, 1fr)); height:100%; align-items:stretch; }
@@ -106,14 +106,19 @@
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
   /* 整页两栏（设计者 12-14）：左边战斗画面 + 本层布置常驻，右边其余页面和底栏 */
   #app { display:grid; max-width:1680px; grid-template-columns:minmax(540px, 1fr) minmax(620px, 1.1fr);
-    grid-template-rows:auto 192px minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "floor nav"; }
+    grid-template-rows:auto 192px auto minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "stash page" "stash nav"; }
   #hud { grid-area:hud; }
   #stage { grid-area:stage; min-width:0; }
   #floorpane { grid-area:floor; display:block; min-height:0; overflow-y:auto; overscroll-behavior:contain; background:#363a72; border-right:2px solid var(--line); }
   #pagewrap { grid-area:page; min-width:0; }
   #page-nav { grid-area:nav; }
   #page-nav .tab { flex:1 1 0; max-width:120px; }
-  #floorpane .dk { height:auto; min-height:100%; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
+  /* 左下仓库（方案甲，设计者 12-16）：分类条 + 格子，各页签下都在 */
+  #stash { grid-area:stash; display:block; min-height:0; overflow:hidden; background:#363a72; border-right:2px solid var(--line); border-top:2px solid var(--line); }
+  #stash .dk-stash { display:flex; flex-direction:column; height:100%; }
+  #stash .dk-filter { flex:none; height:42px; }
+  #stash .dk-grid { flex:1 1 auto; }
+  #floorpane .dk { height:auto; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
   /* 右边层主页：上面筛选，左仓库右详情 */
   #page-body[data-page=here] { overflow:hidden; }
   /* 右栏窄了：地区三块改成左两块叠、右边选地区；图鉴详情的技能放到名字下面 */
@@ -125,7 +130,18 @@
   #page-body .reg3 > .col:nth-child(3) { grid-area:c; }
   #page-body .team-det { grid-template-columns:150px minmax(0, 1fr); }
   #page-body .team-det .team-ab { grid-column:1 / -1; grid-row:auto; }
-  #page-body .dk.dk-side { overflow:hidden; grid-template-columns:minmax(0, 1fr) clamp(260px, 44%, 330px); grid-template-rows:42px minmax(0, 1fr); grid-template-areas:"filter bar" "grid bar"; }
+  /* 右边布置页只剩对比和卡：现役、选中并排 */
+  #page-body .dk.dk-side { overflow:hidden; grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); grid-template-areas:"bar"; }
+  #page-body .dk-side .dk-card:has(> .dk-pair) { overflow:hidden; }
+  #page-body .dk-side .dk-pair { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; height:100%; }
+  #page-body .dk-side .dp-col { min-width:0; min-height:0; display:flex; flex-direction:column; overflow-y:auto; }
+  #page-body .dk-side .dp-col:last-child { overflow:hidden; }
+  #page-body .dk-side .dp-col > .wk-card { flex:1 1 auto; min-height:0; height:auto; }
+  #page-body .dk-side .dp-col > .cur-h { margin:0 0 4px; }
+  #page-body .dk-side .dk-card .wk-card { position:static; width:auto; }
+  #page-body .dk-side .bar-l { white-space:normal; overflow:visible; text-overflow:clip; }
+  #page-body .dk-side .bar-l .sock-in { display:inline-flex; flex-wrap:wrap; gap:2px 4px; max-width:100%; }
+  #page-body .dk-side .bar-l .kw-sock { white-space:normal; }
   #page-body .wk-filter { flex-wrap:wrap; row-gap:4px; }
   #page-body .wk-finline { display:flex; align-items:center; gap:4px; margin-left:auto; }
   #page-body .wk-finline .seg { margin-left:4px; }

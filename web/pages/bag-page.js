@@ -79,8 +79,10 @@
   function BagPage() {
     const mergeOn = G.featOpen("merge");
     if (ui.wkTab === "cube" && !mergeOn) ui.wkTab = "store";
+    // 桌面仓库常驻左下，这页只留合成、分解（方案甲，改 #649 的三分页）
+    if (WIDE() && ui.wkTab === "store") ui.wkTab = mergeOn ? "cube" : "scrap";
     if (ui.peek && !findAny(ui.peek.kind, ui.peek.uid)) ui.peek = null;
-    const tabs = ["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => ({ id: w, label: t("wk_tab_" + w), dot: w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() }));
+    const tabs = ["store", "cube", "scrap"].filter(w => (w !== "cube" || mergeOn) && (w !== "store" || !WIDE())).map(w => ({ id: w, label: t("wk_tab_" + w), dot: w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() }));
     const Body = ui.wkTab === "cube" ? CubeTab : ui.wkTab === "scrap" ? ScrapTab : StoreTab;
     return html`<div class=${`wk wk-${ui.wkTab}${ui.peek ? " has-peek" : ""}`} data-sub=${ui.wkTab}><${Tabs} items=${tabs} value=${ui.wkTab} attr="data-wtab" /><${Body} /></div>`;
   }

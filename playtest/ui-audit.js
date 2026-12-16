@@ -14,7 +14,7 @@ const si = process.argv.indexOf('--shots'), shotDir = si > 0 ? process.argv[si +
 function audit(phone) {
   const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const desc = el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
-  const roots = [...document.querySelectorAll('#hud, #stage, #pagewrap, #page-nav, #floorpane, #modal.on, #offer.on, #sheet.on, dialog[open]')];
+  const roots = [...document.querySelectorAll('#hud, #stage, #pagewrap, #page-nav, #floorpane, #stash, #modal.on, #offer.on, #sheet.on, dialog[open]')];
   const all = roots.flatMap(r => [r, ...r.querySelectorAll('*')]).filter(vis);
   const scrollsX = el => { for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true; return false; };
   const out = { offscreen: [], clipped: [], small: [] };
@@ -45,7 +45,7 @@ function styleAudit({ phone, tokens }) {
   function scan() {
   const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const desc = el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
-  const roots = [...document.querySelectorAll('#hud, #stage, #pagewrap, #page-nav, #floorpane, #modal.on, #offer.on, #sheet.on, dialog[open]')];
+  const roots = [...document.querySelectorAll('#hud, #stage, #pagewrap, #page-nav, #floorpane, #stash, #modal.on, #offer.on, #sheet.on, dialog[open]')];
   const all = roots.flatMap(r => [r, ...r.querySelectorAll('*')]).filter(vis);
   const ok = new Set(tokens.map(h => h.toLowerCase()));
   const hex = c => { const m = c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/); if (!m) return null; const a = m[4] == null ? 1 : +m[4]; if (a === 0) return null; return '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') + (a < 1 ? '/' + a : ''); };
@@ -82,7 +82,8 @@ const waive = (screen, out) => {
 const STATES = {
   // 槽只在战斗区的卡上（12-16 布置栏收成一行按钮）：点画布上第一张部下卡
   'here-slot': async p => { const h = (await p.evaluate(() => window.__hits())).find(x => x.kind === 'mob'); await p.mouse.click(h.cx, h.cy); },
-  'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
+  // 桌面仓库常驻左下（方案甲）：在合成页点左下仓库的一件，右边换回布置页出它的整卡；手机照旧点合成页仓库
+  'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); const st = p.locator('#stash .dk-grid .cell[data-uid]'); await ((await st.count()) ? st : p.locator('#page-body .wk-grid .cell[data-uid]')).nth(1).click({ timeout: 1500 }); }
 };
 
 (async () => {
@@ -100,9 +101,9 @@ const STATES = {
       };
       for (const w of TABS) { await tab(w); await check(w); }
       for (const [name, go] of Object.entries(STATES)) { await tab('here'); await go(p); await check(name); }
-      // 桌面合成页选中一件：详情栏要看得见（12-14 两栏改动后它宽 0）
+      // 桌面选中一件：整卡要看得见（12-14 两栏改动后它宽 0；方案甲以后在布置页右边）
       if (vp !== 'phone') {
-        const w = await p.evaluate(() => { const d = document.querySelector('#page-body .wk-detail'); return d ? Math.round(d.getBoundingClientRect().width) : 0; });
+        const w = await p.evaluate(() => { const d = document.querySelector('#page-body .wk-detail, #page-body .dk-side .wk-card'); return d ? Math.round(d.getBoundingClientRect().width) : 0; });
         res[`${vp}/bag-sel`].detailNarrow = w < 260 ? [`详情栏宽 ${w}`] : [];
       }
       res[`${vp}/errors`] = { errors: errs };

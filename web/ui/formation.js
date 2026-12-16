@@ -18,15 +18,16 @@
   function floorPrep() {
     const st = S(), fi = Math.min(ui.activeFi, st.floors.length - 1);
     if (ui.slotSel && (ui.slotSel.fi !== fi || ui.slotSel.fi >= st.floors.length)) ui.slotSel = null;
-    if (ui.pick && (ui.pick.kind !== ui.dkKind || !findAny(ui.pick.kind, ui.pick.uid) || G.placeOf(ui.pick.kind, ui.pick.uid)?.fi === fi)) ui.pick = null;
+    if (ui.pick && (ui.pick.kind !== ui.dkKind || !(ui.pick.kind === "glyph" ? findGlyph(ui.pick.uid) : findAny(ui.pick.kind, ui.pick.uid)) || G.placeOf(ui.pick.kind, ui.pick.uid)?.fi === fi)) ui.pick = null;
     if (ui.pick && ui.pick.auto != null && ui.pick.auto !== fi) ui.pick = null;  // 自动选的那件只管它那一层
     if (dkAuto) { dkAuto = false; if (!ui.slotSel && !ui.pick && !autoPick(fi)) ui.dkKind = "mob"; }
     return fi;
   }
   // 详情和换装按钮说的是哪一件：选中的候选 > 选中的槽 > 层主
   function floorSubject(lb) {
-    const subject = ui.pick ? findAny(ui.pick.kind, ui.pick.uid) : ui.slotSel ? curOf() : lb;
-    return [ui.pick?.kind || ui.slotSel?.kind || "boss", subject];
+    const pk = ui.pick && ui.pick.kind !== "glyph" ? ui.pick : null;
+    const subject = pk ? findAny(pk.kind, pk.uid) : ui.slotSel ? curOf() : lb;
+    return [pk?.kind || ui.slotSel?.kind || "boss", subject];
   }
   // 开格子：有空格、或者仓库里没有闲着的，就先不让开（试玩里有人开了格没东西放）。返回 null（这格没有）、[原因] 或 [null, 价钱]
   function slotLock(k, fl) {
@@ -36,6 +37,17 @@
     const arr = k === "item" ? fl.items : fl.mobs, spare = S()[kindOf[k]].some(o => !G.placeOf(k, o.uid)) || (k === "mob" && troopShort);
     return [arr.some(u => !u) ? "slot_fill_first" : !spare ? "slot_no_spare" : null, c];
   }
+  // 仓库分类：符文只在桌面左下的仓库里有（手机符文还在合成页的仓库）
+  const stashKind = () => ui.dkKind === "glyph" && !WIDE() ? "item" : ui.dkKind;
+  function glyphGroups() {
+    const m = new Map();
+    for (const gl of glyphs()) { const key = gl.id + ":" + (gl.t || 1) + ":" + (gl.lock ? 1 : 0); (m.get(key) || m.set(key, []).get(key)).push(gl); }
+    return [...m.values()].sort((a, b) => (b[0].t || 1) - (a[0].t || 1) || a[0].id.localeCompare(b[0].id));
+  }
+  function stashCounts(fi, c) {
+    const counts = c || G.shelf(fi, "item", -1, false).counts;
+    return WIDE() && (G.featOpen("glyph") || glyphs().length) ? { ...counts, glyph: glyphs().length } : counts;
+  }
   function hereHtml(part) {
     const st = S(), fi = floorPrep(), fl = st.floors[fi];
     const [cls, why] = floorWhy(fl), vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
@@ -43,14 +55,14 @@
     const title = t("floor", { n: fl.depth });
     const isSel = (k, si) => ui.slotSel && ui.slotSel.kind === k && ui.slotSel.si === si;
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗（排序和标记都由核心算，G.shelf）
-    const k = ui.dkKind, selK = !!(ui.slotSel && ui.slotSel.kind === k);
+    const k = stashKind() === "glyph" ? "item" : stashKind(), selK = !!(ui.slotSel && ui.slotSel.kind === k);
     const showTargets = k === "hunt";
     const sh = G.shelf(fi, k, selK ? ui.slotSel.si : -1, !!ui.onlyBetter), counts = sh.counts, cur = sh.cur != null;
     const better = lastBetter = cur ? (ui.onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
     const grid = showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : sh.list.length ? sh.list.map(({ uid, mark, dim, fi: pfi }) =>
       cellHtml(k, findAny(k, uid), { mark, dim, tag: pfi != null ? t("floor", { n: st.floors[pfi].depth }) : "", sel: ui.pick && ui.pick.uid === uid })
     ).join("") : `<div class="dk-none">${t("dk_none")}${st.packs.length ? `<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : ""}${better ? `<button class="sm" data-better="1">${t("dk_all")}</button>` : ""}</div>`;
-    const filt = reserveTabs(k, counts, cur && sh.list.length, better);
+    const filt = reserveTabs(k, stashCounts(fi, counts), cur && sh.list.length, better);
     const bar = barHtml(fi);
     const flPow = G.floorPower(fi);
     const idle = !ui.pick && !ui.slotSel;
@@ -69,7 +81,7 @@
       ${PHONE() && ui.dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
     // 桌面两栏：本层布置（层主、部下、道具）常驻左栏，这一页只剩仓库和详情
     if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}</div>`;
-    if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">${side}</div>`;
+    if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}"><div class="dk-bar">${bar.main}</div></div>`;
     return `<div class="dk compact${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
       ${head}
       ${side}
@@ -105,6 +117,8 @@
   // 选中后显示对比与操作，空闲时显示本层成长。
   const treeBtn = b => { const n = G.bossTalPoints(b); return `<button class="${n ? "gold " : ""}main" data-btree="${b.uid}">${t("btal_open", { n })}</button>`; };
   function barHtml(fi) {
+    // 桌面左下仓库里点了符文：右边放符文卡（合成、分解、去镶嵌）
+    if (ui.pick && ui.pick.kind === "glyph") { const gl = findGlyph(ui.pick.uid); if (gl) return { main: `<div class="dk-card">${glyphCard(gl)}</div>`, card: "" }; ui.pick = null; }
     const sk = ui.slotSel, occ = curOf(), pk = ui.pick && findAny(ui.pick.kind, ui.pick.uid);
     const cand = pk && (!sk || ui.pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : ui.pick ? ui.pick.kind : null;
     // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
@@ -128,7 +142,10 @@
     const show = cand || occ;
     const nS = show && k !== "boss" ? G.socketsOf(show) : 0;
     const sub = show && PHONE() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
-    const card = show ? readCard(k, show) + (cand && occ && !PHONE() ? `<div class="cur-h">${t("cmp_cur")}</div>` + readCard(k, occ) : "") : "";
+    // 手机：底部详情层用简卡。桌面：现役和选中并排（方案甲），选中那张用仓库的整卡（镶嵌、锁定、分解都在上面）
+    const card = !show ? "" : PHONE() ? readCard(k, show)
+      : cand && occ ? `<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show)}</div></div>`
+      : wkCard(k, show);
     const mini = !PHONE() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
     const back = wkBack ? `<button class="sub" data-wkback="1">${t("wk_back")}</button>` : "";
     return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}${back}</div>`, card };
