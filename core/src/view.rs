@@ -122,7 +122,7 @@ impl Game {
             fx: Vec::new(),
             cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
-            rx_depth: 0,
+            nest: Default::default(),
         };
         let rid = g.s.region.clone();
         let hm = max(g.heat_max_of(&rid), n);

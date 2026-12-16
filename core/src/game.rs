@@ -29,7 +29,9 @@ pub struct Db {
     /// 稀有默认值按 id 查。
     pub rare_ix: IdMap<usize>,
     /// 反应按参与的标签分好（下标是标签编号，表里的先后）。
-    pub rx_by_tag: Vec<Vec<usize>>,
+    /// 反应表，引擎标签池的写法（`rules::pool`）；第 i 行是内容表的第 `rx_rows[i]` 条反应。
+    pub pool: engine::rules::pool::Table,
+    pub rx_rows: Vec<usize>,
     /// 七种状态：（标签编号，内容表里的下标）。
     pub state_tags: Vec<(u32, usize)>,
     pub personas: IdMap<usize>,
@@ -145,17 +147,7 @@ impl Db {
         }
         let affix_ix = index(&c.affixes, |a| a.id);
         let rare_ix = index(&c.rare_defs, |a| a.id);
-        let mut rx_by_tag: Vec<Vec<usize>> = vec![vec![]; state::tag::NAMES.len()];
-        for (i, r) in c.reactions.iter().enumerate() {
-            for t in [state::tag::of(&r.a), state::tag::of(&r.b)]
-                .into_iter()
-                .flatten()
-            {
-                if !rx_by_tag[t as usize].contains(&i) {
-                    rx_by_tag[t as usize].push(i);
-                }
-            }
-        }
+        let (pool, rx_rows) = crate::pool::table(&c.reactions);
         let state_tags = c
             .tags
             .iter()
@@ -205,7 +197,8 @@ impl Db {
             mob_ix,
             affix_ix,
             rare_ix,
-            rx_by_tag,
+            pool,
+            rx_rows,
             state_tags,
             personas: index(&c.personas, |x| x.id),
             plain: data::Persona {
@@ -261,8 +254,8 @@ pub struct Game {
     pub(crate) cas: engine::rules::chain::Cascade<crate::fight::Ev>,
     /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
-    /// 反应引出反应的深度（到连锁上限不再引出）。不进存档。
-    pub(crate) rx_depth: u8,
+    /// 反应引出反应的深度（引擎标签池的嵌套计数，到连锁上限不再引出）。不进存档。
+    pub(crate) nest: engine::rules::pool::Nest,
 }
 
 /// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
@@ -280,7 +273,7 @@ impl Game {
             fx: Vec::new(),
             cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
-            rx_depth: 0,
+            nest: Default::default(),
         };
         g.start_new(seed);
         g
