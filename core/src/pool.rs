@@ -5,7 +5,10 @@ use crate::fight::{elem_tag, tag_elem, Ev, Unit};
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::state::{tag, Uid};
-use crate::util::{max, min, nn, or, round};
+use crate::util::{max, nn, or, round};
+use engine::rules::pool::{self, Done, Host, Nest, Row, Table, When};
+use engine::rules::ratio::Ratio;
+use engine::rules::tags::Bag;
 use serde_json::json;
 
 impl Game {
@@ -21,246 +24,27 @@ impl Game {
             .and_then(|x| self.db.c.tags[x.1].max)
             .unwrap_or(fx(10.0))
     }
-    /// 获得标签：叠层（到上限）或挂上，真的多了才算。记下施加时的强度，查反应，发 apply。
+    /// 获得标签：叠层（到上限）或挂上，真的多了才算。结算走引擎的标签池（[`engine::rules::pool::gain`]）：
+    /// 记下施加时的强度、查反应、发 apply 都在下面的 [`Host`] 里答。
     pub fn gain(&mut self, u: Unit, t: u32, n: Fx, dp: Fx, fi: usize) {
-        if n <= Fx::ZERO || !self.alive(u) {
+        if n <= Fx::ZERO {
             return;
         }
-        let mx = self.tag_max(t);
-        let Some(st) = self.st_mut(u) else { return };
-        let was = st.n(t);
-        let now = if tag::stacks(t) {
-            min(mx, was + round(n))
+        let n = if tag::stacks(t) {
+            round(n).to_i64() as i32
         } else {
-            Fx::ONE
+            1
         };
-        if now <= was {
-            return;
-        }
-        st.set(t, now);
-        if let Some(d) = self.dp_mut(u) {
-            let k = tag::NAMES[t as usize];
-            let old = or(d.get(k).copied(), Fx::ZERO);
-            d.insert(k.into(), max(old, dp));
-        }
-        self.react_on(u, t, was == Fx::ZERO, fi);
-        if !self.alive(u) {
-            return;
-        }
-        self.emit(
-            id!("apply"),
-            Ev {
-                u: Some(u),
-                tag: Some(crate::id::Id::of(tag::NAMES[t as usize])),
-                ..Ev::at(fi)
-            },
-        );
-    }
-    /// 去掉几层（反应的消耗）。
-    pub(crate) fn lose(&mut self, u: Unit, t: u32, n: Fx) {
-        if let Some(st) = self.st_mut(u) {
-            let now = max(Fx::ZERO, st.n(t) - n);
-            st.set(t, now);
-        }
+        let db = self.db.clone();
+        pool::gain(self, &db.pool, (u, fi), t, n, Some(dp));
     }
     /// 两个标签都在、一直生效的反应（负重、封冻、惊焰、动摇）。
     pub fn keep_on(&self, u: Unit, key: &str) -> Option<&data::Reaction> {
         let st = self.st_of(u)?;
-        self.db.c.reactions.iter().find(|r| {
-            r.keep.as_deref() == Some(key) && {
-                let (a, b) = (tag::of(&r.a), tag::of(&r.b));
-                a.zip(b).is_some_and(|(a, b)| {
-                    st.n(a) >= or(r.at_a, Fx::ONE) && st.n(b) >= or(r.at_b, Fx::ONE)
-                })
-            }
+        self.db.rx_rows.iter().enumerate().find_map(|(i, &ri)| {
+            let r = &self.db.c.reactions[ri];
+            (r.keep.as_deref() == Some(key) && self.db.pool.row(i as u32).met(&st.bag)).then_some(r)
         })
-    }
-    /// 获得了 t 以后查一遍反应：另一个标签也够了就发生。一直生效的那种只在第一次挂上时记一笔。
-    fn react_on(&mut self, u: Unit, t: u32, fresh: bool, fi: usize) {
-        let cap = (self.chain_cap().floor().max(Fx::ZERO)).to_i64() as u8;
-        if self.rx_depth >= cap {
-            self.st("rx_cut", Fx::ONE);
-            return;
-        }
-        self.rx_depth += 1;
-        let db = self.db.clone();
-        for &ri in db
-            .rx_by_tag
-            .get(t as usize)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
-        {
-            if !self.alive(u) {
-                break;
-            }
-            let r = &db.c.reactions[ri];
-            let (Some(a), Some(b)) = (tag::of(&r.a), tag::of(&r.b)) else {
-                continue;
-            };
-            let ok = self.layers(u, a) >= or(r.at_a, Fx::ONE)
-                && self.layers(u, b) >= or(r.at_b, Fx::ONE);
-            if !ok || (r.keep.is_some() && !fresh) {
-                continue;
-            }
-            self.fire_rx(u, r, fi);
-        }
-        self.rx_depth -= 1;
-    }
-    fn fire_rx(&mut self, u: Unit, r: &data::Reaction, fi: usize) {
-        let ours = Self::is_ours(u);
-        let fl_ok = fi < self.s.floors.len();
-        let dom = if fl_ok { self.dom(fi) } else { None };
-        // 幻术师：本层每种反应第一次发生时不消耗
-        let free = fl_ok && dom.as_ref().is_some_and(|d| d.free_first) && {
-            let seen = &mut self.s.floors[fi].rx_seen;
-            let first = !seen.contains(&r.id);
-            if first {
-                seen.push(r.id);
-            }
-            first
-        };
-        let mut dsum = Fx::ZERO;
-        if r.keep.is_none() {
-            let laden = self.layers(u, tag::LADEN);
-            // 先按消耗前的层数算伤害
-            if let Some(dt) = r.dmg.and_then(|x| tag::of(&x)) {
-                let n = self.layers(u, dt);
-                let dp = self.dp_of(u, dt).unwrap_or(self.pw());
-                let guard = if ours {
-                    dom.as_ref().and_then(|d| d.rx_guard).unwrap_or(Fx::ONE)
-                } else {
-                    Fx::ONE
-                };
-                let elem = r.elem.or_else(|| Some(tag_elem(dt)));
-                let x = n * or(r.k, Fx::ONE) * dp * guard;
-                if r.sunder {
-                    if let Unit::V(vi) = u {
-                        self.s.visitors[vi].sunder = true;
-                    }
-                }
-                dsum += self.harm(u, x, elem, None, fi);
-                // 冰霜巨人：这种反应溅到同层其他冒险者
-                let sk = dom
-                    .as_ref()
-                    .and_then(|d| d.splash.as_ref())
-                    .and_then(|m| m.get(&r.id).copied());
-                if let (Some(k), Unit::V(vi), true) = (sk, u, fl_ok) {
-                    for j in self.here(fi) {
-                        if j != vi && self.alive(Unit::V(j)) {
-                            dsum += self.harm(Unit::V(j), x * k, elem, None, fi);
-                        }
-                    }
-                }
-            } else if r.sunder {
-                if let Unit::V(vi) = u {
-                    self.s.visitors[vi].sunder = true;
-                }
-            }
-            if let Some(e) = r.eat.and_then(|x| tag::of(&x)) {
-                if !free {
-                    let keep = self.st_of(u).is_some_and(|s| s.num("keep") > Fx::ZERO);
-                    if keep && e == tag::OIL {
-                        if let Some(st) = self.st_mut(u) {
-                            st.more.shift_remove("keep");
-                        }
-                    } else {
-                        let n = self.layers(u, e);
-                        self.lose(u, e, n);
-                    }
-                }
-            }
-            if let Some(m) = &r.leave {
-                for (k, n) in m {
-                    if let (Some(t), Some(st)) = (tag::of(k), self.st_mut(u)) {
-                        if st.n(t) < *n {
-                            st.set(t, round(*n));
-                        }
-                    }
-                }
-            }
-            if let Some(m) = &r.sub {
-                for (k, n) in m {
-                    if let Some(t) = tag::of(k) {
-                        self.lose(u, t, *n);
-                    }
-                }
-            }
-            if let Some(m) = &r.mul {
-                for (k, n) in m {
-                    if let Some(t) = tag::of(k) {
-                        let cur = self.layers(u, t);
-                        let mx = self.tag_max(t);
-                        if let Some(st) = self.st_mut(u) {
-                            st.set(t, min(mx, round(cur * *n)));
-                        }
-                    }
-                }
-            }
-            if let Some(s) = r.stun.filter(|&x| x > Fx::ZERO) {
-                self.stun(u, s);
-            }
-            if let Some(t) = r.tick.and_then(|x| tag::of(&x)) {
-                self.dot(u, t, fi);
-            }
-            if r.drop && laden > Fx::ZERO && fl_ok {
-                self.s.floors[fi].loot += laden;
-                let vid = match u {
-                    Unit::V(vi) => Some(self.s.visitors[vi].id),
-                    _ => None,
-                };
-                self.push_fx(json!({ "type": "drop", "fi": fi, "vid": vid, "n": laden }));
-                self.emit(
-                    id!("drop"),
-                    Ev {
-                        u: Some(u),
-                        ..Ev::at(fi)
-                    },
-                );
-            }
-            if let Some(m) = &r.add {
-                let p = self.pw();
-                for (k, n) in m {
-                    if let Some(t) = tag::of(k) {
-                        let dp = self.dp_of(u, t).unwrap_or(p);
-                        self.gain(u, t, *n, dp, fi);
-                    }
-                }
-            }
-        }
-        // 记账：同一个人在同一层，每种反应只算一次赏金
-        self.st(&format!("rx:{}", r.id), Fx::ONE);
-        self.st(&format!("rxd:{}", r.id), dsum);
-        if let Unit::V(vi) = u {
-            let v = &mut self.s.visitors[vi];
-            v.rx_n += Fx::ONE;
-            if v.rx.get(&r.id).is_none_or(|&x| x == Fx::ZERO) {
-                v.rx.insert(r.id, Fx::ONE);
-                v.rx_tot += Fx::ONE;
-            }
-        }
-        if fl_ok {
-            self.record_rx(fi, &r.id);
-        }
-        let (vid, to): (Option<Uid>, Option<Uid>) = match u {
-            Unit::V(vi) => (Some(self.s.visitors[vi].id), None),
-            Unit::Mob(m) | Unit::Boss(m) => (None, Some(m)),
-        };
-        self.push_fx(json!({ "type": "react", "fi": fi, "vid": vid, "to": to, "rid": r.id, "n": dsum, "free": free }));
-        // 魔导师：本层每发生一次反应，所有在场单位叠燃烧
-        if let Some(k) = dom.as_ref().and_then(|d| d.rx_burn) {
-            let p = self.pw();
-            for o in self.units_on(fi) {
-                self.gain(o, tag::BURN, k, p, fi);
-            }
-        }
-        self.emit(
-            id!("react"),
-            Ev {
-                u: Some(u),
-                tag: Some(r.id),
-                ..Ev::at(fi)
-            },
-        );
     }
     /// 停几拍：冒险者不能行动也不能开门；部下、层主推迟出手。
     pub(crate) fn stun(&mut self, u: Unit, beats: Fx) {
@@ -359,5 +143,249 @@ impl Game {
             .cd
             .or(self.b().item_cd_s)
             .unwrap_or(nn(Some(self.b().beat_s), fx(3.0)))
+    }
+}
+
+/// 内容表的反应换成引擎标签池的行。两个标签有一个不认识的行不进表；返回每一行是第几条反应。
+pub fn table(rx: &[data::Reaction]) -> (Table, Vec<usize>) {
+    let n = |x: Option<Fx>| or(x, Fx::ONE).ceil().to_i64() as i32;
+    let list = |m: &Option<data::IdMap<Fx>>| -> Vec<(u32, Fx)> {
+        m.iter()
+            .flatten()
+            .filter_map(|(k, v)| tag::of(k).map(|t| (t, *v)))
+            .collect()
+    };
+    let whole = |m: &Option<data::IdMap<Fx>>| -> Vec<(u32, i32)> {
+        list(m)
+            .into_iter()
+            .map(|(t, v)| (t, round(v).to_i64() as i32))
+            .collect()
+    };
+    let (mut rows, mut at) = (Vec::new(), Vec::new());
+    for (i, r) in rx.iter().enumerate() {
+        let (Some(a), Some(b)) = (tag::of(&r.a), tag::of(&r.b)) else {
+            continue;
+        };
+        let mut row = Row::new(
+            (a, n(r.at_a)),
+            (b, n(r.at_b)),
+            if r.keep.is_some() {
+                When::While
+            } else {
+                When::Gain
+            },
+        );
+        if r.keep.is_none() {
+            row.eat = r.eat.and_then(|x| tag::of(&x));
+            row.floor = whole(&r.leave);
+            row.sub = whole(&r.sub);
+            row.mul = list(&r.mul)
+                .into_iter()
+                .map(|(t, k)| (t, Ratio(k.0)))
+                .collect();
+            row.add = whole(&r.add);
+        }
+        rows.push(row);
+        at.push(i);
+    }
+    (Table::new(rows), at)
+}
+
+/// 一条反应里只有 tower 懂的效果带着走的东西：造成的伤害、反应前带着几层财宝。
+pub struct Carry {
+    dsum: Fx,
+    laden: Fx,
+    /// 反应开始时层主领域的“每次反应全层叠燃烧”（层主可能被这次反应打倒，按开始时的算）。
+    rx_burn: Option<Fx>,
+}
+
+/// 引擎标签池问 tower 的事。载体是（单位、第几层）。
+impl Host for Game {
+    type Who = (Unit, usize);
+    /// 施加时的强度。
+    type Note = Fx;
+    type Carry = Carry;
+
+    fn nest(&mut self) -> &mut Nest {
+        &mut self.nest
+    }
+    fn nest_cap(&self) -> u32 {
+        (self.chain_cap().floor().max(Fx::ZERO)).to_i64() as u8 as u32
+    }
+    fn cut(&mut self) {
+        self.st("rx_cut", Fx::ONE);
+    }
+    fn alive(&self, (u, _): Self::Who) -> bool {
+        Game::alive(self, u)
+    }
+    fn bag(&mut self, (u, _): Self::Who) -> Option<&mut Bag> {
+        self.st_mut(u).map(|s| &mut s.bag)
+    }
+    fn cap(&self, t: u32) -> i32 {
+        self.tag_max(t).to_i64() as i32
+    }
+    /// 记下施加时的强度（持续伤害按它算，取大的）。反应里加的层数沿用原来的，没有就按陷阱强度。
+    fn grew(&mut self, (u, _): Self::Who, t: u32, _was: i32, _now: i32, dp: Option<Fx>) {
+        let dp = dp.unwrap_or_else(|| self.dp_of(u, t).unwrap_or(self.pw()));
+        if let Some(d) = self.dp_mut(u) {
+            let k = tag::NAMES[t as usize];
+            let old = or(d.get(k).copied(), Fx::ZERO);
+            d.insert(k.into(), max(old, dp));
+        }
+    }
+    fn applied(&mut self, (u, fi): Self::Who, t: u32, _was: i32, _now: i32) {
+        self.emit(
+            id!("apply"),
+            Ev {
+                u: Some(u),
+                tag: Some(crate::id::Id::of(tag::NAMES[t as usize])),
+                ..Ev::at(fi)
+            },
+        );
+    }
+    /// 幻术师：本层每种反应第一次发生时不消耗。
+    fn free(&mut self, (_, fi): Self::Who, row: u32) -> bool {
+        if fi >= self.s.floors.len() || !self.dom(fi).is_some_and(|d| d.free_first) {
+            return false;
+        }
+        let id = self.db.c.reactions[self.db.rx_rows[row as usize]].id;
+        let seen = &mut self.s.floors[fi].rx_seen;
+        let first = !seen.contains(&id);
+        if first {
+            seen.push(id);
+        }
+        first
+    }
+    /// 封蜡：身上带着“keep”时，沾油的这一次消耗由它挡掉。
+    fn spare(&mut self, (u, _): Self::Who, _row: u32, t: u32) -> bool {
+        if t != tag::OIL || !self.st_of(u).is_some_and(|s| s.num("keep") > Fx::ZERO) {
+            return false;
+        }
+        if let Some(st) = self.st_mut(u) {
+            st.more.shift_remove("keep");
+        }
+        true
+    }
+    /// 消耗之前：按消耗前的层数算伤害。
+    fn before(&mut self, (u, fi): Self::Who, row: u32) -> Carry {
+        let db = self.db.clone();
+        let r = &db.c.reactions[db.rx_rows[row as usize]];
+        let ours = Self::is_ours(u);
+        let fl_ok = fi < self.s.floors.len();
+        let dom = if fl_ok { self.dom(fi) } else { None };
+        let laden = self.layers(u, tag::LADEN);
+        let mut dsum = Fx::ZERO;
+        if let Some(dt) = r.dmg.and_then(|x| tag::of(&x)) {
+            let n = self.layers(u, dt);
+            let dp = self.dp_of(u, dt).unwrap_or(self.pw());
+            let guard = if ours {
+                dom.as_ref().and_then(|d| d.rx_guard).unwrap_or(Fx::ONE)
+            } else {
+                Fx::ONE
+            };
+            let elem = r.elem.or_else(|| Some(tag_elem(dt)));
+            let x = n * or(r.k, Fx::ONE) * dp * guard;
+            if r.sunder {
+                if let Unit::V(vi) = u {
+                    self.s.visitors[vi].sunder = true;
+                }
+            }
+            dsum += self.harm(u, x, elem, None, fi);
+            // 冰霜巨人：这种反应溅到同层其他冒险者
+            let sk = dom
+                .as_ref()
+                .and_then(|d| d.splash.as_ref())
+                .and_then(|m| m.get(&r.id).copied());
+            if let (Some(k), Unit::V(vi), true) = (sk, u, fl_ok) {
+                for j in self.here(fi) {
+                    if j != vi && self.alive(Unit::V(j)) {
+                        dsum += self.harm(Unit::V(j), x * k, elem, None, fi);
+                    }
+                }
+            }
+        } else if r.sunder {
+            if let Unit::V(vi) = u {
+                self.s.visitors[vi].sunder = true;
+            }
+        }
+        let rx_burn = dom.as_ref().and_then(|d| d.rx_burn);
+        Carry {
+            dsum,
+            laden,
+            rx_burn,
+        }
+    }
+    /// 层数改完以后：眩晕、再结算一拍持续伤害、财宝落地。
+    fn after(&mut self, (u, fi): Self::Who, row: u32, c: &mut Carry) {
+        let db = self.db.clone();
+        let r = &db.c.reactions[db.rx_rows[row as usize]];
+        if let Some(s) = r.stun.filter(|&x| x > Fx::ZERO) {
+            self.stun(u, s);
+        }
+        if let Some(t) = r.tick.and_then(|x| tag::of(&x)) {
+            self.dot(u, t, fi);
+        }
+        if r.drop && c.laden > Fx::ZERO && fi < self.s.floors.len() {
+            self.s.floors[fi].loot += c.laden;
+            let vid = match u {
+                Unit::V(vi) => Some(self.s.visitors[vi].id),
+                _ => None,
+            };
+            self.push_fx(json!({ "type": "drop", "fi": fi, "vid": vid, "n": c.laden }));
+            self.emit(
+                id!("drop"),
+                Ev {
+                    u: Some(u),
+                    ..Ev::at(fi)
+                },
+            );
+        }
+    }
+    /// 记账、报给界面、发 react。
+    fn fired(&mut self, (u, fi): Self::Who, row: u32, done: Done, c: Option<Carry>) {
+        let db = self.db.clone();
+        let r = &db.c.reactions[db.rx_rows[row as usize]];
+        let fl_ok = fi < self.s.floors.len();
+        let (dsum, rx_burn) = match c {
+            Some(c) => (c.dsum, c.rx_burn),
+            None => (
+                Fx::ZERO,
+                if fl_ok { self.dom(fi) } else { None }.and_then(|d| d.rx_burn),
+            ),
+        };
+        // 同一个人在同一层，每种反应只算一次赏金
+        self.st(&format!("rx:{}", r.id), Fx::ONE);
+        self.st(&format!("rxd:{}", r.id), dsum);
+        if let Unit::V(vi) = u {
+            let v = &mut self.s.visitors[vi];
+            v.rx_n += Fx::ONE;
+            if v.rx.get(&r.id).is_none_or(|&x| x == Fx::ZERO) {
+                v.rx.insert(r.id, Fx::ONE);
+                v.rx_tot += Fx::ONE;
+            }
+        }
+        if fl_ok {
+            self.record_rx(fi, &r.id);
+        }
+        let (vid, to): (Option<Uid>, Option<Uid>) = match u {
+            Unit::V(vi) => (Some(self.s.visitors[vi].id), None),
+            Unit::Mob(m) | Unit::Boss(m) => (None, Some(m)),
+        };
+        self.push_fx(json!({ "type": "react", "fi": fi, "vid": vid, "to": to, "rid": r.id, "n": dsum, "free": done.free }));
+        // 魔导师：本层每发生一次反应，所有在场单位叠燃烧
+        if let Some(k) = rx_burn {
+            let p = self.pw();
+            for o in self.units_on(fi) {
+                self.gain(o, tag::BURN, k, p, fi);
+            }
+        }
+        self.emit(
+            id!("react"),
+            Ev {
+                u: Some(u),
+                tag: Some(r.id),
+                ..Ev::at(fi)
+            },
+        );
     }
 }
