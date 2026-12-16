@@ -266,15 +266,19 @@ impl Game {
     pub(crate) fn stun(&mut self, u: Unit, beats: Fx) {
         let bs = self.b().beat_s;
         match u {
-            Unit::V(vi) => self.s.visitors[vi].stun += beats,
+            // 冻结不叠加：取剩余和新来的较大值（#231，叠加会把冒险者冻死在层里）
+            Unit::V(vi) => {
+                let v = &mut self.s.visitors[vi];
+                v.stun = max(v.stun, beats);
+            }
             Unit::Mob(m) => {
                 if let Some(m) = self.mob_mut(m) {
-                    m.atk_t += beats * bs;
+                    m.atk_t = max(m.atk_t, beats * bs);
                 }
             }
             Unit::Boss(b) => {
                 if let Some(b) = self.boss_mut(b) {
-                    b.atk_t += beats * bs;
+                    b.atk_t = max(b.atk_t, beats * bs);
                 }
             }
         }
