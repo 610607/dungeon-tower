@@ -139,6 +139,8 @@
     if (tgt.closest("[data-kwback]")) { kwTrail.pop(); kwSheet(); e.stopPropagation(); return; }
     const a = tgt.closest("[data-kw]");
     if (!a || ttHover) { if (kwTrail.length && !tgt.closest("#kwsheet")) { kwTrail = []; kwSheet(); } return; }
+    // 按钮里的词条字（词条位置、快捷镶嵌行）不当词条点：先让按钮本身起作用，不弹说明盖住卡上的按钮（Fable 12-16）
+    if (a.parentElement && a.parentElement.closest("button") && !a.closest("#kwsheet")) return;
     const [k, ...rest] = a.dataset.kw.split(":");
     if (!kwCard(k, rest.join(":"))) return;
     e.stopPropagation(); e.preventDefault();

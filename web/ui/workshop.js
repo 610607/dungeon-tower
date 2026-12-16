@@ -90,7 +90,7 @@
     if (cubeKind === "glyph" && !glyphOn) cubeKind = "item";
     const kinds = ["item", "mob"].concat(glyphOn ? ["glyph"] : []);
     const kindRow = `<div class="cb-kinds">${kinds.map(k => tierBtn(cubeKind === k, `data-ck="${k}"`, t("cb_kind_" + k, { n: k === "glyph" ? 3 : G.cubeNeed(k) }))).join("")}</div>`;
-    let bench = "", side = "";
+    let bench = "", side = "", foot = "";
     if (cubeKind === "glyph") {
       // 符文：同名同阶三块合一块高一阶
       const groups = new Map();
@@ -116,12 +116,13 @@
         res = `<div class="cb-res"><b>${t("cb_last", { name: `<span class="rar${rarOf(k, last)}">${nameOf(k, last)}</span>`, r: LOC.rar[rarOf(k, last)], lv: last.ilvl || 1 })}</b>${up ? `<button class="sm gold" data-equip="${k}:${last.uid}:${up.fi}:${up.si}">${t("pack_go", { n: st.floors[up.fi].depth })}</button>` : ""}<div class="small">${t("cb_ate", { list: cubeLast.eaten.join("、") })}</div></div>`;
       }
       const auto = G.unlocked("auto_merge") ? `<div class="wk-auto"><span>${t("auto_merge_h")}</span><button class="tog ${G.autoOn("auto_merge") ? "on" : ""}" data-feat="auto_merge">${t(G.autoOn("auto_merge") ? "set_on" : "set_off")}</button></div>` : `<div class="wk-auto"><span>${t("auto_merge_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_merge") })}</span></div>`;
-      bench = tiers + table + info + btns + res + auto;
+      // 台子只留选档、料、按钮；几率、上次结果、自动合成放到候选格下面（手机第一屏看得到候选格，Fable 12-16）
+      bench = tiers + table + btns; foot = info + res + auto;
       // 候选格：这一档能用的在前（会用掉的标“用”），锁定、上阵的压暗排后
       const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
       side = `<div class="cb-h">${t("cb_cand", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => cellHtml(k, o, { nodrag: true, mark: useSet.has(o.uid) ? "use" : "", sel: ui.peek && ui.peek.uid === o.uid })).join("")}${rest.map(o => cellHtml(k, o, { nodrag: true, dim: true, tag: G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : "", sel: ui.peek && ui.peek.uid === o.uid })).join("")}</div>`;
     }
-    return `<div class="wk-body"><div class="cb-bench">${kindRow}${bench}</div><div class="cb-side">${side}</div></div>${peekCard()}`;
+    return `<div class="wk-body"><div class="cb-bench">${kindRow}${bench}</div><div class="cb-side">${side}</div>${foot ? `<div class="cb-foot">${foot}</div>` : ""}</div>${peekCard()}`;
   }
   function pageScrap(st) {
     const kinds = ["all", "item", "mob"], pv = [0, 1, 2].map(r => scrapPreview(r));
@@ -134,7 +135,7 @@
     const cap = G.autoScrapCap(), on = st.autoScrapOn, cur = Math.min(st.autoScrapRar ?? cap, cap);
     const auto = cap >= 0 ? `<div class="wk-auto col"><span>${t("sc_auto_h")}</span><div class="cb-tiers">${tierBtn(!on, 'data-ascrap="-1"', t("set_off"))}${Array.from({ length: cap + 1 }, (_, x) => tierBtn(on && cur === x, `data-ascrap="${x}"`, x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0])).join("")}</div></div>` : `<div class="wk-auto"><span>${t("sc_auto_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_scrap") })}</span></div>`;
     const side = `<div class="cb-h">${t("sc_list_h", { n: p.n })}</div><div class="wk-grid cb-grid" id="wk-grid">${p.list.map(({ k, o }) => cellHtml(k, o, { nodrag: true, sel: ui.peek && ui.peek.uid === o.uid })).join("") || `<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
-    return `<div class="wk-body"><div class="cb-bench">${scope}${tiers}${sum}${btn}${auto}</div><div class="cb-side">${side}</div></div>${peekCard()}`;
+    return `<div class="wk-body"><div class="cb-bench">${scope}${tiers}${btn}</div><div class="cb-side">${side}</div><div class="cb-foot">${sum}${auto}</div></div>${peekCard()}`;
   }
   // 符文怎么用的说明只在第一次看符文的这一局里出（存在局面的 coach 里）
   let glHowOn = false;

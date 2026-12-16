@@ -52,16 +52,20 @@
   .wk-tabs button { flex:1 1 0; width:auto; height:32px; }
   .wk-filter { padding:0 9px; }
   .wk-fpop { right:9px; }
-  .insp-box .af button { min-height:36px; padding:0 8px; }
+  .insp-box .af button { min-height:44px; padding:0 10px; }
+  .row-btns button, #offer .row-btns button { min-height:44px; }
   .wk-filter .seg button { padding:0 7px; }
   .wk-grid { grid-template-columns:repeat(5, 68px); padding:2px 9px 8px; }
   .wk-body { display:block; overflow-y:auto; overscroll-behavior:contain; }
-  .cb-bench { overflow:visible; margin:0 9px; padding:6px 8px 8px; }
+  .cb-bench { overflow:visible; margin:0 9px; padding:6px 8px 8px; gap:6px; }
+  .cb-foot { overflow:visible; margin:8px 9px 0; border-top:1px solid #4d53a4; }
+  .cb-kinds button { height:32px; min-height:32px; }
+  .cb-btns button { height:44px; }
   .cb-side { padding:0 0 8px; }
   .cb-h { padding:6px 9px 4px; }
   .cb-grid { overflow:visible; grid-template-columns:repeat(5, 68px); }
-  .cb-table .cell { width:52px; height:52px; }
-  .cb-table .cell .c-art { transform:scale(.8); transform-origin:0 0; }
+  .cb-table .cell { width:44px; height:44px; }
+  .cb-table .cell .c-art { transform:scale(.68); transform-origin:0 0; }
   .has-peek .wk-body { padding-bottom:150px; }
   .wk-peek { left:0; right:0; width:auto; border-width:2px 0 0; box-shadow:0 -8px 20px #101223aa; }
   .wk-detail { grid-area:auto; position:absolute; left:0; right:0; top:300px; bottom:0; z-index:6; padding:0; box-shadow:0 -8px 20px #101223aa; }
