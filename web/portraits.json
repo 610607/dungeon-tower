@@ -283,6 +283,76 @@
     27,
     23
    ]
+  },
+  "cinder.base": {
+   "at": 28,
+   "name": "灰姑娘",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    30,
+    22
+   ]
+  },
+  "witch.base": {
+   "at": 29,
+   "name": "女巫",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    23
+   ]
+  },
+  "shroomgirl.base": {
+   "at": 30,
+   "name": "蘑菇娘",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    22
+   ]
+  },
+  "ghostgirl.base": {
+   "at": 31,
+   "name": "幽灵少女",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    30,
+    23
+   ]
+  },
+  "alchemist.base": {
+   "at": 32,
+   "name": "炼金术士",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "bannerer.base": {
+   "at": 33,
+   "name": "旗手",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    29,
+    22
+   ]
+  },
+  "icegolem.base": {
+   "at": 34,
+   "name": "冰魔像",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    31,
+    20
+   ]
   }
  }
 }
