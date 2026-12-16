@@ -42,18 +42,6 @@
     const lb = fl.boss && G.findBoss(fl.boss);
     const title = t("floor", { n: fl.depth });
     const isSel = (k, si) => ui.slotSel && ui.slotSel.kind === k && ui.slotSel.si === si;
-    const slotCell = (k, si, uid) => {
-      const o = uid && findAny(k, uid), key = `${k}:${fi}:${si}`;
-      if (!o) return `<button class="cell empty${isSel(k, si) ? " sel" : ""}" data-slot="${key}"><span class="c-ph">${t("tab_" + k)}</span></button>`;
-      return cellHtml(k, o, { slot: key, sel: isSel(k, si), tag: o.revive > 0 ? reviveTime(o.revive) : "", sock: true });
-    };
-    const lockCell = k => {
-      const lk = slotLock(k, fl);
-      if (!lk) return `<span class="cell void"></span>`;
-      if (lk[0]) return `<span class="cell locked off"><span class="c-ph">${t(lk[0])}</span></span>`;
-      return `<button class="cell locked" data-buy="${k}:${fi}"><span class="c-ph">${t("slot_buy")}<br>${nf(lk[1])}</span></button>`;
-    };
-    const row = (k, arr) => Array.from({ length: 4 }, (_, si) => si < arr.length ? slotCell(k, si, arr[si]) : si === arr.length ? lockCell(k) : `<span class="cell void"></span>`).join("");
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗（排序和标记都由核心算，G.shelf）
     const k = ui.dkKind, selK = !!(ui.slotSel && ui.slotSel.kind === k);
     const showTargets = k === "hunt";
@@ -65,13 +53,16 @@
     const filt = reserveTabs(k, counts, cur && sh.list.length, better);
     const bar = barHtml(fi);
     const flPow = G.floorPower(fi);
-    const lm = throne(fi, lb, !!isSel("boss", 0));
     const idle = !ui.pick && !ui.slotSel;
     const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
     const [subjectKind, subject] = floorSubject(lb);
     const closet = subjectKind==="item" ? "" : dressButton(subjectKind,subjectKind==="mob" ? G.ownMob(subject) : subject);
-    const head = `<div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}
-      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b>${row("mob", fl.mobs)}</div>${lm}<div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b>${row("item", fl.items)}</div></div>`;
+    // 布置栏一行按钮：和 floor-pane.js 的 FloorBar 逐个一致
+    const pts = lb ? G.bossTalPoints(lb) : 0, bSel = !!isSel("boss", 0);
+    const lord = !lb ? `<button class="lm-btn${bSel ? " sel" : ""} none" data-slot="boss:${fi}:0" aria-pressed="${bSel}"><span class="lm-q">?</span><span class="lm-nm">${t("lm_none")}</span><span class="lm-lv">${t(st.bosses.some(o => !G.placeOf("boss", o.uid)) ? "lm_pick" : "lm_how")}</span></button>`
+      : `<button class="lm-btn${bSel ? " sel" : ""}${lb.revive > 0 ? " dead" : ""}" data-slot="boss:${fi}:0" aria-pressed="${bSel}" data-drag="1"><span class="lm-pic">${sprite(artOf("boss", lb, true), 32)}</span><span class="lm-nm">${nameOf("boss", lb)}</span><span class="lm-lv">${t("lv", { n: lb.lv })} · ${t("boss_xp", { n: lb.xp || 0, need: G.bossXpNeed(lb) })}</span></button>`;
+    const buy = k => { const lk = slotLock(k, fl); return lk && !lk[0] ? `<button class="sm" data-buy="${k}:${fi}">${t("slot_buy_k", { k: t("lm_row_" + k), n: nf(lk[1]) })}</button>` : ""; };
+    const head = `<div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}<div class="dk-bar1">${lord}${pts ? `<button class="sm gold" data-btree="${lb.uid}">${t("lm_pt", { n: pts })}</button>` : ""}${buy("mob")}${buy("item")}</div>`;
     const side = `<div class="dk-filter">${filt}</div>
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
       <div class="dk-bar">${bar.main}</div>

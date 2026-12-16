@@ -479,6 +479,7 @@
     "d_lv": "等级 {v}",
     "d_affix": "词条 {v}",
     "slot_buy": "解锁格位",
+    "slot_buy_k": "+{k}格位 {n}",
     "slot_fill_first": "先放满",
     "slot_no_spare": "暂无替补",
     "need_magic": "金币不够",

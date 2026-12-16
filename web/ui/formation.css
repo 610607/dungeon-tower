@@ -171,3 +171,14 @@
 /* 详情卡卡头：写明在哪一件上（#50） */
 .insp-box .ih .where { margin-left:6px; font-size:12px; padding:0 5px; border:1px solid var(--line); color:var(--dim); }
 .insp-box .ih .where.on { color:#9fe39a; border-color:#6a70b9; }
+
+/* 布置栏一行按钮（设计者 12-16）：层主按钮 + 专精点 + 解锁格位 */
+.dk-bar1 { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; }
+.dk-bar1 button { min-height:40px; }
+.dk-bar1 .lm-btn { display:flex; align-items:center; gap:6px; min-height:40px; padding:2px 10px 2px 3px; }
+.dk-bar1 .lm-btn.sel { border-color:var(--gold); }
+.dk-bar1 .lm-btn.dead .lm-pic { opacity:.45; }
+.dk-bar1 .lm-pic { position:static; width:32px; height:32px; display:flex; align-items:center; justify-content:center; }
+.dk-bar1 .lm-nm { position:static; font-weight:800; }
+.dk-bar1 .lm-lv { position:static; font-size:12px; opacity:.8; }
+.dk-bar1 .lm-q { width:32px; text-align:center; font-weight:800; }
