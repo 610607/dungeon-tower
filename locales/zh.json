@@ -730,6 +730,7 @@
     "wave_pile": "赏金 {g}",
     "wave_clear": "击退",
     "cards_none": "暂无冒险者",
+    "chips_t": "状态（上面是最新的）",
     "cards_revive": "复活 {s}s",
     "qs_pv": "镶嵌后：{d}",
     "kw_new_rx": "新发现反应：{name}（{a}）。图鉴里可查",
