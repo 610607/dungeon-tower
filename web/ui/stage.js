@@ -64,7 +64,7 @@
   // ---------- 卡牌战斗（设计者 12-15：战斗换成卡牌，用 48×48 头像，不用像素小人）----------
   // 上排冒险者卡，中排层主卡 + 部下卡，下排道具牌。出手的卡往对面一冲，挨打的卡抖一下、闪白；
   // 状态直接印在卡上（名字 + 层数），我方也印。特效层（飘字、反应章、光束）照旧按 vpos/mpos/ipos 落在卡上。
-  const CARD = { w: 54, h: 78, gap: 5, face: 48 };
+  const CARD = { w: 54, h: 78, gap: 5, face: 48 }, CARD_PHONE = { w: 54, h: 78, gap: 3, face: 48 };
   const faceImg = {}, itemCdOf = {};
   // 纸娃娃头像：party-layer 的 badge 把 48×48 头像写成 CSS 变量，这里读出来转成图，按 key 缓存
   const lookKey = new WeakMap();
@@ -202,7 +202,12 @@
   function drawCards(fi, W, now) {
     const st = S(), fl = st.floors[fi];
     if (!fl) return;
-    const y0 = fi * FH, C = CARD, phone = W < 420;
+    const y0 = fi * FH, phone = W < 420, C = phone ? CARD_PHONE : CARD;
+    // 敌我两排（设计者 12-16）：上排冒险者，下排层主 + 部下；道具缩成小格竖排在左边，
+    // 右边那一栏留给以后的冒险者道具（桌面先空着，手机放不下先不留）
+    const IT = phone ? 28 : 32, itRows = Math.max(1, Math.floor((FH - 26) / (IT + 4)));
+    const nI = fl.items.length, itCols = Math.max(1, Math.ceil(nI / itRows));
+    const L = 4 + itCols * (IT + 4), R = phone ? 4 : L, mid = (L + W - R) / 2, room = W - L - R;
     const want = drag && drag.on ? drag.kind : null;
     const pulse = 0.55 + 0.4 * Math.sin(now / 170);
     hitList.push({ kind: "floor", fi, x: 0, y: y0, w: W, h: FH });
@@ -220,10 +225,10 @@
     drawHead(fi, fl, vsAll, W, y0);
 
     // 上排：冒险者卡（先画在打的，再画走过来的，走过来的半透明）
-    const rowA = y0 + 22, slots = Math.max(1, Math.floor((W - 30) / (C.w + C.gap)));
+    const rowA = y0 + 22, slots = Math.max(1, Math.floor((room - 16) / (C.w + C.gap)));
     const order = vsAll.filter(v => v.state !== "walk").concat(vsAll.filter(v => v.state === "walk").sort((a, b) => b.progress - a.progress));
     const shown = order.slice(0, slots), hidden = order.length - shown.length;
-    const startA = Math.round((W - shown.length * (C.w + C.gap) + C.gap) / 2);
+    const startA = Math.round(mid - (shown.length * (C.w + C.gap) - C.gap) / 2);
     // 正在冲的卡最后画，压在对面那排上面
     const lateV = [];
     shown.forEach((v, i) => {
@@ -257,13 +262,12 @@
       if (pushed) ctx.restore();
     }
     if (hidden > 0) cardText("+" + hidden, startA + shown.length * (C.w + C.gap) + 8, rowA + C.h / 2, "#bcd8ff", 12, "left");
-    if (!shown.length) cardText(t("cards_none"), W / 2, rowA + C.h / 2, "#8a8296", 11);
+    if (!shown.length) cardText(t("cards_none"), mid, rowA + C.h / 2, "#8a8296", 11);
 
-    // 中排：层主卡（宽一号）+ 部下卡
-    const rowB = rowA + C.h + 8, bw = C.w + 10;
-    const nM = fl.mobs.length, nI = fl.items.length, totB = bw + C.gap + nM * (C.w + C.gap) - C.gap;
-    const oneRow = totB + nI * (C.w + C.gap) <= W - 8;
-    let x = Math.round((W - totB - (oneRow ? nI * (C.w + C.gap) : 0)) / 2);
+    // 下排：层主卡（宽一号）+ 部下卡
+    const rowB = rowA + C.h + 8, bw = C.w + (phone ? 4 : 10);
+    const nM = fl.mobs.length, totB = bw + C.gap + nM * (C.w + C.gap) - C.gap;
+    let x = Math.round(mid - totB / 2);
     {
       const b = fl.boss && G.findBoss(fl.boss);
       const selHere = ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.fi === fi;
@@ -324,27 +328,22 @@
       x += C.w + C.gap;
     });
 
-    // 道具卡：和角色卡一样大（图标放进头像框、名字、冷却条），到点出手时往上一跳、亮一下。
-    // 放得下就接在部下后面同一排（桌面），放不下另起一排（手机）
-    const rowC = oneRow ? rowB : rowB + C.h + 6;
-    let ix = oneRow ? x : Math.round((W - nI * (C.w + C.gap) + C.gap) / 2);
+    // 道具：左边一列小格（图标按半尺寸画），底下一条冷却；到点出手往右一跳、外圈亮一下
     fl.items.forEach((uid, si) => {
       const it = uid && G.findItem(uid);
       const selHere = ui.slotSel && ui.slotSel.kind === "item" && ui.slotSel.fi === fi && ui.slotSel.si === si;
       const hi = selHere ? "#ffe08a" : want === "item" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
-      hitList.push({ kind: "item", fi, si, x: ix, y: rowC, w: C.w, h: C.h });
+      const ix = 4 + Math.floor(si / itRows) * (IT + 4), iy = y0 + 24 + (si % itRows) * (IT + 4);
+      hitList.push({ kind: "item", fi, si, x: ix, y: iy, w: IT, h: IT });
       const lp = it && lunges["i" + uid], lk = lp ? Math.max(0, 1 - (now - lp) / 360) : 0;
-      const dy = RM ? 0 : -Math.round(12 * Math.sin(Math.min(1, lk) * Math.PI));
-      ipos[fi + ":" + si] = [ix + C.w / 2, rowC + dy + 24];
-      if (!it) { cardBase(ix, rowC, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", ix + C.w / 2, rowC + C.h / 2, "#d4c6e6", 16); ix += C.w + C.gap; return; }
-      cardBase(ix, rowC + dy, C.w, C.h, lk > 0.2 ? "#4a3a20" : "#231d2a", RAR_COL[it.rar] || "#6b5534", hi);
-      drawFace(null, itemKey(it), ix + 3, rowC + dy + 3, C.face);
+      const dx = RM ? 0 : Math.round(6 * Math.sin(Math.min(1, lk) * Math.PI)), x0 = ix + dx;
+      ipos[fi + ":" + si] = [x0 + IT / 2, iy + IT / 2];
+      if (!it) { cardBase(ix, iy, IT, IT, "#1c1a28", "#3a3550", hi); cardText("+", ix + IT / 2, iy + IT / 2, "#d4c6e6", 13); return; }
+      cardBase(x0, iy, IT, IT, lk > 0.2 ? "#4a3a20" : "#231d2a", RAR_COL[it.rar] || "#6b5534", hi);
+      drawFace(null, itemKey(it), x0 + (IT - 24) / 2, iy + 1, 24);
       const cd = itemCdOf[it.id] ?? (itemCdOf[it.id] = G.itemCd(it));
-      if (cd > 0) cardBar(ix + 3, rowC + dy + 55, C.w - 6, 4, 1 - (it.cdT || 0) / cd, "#ffd36a");
-      cardText(nameOf("item", it), ix + C.w / 2, rowC + dy + 68, RAR_COL[it.rar] || "#f0e2d0", 9);
-      // 出手时卡框外亮一圈，往外扩散
-      if (lk > 0 && !RM) { ctx.save(); ctx.globalAlpha = lk; ctx.strokeStyle = RAR_COL[it.rar] || "#ffe08a"; ctx.lineWidth = 2; const g = Math.round((1 - lk) * 8); rr(ix - g, rowC + dy - g, C.w + 2 * g, C.h + 2 * g, 6); ctx.stroke(); ctx.restore(); }
-      ix += C.w + C.gap;
+      if (cd > 0) cardBar(x0 + 2, iy + IT - 4, IT - 4, 2, 1 - (it.cdT || 0) / cd, "#ffd36a");
+      if (lk > 0 && !RM) { ctx.save(); ctx.globalAlpha = lk; ctx.strokeStyle = RAR_COL[it.rar] || "#ffe08a"; ctx.lineWidth = 2; const g = Math.round((1 - lk) * 6); rr(x0 - g, iy - g, IT + 2 * g, IT + 2 * g, 5); ctx.stroke(); ctx.restore(); }
     });
     for (const a of lateV) drawV(...a);
     const loot = Math.round(fl.loot || 0);
@@ -669,7 +668,7 @@
   function renderTower(now) {
     const st = S(), tw = $("tower");
     if (ui.activeFi >= st.floors.length) ui.activeFi = st.floors.length - 1;
-    FH = PHONE() ? 274 : 192; ZK = 1;  // 卡牌战斗：头像按 48 像素原大画；手机道具卡另起一排
+    FH = 192; ZK = 1;  // 卡牌战斗：头像按 48 像素原大画；敌我两排，道具在左边一列
     const W = Math.max(240, (towerW(tw) || 600) / ZK), H = FH;
     CW = W;
     const dpr = Math.min(2, devicePixelRatio || 1), k = dpr * ZK;
@@ -736,34 +735,92 @@
     return person || null;
   }
   const occOf = h => { const fl = S().floors[h.fi]; return h.kind === "item" ? fl.items[h.si] : h.kind === "mob" ? fl.mobs[h.si] : fl.boss; };
-  // 状态筹码的详情：悬停（手机点按）弹一张小卡，按叠的先后列出每种状态、层数和说明
-  let chipTip = null, chipKey = "";
-  function closeChipTip() { if (chipTip) { chipTip.remove(); chipTip = null; chipKey = ""; } }
-  function openChipTip(h, cx, cy) {
-    const key = h.key + ":" + h.ord.join(",");
-    if (chipTip && chipKey === key) return;
-    closeChipTip();
-    const who = h.ukind === "visitor" ? (h.unit.rar ? advName(h.unit) : t("kind." + h.unit.kind)) : nameOf(h.ukind, h.unit);
-    const rows = h.ord.slice().reverse().map(id => { const n = h.st[id]; return `<div class="kw-ln"><b><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${COIN[id] || "#fff"};box-shadow:0 0 0 1px #17183c;margin-right:4px"></i>${t("cond." + id)}${n === true ? "" : " " + Math.round(n)}</b> ${t("kw_desc.st_" + id)}</div>`; }).join("");
-    const el = document.createElement("div"); el.className = "htip"; el.style.zIndex = 90;
-    el.innerHTML = `<div class="tth"><b>${who}</b><span class="tmk">${t("chips_t")}</span></div><div class="ttb">${rows}</div>`;
-    document.body.appendChild(el); chipTip = el; chipKey = key;
-    const w = el.offsetWidth, ht = el.offsetHeight;
-    el.style.left = Math.max(6, Math.min(innerWidth - w - 6, cx + 12)) + "px";
-    el.style.top = Math.max(6, Math.min(innerHeight - ht - 6, cy + 12)) + "px";
+  // 战斗卡牌详情面板（设计者 12-16：悬停做成专门的面板）：桌面悬停卡牌或筹码，在卡旁边开；手机长按卡、点筹码开。
+  // 开着时每 0.25 秒按局面刷新生命、冷却和状态。状态按叠的先后列，新的在上
+  let bp = null, bpKey = "", bpHit = null, bpLock = false, pressT = 0, pressHit = null, skipClick = false;
+  function bpUnit(h) {
+    if (!h) return null;
+    if (h.kind === "chips") return { k: h.ukind, o: h.unit, key: h.key };
+    if (h.kind === "visitor") return { k: "visitor", o: h.v, key: "v" + h.v.id };
+    if (h.kind !== "boss" && h.kind !== "mob" && h.kind !== "item") return null;
+    const uid = occOf(h), o = uid && findAny(h.kind, uid);
+    return o ? { k: h.kind, o, key: (h.kind === "boss" ? "b" : h.kind === "mob" ? "m" : "i") + uid } : null;
   }
+  const bpBar = (lab, v, m, col) => `<div class="bp-bar"><i style="width:${(m > 0 ? Math.max(0, Math.min(100, v / m * 100)) : 0).toFixed(1)}%;background:${col}"></i><span>${lab} ${nf(Math.round(v))} / ${nf(Math.round(m))}</span></div>`;
+  function bpStates(key, stt) {
+    const stack = stStack[key] || [], ord = [];
+    for (let i = stack.length - 1; i >= 0; i--) if (!ord.includes(stack[i])) ord.push(stack[i]);
+    const rows = ord.filter(id => stt && stt[id]).map(id => { const n = stt[id]; return `<div class="kw-ln"><b><i class="bp-dot" style="background:${COIN[id] || "#fff"}"></i>${t("cond." + id)}${n === true ? "" : " " + Math.round(n)}</b> ${t("kw_desc.st_" + id)}</div>`; }).join("");
+    return rows ? `<div class="bp-sec"><h4>${t("chips_t")}</h4>${rows}</div>` : "";
+  }
+  function bpHtml(u) {
+    const { k, o, key } = u, sec = (h, body) => body ? `<div class="bp-sec"><h4>${h}</h4><div class="tx">${body}</div></div>` : "";
+    let art, name, col, sub, live = "", body = "";
+    if (k === "visitor") {
+      art = dolls.badge(dolls.appearance(o, S().seed)) || guyKey(o.kind);
+      name = o.rar ? advName(o) : t("kind." + o.kind); col = o.rar ? RAR_COL[o.rar] : "";
+      sub = [t("kind." + o.kind), o.persona ? t("persona." + o.persona) : ""].filter(Boolean).join(" · ");
+      live = bpBar(t("hp"), o.done ? 0 : shownHp(o), o.hpMax, "#e85042") + bpBar(t("sp"), o.sp, o.spMax, "#8fc7e8")
+        + `<div class="bp-ln">${t("watch_pile", { n: nf(Math.round(o.pile || 0)), d: Math.round(Math.min(1, (o.door || 0) / (B.door_need || 10)) * 100) })}</div>`;
+      if (o.persona) body = sec(t("persona." + o.persona), t("persona_desc." + o.persona, { n: (G.DATA.personas.find(p => p.id === o.persona) || {}).leave_at || 2 }));
+    } else {
+      art = artOf(k, o); name = nameOf(k, o); col = RAR_COL[rarOf(k, o)] || "";
+      sub = k === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(k, o)] + " · " + ilvl(o);
+      if (o.revive > 0) live = `<div class="bp-ln dead">${t("cards_revive", { s: Math.ceil(o.revive / TS) })}</div>`;
+      else if (k === "boss") live = bpBar(t("hp"), o.hp, G.bossMax(o).hp, "#62c97a");
+      else if (k === "mob") live = bpBar(t("hp"), o.hp, G.mobMax(o).hp, "#62c97a");
+      if (k === "item") body = sec(t("dc_fx"), itemText(o));
+      else { const tx = k === "mob" ? mobText(o) : bossText(o); body = sec(t("dc_stat"), tx.stat) + sec(t("dc_skill"), tx.skill + (tx.pas ? "<br>" + tx.pas : "")); }
+    }
+    return `<div class="bp-head"><div class="bp-art"><div class="art-icon" style="${artStyle(art, 48, 1)}"></div></div><div class="bp-id"><b${col ? ` style="color:${col}"` : ""}>${name}</b><small>${sub}</small></div></div>${live}${bpStates(key, o.st)}${body}`;
+  }
+  function closeBp() { if (bp) { bp.remove(); bp = null; bpKey = ""; bpHit = null; bpLock = false; } }
+  function placeBp(h) {
+    const r = cv.getBoundingClientRect(), x = r.left + h.x * ZK, y = r.top + (h.y - ui.activeFi * FH) * ZK, w = bp.offsetWidth, ht = bp.offsetHeight;
+    // 先放卡右边，放不下放左边；手机放在战斗区下面，横向居中
+    let left = x + h.w * ZK + 8, top = y;
+    if (PHONE()) { left = (innerWidth - w) / 2; top = r.bottom + 4; }
+    else if (left + w > innerWidth - 6) left = x - w - 8;
+    bp.style.left = Math.max(6, Math.min(innerWidth - w - 6, left)) + "px";
+    bp.style.top = Math.max(6, Math.min(innerHeight - ht - 6, top)) + "px";
+  }
+  function openBp(h, lock) {
+    const u = bpUnit(h); if (!u) { closeBp(); return; }
+    // 筹码的面板挂在它那张卡上
+    const card = h.kind === "chips" ? hitList.find(c => (c.kind === "visitor" && "v" + c.v.id === u.key) || ((c.kind === "boss" || c.kind === "mob") && (c.kind === "boss" ? "b" : "m") + occOf(c) === u.key)) || h : h;
+    if (bp && bpKey === u.key) { bpLock = bpLock || !!lock; bp.classList.toggle("lock", bpLock); return; }
+    closeBp();
+    bp = document.createElement("div"); bp.className = "htip bpanel" + (lock ? " lock" : ""); bpKey = u.key; bpHit = card; bpLock = !!lock;
+    bp.innerHTML = bpHtml(u); document.body.appendChild(bp); placeBp(card);
+  }
+  setInterval(() => {
+    if (!bp || !bpHit) return;
+    const h = hitList.find(c => c.kind === bpHit.kind && c.fi === bpHit.fi && (c.kind === "visitor" ? c.v.id === bpHit.v.id : c.si === bpHit.si));
+    const u = h && bpUnit(h);
+    if (!u || u.key !== bpKey) { closeBp(); return; }
+    bpHit = h; bp.innerHTML = bpHtml(u); placeBp(h);
+  }, 250);
   cv.addEventListener("pointermove", e => {
-    if (e.pointerType !== "mouse") return;
-    const h = hitAt(e);
-    if (h && h.kind === "chips") openChipTip(h, e.clientX, e.clientY); else closeChipTip();
+    if (e.pointerType !== "mouse") { if (pressHit && Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressT); return; }
+    if (bpLock) return;
+    const h = hitAt(e, true);
+    if (h && bpUnit(h)) openBp(h); else closeBp();
   });
-  cv.addEventListener("pointerleave", closeChipTip);
-  addEventListener("pointerdown", e => { if (chipTip && e.target !== cv) closeChipTip(); }, true);
+  cv.addEventListener("pointerleave", () => { if (!bpLock) closeBp(); });
+  // 手机长按开面板（松手后的那下点击不算）
+  cv.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse") return;
+    clearTimeout(pressT); pressHit = hitAt(e, true);
+    if (pressHit && bpUnit(pressHit)) pressT = setTimeout(() => { openBp(pressHit, true); skipClick = true; }, 450);
+  });
+  addEventListener("pointerup", () => clearTimeout(pressT), true);
+  addEventListener("pointerdown", e => { if (bp && e.target !== cv && !bp.contains(e.target)) closeBp(); }, true);
   cv.addEventListener("click", e => {
+    if (skipClick) { skipClick = false; return; }
     const h = hitAt(e,true);
     if (!h) return;
-    if (h.kind === "chips") { if (e.pointerType !== "mouse" || !chipTip) openChipTip(h, e.clientX, e.clientY); return; }
-    closeChipTip();
+    if (h.kind === "chips") { openBp(h, e.pointerType !== "mouse"); return; }
+    if (!(e.pointerType === "mouse" && bp && !bpLock)) closeBp();
     if (h.kind === "visitor") { watchVisitor(h.v,h.look); return; }
     if (h.kind === "floor") return;
     const occ = occOf(h);
