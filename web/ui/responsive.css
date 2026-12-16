@@ -118,6 +118,13 @@
   #stash .dk-stash { display:flex; flex-direction:column; height:100%; }
   #stash .dk-filter { flex:none; height:42px; }
   #stash .dk-grid { flex:1 1 auto; }
+  /* 合成、分解页：候选格在左下，右边台子占满一栏 */
+  #stash .wk-mode .cb-side { display:flex; flex-direction:column; min-height:0; height:100%; padding:6px 12px 0; }
+  #stash .wk-mode .cb-grid { flex:1 1 auto; min-height:0; overflow-y:auto; grid-template-columns:repeat(auto-fill, 68px); align-content:start; }
+  #stash .wk-mode .cb-h { display:flex; align-items:center; gap:8px; }
+  #page-body .wk-body { grid-template-columns:minmax(0, 1fr); grid-template-areas:"bench" "foot"; grid-template-rows:auto minmax(0, 1fr); }
+  #page-body .wk-body > .cb-side { display:none; }
+  #page-body .wk-body > .cb-foot { border-top:0; }
   #floorpane .dk { height:auto; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
   /* 右边层主页：上面筛选，左仓库右详情 */
   #page-body[data-page=here] { overflow:hidden; }

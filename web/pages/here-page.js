@@ -20,6 +20,9 @@
   }
   function Stash() {
     if (!WIDE()) return null;
+    // 合成、分解页：左下换成候选格（点了放上台、勾分解），台子在右边
+    if (ui.tab === "bag" && G.featOpen("merge") && ui.wkTab === "cube" && cubeKind !== "glyph") return html`<div class="dk dk-stash wk-mode"><div class="cb-side"><${CubeSide} /></div></div>`;
+    if (ui.tab === "bag" && ui.wkTab === "scrap") return html`<div class="dk dk-stash wk-mode"><div class="cb-side"><${ScrapSide} /></div></div>`;
     const fi = floorPrep();
     return html`<div class="dk dk-stash" data-floor=${fi}><${StashGrid} fi=${fi} /></div>`;
   }

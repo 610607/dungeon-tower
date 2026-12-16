@@ -5,6 +5,32 @@
     G.markAllSeen(); save(); wkAuto = true;
   }
   let wkUnl = false, affSel = null, flash = null, wkLastSel = 0, wkRank = new Map();
+  // 合成台上的料：null = 自动（按顺序取前 N 件）；数组 = 玩家换过的 uid（方案甲，设计者 12-16）
+  let cubeTable = null;
+  // 分解勾选：null = 跟着选的档（核心的 scrapPreview）；Set = 玩家点过以后的（"k:uid"）
+  let scrapSel = null;
+  function cubeEat(list, need) {
+    if (!cubeTable) return list.slice(0, need);
+    return cubeTable.map(u => list.find(o => o.uid === u)).filter(Boolean).slice(0, need);
+  }
+  function cubeToggle(k, r, u) {
+    const list = G.cubeMergeable(r, k), need = G.cubeNeed(k);
+    if (!list.some(o => o.uid === u)) return false;
+    let tb = cubeEat(list, need).map(o => o.uid);
+    if (tb.includes(u)) tb = tb.filter(x => x !== u);
+    else if (tb.length < need) tb.push(u);
+    else tb[tb.length - 1] = u;
+    cubeTable = tb; return true;
+  }
+  const SCRAP_ALL = 9;  // 候选池：所有能分解的（不论档）
+  function scrapPicked(r) {
+    if (!scrapSel) return scrapPreview(r).list;
+    return scrapPreview(SCRAP_ALL).list.filter(x => scrapSel.has(x.k + ":" + x.o.uid));
+  }
+  function scrapToggle(r, k, u) {
+    if (!scrapSel) scrapSel = new Set(scrapPreview(r).list.map(x => x.k + ":" + x.o.uid));
+    const key = k + ":" + u; if (scrapSel.has(key)) scrapSel.delete(key); else scrapSel.add(key);
+  }
   // 仓库筛选（筛选 ▾）：未锁定、未上阵、有空孔；排序 稀有度 / 等级
   let wkIdle = false, wkOpen = false, wkSort = "rar", wkFpop = false, wkBack = false;
   let cubeKind = "item", cubeRar = null, cubeLast = null, scrapKind = "all", scrapRar = null;
@@ -56,7 +82,7 @@
     if (WIDE() && ui.wkTab === "store") ui.wkTab = mergeOn ? "cube" : "scrap";
     if (ui.peek && !findAny(ui.peek.kind, ui.peek.uid)) ui.peek = null;
     const tabs = `<div class="wk-tabs">${["store", "cube", "scrap"].filter(w => (w !== "cube" || mergeOn) && (w !== "store" || !WIDE())).map(w => `<button class="${ui.wkTab === w ? "on" : ""}" data-wtab="${w}">${t("wk_tab_" + w)}${w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() ? `<span class="bd dot"></span>` : ""}</button>`).join("")}</div>`;
-    const body = ui.wkTab === "cube" ? pageCube(st) : ui.wkTab === "scrap" ? pageScrap(st) : pageStore(st);
+    const body = ui.wkTab === "cube" || ui.wkTab === "scrap" ? "" : pageStore(st);  // 合成、分解只有组件版（bag-page.js）
     return `<div class="wk wk-${ui.wkTab}${ui.peek ? " has-peek" : ""}" data-sub="${ui.wkTab}">${tabs}${body}</div>`;
   }
   function pageStore(st) {
@@ -86,58 +112,6 @@
       <div class="pk-btns"><button class="${o.lock ? "" : "gold"}" data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button><button data-info="${k}:${o.uid}">${t("wk_open_store")}</button></div></div>`;
   }
   const tierBtn = (on, attr, lab, ready) => `<button class="${on ? "on" : ""}${ready ? " ready" : ""}" ${attr}>${lab}</button>`;
-  function pageCube(st) {
-    const glyphOn = G.featOpen("glyph") || glyphs().length;
-    if (cubeKind === "glyph" && !glyphOn) cubeKind = "item";
-    const kinds = ["item", "mob"].concat(glyphOn ? ["glyph"] : []);
-    const kindRow = `<div class="cb-kinds">${kinds.map(k => tierBtn(cubeKind === k, `data-ck="${k}"`, t("cb_kind_" + k, { n: k === "glyph" ? 3 : G.cubeNeed(k) }))).join("")}</div>`;
-    let bench = "", side = "", foot = "";
-    if (cubeKind === "glyph") {
-      // 符文：同名同阶三块合一块高一阶
-      const groups = new Map();
-      for (const gl of glyphs()) { if (gl.lock || (gl.t || 1) >= G.tierMax()) continue; const key = gl.id + ":" + (gl.t || 1); (groups.get(key) || groups.set(key, []).get(key)).push(gl); }
-      const rows = [...groups.values()].sort((a, b) => b.length - a.length || (b[0].t || 1) - (a[0].t || 1));
-      bench = `<div class="cb-glist">${rows.length ? rows.map(g => { const gl = g[0], ok = g.length >= 3; return `<div class="cb-grow">${glyphCell(gl, { count: g.length })}<span>${affixFace(gl)} ${tierLab(gl.t)} → ${tierLab((gl.t || 1) + 1)}<br><small>${t("cb_have", { n: g.length, m: 3 })}</small></span><button class="${ok ? "gold" : ""}" data-gmerge="${gl.uid}" ${ok ? "" : "disabled"}>${ok ? t("cb_go") : t("cb_short", { n: 3 - g.length })}</button></div>`; }).join("") : `<div class="small">${t("gl_none")}</div>`}</div>`;
-      side = "";
-    } else {
-      const k = cubeKind, need = G.cubeNeed(k), have = r => G.cubeMergeable(r, k).length;
-      const cubeTiers = Array.from({ length: B.rar_merge_max ?? 3 }, (_, i) => i);
-      if (cubeRar == null || cubeRar < 0 || cubeRar >= cubeTiers.length) { cubeRar = cubeTiers.find(r => have(r) >= need) ?? 0; }
-      const r = cubeRar, list = G.cubeMergeable(r, k), eat = list.slice(0, need), ok = list.length >= need, od = G.cubeOdds(r, k), times = Math.floor(list.length / need);
-      const tiers = `<div class="cb-tiers">${cubeTiers.map(x => tierBtn(r === x, `data-cr="${x}"`, `${LOC.rar[x]}→${LOC.rar[x + 1]}<small>${have(x)}/${need}</small>`, have(x) >= need)).join("")}</div>`;
-      const last = cubeLast && cubeLast.kind === k && findAny(k, cubeLast.uid);
-      const table = `<div class="cb-table">${eat.map(o => cellHtml(k, o, { nodrag: true })).join("")}${Array.from({ length: need - eat.length }, () => `<span class="cell empty"></span>`).join("")}<span class="cb-arrow">→</span>${last ? cellHtml(k, last, { nodrag: true, mark: "new" }).replace('class="cell', 'class="cell cb-out') : `<span class="cell empty cb-out r${r + 1}">?</span>`}</div>`;
-      const hunt = (S().huntTargets || {})[S().region] || "";
-      const odds = od.odds.map(x => `${t(k + "." + x.id)} ${Math.round(x.p * 100)}%${hunt === k + ":" + x.id ? " ×2" : ""}`).join("　");
-      const info = `<div class="cb-info"><b>${ok ? t("cb_out", { r: LOC.rar[r + 1], lv: od.ilvl }) : t("cb_out0", { r: LOC.rar[r + 1] })}</b><div class="small">${odds}</div></div>`;
-      const btns = `<div class="cb-btns"><button class="main ${ok ? "gold" : ""}" data-cube="${k}:${r}" ${ok ? "" : "disabled"}>${ok ? t("cb_go") : t("cb_short", { n: need - list.length })}</button><button data-cubeall="${k}:${r}" ${times >= 2 ? "" : "disabled"}>${t("cb_all", { n: times })}</button></div>`;
-      let res = "";
-      if (last) {
-        const up = !G.placeOf(k, last.uid) && upTarget(k, last);
-        res = `<div class="cb-res"><b>${t("cb_last", { name: `<span class="rar${rarOf(k, last)}">${nameOf(k, last)}</span>`, r: LOC.rar[rarOf(k, last)], lv: last.ilvl || 1 })}</b>${up ? `<button class="sm gold" data-equip="${k}:${last.uid}:${up.fi}:${up.si}">${t("pack_go", { n: st.floors[up.fi].depth })}</button>` : ""}<div class="small">${t("cb_ate", { list: cubeLast.eaten.join("、") })}</div></div>`;
-      }
-      const auto = G.unlocked("auto_merge") ? `<div class="wk-auto"><span>${t("auto_merge_h")}</span><button class="tog ${G.autoOn("auto_merge") ? "on" : ""}" data-feat="auto_merge">${t(G.autoOn("auto_merge") ? "set_on" : "set_off")}</button></div>` : `<div class="wk-auto"><span>${t("auto_merge_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_merge") })}</span></div>`;
-      // 台子只留选档、料、按钮；几率、上次结果、自动合成放到候选格下面（手机第一屏看得到候选格，Fable 12-16）
-      bench = tiers + table + btns; foot = info + res + auto;
-      // 候选格：这一档能用的在前（会用掉的标“用”），锁定、上阵的压暗排后
-      const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
-      side = `<div class="cb-h">${t("cb_cand", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => cellHtml(k, o, { nodrag: true, mark: useSet.has(o.uid) ? "use" : "", sel: ui.peek && ui.peek.uid === o.uid })).join("")}${rest.map(o => cellHtml(k, o, { nodrag: true, dim: true, tag: G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : "", sel: ui.peek && ui.peek.uid === o.uid })).join("")}</div>`;
-    }
-    return `<div class="wk-body"><div class="cb-bench">${kindRow}${bench}</div><div class="cb-side">${side}</div>${foot ? `<div class="cb-foot">${foot}</div>` : ""}</div>${peekCard()}`;
-  }
-  function pageScrap(st) {
-    const kinds = ["all", "item", "mob"], pv = [0, 1, 2].map(r => scrapPreview(r));
-    if (scrapRar == null || scrapRar < 0 || scrapRar > 2) scrapRar = pv.findIndex(p => p.n > 0) < 0 ? 0 : pv.findIndex(p => p.n > 0);
-    const r = scrapRar, p = pv[r], key = "sa:" + scrapKind + ":" + r, sure = r < 2 || armed(key);
-    const scope = `<div class="cb-kinds">${kinds.map(k => tierBtn(scrapKind === k, `data-sk="${k}"`, t(k === "all" ? "f_all" : "tab_" + k))).join("")}</div>`;
-    const tiers = `<div class="cb-tiers">${[0, 1, 2].map(x => tierBtn(r === x, `data-sr="${x}"`, `${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>${t("sc_n", { n: pv[x].n })}</small>`)).join("")}</div>`;
-    const sum = `<div class="cb-info"><b>${t("sc_sum", { n: p.n, d: nf(p.d), m: nf(p.m) })}</b><div class="small">${t("sc_safe")}</div></div>`;
-    const btn = `<div class="cb-btns"><button class="main ${p.n ? "gold" : ""}${sure ? "" : " arm"}" data-scrapall="${r}" ${p.n ? "" : "disabled"}>${armed(key) ? t("scrap_all_confirm", { n: p.n }) : t("sc_go", { n: p.n })}</button></div>`;
-    const cap = G.autoScrapCap(), on = st.autoScrapOn, cur = Math.min(st.autoScrapRar ?? cap, cap);
-    const auto = cap >= 0 ? `<div class="wk-auto col"><span>${t("sc_auto_h")}</span><div class="cb-tiers">${tierBtn(!on, 'data-ascrap="-1"', t("set_off"))}${Array.from({ length: cap + 1 }, (_, x) => tierBtn(on && cur === x, `data-ascrap="${x}"`, x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0])).join("")}</div></div>` : `<div class="wk-auto"><span>${t("sc_auto_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_scrap") })}</span></div>`;
-    const side = `<div class="cb-h">${t("sc_list_h", { n: p.n })}</div><div class="wk-grid cb-grid" id="wk-grid">${p.list.map(({ k, o }) => cellHtml(k, o, { nodrag: true, sel: ui.peek && ui.peek.uid === o.uid })).join("") || `<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
-    return `<div class="wk-body"><div class="cb-bench">${scope}${tiers}${btn}</div><div class="cb-side">${side}</div><div class="cb-foot">${sum}${auto}</div></div>${peekCard()}`;
-  }
   // 符文怎么用的说明只在第一次看符文的这一局里出（存在局面的 coach 里）
   let glHowOn = false;
   function glyphCard(gl) {

@@ -34,23 +34,25 @@
       }
     } else if (d.cube != null) {
       // 结果留在台上：先记下这一次会用掉的几件（引擎按同样的顺序取前 N 件）
-      const [ck, cr] = d.cube.split(":"), eaten = G.cubeMergeable(+cr, ck).slice(0, G.cubeNeed(ck)).map(o => nameOf(ck, o));
-      r = G.cubeMerge(+cr, ck);
-      if (r.ok) { const o = findAny(ck, r.uid); toast(t("cube_merged", { name: nameOf(ck, o), r: LOC.rar[r.rar] })); cubeLast = { kind: ck, uid: r.uid, eaten }; ui.peek = null; }
+      const [ck, cr] = d.cube.split(":"), eat = cubeEat(G.cubeMergeable(+cr, ck), G.cubeNeed(ck)), eaten = eat.map(o => nameOf(ck, o));
+      r = G.cubeMerge(+cr, ck, eat.map(o => o.uid));
+      if (r.ok) { const o = findAny(ck, r.uid); toast(t("cube_merged", { name: nameOf(ck, o), r: LOC.rar[r.rar] })); cubeLast = { kind: ck, uid: r.uid, eaten }; ui.peek = null; cubeTable = null; }
       else toast(t("cube_need", { n: G.cubeNeed(ck), r: LOC.rar[+cr] }));
+    } else if (d.cubeauto) { cubeTable = null; dirty = true; return;
+    } else if (d.screset) { scrapSel = null; armKey = null; dirty = true; return;
     } else if (d.cubeall) {
       // 全部合成：只合当前这一档，合到不够数为止
       const [ck, cr] = d.cubeall.split(":"), made = [], need = G.cubeNeed(ck);
       let eaten = 0;
       while (G.cubeMergeable(+cr, ck).length >= need && made.length < 200) { const m = G.cubeMerge(+cr, ck); if (!m.ok) break; made.push(m); eaten += need; }
       r = { ok: made.length > 0 };
-      if (r.ok) { const m = made[made.length - 1]; cubeLast = { kind: ck, uid: m.uid, eaten: [t("cb_ate_n", { n: eaten, r: LOC.rar[+cr] })] }; ui.peek = null; toast(t("merged_list", { list: made.slice(0, 4).map(x => LOC.rar[x.rar] + " " + nameOf(x.kind, findAny(x.kind, x.uid) || { id: x.id, rar: x.rar })).join("、") + (made.length > 4 ? t("and_more", { n: made.length }) : "") })); }
+      if (r.ok) { cubeTable = null; const m = made[made.length - 1]; cubeLast = { kind: ck, uid: m.uid, eaten: [t("cb_ate_n", { n: eaten, r: LOC.rar[+cr] })] }; ui.peek = null; toast(t("merged_list", { list: made.slice(0, 4).map(x => LOC.rar[x.rar] + " " + nameOf(x.kind, findAny(x.kind, x.uid) || { id: x.id, rar: x.rar })).join("、") + (made.length > 4 ? t("and_more", { n: made.length }) : "") })); }
     } else if (d.short) { b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); const du = $("wk-dust"); if (du) { du.classList.add("dust-red"); setTimeout(() => du.classList.remove("dust-red"), 300); } return; }
     else if (d.wtab) { ui.wkTab = d.wtab; ui.peek = null; armKey = null; if (ui.wkTab === "store") wkAuto = true; lastTab = null; saveUi(); dirty = true; return; }
-    else if (d.ck) { cubeKind = d.ck; cubeRar = null; ui.peek = null; dirty = true; return; }
-    else if (d.cr != null) { cubeRar = +d.cr; ui.peek = null; dirty = true; return; }
-    else if (d.sk) { scrapKind = d.sk; ui.peek = null; armKey = null; dirty = true; return; }
-    else if (d.sr != null) { scrapRar = +d.sr; ui.peek = null; armKey = null; dirty = true; return; }
+    else if (d.ck) { cubeKind = d.ck; cubeRar = null; cubeTable = null; ui.peek = null; dirty = true; return; }
+    else if (d.cr != null) { cubeRar = +d.cr; cubeTable = null; ui.peek = null; dirty = true; return; }
+    else if (d.sk) { scrapKind = d.sk; scrapSel = null; ui.peek = null; armKey = null; dirty = true; return; }
+    else if (d.sr != null) { scrapRar = +d.sr; scrapSel = null; ui.peek = null; armKey = null; dirty = true; return; }
     else if (d.fpop) { wkFpop = !wkFpop; dirty = true; return; }
     else if (d.wf) { if (d.wf === "unl") wkUnl = !wkUnl; else if (d.wf === "idle") wkIdle = !wkIdle; else wkOpen = !wkOpen; wkRank = new Map(); dirty = true; return; }
     else if (d.wsort) { wkSort = d.wsort; wkRank = new Map(); dirty = true; return; }
@@ -93,9 +95,12 @@
     else if (d.setsk) { const [i, id] = d.setsk.split(":"); r = G.setSkill(+i, id); }
     else if (d.mergeall) { r = G.mergeAll(); toast(r.ok ? t("merged_list", { list: r.made.slice(0, 4).map(m => LOC.rar[m.rar] + " " + nameOf(m.kind, { id: m.id, rar: m.rar })).join("、") + (r.made.length > 4 ? t("and_more", { n: r.made.length }) : "") }) : t("nothing_merge")); }
     else if (d.scrapall != null) {
-      const key = "sa:" + scrapKind + ":" + d.scrapall;
-      if (+d.scrapall >= 2 && !armed(key)) { arm(key); return; }
-      armKey = null; ui.peek = null; r = G.scrapAll(+d.scrapall, scrapKind === "all" ? undefined : scrapKind); toast(r.ok ? t("scrap_got", { d: r.dust, m: nf(r.magic) }) : t("nothing_scrap")); }
+      // 分解勾上的那些（没点过格子就是选的那一档）；勾到稀有以上要再点一次
+      const key = "sa:" + scrapKind + ":" + d.scrapall, list = scrapPicked(+d.scrapall);
+      if (list.some(x => rarOf(x.k, x.o) >= 2) && !armed(key)) { arm(key); return; }
+      armKey = null; ui.peek = null; let dust = 0, mg = 0, n = 0;
+      for (const { k, o } of list) { const q = k === "item" ? G.scrap(o.uid) : G.scrapMob(o.uid); if (q.ok) { n++; dust += q.dust || 0; mg += q.magic || 0; } }
+      scrapSel = null; r = { ok: n > 0 }; toast(n ? t("scrap_got", { d: dust, m: nf(mg) }) : t("nothing_scrap")); }
     else if (d.filter) ui.filter = d.filter;
     else if (d.bk) { ui.bagKind = d.bk; ui.filter = "all"; gpick = false; if (ui.sel && (ui.sel.kind === "glyph") !== (ui.bagKind === "glyph")) ui.sel = null; }
     else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); wkBack = true; ui.slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); ui.tab = "here"; ui.dkKind = k; ui.pick = null; ui.dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
@@ -186,7 +191,14 @@
       dirty = true; return;
     }
     const wc = ui.tab === "bag" && e.target.closest(".cell[data-uid]");
-    if (wc && ui.wkTab !== "store") { if (wc.dataset.k !== "glyph") { const u = +wc.dataset.uid; ui.peek = ui.peek && ui.peek.uid === u ? null : { kind: wc.dataset.k, uid: u }; dirty = true; } return; }
+    // 合成：点候选或台上的一件，放上台或拿下来；分解：点一件勾上或去掉（方案甲）。台子右边的产出格不算
+    if (wc && ui.wkTab !== "store") {
+      if (wc.dataset.k === "glyph" || wc.classList.contains("cb-out")) return;
+      const u = +wc.dataset.uid;
+      if (ui.wkTab === "cube") cubeToggle(cubeKind, cubeRar, u);
+      else if (ui.wkTab === "scrap") { scrapToggle(scrapRar, wc.dataset.k, u); armKey = null; }
+      ui.peek = null; dirty = true; return;
+    }
     if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; setSel(ui.sel && ui.sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
     const row = wkOn && e.target.closest("[data-aff]");
     if (row) { affSel = +row.dataset.aff; gpick = false; dirty = true; return; }
@@ -199,7 +211,7 @@
   $("floorpane").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { ui.tab = "here"; saveUi(); } }, true);
   $("floorpane").addEventListener("click", onPanelClick);
   // 桌面左下仓库：别的页签下点了格子，右边换回布置页看这一件（合成、分解页里的用法在下一步）
-  $("stash").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest(".cell[data-uid]")) { ui.tab = "here"; lastTab = null; saveUi(); } }, true);
+  $("stash").addEventListener("click", e => { if (ui.tab !== "here" && !(ui.tab === "bag" && ui.wkTab !== "store") && e.target.closest(".cell[data-uid]")) { ui.tab = "here"; lastTab = null; saveUi(); } }, true);
   $("stash").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("click", e => {
     const b = e.target.closest("[data-wearpick]"); if (!b) return;

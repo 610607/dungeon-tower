@@ -1014,7 +1014,19 @@ impl Game {
                 } else {
                     s(1)
                 };
-                self.cube_merge(n(0), &kind).unwrap_or_else(|| ok(false))
+                // 第三个参数（可选）：玩家在台上换过的料，按 uid 给；不够的照旧按顺序补（方案甲，设计者 12-16）
+                let pick: Vec<Uid> = args
+                    .get(2)
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(Value::as_u64)
+                            .map(|x| x as Uid)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.cube_merge_with(n(0), &kind, &pick)
+                    .unwrap_or_else(|| ok(false))
             }
             "deployAll" => self.deploy_all(),
             "autoFill" => {

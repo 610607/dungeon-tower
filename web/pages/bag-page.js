@@ -37,44 +37,68 @@
     return html`<div class="cb-glist">${rows.length ? rows.map(g => { const gl = g[0], ok = g.length >= 3;
       return html`<div class="cb-grow"><${GlyphCell} gl=${gl} count=${g.length} /><${Raw} markup=${`${affixFace(gl)} ${tierLab(gl.t)} → ${tierLab((gl.t || 1) + 1)}<br><small>${t("cb_have", { n: g.length, m: 3 })}</small>`} /><button class=${ok ? "gold" : ""} data-gmerge=${gl.uid} disabled=${!ok}>${ok ? t("cb_go") : t("cb_short", { n: 3 - g.length })}</button></div>`; }) : html`<div class="small">${t("gl_none")}</div>`}</div>`;
   }
+  // 合成台的状态（选档、台上的料、候选），台子和候选格（手机在页里，桌面在左下仓库）共用
+  function cubeState() {
+    const k = cubeKind, need = G.cubeNeed(k), have = r => G.cubeMergeable(r, k).length;
+    const cubeTiers = Array.from({ length: B.rar_merge_max ?? 3 }, (_, i) => i);
+    if (cubeRar == null || cubeRar < 0 || cubeRar >= cubeTiers.length) { cubeRar = cubeTiers.find(r => have(r) >= need) ?? 0; }
+    const r = cubeRar, list = G.cubeMergeable(r, k), eat = cubeEat(list, need);
+    return { k, need, have, cubeTiers, r, list, eat, ok: eat.length >= need };
+  }
+  // 候选格：这一档能用的在前（台上的标“用”，点了放上台或拿下来），锁定、上阵的压暗排后
+  function CubeSide() {
+    const st = S();
+    if (cubeKind === "glyph") return null;
+    const { k, r, list, eat } = cubeState();
+    const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
+    return html`<div class="cb-h">${t("cb_cand2", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag mark=${useSet.has(o.uid) ? "use" : ""} />`)}${rest.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag dim tag=${G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : ""} />`)}</div>`;
+  }
   function CubeTab() {
     const st = S(), glyphOn = G.featOpen("glyph") || glyphs().length;
     if (cubeKind === "glyph" && !glyphOn) cubeKind = "item";
     const kinds = ["item", "mob"].concat(glyphOn ? ["glyph"] : []);
     const kindRow = html`<div class="cb-kinds">${kinds.map(k => html`<${Tier} on=${cubeKind === k} data-ck=${k}>${t("cb_kind_" + k, { n: k === "glyph" ? 3 : G.cubeNeed(k) })}</${Tier}>`)}</div>`;
     if (cubeKind === "glyph") return html`<div class="wk-body"><div class="cb-bench">${kindRow}<${CubeGlyph} /></div><div class="cb-side"></div></div><${PeekCard} />`;
-    const k = cubeKind, need = G.cubeNeed(k), have = r => G.cubeMergeable(r, k).length;
-    const cubeTiers = Array.from({ length: B.rar_merge_max ?? 3 }, (_, i) => i);
-    if (cubeRar == null || cubeRar < 0 || cubeRar >= cubeTiers.length) { cubeRar = cubeTiers.find(r => have(r) >= need) ?? 0; }
-    const r = cubeRar, list = G.cubeMergeable(r, k), eat = list.slice(0, need), ok = list.length >= need, od = G.cubeOdds(r, k), times = Math.floor(list.length / need);
+    const { k, need, have, cubeTiers, r, list, eat, ok } = cubeState();
+    const od = G.cubeOdds(r, k), times = Math.floor(list.length / need);
     const last = cubeLast && cubeLast.kind === k && findAny(k, cubeLast.uid);
     const hunt = (S().huntTargets || {})[S().region] || "";
     const odds = od.odds.map(x => `${t(k + "." + x.id)} ${Math.round(x.p * 100)}%${hunt === k + ":" + x.id ? " ×2" : ""}`).join("　");
     const up = last && !G.placeOf(k, last.uid) && upTarget(k, last);
-    // 候选格：这一档能用的在前（会用掉的标“用”），锁定、上阵的压暗排后
-    const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
-    const peekSel = o => ui.peek && ui.peek.uid === o.uid;
+    const short = need - (cubeTable ? eat.length : list.length);
     return html`<div class="wk-body"><div class="cb-bench">${kindRow}
       <div class="cb-tiers">${cubeTiers.map(x => html`<${Tier} on=${r === x} ready=${have(x) >= need} data-cr=${x}>${LOC.rar[x]}→${LOC.rar[x + 1]}<small>${have(x)}/${need}</small></${Tier}>`)}</div>
-      <div class="cb-table">${eat.map(o => html`<${Cell} kind=${k} o=${o} nodrag />`)}${Array.from({ length: need - eat.length }, () => html`<span class="cell empty"></span>`)}<span class="cb-arrow">→</span>${last ? html`<${Cell} kind=${k} o=${last} nodrag mark="new" extra="cb-out" />` : html`<span class=${`cell empty cb-out r${r + 1}`}>?</span>`}</div>
-      <div class="cb-btns"><button class=${`main ${ok ? "gold" : ""}`} data-cube=${`${k}:${r}`} disabled=${!ok}>${ok ? t("cb_go") : t("cb_short", { n: need - list.length })}</button><button data-cubeall=${`${k}:${r}`} disabled=${times < 2}>${t("cb_all", { n: times })}</button></div></div>
-      <div class="cb-side"><div class="cb-h">${t("cb_cand", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag mark=${useSet.has(o.uid) ? "use" : ""} sel=${peekSel(o)} />`)}${rest.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag dim tag=${G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : ""} sel=${peekSel(o)} />`)}</div></div>
+      <div class="cb-table">${eat.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag />`)}${Array.from({ length: need - eat.length }, () => html`<span class="cell empty"></span>`)}<span class="cb-arrow">→</span>${last ? html`<${Cell} kind=${k} o=${last} nodrag mark="new" extra="cb-out" />` : html`<span class=${`cell empty cb-out r${r + 1}`}>?</span>`}</div>
+      <div class="cb-btns"><button class=${`main ${ok ? "gold" : ""}`} data-cube=${`${k}:${r}`} disabled=${!ok}>${ok ? t("cb_go") : t("cb_short", { n: short })}</button>${cubeTable ? html`<button data-cubeauto="1">${t("cb_auto")}</button>` : null}<button data-cubeall=${`${k}:${r}`} disabled=${times < 2}>${t("cb_all", { n: times })}</button></div></div>
+      <div class="cb-side"><${CubeSide} /></div>
       <div class="cb-foot"><div class="cb-info"><b>${ok ? t("cb_out", { r: LOC.rar[r + 1], lv: od.ilvl }) : t("cb_out0", { r: LOC.rar[r + 1] })}</b><div class="small">${odds}</div></div>
       ${last ? html`<div class="cb-res"><${Raw} as="b" markup=${t("cb_last", { name: `<span class="rar${rarOf(k, last)}">${nameOf(k, last)}</span>`, r: LOC.rar[rarOf(k, last)], lv: last.ilvl || 1 })} />${up ? html`<button class="sm gold" data-equip=${`${k}:${last.uid}:${up.fi}:${up.si}`}>${t("pack_go", { n: st.floors[up.fi].depth })}</button>` : null}<div class="small">${t("cb_ate", { list: cubeLast.eaten.join("、") })}</div></div>` : null}
-      ${G.unlocked("auto_merge") ? html`<div class="wk-auto"><span>${t("auto_merge_h")}</span><${Toggle} on=${G.autoOn("auto_merge")} data-feat="auto_merge">${t(G.autoOn("auto_merge") ? "set_on" : "set_off")}</${Toggle}></div>` : html`<div class="wk-auto"><span>${t("auto_merge_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_merge") })}</span></div>`}</div></div><${PeekCard} />`;
+      ${G.unlocked("auto_merge") ? html`<div class="wk-auto"><span>${t("auto_merge_h")}</span><${Toggle} on=${G.autoOn("auto_merge")} data-feat="auto_merge">${t(G.autoOn("auto_merge") ? "set_on" : "set_off")}</${Toggle}></div>` : html`<div class="wk-auto"><span>${t("auto_merge_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_merge") })}</span></div>`}</div></div>`;
+  }
+  // 分解：按档一键勾（选档），再点格子增减；候选是所有能分解的，勾上的标“分”（方案甲）
+  function scrapState() {
+    const pv = [0, 1, 2].map(r => scrapPreview(r));
+    if (scrapRar == null || scrapRar < 0 || scrapRar > 2) scrapRar = pv.findIndex(p => p.n > 0) < 0 ? 0 : pv.findIndex(p => p.n > 0);
+    const r = scrapRar, picked = scrapPicked(r), sum = G.scrapSum(picked.map(x => ({ k: x.k, uid: x.o.uid })));
+    return { pv, r, picked, sum, hi: picked.some(x => rarOf(x.k, x.o) >= 2) };
+  }
+  function ScrapSide() {
+    const { picked } = scrapState(), on = new Set(picked.map(x => x.k + ":" + x.o.uid));
+    // 顺序不跟着勾选变（点了不跳位置），按核心给的顺序排
+    const sorted = scrapPreview(SCRAP_ALL).list;
+    return html`<div class="cb-h">${t("sc_pick_h", { n: picked.length })}${scrapSel ? html` <button class="sm" data-screset="1">${t("sc_reset")}</button>` : null}</div><div class="wk-grid cb-grid" id="wk-grid">${sorted.length ? sorted.map(({ k, o }) => { const c = on.has(k + ":" + o.uid); return html`<${Cell} key=${k + o.uid} kind=${k} o=${o} nodrag mark=${c ? "cut" : ""} dim=${!c} />`; }) : html`<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
   }
   function ScrapTab() {
-    const st = S(), kinds = ["all", "item", "mob"], pv = [0, 1, 2].map(r => scrapPreview(r));
-    if (scrapRar == null || scrapRar < 0 || scrapRar > 2) scrapRar = pv.findIndex(p => p.n > 0) < 0 ? 0 : pv.findIndex(p => p.n > 0);
-    const r = scrapRar, p = pv[r], key = "sa:" + scrapKind + ":" + r, sure = r < 2 || armed(key);
+    const st = S(), kinds = ["all", "item", "mob"], { pv, r, sum, hi } = scrapState();
+    const key = "sa:" + scrapKind + ":" + r, sure = !hi || armed(key);
     const cap = G.autoScrapCap(), on = st.autoScrapOn, cur = Math.min(st.autoScrapRar ?? cap, cap);
     return html`<div class="wk-body"><div class="cb-bench">
       <div class="cb-kinds">${kinds.map(k => html`<${Tier} on=${scrapKind === k} data-sk=${k}>${t(k === "all" ? "f_all" : "tab_" + k)}</${Tier}>`)}</div>
-      <div class="cb-tiers">${[0, 1, 2].map(x => html`<${Tier} on=${r === x} data-sr=${x}>${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>${t("sc_n", { n: pv[x].n })}</small></${Tier}>`)}</div>
-      <div class="cb-btns"><button class=${`main ${p.n ? "gold" : ""}${sure ? "" : " arm"}`} data-scrapall=${r} disabled=${!p.n}>${armed(key) ? t("scrap_all_confirm", { n: p.n }) : t("sc_go", { n: p.n })}</button></div></div>
-      <div class="cb-side"><div class="cb-h">${t("sc_list_h", { n: p.n })}</div><div class="wk-grid cb-grid" id="wk-grid">${p.list.length ? p.list.map(({ k, o }) => html`<${Cell} key=${k + o.uid} kind=${k} o=${o} nodrag sel=${ui.peek && ui.peek.uid === o.uid} />`) : html`<div class="dk-none">${t("nothing_scrap")}</div>`}</div></div>
-      <div class="cb-foot"><div class="cb-info"><b>${t("sc_sum", { n: p.n, d: nf(p.d), m: nf(p.m) })}</b><div class="small">${t("sc_safe")}</div></div>
-      ${cap >= 0 ? html`<div class="wk-auto col"><span>${t("sc_auto_h")}</span><div class="cb-tiers"><${Tier} on=${!on} data-ascrap="-1">${t("set_off")}</${Tier}>${Array.from({ length: cap + 1 }, (_, x) => html`<${Tier} on=${on && cur === x} data-ascrap=${x}>${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}</${Tier}>`)}</div></div>` : html`<div class="wk-auto"><span>${t("sc_auto_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_scrap") })}</span></div>`}</div></div><${PeekCard} />`;
+      <div class="cb-tiers">${[0, 1, 2].map(x => html`<${Tier} on=${r === x && !scrapSel} data-sr=${x}>${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>${t("sc_n", { n: pv[x].n })}</small></${Tier}>`)}</div>
+      <div class="cb-btns"><button class=${`main ${sum.n ? "gold" : ""}${sure ? "" : " arm"}`} data-scrapall=${r} disabled=${!sum.n}>${armed(key) ? t("scrap_all_confirm", { n: sum.n }) : t("sc_go", { n: sum.n })}</button></div></div>
+      <div class="cb-side"><${ScrapSide} /></div>
+      <div class="cb-foot"><div class="cb-info"><b>${t("sc_sum", { n: sum.n, d: nf(sum.d), m: nf(sum.m) })}</b><div class="small">${t("sc_safe")}</div></div>
+      ${cap >= 0 ? html`<div class="wk-auto col"><span>${t("sc_auto_h")}</span><div class="cb-tiers"><${Tier} on=${!on} data-ascrap="-1">${t("set_off")}</${Tier}>${Array.from({ length: cap + 1 }, (_, x) => html`<${Tier} on=${on && cur === x} data-ascrap=${x}>${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}</${Tier}>`)}</div></div>` : html`<div class="wk-auto"><span>${t("sc_auto_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_scrap") })}</span></div>`}</div></div>`;
   }
   function BagPage() {
     const mergeOn = G.featOpen("merge");
