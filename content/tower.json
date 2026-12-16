@@ -2485,6 +2485,9 @@
    "id": "oil",
    "vuln": {
     "fire": 0.5
+   },
+   "aff": {
+    "coat": 1
    }
   },
   {
@@ -2494,20 +2497,29 @@
    "vuln": {
     "all": 0.05
    },
-   "decay": 1
+   "decay": 1,
+   "aff": {
+    "haste": 0.03
+   }
   },
   {
    "id": "burn",
    "hold": "stack",
    "max": 10,
-   "decay": 1
+   "decay": 1,
+   "aff": {
+    "atk": 0.05
+   }
   },
   {
    "id": "poison",
    "hold": "stack",
    "max": 10,
    "decay": 1,
-   "decay_every": 2
+   "decay_every": 2,
+   "aff": {
+    "heal": 0.001
+   }
   },
   {
    "id": "ice",
@@ -2515,6 +2527,9 @@
    "max": 10,
    "vuln": {
     "blade": 0.1
+   },
+   "aff": {
+    "guard": 0.05
    }
   },
   {
@@ -2837,7 +2852,8 @@
    "atk": 4,
    "aspd": 1.3,
    "traits": [
-    "res_fire"
+    "res_fire",
+    "aff_burn"
    ],
    "elem": "fire",
    "act": [
@@ -3083,6 +3099,9 @@
       "s": 6
      }
     ]
+   ],
+   "traits": [
+    "aff_burn"
    ]
   },
   {
@@ -3199,7 +3218,8 @@
    "armor": 1,
    "traits": [
     "purify",
-    "res_dark"
+    "res_dark",
+    "aff_fear"
    ],
    "elem": "blade",
    "act": [],
@@ -3252,7 +3272,8 @@
    "aspd": 1.5,
    "armor": 3,
    "traits": [
-    "res_ice"
+    "res_ice",
+    "aff_ice"
    ],
    "elem": "ice",
    "act": [],
@@ -5083,7 +5104,9 @@
    ],
    "sp": 36,
    "armor": 1,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "pool": {
     "do": [
      "hurt",
@@ -5186,7 +5209,9 @@
    ],
    "sp": 13,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_fear"
+   ],
    "pool": {
     "do": [
      "fear",
@@ -5289,7 +5314,9 @@
    ],
    "sp": 54,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "role": "setup",
    "pool": {
     "do": [
@@ -5383,7 +5410,9 @@
    ],
    "sp": 10,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "role": "setup",
    "pool": {
     "do": [
@@ -5498,7 +5527,9 @@
    ],
    "sp": 42,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_oil"
+   ],
    "pool": {
     "do": [
      "oil",
@@ -5613,7 +5644,8 @@
    "sp": 17,
    "armor": 0,
    "traits": [
-    "res_fire"
+    "res_fire",
+    "aff_burn"
    ],
    "role": "setup",
    "pool": {
@@ -5833,7 +5865,9 @@
    ],
    "sp": 33,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "pool": {
     "do": [
      "hurt",
@@ -5961,7 +5995,9 @@
    ],
    "sp": 22,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_burn"
+   ],
    "role": "setup",
    "pool": {
     "do": [
@@ -6090,7 +6126,9 @@
    ],
    "sp": 16,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_fear"
+   ],
    "pool": {
     "do": [
      "fear",
@@ -6206,7 +6244,8 @@
    "sp": 24,
    "armor": 0,
    "traits": [
-    "res_ice"
+    "res_ice",
+    "aff_ice"
    ],
    "pool": {
     "do": [
@@ -6296,7 +6335,9 @@
    ],
    "sp": 120,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "domain": {
     "cls": "keep",
     "souls": 1
@@ -6365,12 +6406,12 @@
    "sp": 132,
    "armor": 0,
    "traits": [
-    "res_fire"
+    "res_fire",
+    "aff_burn"
    ],
    "domain": {
     "cls": "immune",
-    "immune": "burn",
-    "hot_atk": 0.15
+    "immune": "burn"
    }
   },
   {
@@ -6422,7 +6463,9 @@
    ],
    "sp": 108,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "domain": {
     "cls": "keep",
     "second": 0.5
@@ -6491,7 +6534,9 @@
    ],
    "sp": 144,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "domain": {
     "cls": "keep",
     "hold": "poison"
@@ -6626,7 +6671,9 @@
    ],
    "sp": 114,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_fear"
+   ],
    "domain": {
     "cls": "turn",
     "charm": 3
@@ -6687,7 +6734,9 @@
    ],
    "sp": 126,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_poison"
+   ],
    "domain": {
     "cls": "pass",
     "relay": true
@@ -6854,7 +6903,9 @@
    "elem": "fire",
    "sp": 102,
    "armor": 0,
-   "traits": [],
+   "traits": [
+    "aff_burn"
+   ],
    "skill": {
     "id": "inferno",
     "cd": 6
@@ -7051,7 +7102,8 @@
    "sp": 114,
    "armor": 0,
    "traits": [
-    "res_ice"
+    "res_ice",
+    "aff_ice"
    ],
    "domain": {
     "cls": "keep",
@@ -7122,7 +7174,8 @@
    "sp": 156,
    "armor": 1,
    "traits": [
-    "res_ice"
+    "res_ice",
+    "aff_ice"
    ],
    "domain": {
     "cls": "pass",

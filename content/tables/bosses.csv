@@ -1,14 +1,14 @@
-id,名字,art,color,hp,atk,aspd,elem,skill.id,skill.cd,skill2.id,own,sp,armor,traits,domain.cls,domain.souls,domain.immune,domain.hot_atk,domain.second,domain.hold,domain.free_first,domain.charm,skill2.aspd_x,domain.relay,from,domain.rx_guard,domain.heal_hurts,domain.rx_burn,domain.hurt_poison,borrow
-shade,死神,shade,#6b54a8,200,8,1.5,dark,dread,6,nightfall,"[""mob_atk"", ""rise_x"", ""mob_regen""]",120,0,[],keep,1,,,,,,,,,,,,,,
-salamander,炎魔,salamander,#c9532b,220,9,1.5,fire,blaze,5,kindle,"[""mob_atk"", ""rise_x"", ""mob_revive""]",132,0,"[""res_fire""]",immune,,burn,0.15,,,,,,,,,,,,
-lich,巫妖,lich,#5d8fa8,180,7,1.6,dark,raise,12,undying,"[""mob_revive"", ""mob_regen"", ""mob_atk""]",108,0,[],keep,,,,0.5,,,,,,,,,,,
-manticore,美杜莎,manticore,#509652,240,10,1.5,poison,venom,6,sweep,"[""mob_atk"", ""mob_regen"", ""mob_revive""]",144,0,[],keep,,,,,poison,,,,,,,,,,
-doppel,幻术师,doppel,#c99a32,200,8,1.5,blade,mirror,8,echo_in,"[""rise_x"", ""mob_atk"", ""mob_regen""]",120,0,[],make,,,,,,true,,,,,,,,,
-succubus,魅魔,succubus,#c04a8a,190,7,1.4,dark,charm,10,allure,"[""mob_regen"", ""rise_x"", ""mob_revive""]",114,0,[],turn,,,,,,,3,,,,,,,,
-ratking,鼠王,ratking,#8a7a5a,210,8,1.5,poison,summon,8,rally,"[""mob_revive"", ""rise_x"", ""mob_regen""]",126,0,[],pass,,,,,,,,0.8,true,,,,,,
-hero_knight,圣骑士,hero_knight,#7a6a9a,260,9,1.5,blade,guard,6,fall,"[""mob_regen"", ""mob_atk"", ""mob_revive""]",156,3,[],immune,,,,,,,,,,knight,0.5,,,,
-hero_priest,圣女,hero_priest,#7a6a9a,180,6,1.6,blade,mend,6,fall,"[""mob_revive"", ""mob_regen"", ""rise_x""]",108,0,[],turn,,,,,,,,,,priest,,true,,,
-hero_mage,大法师,hero_mage,#7a6a9a,170,9,1.4,fire,inferno,6,fall,"[""mob_atk"", ""rise_x"", ""mob_regen""]",102,0,[],make,,,,,,,,,,mage,,,1,,
-hero_bounty,猎魔人,hero_bounty,#7a6a9a,220,11,1.2,blade,hunt,6,fall,"[""mob_atk"", ""mob_revive"", ""rise_x""]",132,2,"[""res_poison""]",turn,,,,,,,,,,bounty,,,,1,
-yuki,雪女,yuki,#6fb7e0,190,7,1.4,ice,blizzard,6,chill,"[""mob_atk"", ""rise_x"", ""mob_regen""]",114,0,"[""res_ice""]",keep,,,,,ice,,,,,,,,,,succubus
-frost_giant,冰霜巨人,frost_giant,#8fd3ff,260,10,1.7,ice,avalanche,7,permafrost,"[""mob_atk"", ""mob_revive"", ""mob_regen""]",156,1,"[""res_ice""]",pass,,,,,,,,,,,,,,,lich
+id,名字,art,color,hp,atk,aspd,elem,skill.id,skill.cd,skill2.id,own,sp,armor,traits,domain.cls,domain.souls,domain.immune,domain.second,domain.hold,domain.free_first,domain.charm,skill2.aspd_x,domain.relay,from,domain.rx_guard,domain.heal_hurts,domain.rx_burn,domain.hurt_poison,borrow
+shade,死神,shade,#6b54a8,200,8,1.5,dark,dread,6,nightfall,"[""mob_atk"", ""rise_x"", ""mob_regen""]",120,0,"[""aff_poison""]",keep,1,,,,,,,,,,,,,
+salamander,炎魔,salamander,#c9532b,220,9,1.5,fire,blaze,5,kindle,"[""mob_atk"", ""rise_x"", ""mob_revive""]",132,0,"[""res_fire"", ""aff_burn""]",immune,,burn,,,,,,,,,,,,
+lich,巫妖,lich,#5d8fa8,180,7,1.6,dark,raise,12,undying,"[""mob_revive"", ""mob_regen"", ""mob_atk""]",108,0,"[""aff_poison""]",keep,,,0.5,,,,,,,,,,,
+manticore,美杜莎,manticore,#509652,240,10,1.5,poison,venom,6,sweep,"[""mob_atk"", ""mob_regen"", ""mob_revive""]",144,0,"[""aff_poison""]",keep,,,,poison,,,,,,,,,,
+doppel,幻术师,doppel,#c99a32,200,8,1.5,blade,mirror,8,echo_in,"[""rise_x"", ""mob_atk"", ""mob_regen""]",120,0,[],make,,,,,true,,,,,,,,,
+succubus,魅魔,succubus,#c04a8a,190,7,1.4,dark,charm,10,allure,"[""mob_regen"", ""rise_x"", ""mob_revive""]",114,0,"[""aff_fear""]",turn,,,,,,3,,,,,,,,
+ratking,鼠王,ratking,#8a7a5a,210,8,1.5,poison,summon,8,rally,"[""mob_revive"", ""rise_x"", ""mob_regen""]",126,0,"[""aff_poison""]",pass,,,,,,,0.8,true,,,,,,
+hero_knight,圣骑士,hero_knight,#7a6a9a,260,9,1.5,blade,guard,6,fall,"[""mob_regen"", ""mob_atk"", ""mob_revive""]",156,3,[],immune,,,,,,,,,knight,0.5,,,,
+hero_priest,圣女,hero_priest,#7a6a9a,180,6,1.6,blade,mend,6,fall,"[""mob_revive"", ""mob_regen"", ""rise_x""]",108,0,[],turn,,,,,,,,,priest,,true,,,
+hero_mage,大法师,hero_mage,#7a6a9a,170,9,1.4,fire,inferno,6,fall,"[""mob_atk"", ""rise_x"", ""mob_regen""]",102,0,"[""aff_burn""]",make,,,,,,,,,mage,,,1,,
+hero_bounty,猎魔人,hero_bounty,#7a6a9a,220,11,1.2,blade,hunt,6,fall,"[""mob_atk"", ""mob_revive"", ""rise_x""]",132,2,"[""res_poison""]",turn,,,,,,,,,bounty,,,,1,
+yuki,雪女,yuki,#6fb7e0,190,7,1.4,ice,blizzard,6,chill,"[""mob_atk"", ""rise_x"", ""mob_regen""]",114,0,"[""res_ice"", ""aff_ice""]",keep,,,,ice,,,,,,,,,,succubus
+frost_giant,冰霜巨人,frost_giant,#8fd3ff,260,10,1.7,ice,avalanche,7,permafrost,"[""mob_atk"", ""mob_revive"", ""mob_regen""]",156,1,"[""res_ice"", ""aff_ice""]",pass,,,,,,,,,,,,,,lich

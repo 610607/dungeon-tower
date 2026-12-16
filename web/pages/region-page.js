@@ -58,7 +58,7 @@
         return html`<div class="camp-pin" style=${`left:${c.pos[0]}%;top:${c.pos[1]}%`}><button class=${`camp${c.id === curCamp ? " cur" : ""}${open ? "" : " locked"}`} data-camp=${c.id} disabled=${!open}><b>${t("camp." + c.id)}</b><small>${open ? campKinds(c).map(k => t("kind." + k)).join("、") : t("camp_lock", { n: starN(c.open) })}</small></button></div>`; })}</div>
       ${cc ? html`<div class="camp-card"><b>${t("camp." + cc.id)}</b>
         <div class="small">${t("camp_foes")}：${campKinds(cc).map(k => { const tg = kindTags(k); return t("kind." + k) + (tg ? `（${tg}）` : ""); }).join("、")}</div>
-        ${[...new Set(campKinds(cc).flatMap(k => (G.KINDS[k] || {}).traits || []))].map(x => html`<div class="small dim">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</div>`)}
+        ${[...new Set(campKinds(cc).flatMap(k => (G.KINDS[k] || {}).traits || []))].map(x => html`<div class="small dim">${t("trait." + x)}：${traitDesc(x)}</div>`)}
         <div class="small dim">${t("camp_spec")}</div><div class="camp-drops">${campPool(cc).map(([k, id]) => html`<span><i class="art-icon" style=${artStyle(k + "." + id, 32)}></i><small>${t(k + "." + id)}</small></span>`)}</div></div>` : null}</${Box}>`;
   }
   // 刷图效率

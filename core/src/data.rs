@@ -122,6 +122,9 @@ pub struct Tag {
     pub decay: Option<Fx>,
     /// 每几拍掉一次（不写是每拍）。
     pub decay_every: Option<Fx>,
+    /// 相性的好处（12-16 甲）：带着这种相性的单位身上每有一层，拿多少。
+    /// atk 攻击 +几成、heal 每拍回复生命上限的几成、guard 受到的物理伤害 -几成、haste 攻击间隔 -几成、coat 受到攻击时给攻击者叠几层。
+    pub aff: Option<IdMap<Fx>>,
 }
 
 /// 反应：两个标签在同一个载体上相遇就发生，对谁都一样（12-14 定稿，plan/pool_reactions.csv）。
@@ -195,10 +198,8 @@ pub struct Domain {
     pub cls: Option<Id>,
     /// 本层有单位倒下留下残魂，下一拍变成在场冒险者的惊恐。
     pub souls: Option<Fx>,
-    /// 我方不受这个标签的伤害。
+    /// 本层我方单位获得这个标签的相性（12-16 甲：炎魔“本层部下获得火相性”）。
     pub immune: Option<Id>,
-    /// 带燃烧的部下每层攻击 +几成。
-    pub hot_atk: Option<Fx>,
     /// 部下倒下后以几成生命再站起来一次。
     pub second: Option<Fx>,
     /// 本层这个标签不消退。

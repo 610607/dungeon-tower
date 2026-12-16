@@ -306,14 +306,14 @@
     "tab_region": "地区",
     "fp_boss": "层主",
     "save_unread_t": "存档没读成",
-  "save_unread_s": "{why}。原存档已另存，开始新游戏。",
-  "err.save.unreadable": "存档读不出来",
-  "err.save.not_ours": "不是这个游戏的存档",
-  "err.save.too_new": "存档版本比游戏新",
-  "err.save.too_old": "存档版本过旧",
-  "err.save.checksum": "存档已损坏",
-  "err.save.bad_shape": "存档结构不对",
-  "why_bare": "没有部下，冒险者直接走过",
+    "save_unread_s": "{why}。原存档已另存，开始新游戏。",
+    "err.save.unreadable": "存档读不出来",
+    "err.save.not_ours": "不是这个游戏的存档",
+    "err.save.too_new": "存档版本比游戏新",
+    "err.save.too_old": "存档版本过旧",
+    "err.save.checksum": "存档已损坏",
+    "err.save.bad_shape": "存档结构不对",
+    "why_bare": "没有部下，冒险者直接走过",
     "boss_fell": "B{n} {name}倒下，{s} 后复活",
     "why_boss_rev2": "层主倒下，{s} 后复活，部下照常拦截",
     "why_boss_rev": "层主倒下，{s} 后复活，这层没人拦",
@@ -987,7 +987,12 @@
     "res_fire": "火抗性",
     "res_poison": "毒抗性",
     "res_blade": "物理抗性",
-    "purify": "净化"
+    "purify": "净化",
+    "aff_burn": "火相性",
+    "aff_poison": "毒相性",
+    "aff_ice": "冰相性",
+    "aff_fear": "暗相性",
+    "aff_oil": "油相性"
   },
   "trait_desc": {
     "res_ice": "冰伤减半",
@@ -997,7 +1002,12 @@
     "res_fire": "火伤减半",
     "res_poison": "毒伤减半",
     "res_blade": "物理伤害减半",
-    "purify": "离层去掉一层燃烧，没有就卸下携宝"
+    "purify": "离层去掉一层燃烧，没有就卸下携宝",
+    "aff_burn": "不受火伤害；每有一层燃烧，攻击 +{p}%",
+    "aff_poison": "不受毒伤害；每有一层中毒，每拍回复 {p}% 生命",
+    "aff_ice": "不受冰伤害，冰痕不加易伤；每有一层冰痕，受到的物理伤害 -{p}%",
+    "aff_fear": "不受暗伤害，惊恐不扣士气、不加易伤；每有一层惊恐，攻击间隔 -{p}%",
+    "aff_oil": "沾油不加火易伤；受到攻击时，给攻击者叠 {p} 层沾油"
   },
   "vskill": {
     "dash": "疾跑",
@@ -1293,7 +1303,12 @@
     "res_fire": "火",
     "res_poison": "毒",
     "res_blade": "物",
-    "purify": "净"
+    "purify": "净",
+    "aff_burn": "火",
+    "aff_poison": "毒",
+    "aff_ice": "冰",
+    "aff_fear": "暗",
+    "aff_oil": "油"
   },
   "armor_name": [
     "无甲",
@@ -1471,7 +1486,7 @@
     "yuki": "本层的冰痕不消退",
     "frost_giant": "碎冰打在一名冒险者身上时，同层其他冒险者受到一半伤害",
     "shade": "本层有单位倒下留下残魂，下一拍变成在场冒险者的惊恐",
-    "salamander": "本层我方不受燃烧伤害；带燃烧的部下攻击更高",
+    "salamander": "本层我方获得火相性",
     "lich": "部下倒下后以一半生命再站起来一次",
     "manticore": "本层的中毒不消退",
     "doppel": "本层每种反应第一次发生时不消耗标签",

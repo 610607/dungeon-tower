@@ -124,11 +124,12 @@
   // 悬停（手机点按）看详情。先后由界面记（核心只给每种状态的层数）
   const stStack = {}, chipCache = {}, STACK_MAX = 60, STACK_SHOW = 12, CHIP_BIG = 5;
   const shade = (hex, k) => { const n = parseInt(hex.slice(1, 7), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-  function chipImg(id, big) {
-    let c = chipCache[id + (big ? "+" : "")];
+  function chipImg(id, big, good) {
+    const ck = id + (big ? "+" : "") + (good ? "!" : "");
+    let c = chipCache[ck];
     if (c) return c;
     const col = COIN[id] || "#c79bff";
-    c = chipCache[id + (big ? "+" : "")] = document.createElement("canvas"); c.width = 14; c.height = 7;
+    c = chipCache[ck] = document.createElement("canvas"); c.width = 14; c.height = 7;
     const o = c.getContext("2d");
     o.fillStyle = "#17183c"; o.beginPath(); o.ellipse(7, 4, 7, 3, 0, 0, 7); o.fill(); o.fillRect(0, 2, 14, 3);
     o.fillStyle = shade(col, 0.62); o.fillRect(1, 3, 12, 2); o.beginPath(); o.ellipse(7, 4.5, 6, 2, 0, 0, Math.PI); o.fill();
@@ -136,6 +137,8 @@
     o.fillStyle = col; o.beginPath(); o.ellipse(7, 2.5, 6, 2, 0, 0, 7); o.fill();
     // 大面值（一枚顶 CHIP_BIG 层）：金边，侧边白条换成金条
     if (big) { o.strokeStyle = "#ffd36a"; o.lineWidth = 1; o.beginPath(); o.ellipse(7, 2.5, 5.5, 1.6, 0, 0, 7); o.stroke(); o.fillStyle = "#ffd36a"; o.fillRect(3, 3, 2, 2); o.fillRect(9, 3, 2, 2); }
+    // 有相性（12-16 甲）：这枚是好筹码，外圈亮绿描边
+    if (good) { o.strokeStyle = "#9dffb0"; o.lineWidth = 1; o.beginPath(); o.ellipse(7, 3.5, 6.5, 3, 0, 0, 7); o.stroke(); }
     return c;
   }
   // 冒险者开门的速度（每局内秒），按最近几秒平滑；换层、门清零就重新量
@@ -148,7 +151,7 @@
     if (!(o.r > 0)) return null;
     return Math.max(1, Math.ceil(((B.door_need || 10) - d) / o.r / TS));
   }
-  function stChips(key, st, x, yBottom, unit, kind) {
+  function stChips(key, st, x, yBottom, unit, kind, fi) {
     const stack = stStack[key] || (stStack[key] = []);
     for (const [id] of ST_CHIPS) {
       const v = st && st[id], cur = Math.min(STACK_MAX, v === true ? 1 : v ? Math.max(1, Math.round(v)) : 0);
@@ -165,13 +168,14 @@
       if (k <= bigN) { if (k % CHIP_BIG === 0) chips.push([id, true]); } else chips.push([id, false]);
     }
     const shown = chips.slice(-STACK_SHOW), top = yBottom - 5 - (shown.length - 1) * 3;
-    shown.forEach(([id, big], i) => ctx.drawImage(chipImg(id, big), Math.round(x) - 7, yBottom - 7 - i * 3));
+    const aff = affTags(kind, unit, fi);
+    shown.forEach(([id, big], i) => ctx.drawImage(chipImg(id, big, aff.has(id)), Math.round(x) - 7, yBottom - 7 - i * 3));
     let total = 0; for (const [id] of ST_CHIPS) { const v = st[id]; if (v) total += v === true ? 1 : Math.round(v); }
     // 筹码在卡的左边（叠着排时右边的卡压住左边的，左边露在外面，设计者 12-16）；总层数写在这一摞顶上那枚的右边，垫一块暗底
     if (total > shown.length || shown.length < chips.length) { const tx = Math.round(x) + 9, ty = top; ctx.font = "800 8px sans-serif"; const tw = Math.ceil(ctx.measureText(String(total)).width) + 4; ctx.fillStyle = "#0b0912d0"; rr(tx, ty - 5, tw, 10, 3); ctx.fill(); cardText(String(total), tx + 2, ty, "#fff2e0", 8, "left"); }
     // 详情按最近一次沾上的先后列（新的在前）
     const ord = []; for (let i = stack.length - 1; i >= 0; i--) if (!ord.includes(stack[i])) ord.push(stack[i]);
-    hitList.push({ kind: "chips", key, unit, ukind: kind, st, ord: ord.reverse(), x: x - 10, y: top - 12, w: 20, h: yBottom - top + 14 });
+    hitList.push({ kind: "chips", key, unit, ukind: kind, fi, st, ord: ord.reverse(), x: x - 10, y: top - 12, w: 20, h: yBottom - top + 14 });
   }
   // 卡牌动效（设计者 12-16“卡牌对战动效也需要加入”）
   // 出手：先往后收一下蓄力，再朝目标那张卡冲过去、放大一点、歪向目标，再弹回原位；
@@ -285,7 +289,7 @@
         if (eta != null) { ctx.font = "800 8px sans-serif"; const s = t("cards_door", { s: eta }), tw = Math.ceil(ctx.measureText(s).width) + 4; ctx.fillStyle = "#0b0912c0"; rr(x + C.w - 3 - tw, y + 41, tw, 10, 3); ctx.fill(); cardText(s, x + C.w - 5, y + 46, "#ffd36a", 8, "right"); }
       }
       cardText(v.rar ? advName(v) : t("kind." + v.kind), x + C.w / 2, y + 68, v.rar ? RAR_COL[v.rar] : "#f0e2d0", 9);
-      stChips("v" + v.id, v.st, x + 8, y + 50, v, "visitor");
+      stChips("v" + v.id, v.st, x + 8, y + 50, v, "visitor", fi);
       if (v.stun > 0) { ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 2; rr(x + 1, y + 1, C.w - 2, C.h - 2, 5); ctx.stroke(); }
       ctx.globalAlpha = 1;
       if (pushed) ctx.restore();
@@ -320,7 +324,7 @@
           ctx.fillStyle = "#0b0912a0"; rr(cx, cy, bw, C.h, 5); ctx.fill();
           cardText(t("cards_revive", { s: Math.ceil(b.revive / TS) }), cx + bw / 2, cy + 28, "#9fc4ff", 11);
         } else {
-          stChips("b" + b.uid, b.st, cx + 8, cy + 50, b, "boss");
+          stChips("b" + b.uid, b.st, cx + 8, cy + 50, b, "boss", fi);
           const bm = G.bossMax(b);
           cardBar(cx + 3, cy + 53, bw - 6, 5, b.hp / bm.hp, "#62c97a");
           cardBar(cx + 3, cy + 59, bw - 6, 2, 1 - b.cd / bm.cd, "#a382f0");
@@ -357,7 +361,7 @@
         ctx.fillStyle = "#0b0912a0"; rr(cx, cy, C.w, C.h, 5); ctx.fill();
         cardText(t("cards_revive", { s: Math.ceil(m.revive / TS) }), cx + C.w / 2, cy + 28, "#9fc4ff", 10);
       } else {
-        stChips("m" + uid, m.st, cx + 8, cy + 50, m, "mob");
+        stChips("m" + uid, m.st, cx + 8, cy + 50, m, "mob", fi);
         const mx = G.mobMax(m);
         cardBar(cx + 3, cy + 53, C.w - 6, 5, m.hp / mx.hp, "#62c97a");
         if (mx.aspd > 0) cardBar(cx + 3, cy + 59, C.w - 6, 2, 1 - (m.atkT || 0) / mx.aspd, "#8fc7e8");
@@ -797,10 +801,11 @@
     return o ? { k: h.kind, o, key: (h.kind === "boss" ? "b" : h.kind === "mob" ? "m" : "i") + uid } : null;
   }
   const bpBar = (lab, v, m, col) => `<div class="bp-bar"><i style="width:${(m > 0 ? Math.max(0, Math.min(100, v / m * 100)) : 0).toFixed(1)}%;background:${col}"></i><span>${lab} ${nf(Math.round(v))} / ${nf(Math.round(m))}</span></div>`;
-  function bpStates(key, stt) {
+  function bpStates(key, stt, aff) {
     const stack = stStack[key] || [], ord = [];
     for (let i = stack.length - 1; i >= 0; i--) if (!ord.includes(stack[i])) ord.push(stack[i]);
-    const rows = ord.filter(id => stt && stt[id]).map(id => { const n = stt[id]; return `<div class="kw-ln"><b><i class="bp-dot" style="background:${COIN[id] || "#fff"}"></i>${t("cond." + id)}${n === true ? "" : " " + Math.round(n)}</b> ${t("kw_desc.st_" + id)}</div>`; }).join("");
+    // 有相性的那种写相性的说明（不受伤害、每层的好处），不写坏处
+    const rows = ord.filter(id => stt && stt[id]).map(id => { const n = stt[id], good = aff && aff.has(id); return `<div class="kw-ln${good ? " aff" : ""}"><b><i class="bp-dot" style="background:${COIN[id] || "#fff"}"></i>${t("cond." + id)}${n === true ? "" : " " + Math.round(n)}</b> ${good ? traitDesc("aff_" + id) : t("kw_desc.st_" + id)}</div>`; }).join("");
     return rows ? `<div class="bp-sec"><h4>${t("chips_t")}</h4>${rows}</div>` : "";
   }
   function bpHtml(u) {
@@ -822,7 +827,9 @@
       if (k === "item") body = sec(t("dc_fx"), itemText(o));
       else { const tx = k === "mob" ? mobText(o) : bossText(o); body = sec(t("dc_stat"), tx.stat) + sec(t("dc_skill"), tx.skill + (tx.pas ? "<br>" + tx.pas : "")); }
     }
-    return `<div class="bp-head"><div class="bp-art"><div class="art-icon" style="${artStyle(art, 48, 1)}"></div></div><div class="bp-id"><b${col ? ` style="color:${col}"` : ""}>${name}</b><small>${sub}</small></div></div>${live}${bpStates(key, o.st)}${body}`;
+    const aff = k === "item" ? new Set() : affTags(k, o, u.fi);
+    if (aff.size) sub += " · " + [...aff].map(x => t("trait.aff_" + x)).join("、");
+    return `<div class="bp-head"><div class="bp-art"><div class="art-icon" style="${artStyle(art, 48, 1)}"></div></div><div class="bp-id"><b${col ? ` style="color:${col}"` : ""}>${name}</b><small>${sub}</small></div></div>${live}${bpStates(key, o.st, aff)}${body}`;
   }
   function closeBp() { if (bp) { bp.remove(); bp = null; bpKey = ""; bpHit = null; bpLock = false; } }
   function placeBp(h) {

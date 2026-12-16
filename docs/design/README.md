@@ -27,6 +27,7 @@
 | [02-sentences.md](02-sentences.md) | 句子：时机、条件、对象、动作，以及怎么定一句的强度 |
 | [03-reactions.md](03-reactions.md) | 反应体系：四类反应、六条规矩、整张表、链 |
 | [04-builds.md](04-builds.md) | 流派：七套流派各靠什么、缺什么 |
+| [21-affinity.md](21-affinity.md) | **相性（12-16 定）**：标签两边一套规则，有相性的单位不受这一系伤害、每层拿好处；没人时标签照常消退 |
 | [05-equipment.md](05-equipment.md) | 装备：道具、部下、层主，稀有度、等级、定位 |
 | [06-affixes.md](06-affixes.md) | 词条和符文：五个槽、分组、阶、符文组合 |
 | [06b-rune-tags.md](06b-rune-tags.md) | 符文统一成标签：状态、事件两族，三个位置的读法，锁死和开放（12-14 定的方向） |
