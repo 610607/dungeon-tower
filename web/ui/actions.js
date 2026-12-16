@@ -177,7 +177,9 @@
       }
       if (cell.dataset.uid) {
         const u = +cell.dataset.uid, k = cell.dataset.k;
-        ui.pick = ui.pick && ui.pick.uid === u && ui.pick.kind === k ? null : { kind: k, uid: u };
+        const off = ui.pick && ui.pick.uid === u && ui.pick.kind === k;
+        ui.pick = off ? null : { kind: k, uid: u };
+        if (off) ui.slotSel = null;  // 再点一下取消：格位也放开，详情收起
         if (k === "glyph") ui.slotSel = null;
         affSel = null; gpick = false;
         G.markSeen(u); ui.dkDetail = false; dirty = true; return;
