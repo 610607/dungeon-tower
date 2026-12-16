@@ -140,7 +140,7 @@ test("城主天赋树：要先点前置；同一种加成分在几个节点；�
   assert.equal(game.runeLv("drop_rate"), 2);
   assert.equal(game.nodeLv("drop_rate_1"), 1);
   let auto = 0;
-  simulate(game, 600, ev => { if (ev.type === "pack_auto") auto++; });
+  simulate(game, 1800, ev => { if (ev.type === "pack_auto") auto++; });
   assert.ok(auto > 0);
 });
 

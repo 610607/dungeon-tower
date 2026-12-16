@@ -22,7 +22,9 @@ fn with_guest(boss: Option<&str>) -> (Game, Unit) {
     g.s.floors[0].rx_seen.clear();
     let u = Unit::V(vi);
     g.s.visitors[vi].st = Default::default();
-    g.s.visitors[vi].hp = fx(1e6);
+    // 只看反应本身：撤掉部下和道具，免得它们的句子掺进来。
+    g.s.floors[0].mobs.iter_mut().for_each(|m| *m = None);
+    g.s.floors[0].items.iter_mut().for_each(|m| *m = None);
     g.gain(u, tag::BURN, fx(2.0), Fx::ONE, 0);
     g.gain(u, tag::POISON, fx(3.0), Fx::ONE, 0);
     (g, u)
@@ -48,17 +50,41 @@ fn plain_floor_ignite_takes_the_oil() {
     assert_eq!(fired(&g, "toxic_oil") - tx, 0);
 }
 
-/// 幻术师的层：引燃第一次不消耗，但加出来的火马上又碰上油，引燃再发生一次，这次照常消耗。
-/// 所以油还是没留给毒油（现行规则；总案设想的是油留下、毒翻到 6，要改规则再重记）。
+/// 幻术师的层：引燃第一次不消耗，油留下；毒油也是第一次，把毒翻到 6；火毒都过线，接出毒爆，
+/// 毒爆也是第一次，毒留着。一条反应不在自己加的层数上重复，所以引燃只发生一次。
 #[test]
-fn illusionist_floor_free_ignite_fires_again_on_its_own_fire() {
+fn illusionist_floor_keeps_the_oil_for_toxic_oil_then_blasts() {
     let (mut g, u) = with_guest(Some("doppel"));
-    let (ig, tx) = (fired(&g, "ignite"), fired(&g, "toxic_oil"));
+    let n = |g: &Game| ["ignite", "toxic_oil", "plague_blast"].map(|id| fired(g, id));
+    let was = n(&g);
     g.gain(u, tag::OIL, Fx::ONE, Fx::ONE, 0);
-    assert_eq!(layers(&g, u), [0, 8, 3]);
-    assert_eq!(fired(&g, "ignite") - ig, 2);
-    assert_eq!(fired(&g, "toxic_oil") - tx, 0);
-    assert_eq!(g.s.floors[0].rx_seen, [Id::of("ignite")]);
+    assert_eq!(layers(&g, u), [1, 5, 6]);
+    let now = n(&g);
+    assert_eq!(
+        [now[0] - was[0], now[1] - was[1], now[2] - was[2]],
+        [1, 1, 1]
+    );
+    // 第二个来客（这里还是同一个人再沾一次）：这一层的首次机会用掉了，引燃照常耗油。
+    g.gain(u, tag::OIL, Fx::ONE, Fx::ONE, 0);
+    assert_eq!(
+        g.layers(u, tag::OIL).to_i64(),
+        1,
+        "油已经在身上，没有实际增加"
+    );
+}
+
+/// 免耗的丢包：财宝留在身上，地上不多出来；照常消耗时落地的正好是交出来的。
+#[test]
+fn a_free_drop_does_not_copy_the_loot() {
+    for (boss, on_floor, on_guest) in [(Some("doppel"), 0, 2), (None, 2, 0)] {
+        let (mut g, u) = with_guest(boss);
+        let was = g.s.floors[0].loot;
+        g.gain(u, tag::LADEN, fx(2.0), Fx::ONE, 0);
+        g.gain(u, tag::FEAR, fx(5.0), Fx::ONE, 0);
+        assert_eq!((g.s.floors[0].loot - was).to_i64(), on_floor, "{boss:?}");
+        assert_eq!(g.layers(u, tag::LADEN).to_i64(), on_guest, "{boss:?}");
+        assert_eq!(g.layers(u, tag::FEAR).to_i64(), 2, "惊恐照减三层");
+    }
 }
 
 /// 到上限以后再加不算增加，不引出反应。

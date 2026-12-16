@@ -188,13 +188,16 @@ pub fn table(rx: &[data::Reaction]) -> (Table, Vec<usize>) {
         rows.push(row);
         at.push(i);
     }
-    (Table::new(rows), at)
+    // 翻倍、保底加出来的层数也查反应；一条反应不在自己加的层数上重复（#235）。
+    let mut t = Table::new(rows);
+    t.recheck = true;
+    t.no_repeat = true;
+    (t, at)
 }
 
-/// 一条反应里只有 tower 懂的效果带着走的东西：造成的伤害、反应前带着几层财宝。
+/// 一条反应里只有 tower 懂的效果带着走的东西：造成的伤害。
 pub struct Carry {
     dsum: Fx,
-    laden: Fx,
     /// 反应开始时层主领域的“每次反应全层叠燃烧”（层主可能被这次反应打倒，按开始时的算）。
     rx_burn: Option<Fx>,
 }
@@ -206,7 +209,7 @@ impl Host for Game {
     type Note = Fx;
     type Carry = Carry;
 
-    fn nest(&mut self) -> &mut Nest {
+    fn nest(&mut self) -> &mut Nest<Self::Who> {
         &mut self.nest
     }
     fn nest_cap(&self) -> u32 {
@@ -273,7 +276,6 @@ impl Host for Game {
         let ours = Self::is_ours(u);
         let fl_ok = fi < self.s.floors.len();
         let dom = if fl_ok { self.dom(fi) } else { None };
-        let laden = self.layers(u, tag::LADEN);
         let mut dsum = Fx::ZERO;
         if let Some(dt) = r.dmg.and_then(|x| tag::of(&x)) {
             let n = self.layers(u, dt);
@@ -309,14 +311,10 @@ impl Host for Game {
             }
         }
         let rx_burn = dom.as_ref().and_then(|d| d.rx_burn);
-        Carry {
-            dsum,
-            laden,
-            rx_burn,
-        }
+        Carry { dsum, rx_burn }
     }
     /// 层数改完以后：眩晕、再结算一拍持续伤害、财宝落地。
-    fn after(&mut self, (u, fi): Self::Who, row: u32, c: &mut Carry) {
+    fn after(&mut self, (u, fi): Self::Who, row: u32, done: Done, _: &mut Carry) {
         let db = self.db.clone();
         let r = &db.c.reactions[db.rx_rows[row as usize]];
         if let Some(s) = r.stun.filter(|&x| x > Fx::ZERO) {
@@ -325,13 +323,18 @@ impl Host for Game {
         if let Some(t) = r.tick.and_then(|x| tag::of(&x)) {
             self.dot(u, t, fi);
         }
-        if r.drop && c.laden > Fx::ZERO && fi < self.s.floors.len() {
-            self.s.floors[fi].loot += c.laden;
+        // 落地的只是真的交出来的财宝：免耗的丢包不多出财宝（#235）。
+        let dropped = done
+            .eaten
+            .filter(|e| e.0 == tag::LADEN)
+            .map_or(Fx::ZERO, |e| Fx::from(e.1));
+        if r.drop && dropped > Fx::ZERO && fi < self.s.floors.len() {
+            self.s.floors[fi].loot += dropped;
             let vid = match u {
                 Unit::V(vi) => Some(self.s.visitors[vi].id),
                 _ => None,
             };
-            self.push_fx(json!({ "type": "drop", "fi": fi, "vid": vid, "n": c.laden }));
+            self.push_fx(json!({ "type": "drop", "fi": fi, "vid": vid, "n": dropped }));
             self.emit(
                 id!("drop"),
                 Ev {

@@ -255,7 +255,7 @@ pub struct Game {
     /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
     /// 反应引出反应的深度（引擎标签池的嵌套计数，到连锁上限不再引出）。不进存档。
-    pub(crate) nest: engine::rules::pool::Nest,
+    pub(crate) nest: engine::rules::pool::Nest<(crate::fight::Unit, usize)>,
 }
 
 /// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
