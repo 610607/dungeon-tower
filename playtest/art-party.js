@@ -131,7 +131,13 @@ async function exercise(b, width, dir) {
   await click('[data-w=here]');
   await p.waitForTimeout(350);
   assert((await style('.lm-pic .art-icon')).includes(lord.match(/--party-[a-z0-9-]+-lord/)[0]));
-  assert(await p.locator('[data-slot^="mob:"] .art-icon[style*="--party-' + face + '-guard-court-' + suit + '-mage"]').count());
+  // 部下头像只画在战斗区的卡上（12-16）：开它的详情面板，看面板头像用的是收编时的纸娃娃
+  const mh = (await p.evaluate(() => window.__hits())).find(h => h.kind === 'mob');
+  if (mobile) { const cdp = await p.context().newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mh.cx, y: mh.cy }] }); await p.waitForTimeout(600); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+  else await p.mouse.move(mh.cx, mh.cy);
+  await p.waitForSelector('.bpanel');
+  assert(await p.locator('.bpanel .art-icon[style*="--party-' + face + '-guard-court-' + suit + '-mage"]').count());
+  if (!mobile) await p.mouse.move(0, 0); else await p.mouse.click(5, 5);
   await p.screenshot({ path: path.join(dir, 'formation-' + width + '.png') });
   await click('[data-w=team]');
   await p.screenshot({ path: path.join(dir, 'team-' + width + '.png') });

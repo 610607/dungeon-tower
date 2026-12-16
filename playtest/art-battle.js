@@ -105,7 +105,9 @@ async function slots(b, width, height, dir) {
   await click('[data-replace]');
   await p.waitForSelector('.dk[data-ready=mob]');
   assert.deepEqual(await placed(), [3, 4]);
-  await click('[data-slot="mob:0:1"]');
+  // 布置栏收成一行按钮以后（12-16），槽只在战斗区的卡上：点画布上那张卡
+  const hit = (await p.evaluate(() => window.__hits())).find(h => h.kind === 'mob' && h.fi === 0 && h.si === 1);
+  await p.mouse.click(hit.cx, hit.cy);
   assert.deepEqual(await placed(), [3, unit.uid]);
   // 再塞一个同职业的俘虏，之后走真界面
   await p.evaluate(() => __T.edit(s => {

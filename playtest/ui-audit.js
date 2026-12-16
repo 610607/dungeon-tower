@@ -80,7 +80,8 @@ const waive = (screen, out) => {
 };
 
 const STATES = {
-  'here-slot': async p => p.locator('#floorpane [data-slot^="mob:"], #page-body [data-slot^="mob:"]').first().click({ timeout: 1500 }),
+  // 槽只在战斗区的卡上（12-16 布置栏收成一行按钮）：点画布上第一张部下卡
+  'here-slot': async p => { const h = (await p.evaluate(() => window.__hits())).find(x => x.kind === 'mob'); await p.mouse.click(h.cx, h.cy); },
   'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
 };
 

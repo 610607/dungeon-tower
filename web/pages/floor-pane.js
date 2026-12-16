@@ -15,60 +15,28 @@
   // 本层连锁条：词条小卡还是拼字符串（连锁页换部件时一起换）
   const ChainStrip = ({ fi }) => html`<div class="ch-line" data-goto="chain" dangerouslySetInnerHTML=${{ __html: chainStripInner(fi) }}></div>`;
 
-  // 一排槽：放了东西的格子、空格、开格子、没有的位置
-  function SlotRow({ k, fi }) {
-    const fl = S().floors[fi], arr = k === "item" ? fl.items : fl.mobs;
-    const sel = si => !!(ui.slotSel && ui.slotSel.kind === k && ui.slotSel.si === si);
-    return Array.from({ length: 4 }, (_, si) => {
-      if (si < arr.length) {
-        const o = arr[si] && findAny(k, arr[si]), key = `${k}:${fi}:${si}`;
-        if (!o) return html`<button class=${`cell empty${sel(si) ? " sel" : ""}`} data-slot=${key}><span class="c-ph">${t("tab_" + k)}</span></button>`;
-        return html`<${Cell} kind=${k} o=${o} slot=${key} sel=${sel(si)} tag=${o.revive > 0 ? reviveTime(o.revive) : ""} sock />`;
-      }
-      if (si > arr.length) return html`<span class="cell void"></span>`;
-      const lk = slotLock(k, fl);
-      if (!lk) return html`<span class="cell void"></span>`;
-      if (lk[0]) return html`<span class="cell locked off"><span class="c-ph">${t(lk[0])}</span></span>`;
-      return html`<button class="cell locked" data-buy=${`${k}:${fi}`}><span class="c-ph">${t("slot_buy")}<br />${nf(lk[1])}</span></button>`;
-    });
-  }
-
-  // 层主座（老的 royalSeat()）
-  function RoyalSeat({ fi, b, selected }) {
-    const at = { "data-slot": `boss:${fi}:0`, "aria-pressed": String(selected) }, cls = "cell lm" + (selected ? " sel" : "");
+  // 布置栏收成一行按钮（设计者 12-16 卡片“收成一行按钮”）：层主、部下、道具都画在战斗区的卡上，
+  // 点卡选槽、拖到卡上换装；这里只留层主（点了选中层主槽）、专精点和两种解锁格位
+  function LordBtn({ fi, b, selected }) {
+    const at = { "data-slot": `boss:${fi}:0`, "aria-pressed": String(selected) }, cls = "lm-btn" + (selected ? " sel" : "");
     if (!b) {
       const spare = S().bosses.some(o => !G.placeOf("boss", o.uid));
       return html`<button class=${cls + " none"} ...${at}><span class="lm-q">?</span><span class="lm-nm">${t("lm_none")}</span><span class="lm-lv">${t(spare ? "lm_pick" : "lm_how")}</span></button>`;
     }
-    const points = G.bossTalPoints(b), xp = b.xp || 0, need = G.bossXpNeed(b);
-    return html`<button class=${`${cls} r3${b.revive > 0 ? " dead" : ""}`} ...${at} data-drag="1">
-      <span class="lm-pic"><${Sprite} k=${artOf("boss", b, true)} size=${PHONE() ? 96 : 144} /></span>
-      ${b.revive > 0 ? html`<span class="lm-rev">${reviveTime(b.revive)}</span>` : null}
-      <span class="lm-nm">${nameOf("boss", b)}</span>
-      <span class="lm-lv">${t("lv", { n: b.lv })} · ${t("boss_xp", { n: xp, need })}</span>
-      <${Meter} value=${xp} max=${need} />${points ? html`<span class="lm-pt" data-btree=${b.uid}>${t("lm_pt", { n: points })}</span>` : null}
-    </button>`;
+    return html`<button class=${`${cls}${b.revive > 0 ? " dead" : ""}`} ...${at} data-drag="1"><span class="lm-pic"><${Sprite} k=${artOf("boss", b, true)} size=${32} /></span><span class="lm-nm">${nameOf("boss", b)}</span><span class="lm-lv">${t("lv", { n: b.lv })} · ${t("boss_xp", { n: b.xp || 0, need: G.bossXpNeed(b) })}</span></button>`;
   }
-  // 层主两边站着的部下、道具小人（老的 entourage()）
-  function Flank({ kind, fi }) {
-    const fl = S().floors[fi], slots = kind === "item" ? fl.items : fl.mobs;
-    const actors = slots.map((uid, si) => {
-      const unit = uid && findAny(kind, uid); if (!unit) return null;
-      const active = ui.slotSel?.fi === fi && ui.slotSel.kind === kind && ui.slotSel.si === si;
-      return html`<button class=${`stand${unit.revive > 0 ? " fallen" : ""}`} data-stand=${`${kind}:${fi}:${si}`} aria-label=${nameOf(kind, unit)} aria-pressed=${String(active)}><${Sprite} k=${artOf(kind, unit, true)} size=${48} /></button>`;
-    }).filter(Boolean);
-    return actors.length ? html`<div class=${`flank ${kind}`}>${actors}</div>` : null;
+  function BuySlot({ k, fi }) {
+    const lk = slotLock(k, S().floors[fi]);
+    return lk && !lk[0] ? html`<button class="sm" data-buy=${`${k}:${fi}`}>${t("slot_buy_k", { k: t("lm_row_" + k), n: nf(lk[1]) })}</button>` : null;
   }
-  // 大厅：层主座加两边（老的 throne()）
-  const Hall = ({ fi, b, selected }) => html`<div class="hall-stage"><${RoyalSeat} fi=${fi} b=${b} selected=${selected} /><${Flank} kind="mob" fi=${fi} /><${Flank} kind="item" fi=${fi} /></div>`;
+  function FloorBar({ fi }) {
+    const fl = S().floors[fi], b = fl.boss && G.findBoss(fl.boss), pts = b ? G.bossTalPoints(b) : 0;
+    const sel = !!(ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.si === 0);
+    return html`<div class="dk-bar1"><${LordBtn} fi=${fi} b=${b} selected=${sel} />${pts ? html`<button class="sm gold" data-btree=${b.uid}>${t("lm_pt", { n: pts })}</button>` : null}<${BuySlot} k="mob" fi=${fi} /><${BuySlot} k="item" fi=${fi} /></div>`;
+  }
 
-  // 层名、连锁条、槽和大厅：桌面左栏和手机本层页共用
-  function FloorHead({ fi }) {
-    const fl = S().floors[fi], lb = fl.boss && G.findBoss(fl.boss);
-    const bossSel = !!(ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.si === 0);
-    return html`<${FloorTitle} fi=${fi} /><${ChainStrip} fi=${fi} />
-      <div class="dk-slots lmv"><div class="dk-col"><b class="dk-ch">${t("lm_row_mob")}</b><${SlotRow} k="mob" fi=${fi} /></div><${Hall} fi=${fi} b=${lb} selected=${bossSel} /><div class="dk-col"><b class="dk-ch">${t("lm_row_item")}</b><${SlotRow} k="item" fi=${fi} /></div></div>`;
-  }
+  // 层名、连锁条、布置按钮：桌面左栏和手机本层页共用
+  const FloorHead = ({ fi }) => html`<${FloorTitle} fi=${fi} /><${ChainStrip} fi=${fi} /><${FloorBar} fi=${fi} />`;
   // 整个左栏
   function FloorPane({ fi }) {
     const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
