@@ -160,7 +160,7 @@
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
   const findAny = (kind, uid) => kind === "item" ? G.findItem(uid) : kind === "mob" ? G.findMob(uid) : G.findBoss(uid);
-  const itemKey = it => it.rar >= (B.rar_unique ?? 3) && LIBM["item." + it.id + ".leg"] ? "item." + it.id + ".leg" : "item." + it.id;
+  const itemKey = it => "item." + it.id;  // 传说道具不再换人物化身（设计者 12-16 甲，#219）
   function allyLook(kind, o) {
     if (kind === "mob") return costumeLook(kind, G.ownMob(o));
     if (kind === "boss") return costumeLook(kind, o);
@@ -188,7 +188,6 @@
   }
   const tierLab = n => t("tier_lab", { n: n || 1 });
   const nameOf = (kind, o) => {
-    if (kind === "item" && o.rar >= (B.rar_unique ?? 3) && LOC.item_leg && LOC.item_leg[o.id]) return LOC.item_leg[o.id];
     if (kind === "mob") { const f = G.formIdOf(o); if (f) return t("form." + o.id + "_" + f); }
     return t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
   };
