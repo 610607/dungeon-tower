@@ -57,7 +57,9 @@
     // 仓库：跟着选中的槽过滤，按强度排；比槽里强的标 ↑，弱的压暗（排序和标记都由核心算，G.shelf）
     const k = stashKind() === "glyph" ? "item" : stashKind(), selK = !!(ui.slotSel && ui.slotSel.kind === k);
     const showTargets = k === "hunt";
-    const sh = G.shelf(fi, k, selK ? ui.slotSel.si : -1, !!ui.onlyBetter), counts = sh.counts, cur = sh.cur != null;
+    const sh0 = G.shelf(fi, k, selK ? ui.slotSel.si : -1, !!ui.onlyBetter), counts = sh0.counts, cur = sh0.cur != null, seen = new Set();
+    const sh = showTargets ? sh0 : { ...sh0, list: sh0.list.filter(e => { const o = findAny(k, e.uid); unitTags(k, o).forEach(x => seen.add(x)); return tagOk(k, o); }) };
+    const tags = showTargets ? "" : tagRow(seen);
     const better = lastBetter = cur ? (ui.onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
     const grid = showTargets ? targetShelf(st.region, G.huntInfo(st.region), t, artStyle) : sh.list.length ? sh.list.map(({ uid, mark, dim, fi: pfi }) =>
       cellHtml(k, findAny(k, uid), { mark, dim, tag: pfi != null ? t("floor", { n: st.floors[pfi].depth }) : "", sel: ui.pick && ui.pick.uid === uid })
@@ -75,7 +77,7 @@
       : `<button class="lm-btn${bSel ? " sel" : ""}${lb.revive > 0 ? " dead" : ""}" data-slot="boss:${fi}:0" aria-pressed="${bSel}" data-drag="1"><span class="lm-pic">${sprite(artOf("boss", lb, true), 32)}</span><span class="lm-nm">${nameOf("boss", lb)}</span><span class="lm-lv">${t("lv", { n: lb.lv })} · ${t("boss_xp", { n: lb.xp || 0, need: G.bossXpNeed(lb) })}</span></button>`;
     const buy = k => { const lk = slotLock(k, fl); return lk && !lk[0] ? `<button class="sm" data-buy="${k}:${fi}">${t("slot_buy_k", { k: t("lm_row_" + k), n: nf(lk[1]) })}</button>` : ""; };
     const head = `<div class="dk-title"><b>${title}</b><span class="${cls}">${why}</span><span class="power">${sprite("icon.attack", 18)}${nf(flPow)}</span>${closet}${vs ? `<span class="dim">${t("fl_vis", { n: vs })}</span>` : ""}</div>${chainStrip(fi)}<div class="dk-bar1">${lord}${pts ? `<button class="sm gold" data-btree="${lb.uid}">${t("lm_pt", { n: pts })}</button>` : ""}${buy("mob")}${buy("item")}</div>`;
-    const side = `<div class="dk-filter">${filt}</div>
+    const side = `<div class="dk-filter">${filt}</div>${tags ? `<div class="tag-f">${tags}</div>` : ""}
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
       <div class="dk-bar">${bar.main}</div>
       ${PHONE() && ui.dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;

@@ -41,8 +41,10 @@
   const dIco = `<i class="ico-dust"></i>`;
   const gradeOf = (k, o) => k === "boss" ? (B.rar_unique ?? 3) : rarOf(k, o);
   const stackKey = (k, o) => [k, o.id, dolls.company ? o.visitorId : "", rarOf(k, o), o.ilvl || 0, o.enh || 0, o.lv || 0, o.star || 0, JSON.stringify(o.lines || [])].join("|");
+  let wkTags = new Set();  // 这批里出现过的词条（筛选排用）
   function wkList() {
     const st = S(), out = [], stacks = new Map();
+    wkTags = new Set();
     if (ui.bagKind === "glyph") {
       for (const gl of glyphs()) {
         const key = gl.id + "|" + gl.t + "|" + gl.v + "|" + (gl.ref || ""), hit = stacks.get(key);
@@ -54,6 +56,8 @@
     const kinds = ui.bagKind === "all" ? ["item", "mob", "boss"] : [ui.bagKind];
     for (const k of kinds) for (const o of st[kindOf[k]]) {
       if (wkUnl && o.lock) continue;
+      unitTags(k, o).forEach(x => wkTags.add(x));
+      if (!tagOk(k, o)) continue;
       const pl = G.placeOf(k, o.uid);
       if (wkIdle && pl) continue;
       if (wkOpen && (k === "boss" || G.usedSockets(o) >= G.socketsOf(o))) continue;
@@ -98,7 +102,7 @@
     const fbar = !PHONE() ? `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${ui.bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><div class="wk-finline">${fOpts}</div></div>`
       : `<div class="wk-filter"><div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => `<button class="sm ${ui.bagKind === k ? "on" : ""}" data-bk="${k}">${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`).join("")}</div><button class="sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}" data-fpop="1">${t("wk_filter")}</button>${wkFpop ? `<div class="wk-fpop">${fOpts}</div>` : ""}</div>`;
     return `${fbar}
-      ${ui.bagKind === "glyph" ? `<div class="wk-how small">${t("wk_glyph_how")}</div>` : ""}<div class="wk-grid" id="wk-grid">${cells}</div>
+      ${ui.bagKind === "glyph" ? `<div class="wk-how small">${t("wk_glyph_how")}</div>` : (tags => tags ? `<div class="tag-f">${tags}</div>` : "")(tagRow(wkTags))}<div class="wk-grid" id="wk-grid">${cells}</div>
       <div class="wk-detail ${ui.sel ? "" : "none"}">${ui.sel ? (ui.sel.kind === "glyph" ? glyphCard(findGlyph(ui.sel.uid)) : wkCard(ui.sel.kind, findAny(ui.sel.kind, ui.sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`}</div>`;
   }
   // 合成、分解页里点格子出的小卡：看一眼、锁定

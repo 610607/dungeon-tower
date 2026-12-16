@@ -18,7 +18,7 @@
     const fbar = !PHONE() ? html`<div class="wk-filter">${kinds}<div class="wk-finline">${fOpts}</div></div>`
       : html`<div class="wk-filter">${kinds}<button class=${`sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}`} data-fpop="1">${t("wk_filter")}</button>${wkFpop ? html`<div class="wk-fpop">${fOpts}</div>` : null}</div>`;
     const det = ui.sel ? (ui.sel.kind === "glyph" ? glyphCard(findGlyph(ui.sel.uid)) : wkCard(ui.sel.kind, findAny(ui.sel.kind, ui.sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`;
-    return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : null}<div class="wk-grid" id="wk-grid">${cells}</div><${Raw} as="div" class=${`wk-detail ${ui.sel ? "" : "none"}`} markup=${det} />`;
+    return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : (tags => tags ? html`<${Raw} as="div" class="tag-f" markup=${tags} />` : null)(tagRow(wkTags))}<div class="wk-grid" id="wk-grid">${cells}</div><${Raw} as="div" class=${`wk-detail ${ui.sel ? "" : "none"}`} markup=${det} />`;
   }
   // 合成、分解页里点格子出的小卡：看一眼、锁定
   function PeekCard() {

@@ -37,7 +37,7 @@
       const o = gear(g), delay = `style="animation-delay:${Math.min(180, i * 24)}ms"`;
       // 空位自动上阵已经放上去的，写在哪层；“新”只标以前没有过的
       const at = o && G.placeOf(g.kind, o.uid);
-      if (o) return cellHtml(g.kind, o, { mark: g.up ? "up" : o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true }).replace("<button ", `<button data-gi="${i}" ${delay} `);
+      if (o) return cellHtml(g.kind, o, { mark: g.up && !g.done ? "up" : o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true }).replace("<button ", `<button data-gi="${i}" ${delay} `);
       const c = gotCard(g);
       if (c.glyph) return glyphCell(c.glyph, {}).replace('<button ', `<button data-gi="${i}" ${delay} `).replace(/ data-uid="\d+"/, "");
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
@@ -84,44 +84,53 @@
       }
       if (a<1 && el.querySelector(".pk-anim") === c) requestAnimationFrame(playChest);
     };
+    // 更强的单列在上面，每件一个“装备”：逐件装备，面板不关（方案甲，设计者 12-16）
+    const ups = () => shown.map((g, i) => [g, i]).filter(([g]) => !g.done && g.up && gear(g));
+    const equip = i => {
+      const g = shown[i], o = gear(g); if (!o) return;
+      // 箱子开着时游戏照跑：空位自动上阵可能已经把它放上去了，那就当装好了
+      const at = G.placeOf(g.kind, o.uid);
+      if (at) { g.done = at; toast(t("pack_auto_placed", { n: S().floors[at.fi].depth })); }
+      else { const { fi, si } = g.up; place(g.kind, o.uid, fi, si); g.done = { fi, si }; }
+      // 换上一件以后别的件要比的现役变了，重算
+      for (const x of shown) { if (x.done) continue; const ox = gear(x); x.up = ox && !G.placeOf(x.kind, ox.uid) ? upTarget(x.kind, ox) : null; }
+      save(); dirty = true; render();
+    };
+    // 符文：有开着的孔就带“去镶嵌”
+    const openSock = () => [...S().items.map(o => ["item", o]), ...S().mobs.map(o => ["mob", o])].some(([k, o]) => G.placeOf(k, o.uid) && G.usedSockets(o) < G.socketsOf(o));
+    const goSock = uid => {
+      close();
+      if (WIDE()) { toStash("glyph", uid); return; }
+      ui.tab = "bag"; ui.wkTab = "store"; ui.bagKind = "glyph"; ui.peek = null; setSel({ kind: "glyph", uid }); lastTab = null; saveUi();
+    };
     const render = () => {
       const g = shown[picked], o = g && gear(g);
       let info = `<div class="offer-pick small">${shown.length ? t("pack_pick_tip") : t("pack_all_scrapped")}</div>`;
       if (g) {
-        const c = gotCard(g), occ = o && g.up ? findAny(g.kind, slotOcc(g.kind, g.up.fi, g.up.si)) : null;
-        info = `<div class="offer-pick"><b class="rar${c.rar}">${c.n}</b>${c.hunt || g.hunt ? " · " + t("hunt.found", { region: regionName(g.hunt.region) }) : ""}<br>${o ? (occ ? `<span class="bar-l">${nameOf(g.kind,occ)} → ${diffLine(g.kind, occ, o)}</span>` : g.up ? t("pack_empty_slot", { n: S().floors[g.up.fi].depth }) : statLine(g.kind, o)) : c.d}</div>`;
+        const c = gotCard(g), occ = o && g.up && !g.done ? findAny(g.kind, slotOcc(g.kind, g.up.fi, g.up.si)) : null;
+        info = `<div class="offer-pick"><b class="rar${c.rar}">${c.n}</b>${c.hunt || g.hunt ? " · " + t("hunt.found", { region: regionName(g.hunt.region) }) : ""}<br>${g.done ? t("pack_done", { n: S().floors[g.done.fi].depth }) : o ? (occ ? `<span class="bar-l">${nameOf(g.kind,occ)} → ${diffLine(g.kind, occ, o)}</span>` : g.up ? t("pack_empty_slot", { n: S().floors[g.up.fi].depth }) : statLine(g.kind, o)) : c.d}</div>`;
       }
-      const goUp = o && g.up;
+      const upRows = ups().map(([x, i]) => {
+        const ox = gear(x), occ = findAny(x.kind, slotOcc(x.kind, x.up.fi, x.up.si));
+        return `<div class="offer-up"><span class="ou-nm">${occ ? `${nameOf(x.kind, occ)} → ` : ""}<b class="rar${gradeOf(x.kind, ox)}">${nameOf(x.kind, ox)}</b> ${occ ? `<span class="bar-l">${diffLine(x.kind, occ, ox)}</span>` : t("pack_empty_slot", { n: S().floors[x.up.fi].depth })}</span><button class="gold" data-eq="${i}">${t("pack_go", { n: S().floors[x.up.fi].depth })}</button></div>`;
+      }).join("");
+      const sock = g && g.kind === "glyph" && findGlyph(g.uid) && openSock();
       el.innerHTML = `<div class="offer-panel${debut ? " debut" : ""}">
         <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t(ui.paused ? "pack_paused" : "pack_live_note")}</span></div>
         ${sumParts.length ? `<div class="offer-sum">${sumParts.join(" · ")}</div>` : ""}
+        ${upRows ? `<div class="offer-ups">${upRows}</div>` : ""}
         <div class="offer-cells">${shown.map(cellOf).join("")}${goneShown.map(goneCell).join("")}</div>
         ${info}
-        <div class="row-btns">${goUp ? `<button class="gold" id="equip-drop">${t("pack_go", {n:S().floors[goUp.fi].depth})}</button>` : ""}<button class="${goUp ? "" : "gold"}" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;
+        <div class="row-btns">${sock ? `<button id="go-sock">${t("gl_go")}</button>` : ""}<button class="gold" id="take-all">${t("take_all")}</button>${S().packs.length ? `<button id="next-pack">${t("open_next", { n: S().packs.length })}</button>` : ""}</div></div>`;
       for (const c of el.querySelectorAll("[data-gi]")) if (+c.dataset.gi === picked) c.classList.add("sel");
       debut = false;
       $("take-all").onclick = close;
-      if (goUp) {
-        const {fi,si} = goUp, before = slotOcc(g.kind,fi,si);
-        $("equip-drop").onclick = () => {
-          // 箱子开着时游戏照跑：空位自动上阵可能已经把它放上去了，那就当换好了，直接去那层
-          const at = gear(g) && G.placeOf(g.kind, o.uid);
-          if (at) { close(); ui.tab = "here"; setFloor(at.fi); ui.dkKind = g.kind; ui.slotSel = { kind: g.kind, fi: at.fi, si: at.si }; toast(t("pack_auto_placed", { n: S().floors[at.fi].depth })); saveUi(); return; }
-          if (!gear(g) || slotOcc(g.kind,fi,si) !== before) {
-            g.up = gear(g) ? upTarget(g.kind, o) : null; render(); return;
-          }
-          place(g.kind,o.uid,fi,si);
-          close();
-          ui.tab = "here"; setFloor(fi); ui.dkKind = g.kind;
-          dkAuto = false; ui.dkDetail = false; ui.pick = null; ui.onlyBetter = null;
-          ui.slotSel = {kind:g.kind,fi,si}; lastTab = null; saveUi();
-        };
-      }
+      if (sock) $("go-sock").onclick = () => goSock(g.uid);
       const np = $("next-pack"); if (np) np.onclick = () => { close(); openPack(S().packs.length > 1); };
       playChest();
     };
     const close = () => { el.classList.remove("on"); dirty = true; renderHUD(); };
-    el.onclick = e => { const c = e.target.closest("[data-gi]"); if (!c) return; picked = +c.dataset.gi === picked ? -1 : +c.dataset.gi; render(); };
+    el.onclick = e => { const q = e.target.closest("[data-eq]"); if (q) { equip(+q.dataset.eq); return; } const c = e.target.closest("[data-gi]"); if (!c) return; picked = +c.dataset.gi === picked ? -1 : +c.dataset.gi; render(); };
     render();
     el.classList.add("on");
     dirty = true;

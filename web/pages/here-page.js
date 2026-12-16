@@ -10,13 +10,15 @@
       return html`<${Raw} as="div" class="dk-filter" markup=${reserveTabs(k, stashCounts(fi), false, false)} />
         <div class="dk-grid" id="dk-grid" data-list="glyph">${gs.length ? gs.map(g => html`<${GlyphCell} key=${"g" + g[0].uid} gl=${g[0]} count=${g.length} sel=${ui.pick && ui.pick.kind === "glyph" && g.some(x => x.uid === ui.pick.uid)} />`) : html`<div class="dk-none">${t("gl_none")}</div>`}</div>`;
     }
-    const sh = G.shelf(fi, k, selK ? ui.slotSel.si : -1, !!ui.onlyBetter), cur = sh.cur != null;
+    const sh0 = G.shelf(fi, k, selK ? ui.slotSel.si : -1, !!ui.onlyBetter), cur = sh0.cur != null, seen = new Set();
+    const sh = showTargets ? sh0 : { ...sh0, list: sh0.list.filter(e => { const o = findAny(k, e.uid); unitTags(k, o).forEach(x => seen.add(x)); return tagOk(k, o); }) };
+    const tags = showTargets ? "" : tagRow(seen);
     const better = lastBetter = cur ? (ui.onlyBetter ?? false) : false;  // 默认全列，更强的标 ↑
     const grid = showTargets ? html`<${TargetShelf} rid=${st.region} info=${G.huntInfo(st.region)} />` : sh.list.length ? sh.list.map(({ uid, mark, dim, fi: pfi }) =>
       html`<${Cell} key=${uid} kind=${k} o=${findAny(k, uid)} mark=${mark} dim=${dim} tag=${pfi != null ? t("floor", { n: st.floors[pfi].depth }) : ""} sel=${ui.pick && ui.pick.uid === uid} />`)
       : html`<div class="dk-none">${t("dk_none")}${st.packs.length ? html`<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : null}${better ? html`<button class="sm" data-better="1">${t("dk_all")}</button>` : null}</div>`;
     return html`<${Raw} as="div" class="dk-filter" markup=${reserveTabs(k, stashCounts(fi, sh.counts), cur && sh.list.length, better)} />
-      <div class=${`dk-grid${showTargets ? " shelf" : ""}`} id=${showTargets ? "hunt-grid" : "dk-grid"} data-list=${k}>${grid}</div>`;
+      ${tags ? html`<${Raw} as="div" class="tag-f" markup=${tags} />` : null}<div class=${`dk-grid${showTargets ? " shelf" : ""}`} id=${showTargets ? "hunt-grid" : "dk-grid"} data-list=${k}>${grid}</div>`;
   }
   function Stash() {
     if (!WIDE()) return null;
