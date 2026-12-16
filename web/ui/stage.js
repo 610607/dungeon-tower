@@ -112,20 +112,23 @@
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
   }
   // 状态筹码（设计者 12-16：一层一枚）：筹码侧着叠成一摞立在卡右边，每沾上一层就往顶上放一枚，
-  // 少一层从最早那枚拿掉，所以颜色从下到上就是沾上的先后。一摞最多画 12 枚，再多压在底下、顶上那枚左边写总层数。
+  // 少一层从最早那枚拿掉，所以颜色从下到上就是沾上的先后。同一种满 5 层换一枚金边大面值；一摞最多画 12 枚，再多压在底下，
+  // 有大面值或压住了就在顶上那枚左边写总层数。
   // 悬停（手机点按）看详情。先后由界面记（核心只给每种状态的层数）
-  const stStack = {}, chipCache = {}, STACK_MAX = 40, STACK_SHOW = 12;
+  const stStack = {}, chipCache = {}, STACK_MAX = 60, STACK_SHOW = 12, CHIP_BIG = 5;
   const shade = (hex, k) => { const n = parseInt(hex.slice(1, 7), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
-  function chipImg(id) {
-    let c = chipCache[id];
+  function chipImg(id, big) {
+    let c = chipCache[id + (big ? "+" : "")];
     if (c) return c;
     const col = COIN[id] || "#c79bff";
-    c = chipCache[id] = document.createElement("canvas"); c.width = 14; c.height = 7;
+    c = chipCache[id + (big ? "+" : "")] = document.createElement("canvas"); c.width = 14; c.height = 7;
     const o = c.getContext("2d");
     o.fillStyle = "#17183c"; o.beginPath(); o.ellipse(7, 4, 7, 3, 0, 0, 7); o.fill(); o.fillRect(0, 2, 14, 3);
     o.fillStyle = shade(col, 0.62); o.fillRect(1, 3, 12, 2); o.beginPath(); o.ellipse(7, 4.5, 6, 2, 0, 0, Math.PI); o.fill();
     o.fillStyle = "rgba(255,255,255,.75)"; o.fillRect(3, 3, 2, 2); o.fillRect(9, 3, 2, 2);   // 侧边的白条，像赌场筹码
     o.fillStyle = col; o.beginPath(); o.ellipse(7, 2.5, 6, 2, 0, 0, 7); o.fill();
+    // 大面值（一枚顶 CHIP_BIG 层）：金边，侧边白条换成金条
+    if (big) { o.strokeStyle = "#ffd36a"; o.lineWidth = 1; o.beginPath(); o.ellipse(7, 2.5, 5.5, 1.6, 0, 0, 7); o.stroke(); o.fillStyle = "#ffd36a"; o.fillRect(3, 3, 2, 2); o.fillRect(9, 3, 2, 2); }
     return c;
   }
   function stChips(key, st, x, yBottom, unit, kind) {
@@ -137,11 +140,18 @@
       for (let k = prev; k < cur; k++) stack.push(id);
     }
     if (!stack.length) return;
-    const shown = stack.slice(-STACK_SHOW), top = yBottom - 5 - (shown.length - 1) * 3;
-    shown.forEach((id, i) => ctx.drawImage(chipImg(id), Math.round(x) - 7, yBottom - 7 - i * 3));
+    // 同一种满 CHIP_BIG 层换成一枚大面值：最早的那些层合起来，放在凑满那一层的位置，先后不乱
+    const n = {}, c = {}, chips = [];
+    for (const id of stack) n[id] = (n[id] || 0) + 1;
+    for (const id of stack) {
+      const k = c[id] = (c[id] || 0) + 1, bigN = Math.floor(n[id] / CHIP_BIG) * CHIP_BIG;
+      if (k <= bigN) { if (k % CHIP_BIG === 0) chips.push([id, true]); } else chips.push([id, false]);
+    }
+    const shown = chips.slice(-STACK_SHOW), top = yBottom - 5 - (shown.length - 1) * 3;
+    shown.forEach(([id, big], i) => ctx.drawImage(chipImg(id, big), Math.round(x) - 7, yBottom - 7 - i * 3));
     let total = 0; for (const [id] of ST_CHIPS) { const v = st[id]; if (v) total += v === true ? 1 : Math.round(v); }
     // 总层数写在这一摞顶上那枚的左边，垫一块暗底，不碰卡角的数字
-    if (total > shown.length) { const tx = Math.round(x) - 9, ty = top; ctx.font = "800 8px sans-serif"; const tw = Math.ceil(ctx.measureText(String(total)).width) + 4; ctx.fillStyle = "#0b0912d0"; rr(tx - tw, ty - 5, tw, 10, 3); ctx.fill(); cardText(String(total), tx - 2, ty, "#fff2e0", 8, "right"); }
+    if (total > shown.length || shown.length < chips.length) { const tx = Math.round(x) - 9, ty = top; ctx.font = "800 8px sans-serif"; const tw = Math.ceil(ctx.measureText(String(total)).width) + 4; ctx.fillStyle = "#0b0912d0"; rr(tx - tw, ty - 5, tw, 10, 3); ctx.fill(); cardText(String(total), tx - 2, ty, "#fff2e0", 8, "right"); }
     // 详情按最近一次沾上的先后列（新的在前）
     const ord = []; for (let i = stack.length - 1; i >= 0; i--) if (!ord.includes(stack[i])) ord.push(stack[i]);
     hitList.push({ kind: "chips", key, unit, ukind: kind, st, ord: ord.reverse(), x: x - 10, y: top - 12, w: 20, h: yBottom - top + 14 });
