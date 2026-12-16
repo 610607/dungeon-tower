@@ -23,3 +23,18 @@
 .kw-sock.empty { border-style:dashed; color:#9095df; background:none; }
 .qs-pv { margin:4px 0; padding:4px 8px; background:#43488e; border-left:3px solid #9b7ad8; font-size:12px; }
 .qs-r.hv { border-color:#9b7ad8; background:#494f9c; }
+
+/* 战斗卡牌详情面板（stage.js openBp） */
+.bpanel { width:260px; z-index:90; }
+.bpanel .bp-head { display:flex; gap:8px; align-items:center; margin-bottom:4px; }
+.bpanel .bp-art { width:52px; height:52px; flex:none; display:flex; align-items:center; justify-content:center; background:#1b1d39; border:2px solid var(--line); }
+.bpanel .bp-id { display:flex; flex-direction:column; min-width:0; }
+.bpanel .bp-id b { font-size:14px; }
+.bpanel .bp-id small { opacity:.8; }
+.bpanel .bp-bar { position:relative; height:14px; margin:3px 0; background:#1b1d39; border:1px solid var(--line); }
+.bpanel .bp-bar i { position:absolute; left:0; top:0; bottom:0; }
+.bpanel .bp-bar span { position:relative; padding-left:4px; font-size:11px; line-height:12px; text-shadow:1px 1px 0 #101223; }
+.bpanel .bp-ln { font-size:11px; }
+.bpanel .bp-sec { margin-top:5px; padding-top:4px; border-top:1px solid var(--line); }
+.bpanel .bp-sec h4 { margin:0 0 2px; font-size:11px; opacity:.75; }
+.bpanel .bp-dot { display:inline-block; width:9px; height:9px; border-radius:50%; box-shadow:0 0 0 1px #17183c; margin-right:4px; }
