@@ -68,8 +68,9 @@
       <div class="dk-bar">${bar.main}</div>
       ${PHONE() && ui.dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
     // 桌面两栏：本层布置（层主、部下、道具）常驻左栏，这一页只剩仓库和详情
-    if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}</div>`;
-    if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">${side}</div>`;
+    // 桌面：对比和详情跟着布置放左栏（设计者 12-16），右栏只剩分类和仓库
+    if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}<div class="dk-bar">${bar.main}</div></div>`;
+    if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">${side.replace(`<div class="dk-bar">${bar.main}</div>`, "")}</div>`;
     return `<div class="dk compact${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}">
       ${head}
       ${side}

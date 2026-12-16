@@ -173,7 +173,7 @@
 .insp-box .ih .where.on { color:#9fe39a; border-color:#6a70b9; }
 
 /* 布置栏一行按钮（设计者 12-16）：层主按钮 + 专精点 + 解锁格位 */
-.dk-bar1 { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; }
+.dk-bar1 { grid-area:slots; display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0; }
 .dk-bar1 button { min-height:40px; }
 .dk-bar1 .lm-btn { display:flex; align-items:center; gap:6px; min-height:40px; padding:2px 10px 2px 3px; }
 .dk-bar1 .lm-btn.sel { border-color:var(--gold); }

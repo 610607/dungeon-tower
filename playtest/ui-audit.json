@@ -1,13 +1,13 @@
 {
- "desktop/here thinLine": 13,
+ "desktop/here thinLine": 12,
  "desktop/goal thinLine": 9,
  "desktop/chain thinLine": 20,
  "desktop/team thinLine": 9,
  "desktop/bag thinLine": 8,
  "desktop/rune thinLine": 7,
  "desktop/region thinLine": 13,
- "desktop/here-slot thinLine": 15,
- "desktop/bag-sel thinLine": 7,
+ "desktop/here-slot thinLine": 14,
+ "desktop/bag-sel thinLine": 13,
  "phone/here small": 10,
  "phone/here thinLine": 11,
  "phone/here shortBtn": 10,
@@ -44,13 +44,13 @@
  "tablet/region thinLine": 12,
  "tablet/here-slot thinLine": 15,
  "tablet/bag-sel thinLine": 6,
- "wide/here thinLine": 13,
+ "wide/here thinLine": 12,
  "wide/goal thinLine": 9,
  "wide/chain thinLine": 20,
  "wide/team thinLine": 9,
  "wide/bag thinLine": 8,
  "wide/rune thinLine": 7,
  "wide/region thinLine": 13,
- "wide/here-slot thinLine": 15,
- "wide/bag-sel thinLine": 7
+ "wide/here-slot thinLine": 14,
+ "wide/bag-sel thinLine": 13
 }
