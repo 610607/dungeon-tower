@@ -3,9 +3,9 @@
   .rune-cols { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .split-2, .reg-split { grid-template-columns:minmax(0, 1fr); }
 }
-/* 手机：顶栏两行 64，战斗条 128，底栏 56 */
+/* 手机：顶栏两行 64，战斗区 274，底栏 56 */
 @media (max-width: 760px) {
-  #stage, #tower { height:258px; }
+  #stage, #tower { height:274px; }
   #hud { height:64px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:32px 32px; gap:0 4px; padding:0 6px; align-items:center; }
   #hud .spacer, #pause { display:none; }
   #magic-pill { grid-column:1 / 3; grid-row:1; justify-self:start; min-height:28px; padding:0 7px; gap:4px; }
@@ -99,7 +99,7 @@
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
   /* 整页两栏（设计者 12-14）：左边战斗画面 + 本层布置常驻，右边其余页面和底栏 */
   #app { display:grid; max-width:1680px; grid-template-columns:minmax(540px, 1fr) minmax(620px, 1.1fr);
-    grid-template-rows:auto 258px minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "floor nav"; }
+    grid-template-rows:auto 192px minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "floor nav"; }
   #hud { grid-area:hud; }
   #stage { grid-area:stage; min-width:0; }
   #floorpane { grid-area:floor; display:block; min-height:0; overflow-y:auto; overscroll-behavior:contain; background:#363a72; border-right:2px solid var(--line); }
