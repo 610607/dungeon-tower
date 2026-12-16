@@ -868,16 +868,18 @@
   cv.addEventListener("click", e => {
     if (skipClick) { skipClick = false; return; }
     const h = hitAt(e,true);
-    if (!h) return;
+    // 点空处：放开选中的格位和拿着的那件
+    if (!h || h.kind === "floor") { if (ui.slotSel || ui.pick) { ui.slotSel = null; ui.pick = null; dirty = true; } return; }
     if (h.kind === "chips") { openBp(h, e.pointerType !== "mouse"); return; }
     if (!(e.pointerType === "mouse" && bp && !bpLock)) closeBp();
     if (h.kind === "visitor") { watchVisitor(h.v,h.look); return; }
-    if (h.kind === "floor") return;
     if (h.kind === "btree") { openBossTree(h.uid); return; }
     if (h.kind === "buy") { const r = G.buySlot(h.fi, h.k); if (!r.ok) toast(t("need_magic")); else save(); dirty = true; return; }
     const occ = occOf(h);
     if (ui.pick && (ui.pick.auto != null || ui.pick.kind !== h.kind)) ui.pick = null;
     if (ui.pick && ui.pick.kind === h.kind && ui.pick.uid !== occ) { place(ui.pick.kind, ui.pick.uid, h.fi, h.si); ui.pick = null; return; }
+    const ss = ui.slotSel;
+    if (ss && ss.kind === h.kind && ss.fi === h.fi && ss.si === h.si) { ui.slotSel = null; ui.pick = null; ui.dkDetail = false; dirty = true; return; }  // 再点一下取消
     ui.slotSel = { kind: h.kind, fi: h.fi, si: h.si }; ui.dkKind = h.kind; ui.dkDetail = false;
     setFloor(h.fi);
     if (ui.tab !== "here") { ui.tab = "here"; saveUi(); }

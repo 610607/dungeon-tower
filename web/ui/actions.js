@@ -205,7 +205,7 @@
     }
     if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; setSel(ui.sel && ui.sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
     const row = wkOn && e.target.closest("[data-aff]");
-    if (row) { affSel = +row.dataset.aff; gpick = false; dirty = true; return; }
+    if (row) { affSel = affSel === +row.dataset.aff ? null : +row.dataset.aff; gpick = false; dirty = true; return; }
     const hb = e.target.closest("[data-huntset]");
     if (hb) { const [rid, k] = hb.dataset.huntset.split("|"); G.setHunt(rid, k); save(); dirty = true; return; }
     const b = e.target.closest("button"); if (b) act(b);
@@ -251,7 +251,7 @@
     if (e.code === "Space" && !e.target.closest("button,select")) { e.preventDefault(); ui.paused = !ui.paused; renderHUD(); }
     if (e.key === "ArrowUp" && !e.target.closest("select")) setFloor(ui.activeFi - 1);
     if (e.key === "ArrowDown" && !e.target.closest("select")) setFloor(ui.activeFi + 1);
-    if (e.key === "Escape") { setSel(null); closeSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
+    if (e.key === "Escape") { setSel(null); ui.pick = null; ui.slotSel = null; affSel = null; gpick = false; closeSheet(); $("offer").classList.remove("on"); $("modal").classList.remove("on"); }
   });
 
   // 觉醒：前后两张像并排，加新技能
