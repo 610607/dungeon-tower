@@ -18,6 +18,7 @@
     if (mark === "down") return html`<span class="c-tr down">↓</span>`;
     if (mark === "new") return html`<span class="c-tr nw">${t("new")}</span>`;
     if (mark === "use") return html`<span class="c-tr use">${t("cb_use")}</span>`;
+    if (mark === "cut") return html`<span class="c-tr cut">${t("sc_mark")}</span>`;
     return null;
   }
   // 符文孔的小点（老的 sockPips()）

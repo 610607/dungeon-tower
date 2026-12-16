@@ -314,6 +314,7 @@ impl Game {
             "compare" => self.compare(&s(0), u(1), u(2)),
             "upTarget" => self.up_target(&s(0), u(1), f(2).to_usize()),
             "scrapPreview" => self.scrap_preview(f(0), &s(1)),
+            "scrapSum" => self.scrap_sum(&a(0)),
             "goals" => self.goals(f(0).to_usize(), a(1).as_bool().unwrap_or(false)),
             "floorPower" => num(self.floor_power(f(0).to_usize())),
             "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
@@ -753,6 +754,32 @@ impl Game {
             })
             .collect();
         json!({ "n": list.len(), "list": list, "d": num(d), "m": num(m) })
+    }
+
+    /// 玩家自己勾的一批（`[{k, uid}]`）分解能得多少：件数、魔石、金币。没有的、上阵的、锁定的不算。
+    pub fn scrap_sum(&self, list: &Value) -> Value {
+        let (mut n, mut d, mut m) = (0usize, Fx::ZERO, Fx::ZERO);
+        for e in list.as_array().into_iter().flatten() {
+            let (k, u) = (
+                e["k"].as_str().unwrap_or(""),
+                e["uid"].as_u64().map_or(0, |x| x as Uid),
+            );
+            if self.place_of(k, u).is_some() {
+                continue;
+            }
+            if k == "item" {
+                if let Some(it) = self.item_ref(u).filter(|x| !x.lock) {
+                    n += 1;
+                    d += self.scrap_value(it);
+                    m += self.scrap_magic(it);
+                }
+            } else if let Some(mb) = self.mob_ref(u).filter(|x| x.lock != Some(true)) {
+                n += 1;
+                d += self.scrap_mob_value(mb);
+                m += self.scrap_mob_magic(mb);
+            }
+        }
+        json!({ "n": n, "d": num(d), "m": num(m) })
     }
 
     /// 比现役强多少倍才算“更强”（仓库的 ↑、自动选中、只看更强）。

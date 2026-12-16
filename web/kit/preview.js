@@ -107,14 +107,9 @@
     ui.runeSel = keepR;
     // 合成页：仓库各分类、选中第一格；合成各种类各档；分解各档；看一眼的小卡
     const keepB = { tab: ui.wkTab, kind: ui.bagKind, sel: ui.sel, peek: ui.peek, ck: cubeKind, cr: cubeRar, sr: scrapRar };
+    // 仓库分页只在手机上有（桌面仓库常驻左下，方案甲）。合成、分解两页只有组件版（台上换料、勾选分解以后不再留拼字符串的老函数）
     ui.wkTab = "store";
-    for (const k of ["all", "item", "mob", "boss", "glyph"]) { ui.bagKind = k; ui.sel = null; cmp(`BagPage store ${k}`, html`<${BagPage} />`, pageBag()); const e = wkList()[0]; if (e) { ui.sel = { kind: e.k, uid: e.o.uid }; cmp(`BagPage store ${k} sel`, html`<${BagPage} />`, pageBag()); } }
-    ui.wkTab = "cube"; ui.sel = null;
-    for (const ck of ["item", "mob", "glyph"]) for (const cr of [0, 1, 2]) { cubeKind = ck; cubeRar = cr; cmp(`BagPage cube ${ck} ${cr}`, html`<${BagPage} />`, pageBag()); }
-    const pk = S().items[0]; if (pk) { cubeKind = "item"; ui.peek = { kind: "item", uid: pk.uid }; cmp("BagPage cube peek", html`<${BagPage} />`, pageBag()); ui.peek = null;
-      const keepL = cubeLast; cubeLast = { kind: "item", uid: pk.uid, eaten: ["甲", "乙"] }; cmp("BagPage cube last", html`<${BagPage} />`, pageBag()); cubeLast = keepL; }
-    ui.wkTab = "scrap";
-    for (const sr of [0, 1, 2]) { scrapRar = sr; cmp(`BagPage scrap ${sr}`, html`<${BagPage} />`, pageBag()); }
+    if (!WIDE()) for (const k of ["all", "item", "mob", "boss", "glyph"]) { ui.bagKind = k; ui.sel = null; cmp(`BagPage store ${k}`, html`<${BagPage} />`, pageBag()); const e = wkList()[0]; if (e) { ui.sel = { kind: e.k, uid: e.o.uid }; cmp(`BagPage store ${k} sel`, html`<${BagPage} />`, pageBag()); } }
     Object.assign(ui, { wkTab: keepB.tab, bagKind: keepB.kind, sel: keepB.sel, peek: keepB.peek }); cubeKind = keepB.ck; cubeRar = keepB.cr; scrapRar = keepB.sr;
     // 图鉴页：词条页；每个层主、每种部下选中各比一次；牢房收着、开着各一次
     const keepT = { v: ui.teamView, sel: ui.teamSel, jail: jailOpen };

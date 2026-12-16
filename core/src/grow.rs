@@ -1065,8 +1065,23 @@ impl Game {
     }
     /// 合成一次：`{ ok, kind, uid, id, rar }`；合不了 None。
     pub fn cube_merge(&mut self, rar: Fx, kind: &str) -> Option<Value> {
+        self.cube_merge_with(rar, kind, &[])
+    }
+    /// 和 `cube_merge` 一样，只是先用 `pick` 里能当料的几件（玩家在台上自己换的），不够再按顺序补。
+    pub fn cube_merge_with(&mut self, rar: Fx, kind: &str, pick: &[Uid]) -> Option<Value> {
         let need = self.cube_need(kind);
-        let list = self.cube_mergeable(rar, kind);
+        let mut list = self.cube_mergeable(rar, kind);
+        if !pick.is_empty() {
+            let mut first: Vec<Uid> = Vec::new();
+            for &u in pick {
+                if list.contains(&u) && !first.contains(&u) {
+                    first.push(u);
+                }
+            }
+            list.retain(|u| !first.contains(u));
+            first.extend(list);
+            list = first;
+        }
         if !self.feat_open("merge") || Fx::from(list.len()) < need {
             return None;
         }
