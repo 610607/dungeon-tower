@@ -47,7 +47,9 @@
   .pair-mini, .dk-bar > .dk-card { display:none; }
   .dk-sheet { display:block; position:absolute; left:0; right:0; bottom:76px; height:284px; z-index:5; overflow-y:auto; padding:8px 10px; background:#353971; border-top:2px solid var(--gold); box-shadow:0 -8px 20px #101223aa; }
   .dk-sheet .insp-box { position:static; }
-  .wk { grid-template-columns:minmax(0, 1fr); grid-template-rows:36px 36px minmax(0, 1fr); grid-template-areas:"tabs" "filter" "grid"; column-gap:0; }
+  .tag-f { flex-wrap:nowrap; overflow-x:auto; padding:4px 9px; }
+  .tag-f button { flex:none; min-height:40px; min-width:44px; }
+  .wk { grid-template-columns:minmax(0, 1fr); grid-template-rows:36px 36px auto minmax(0, 1fr); grid-template-areas:"tabs" "filter" "tags" "grid"; column-gap:0; }
   .wk-tabs { padding:0 9px; gap:3px; }
   .wk-tabs button { flex:1 1 0; width:auto; height:32px; }
   .wk-filter { padding:0 9px; }
@@ -117,6 +119,7 @@
   #stash { grid-area:stash; display:block; min-height:0; overflow:hidden; background:#363a72; border-right:2px solid var(--line); border-top:2px solid var(--line); }
   #stash .dk-stash { display:flex; flex-direction:column; height:100%; }
   #stash .dk-filter { flex:none; height:42px; }
+  #stash .tag-f { flex:none; }
   #stash .dk-grid { flex:1 1 auto; }
   /* 合成、分解页：候选格在左下，右边台子占满一栏 */
   #stash .wk-mode .cb-side { display:flex; flex-direction:column; min-height:0; height:100%; padding:6px 12px 0; }

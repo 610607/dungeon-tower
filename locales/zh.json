@@ -486,6 +486,8 @@
     "need_magic": "金币不够",
     "lock_mark": "锁",
     "pack_go": "装备 · B{n}",
+    "pack_done": "已装备 · B{n}",
+    "gl_go": "去镶嵌",
     "pack_pick_tip": "↑ 可提升战力或填补空位",
     "pack_empty_slot": "B{n} 有空槽",
     "wk_unl": "未锁定",

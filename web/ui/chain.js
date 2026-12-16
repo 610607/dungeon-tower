@@ -43,6 +43,28 @@
     for (const m of js.matchAll(/"tag":"(\w+)"/g)) if (LOC.cond[m[1]]) st.add(m[1]);
     return { dmg, st };
   }
+  // 一件的词条：带的伤害类型和施加的状态，状态归到它的伤害类型（仓库按词条筛，方案甲）
+  const tagCache = new Map();
+  function unitTags(k, o) {
+    const key = k + ":" + o.uid + ":" + JSON.stringify(o.lines || []) + (k === "mob" ? ":" + (o.lv || 0) : ""), hit = tagCache.get(key);
+    if (hit) return hit;
+    const own = k === "item" ? G.ITEMS[o.id].tag : k === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
+    const g = gearGives(gearSig(k, o), own), have = new Set(g.dmg);
+    for (const x of g.st) have.add(Object.keys(STACK).find(d => STACK[d] === x) || x);  // 燃烧算火、惊恐算暗……
+    const out = TAG_ORDER().filter(x => have.has(x));
+    if (tagCache.size > 2000) tagCache.clear();
+    tagCache.set(key, out);
+    return out;
+  }
+  const DMG_IDS = ["fire", "ice", "poison", "dark", "oil", "blade", "gold"];
+  const TAG_ORDER = () => [...DMG_IDS, ...Object.keys(LOC.cond).filter(x => !Object.values(STACK).includes(x))];
+  const tagOk = (k, o) => !ui.tagF || k === "glyph" || unitTags(k, o).includes(ui.tagF);
+  // 词条一排：只列这批里出现过的；点一个只留带它的，再点取消
+  function tagRow(seen) {
+    if (ui.tagF) seen.add(ui.tagF);
+    if (seen.size < 2 && !ui.tagF) return "";
+    return TAG_ORDER().filter(x => seen.has(x)).map(x => `<button class="sm tog${ui.tagF === x ? " on" : ""}" data-tagf="${x}">${DMG_IDS.includes(x) ? t("tag." + x) : t("cond." + x)}</button>`).join("");
+  }
   // 一层的“提供”：{ dmg: Map(类型 → 来源名字), st: Map(状态 → 来源名字) }
   // sw：预览用，{ kind, out: 换下的 uid 或 null, in: 换上的那件 }
   function floorGives(fi, sw) {

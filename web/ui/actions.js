@@ -101,6 +101,7 @@
       armKey = null; ui.peek = null; let dust = 0, mg = 0, n = 0;
       for (const { k, o } of list) { const q = k === "item" ? G.scrap(o.uid) : G.scrapMob(o.uid); if (q.ok) { n++; dust += q.dust || 0; mg += q.magic || 0; } }
       scrapSel = null; r = { ok: n > 0 }; toast(n ? t("scrap_got", { d: dust, m: nf(mg) }) : t("nothing_scrap")); }
+    else if (d.tagf) { ui.tagF = ui.tagF === d.tagf ? null : d.tagf; lastTab = null; }
     else if (d.filter) ui.filter = d.filter;
     else if (d.bk) { ui.bagKind = d.bk; ui.filter = "all"; gpick = false; if (ui.sel && (ui.sel.kind === "glyph") !== (ui.bagKind === "glyph")) ui.sel = null; }
     else if (d.gjump) { const [k, fi, si] = d.gjump.split(":"); wkBack = true; ui.slotSel = { kind: k, fi: +fi, si: +si }; setFloor(+fi); setSel(null); ui.tab = "here"; ui.dkKind = k; ui.pick = null; ui.dkDetail = true; lastTab = null; saveUi(); dirty = true; return; }
