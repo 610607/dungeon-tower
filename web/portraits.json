@@ -353,6 +353,36 @@
     31,
     20
    ]
+  },
+  "snow_wolf.base": {
+   "at": 35,
+   "name": "雪狼",
+   "side": "mob",
+   "how": "single",
+   "eye": [
+    31,
+    20
+   ]
+  },
+  "yuki.base": {
+   "at": 36,
+   "name": "雪女",
+   "side": "boss",
+   "how": "single",
+   "eye": [
+    28,
+    22
+   ]
+  },
+  "frost_giant.base": {
+   "at": 37,
+   "name": "冰霜巨人",
+   "side": "boss",
+   "how": "single",
+   "eye": [
+    31,
+    21
+   ]
   }
  }
 }

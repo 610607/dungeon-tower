@@ -52,6 +52,8 @@ def act(a):
         return f"加速 {num(a['haste'] * 100)}%，持续 {num(a.get('s', ''))} 秒"
     if "items_again" in a:
         return "本层道具再触发一次"
+    if "stun" in a:
+        return f"冻结 {num(a['stun'])} 拍"
     if "emit" in a:
         return f"视为{name('ev', a['emit'])}一次"
     if "self_burn" in a:

@@ -41,6 +41,8 @@ pub struct Op {
     pub heal: Option<Id>,
     pub raise: Option<Fx>,
     pub items_again: Option<Fx>,
+    /// 冻结：目标停几拍（冰棺，12-16 #223）。
+    pub stun: Option<Fx>,
     /// 献祭：把本层一个站着的部下剩下的生命 × 这个数，换成对在场冒险者的伤害（平分）。
     pub sac: Option<Fx>,
     // 只在角色技能（act）里用
@@ -215,6 +217,8 @@ pub struct Domain {
     pub rx_burn: Option<Fx>,
     /// 本层受伤的冒险者每拍叠几层中毒。
     pub hurt_poison: Option<Fx>,
+    /// 冰霜巨人：这种反应打在冒险者身上时，同层其他冒险者也受到几成（12-16 #223）。
+    pub splash: Option<IdMap<Fx>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

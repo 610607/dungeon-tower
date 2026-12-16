@@ -1,11 +1,12 @@
-id,名字,art,elem,hp,atk,aspd,skill.id,sp,armor,traits,pool.do,pool.cond,pool.when,pool.rare,role
-skeleton,骷髅兵,skeleton,blade,60,5,1.3,bonecut,36,1,[],"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",
-bat,夜蝠,bat,dark,22,3,0.8,shriek,13,0,[],"[""fear"", ""laden""]","[""fear"", ""laden"", ""hurt"", ""down""]","["""", ""fear"", ""flee"", ""down""]","[""fear3"", ""per_kind"", ""any_rx""]",
-zombie,僵尸,zombie,blade,90,6,2.0,bite,54,0,[],"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",setup
-rat,疫鼠,rat,poison,16,2,0.7,plague,10,0,[],"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",setup
-slime,史莱姆,slime,blade,70,3,1.5,goo,42,0,[],"[""oil"", ""burn""]","[""oil"", ""burn"", ""poison"", ""leave""]","["""", ""oil"", ""enter"", ""leave""]","[""oil_keep"", ""full"", ""lord_cast""]",
-wisp,火精灵,wisp,fire,28,5,1.2,flare,17,0,"[""res_fire""]","[""burn"", ""oil""]","[""burn"", ""oil"", ""fear"", ""cast""]","["""", ""burn"", ""rise"", ""cast""]","[""burn3"", ""per_kind"", ""any_rx""]",setup
-mimic,宝箱怪,mimic,blade,50,8,1.6,greed,30,1,[],"[""laden"", ""fear""]","[""laden"", ""fear"", ""oil"", ""down""]","["""", ""laden"", ""leave"", ""down""]","[""base2"", ""deep3"", ""drop""]",
-ghoul,食尸鬼,ghoul,blade,55,5,1.4,devour,33,0,[],"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",
-fox,火狐,fox,fire,36,4,1.1,kindle,22,0,[],"[""burn"", ""oil""]","[""burn"", ""oil"", ""fear"", ""cast""]","["""", ""burn"", ""rise"", ""cast""]","[""burn3"", ""per_kind"", ""any_rx""]",setup
-moth,月蛾,moth,dark,26,3,1,dust,16,0,[],"[""fear"", ""laden""]","[""fear"", ""laden"", ""hurt"", ""down""]","["""", ""fear"", ""flee"", ""down""]","[""fear3"", ""per_kind"", ""any_rx""]",
+id,名字,art,elem,hp,atk,aspd,skill.id,sp,armor,traits,pool.do,pool.cond,pool.when,pool.rare,role,borrow
+skeleton,骷髅兵,skeleton,blade,60,5,1.3,bonecut,36,1,[],"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",,
+bat,夜蝠,bat,dark,22,3,0.8,shriek,13,0,[],"[""fear"", ""laden""]","[""fear"", ""laden"", ""hurt"", ""down""]","["""", ""fear"", ""flee"", ""down""]","[""fear3"", ""per_kind"", ""any_rx""]",,
+zombie,僵尸,zombie,blade,90,6,2.0,bite,54,0,[],"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",setup,
+rat,疫鼠,rat,poison,16,2,0.7,plague,10,0,[],"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",setup,
+slime,史莱姆,slime,blade,70,3,1.5,goo,42,0,[],"[""oil"", ""burn""]","[""oil"", ""burn"", ""poison"", ""leave""]","["""", ""oil"", ""enter"", ""leave""]","[""oil_keep"", ""full"", ""lord_cast""]",,
+wisp,火精灵,wisp,fire,28,5,1.2,flare,17,0,"[""res_fire""]","[""burn"", ""oil""]","[""burn"", ""oil"", ""fear"", ""cast""]","["""", ""burn"", ""rise"", ""cast""]","[""burn3"", ""per_kind"", ""any_rx""]",setup,
+mimic,宝箱怪,mimic,blade,50,8,1.6,greed,30,1,[],"[""laden"", ""fear""]","[""laden"", ""fear"", ""oil"", ""down""]","["""", ""laden"", ""leave"", ""down""]","[""base2"", ""deep3"", ""drop""]",,
+ghoul,食尸鬼,ghoul,blade,55,5,1.4,devour,33,0,[],"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",,
+fox,火狐,fox,fire,36,4,1.1,kindle,22,0,[],"[""burn"", ""oil""]","[""burn"", ""oil"", ""fear"", ""cast""]","["""", ""burn"", ""rise"", ""cast""]","[""burn3"", ""per_kind"", ""any_rx""]",setup,
+moth,月蛾,moth,dark,26,3,1,dust,16,0,[],"[""fear"", ""laden""]","[""fear"", ""laden"", ""hurt"", ""down""]","["""", ""fear"", ""flee"", ""down""]","[""fear3"", ""per_kind"", ""any_rx""]",,
+snow_wolf,雪狼,snow_wolf,ice,40,4,1.0,frostbite,24,0,"[""res_ice""]","[""ice"", ""burn""]","[""ice"", ""burn"", ""oil"", ""attack""]","["""", ""ice"", ""enter"", ""attack""]","[""ice_stun"", ""per_down"", ""lord_cast""]",,fox

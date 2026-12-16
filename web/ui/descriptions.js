@@ -29,6 +29,7 @@
       if (op.sac) parts.push(t("fx.sac", { n: op.sac }));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
+      if (op.stun) parts.push(t("fx.stun", { n: op.stun }));
       if (op.tag) parts.push(kwStrip(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: kwSt(op.tag) })));
       if (op.emit) parts.push(t("fx.emit_" + op.emit));
       if (op.raise) parts.push(op.raise >= 9 ? t("fx.raise_all") : t("fx.raise", { n: op.raise }));
