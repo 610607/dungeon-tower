@@ -240,7 +240,8 @@
     const startA = Math.round(mid - ((shown.length - 1) * stepA + C.w + padA) / 2);
     // 正在冲的卡最后画，压在对面那排上面
     const lateV = [];
-    shown.forEach((v, i) => {
+    // 叠着排时从右往左画，左边的压住右边的，卡右边的状态筹码露在外面（设计者 12-16）
+    shown.map((v, i) => [v, i]).reverse().forEach(([v, i]) => {
       const bx = startA + i * stepA;
       cpos["v" + v.id] = [bx + C.w / 2, rowA + C.h / 2];
       hitList.push({ kind: "visitor", fi, v, look: dolls.appearance(v, st.seed), x: bx, y: rowA, w: C.w, h: C.h });
@@ -279,7 +280,10 @@
     const stepB = nM > 1 ? Math.min(C.w + C.gap, Math.floor((room - bw - C.gap - C.w) / (nM - 1))) : C.w + C.gap;
     const totB = bw + C.gap + (nM ? (nM - 1) * stepB + C.w : -C.gap);
     let x = Math.round(mid - Math.min(totB, room) / 2);
-    {
+    // 叠着排时从右往左画：开格位空卡、部下倒着画，层主最后，左边的压住右边的（设计者 12-16）
+    const bossX = x, mobX0 = x + bw + C.gap;
+    const drawBoss = () => {
+      const x = bossX;
       const b = fl.boss && G.findBoss(fl.boss);
       const selHere = ui.slotSel && ui.slotSel.kind === "boss" && ui.slotSel.fi === fi;
       hitList.push({ kind: "boss", fi, si: 0, x, y: rowB, w: bw, h: C.h });
@@ -317,14 +321,16 @@
           hitList.push({ kind: "btree", fi, uid: b.uid, x: px - 16, y: py - 16, w: 32, h: 32 });
         }
       }
-      x += bw + C.gap;
-    }
-    fl.mobs.forEach((uid, si) => {
+    };
+    const buyX = mobX0 + fl.mobs.length * stepB;
+    if (buyMob != null) buyCard(buyX, rowB, C.w, C.h, "mob", buyMob);
+    fl.mobs.map((uid, si) => [uid, si]).reverse().forEach(([uid, si]) => {
+      const x = mobX0 + si * stepB;
       const m = uid && G.findMob(uid);
       const selHere = ui.slotSel && ui.slotSel.kind === "mob" && ui.slotSel.fi === fi && ui.slotSel.si === si;
       const hi = selHere ? "#ffe08a" : want === "mob" ? `rgba(255,212,102,${pulse.toFixed(2)})` : null;
       hitList.push({ kind: "mob", fi, si, x, y: rowB, w: C.w, h: C.h });
-      if (!m) { cardBase(x, rowB, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + C.w / 2, rowB + C.h / 2, "#d4c6e6", 16); x += stepB; return; }
+      if (!m) { cardBase(x, rowB, C.w, C.h, "#1c1a28", "#3a3550", hi); cardText("+", x + C.w / 2, rowB + C.h / 2, "#d4c6e6", 16); return; }
       cpos["m" + uid] = [x + C.w / 2, rowB + C.h / 2];
       const dead = m.revive > 0, f = cardFx("m" + uid, now, 320, -1), hk = f.hk, cx = x + f.dx, cy = rowB + f.dy;
       mpos[uid] = [cx + C.w / 2, cy + 30];
@@ -344,8 +350,8 @@
       }
       cardText(nameOf("mob", m), cx + C.w / 2, cy + 68, "#dfe6ff", 9);
       if (pushed) ctx.restore();
-      x += stepB;
     });
+    drawBoss();
     // 开格位的空卡：虚线框，写“+部下”和价钱
     function buyCard(bx, by, w, h, k, cost) {
       hitList.push({ kind: "buy", fi, k, x: bx, y: by, w, h });
@@ -355,7 +361,6 @@
       if (h > 40) { cardText("+" + t("lm_row_" + k), bx + w / 2, by + h / 2 - 8, "#d4c6e6", 10); cardText(nf(cost), bx + w / 2, by + h / 2 + 8, gold, 9); }
       else { cardText("+", bx + w / 2, by + h / 2 - 4, "#d4c6e6", 12); cardText(nf(cost), bx + w / 2, by + h / 2 + 8, gold, 8); }
     }
-    if (buyMob != null) buyCard(x, rowB, C.w, C.h, "mob", buyMob);
     if (buyItem != null) { const si = fl.items.length; buyCard(4 + Math.floor(si / itRows) * (IT + 4), y0 + 24 + (si % itRows) * (IT + 4), IT, IT, "item", buyItem); }
 
     // 道具：左边一列小格（图标按半尺寸画），底下一条冷却；到点出手往右一跳、外圈亮一下
@@ -870,6 +875,8 @@
     if (h && h.kind !== "floor" && h.kind !== "chips" && h.kind !== "buy" && h.kind !== "btree") { const occ = occOf(h); if (occ) { G.uninstall(h.kind, occ); save(); dirty = true; } }
   });
   window.__rxShows = () => shows.map(s => s.rid + ":" + s.tier);
-  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind !== "floor" && h.kind !== "visitor" && h.kind !== "chips").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
-  window.__chips = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind === "chips").map(h => ({ key: h.key, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
-  window.__people = () => { const r = cv.getBoundingClientRect(); return hitList.filter(h => h.kind === "visitor").map(h => ({ id: h.v.id, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
+  // 测试用：按层、从左到右（叠着排时是倒着画的）
+  const hitsLR = () => hitList.slice().sort((a, b) => a.fi - b.fi || a.x - b.x);
+  window.__hits = () => { const r = cv.getBoundingClientRect(); return hitsLR().filter(h => h.kind !== "floor" && h.kind !== "visitor" && h.kind !== "chips").map(h => ({ kind: h.kind, fi: h.fi, si: h.si, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
+  window.__chips = () => { const r = cv.getBoundingClientRect(); return hitsLR().filter(h => h.kind === "chips").map(h => ({ key: h.key, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
+  window.__people = () => { const r = cv.getBoundingClientRect(); return hitsLR().filter(h => h.kind === "visitor").map(h => ({ id: h.v.id, cx: r.left + (h.x + h.w / 2) * ZK, cy: r.top + (h.y - ui.activeFi * FH + h.h / 2) * ZK })); };
