@@ -7,7 +7,7 @@ const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "../content/tower.j
 const { createGame } = require("./core.js");
 const MIN = +(process.argv[2] || 2400), SEED = +(process.argv[3] || 7);
 const g = createGame(DATA, null, { seed: SEED });
-const act = require("./policy.js")(g, DATA);
+const act = require("./policy.js")(g, DATA, { btal: true });
 // 机器人每 15 秒想一次；8 小时以后东西多了想一次很慢，改成每分钟一次
 for (let t = 0; t < MIN * 600; t++) {
   g.step(0.1); g.drainFx();

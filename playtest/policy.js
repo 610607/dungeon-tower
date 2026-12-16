@@ -2,6 +2,7 @@
 // makeBot(g, DATA, opts) 返回 act()，每隔一段调一次。
 // opts.pick 换装的看法（性格机器人，#194）：默认按件的分数；"rar" 只看稀有度（不管反应和分数）；
 // "try" 研究连锁：先照默认，再在每层挑几件换上试跑一段（heatTry），拦得更多或赚得更多才留。
+// opts.btal 点层主专精（上阵的层主有点数就按树的顺序点能点的）。默认不点，免得定型对照（golden）跟着变；后期存档用它。
 module.exports = function makeBot(g, DATA, opts = {}) {
   const PICK = opts.pick || "score";
   const S = () => g.state;
@@ -25,6 +26,12 @@ module.exports = function makeBot(g, DATA, opts = {}) {
     g.mergeAll();
     for (let r = 0; r < 3; r++) while (g.cubeMerge(r).ok) {}
     g.deployAll();
+    if (opts.btal) for (const f of st.floors) {
+      const b = f.boss && g.findBoss(f.boss); if (!b) continue;
+      for (let guard = 0; guard < 50 && g.bossTalPoints(b) > 0; guard++) {
+        const n = g.bossTree(b).find(x => g.canBossTal(b, x.id)); if (!n || !g.buyBossTal(b.uid, n.id).ok) break;
+      }
+    }
     // 符文：同名同档三合一，再按档位从高到低插进上阵装备的空孔
     for (const gl of (st.glyphs || []).slice()) if (g.findGlyph(gl.uid)) while (g.mergeGlyph(gl.uid).ok) {}
     for (const f of st.floors) for (const [kind, arr] of [["item", f.items], ["mob", f.mobs]]) for (const uid of arr) {

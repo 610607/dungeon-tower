@@ -133,6 +133,16 @@
     if (big) { o.strokeStyle = "#ffd36a"; o.lineWidth = 1; o.beginPath(); o.ellipse(7, 2.5, 5.5, 1.6, 0, 0, 7); o.stroke(); o.fillStyle = "#ffd36a"; o.fillRect(3, 3, 2, 2); o.fillRect(9, 3, 2, 2); }
     return c;
   }
+  // 冒险者开门的速度（每局内秒），按最近几秒平滑；换层、门清零就重新量
+  const doorObs = new Map();
+  function doorEta(v, fi) {
+    const now = S().time, d = v.door || 0, o = doorObs.get(v.id);
+    if (!o || o.fi !== fi || d < o.d) { if (doorObs.size > 400) doorObs.clear(); doorObs.set(v.id, { d, t: now, r: 0, fi }); return null; }
+    const dt = now - o.t;
+    if (dt >= 1) { const r = (d - o.d) / dt; o.r = o.r ? o.r * 0.6 + r * 0.4 : r; o.d = d; o.t = now; }
+    if (!(o.r > 0)) return null;
+    return Math.max(1, Math.ceil(((B.door_need || 10) - d) / o.r / TS));
+  }
   function stChips(key, st, x, yBottom, unit, kind) {
     const stack = stStack[key] || (stStack[key] = []);
     for (const [id] of ST_CHIPS) {
@@ -263,7 +273,12 @@
       const hp = v.done ? 0 : shownHp(v);
       cardBar(x + 3, y + 53, C.w - 6, 5, hp / v.hpMax, "#e85042");
       // 门的进度：金线，满了就过门（最底层没有门）
-      if (fi < st.floors.length - 1) cardBar(x + 3, y + 59, C.w - 6, 2, (v.door || 0) / (B.door_need || 10), "#ffd36a");
+      if (fi < st.floors.length - 1) {
+        cardBar(x + 3, y + 59, C.w - 6, 2, (v.door || 0) / (B.door_need || 10), "#ffd36a");
+        // 多久进下一层：按最近开门的速度估（设计者 12-16）
+        const eta = walk ? null : doorEta(v, fi);
+        if (eta != null) { ctx.font = "800 8px sans-serif"; const s = t("cards_door", { s: eta }), tw = Math.ceil(ctx.measureText(s).width) + 4; ctx.fillStyle = "#0b0912c0"; rr(x + C.w - 3 - tw, y + 41, tw, 10, 3); ctx.fill(); cardText(s, x + C.w - 5, y + 46, "#ffd36a", 8, "right"); }
+      }
       cardText(v.rar ? advName(v) : t("kind." + v.kind), x + C.w / 2, y + 68, v.rar ? RAR_COL[v.rar] : "#f0e2d0", 9);
       stChips("v" + v.id, v.st, x + 8, y + 50, v, "visitor");
       if (v.stun > 0) { ctx.strokeStyle = "#8fd3ff"; ctx.lineWidth = 2; rr(x + 1, y + 1, C.w - 2, C.h - 2, 5); ctx.stroke(); }

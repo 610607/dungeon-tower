@@ -125,7 +125,8 @@
     const cand = pk && (!sk || ui.pick.kind === sk.kind) ? pk : null, k = sk ? sk.kind : ui.pick ? ui.pick.kind : null;
     // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
     // 桌面没选格位时放层主的卡，“专精”放在最底下一整条（设计者 12-15：卡里孤零零一个小按钮）
-    if (!sk && !pk) { const lb = S().floors[fi].boss && G.findBoss(S().floors[fi].boss); return { main: !PHONE() && lb ? `<div class="dk-card">${readCard("boss", lb)}</div><div class="bar-acts">${treeBtn(lb)}</div>` : `<div class="bar-tip">${t("dk_idle_tip")}</div>` }; }
+    // 什么都没选时只留一行提示，不放详情（设计者 12-16：取消选择以后详情还在）
+    if (!sk && !pk) return { main: `<div class="bar-tip">${t(PHONE() ? "dk_idle_tip" : "dk_idle_tip_wide")}</div>` };
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
