@@ -382,6 +382,71 @@ impl Game {
                 .unwrap_or_default(),
         }
     }
+    /// 相性（12-16 甲）：单位带 `aff_<标签>` 特质，或本层层主领域给我方这一种。冒险者、部下、层主同一套。
+    /// 有相性的单位不受这一系的伤害、不吃这个标签的易伤，身上每层拿标签表 `aff` 写的好处。
+    pub fn has_aff(&self, u: Unit, t: u32, fi: usize) -> bool {
+        let name = tag::NAMES[t as usize];
+        if self
+            .traits_of(u)
+            .iter()
+            .any(|x| x.strip_prefix("aff_") == Some(name))
+        {
+            return true;
+        }
+        Self::is_ours(u)
+            && self
+                .dom(fi)
+                .and_then(|d| d.immune)
+                .is_some_and(|im| im == name)
+    }
+    /// 相性好处的合计：每种有相性的标签 层数 × 每层的数。
+    pub fn aff_sum(&self, u: Unit, key: &str, fi: usize) -> Fx {
+        let mut sum = Fx::ZERO;
+        for &(t, ti) in &self.db.state_tags {
+            let Some(k) = self.db.c.tags[ti]
+                .aff
+                .as_ref()
+                .and_then(|m| m.iter().find(|(k, _)| **k == *key).map(|(_, x)| *x))
+            else {
+                continue;
+            };
+            let n = self.layers(u, t);
+            if n > Fx::ZERO && self.has_aff(u, t, fi) {
+                sum += k * n;
+            }
+        }
+        sum
+    }
+    /// 相性里“受到攻击时给攻击者叠层”的：(标签, 层数)，按有相性、身上有层的算（每种一次）。
+    fn aff_sum_coat(&self, u: Unit, fi: usize) -> Vec<(u32, Fx)> {
+        let mut v = vec![];
+        for &(t, ti) in &self.db.state_tags {
+            let Some(k) = self.db.c.tags[ti]
+                .aff
+                .as_ref()
+                .and_then(|m| m.iter().find(|(k, _)| **k == "coat").map(|(_, x)| *x))
+            else {
+                continue;
+            };
+            if self.has_aff(u, t, fi) {
+                v.push((t, k));
+            }
+        }
+        v
+    }
+    /// 相性加的攻击倍数。
+    fn aff_atk(&self, u: Unit, fi: usize) -> Fx {
+        Fx::ONE + self.aff_sum(u, "atk", fi)
+    }
+    /// 相性缩短的攻击间隔（最多缩一半）。
+    fn aff_aspd(&self, u: Unit, fi: usize, a: Fx) -> Fx {
+        let k = min(fx(0.5), self.aff_sum(u, "haste", fi));
+        if k > Fx::ZERO {
+            a * (Fx::ONE - k)
+        } else {
+            a
+        }
+    }
     fn armor_pct_of(&self, u: Unit) -> Fx {
         let arm = |a: Option<Fx>| or(Some(at(&self.b().armor_pct, or(a, Fx::ZERO))), Fx::ZERO);
         match u {
@@ -591,14 +656,14 @@ impl Game {
     }
 
     /// 目标区：身上的状态让这种伤害多几成（同区相加，有上限）。
-    pub fn vuln_k(&self, u: Unit, elem: Option<Id>) -> Fx {
+    pub fn vuln_k(&self, u: Unit, elem: Option<Id>, fi: usize) -> Fx {
         let Some(st) = self.st_of(u) else {
             return Fx::ONE;
         };
         let mut sum = Fx::ZERO;
         for &(t, ti) in &self.db.state_tags {
             let n = st.n(t);
-            if n <= Fx::ZERO {
+            if n <= Fx::ZERO || self.has_aff(u, t, fi) {
                 continue;
             }
             if let Some(vm) = &self.db.c.tags[ti].vuln {
@@ -617,14 +682,13 @@ impl Game {
         if n <= Fx::ZERO || n.is_nan() || !self.alive(u) {
             return Fx::ZERO;
         }
-        if Self::is_ours(u) {
-            if let Some(im) = self.dom(fi).and_then(|d| d.immune) {
-                if tag::of(&im).map(tag_elem) == elem {
-                    return Fx::ZERO;
-                }
+        // 相性：这一系的伤害全免（直接、持续、反应）
+        if let Some(t) = elem.as_deref().and_then(elem_tag) {
+            if self.has_aff(u, t, fi) {
+                return Fx::ZERO;
             }
         }
-        let mut val = n * self.vuln_k(u, elem);
+        let mut val = n * self.vuln_k(u, elem, fi);
         if let Some(e) = elem {
             if self
                 .traits_of(u)
@@ -635,6 +699,19 @@ impl Game {
             }
             if e == "blade" {
                 val *= Fx::ONE - self.armor_pct_of(u);
+                let g = min(fx(0.5), self.aff_sum(u, "guard", fi));
+                if g > Fx::ZERO {
+                    val *= Fx::ONE - g;
+                }
+            }
+        }
+        // 相性（沾油）：受到攻击时给攻击者叠层
+        if let Some(by) = by {
+            let c = self.aff_sum_coat(u, fi);
+            for (t, k) in c {
+                if self.alive(by) {
+                    self.gain(by, t, k, self.pw(), fi);
+                }
             }
         }
         let val = max(Fx::ONE, round(val));
@@ -677,7 +754,8 @@ impl Game {
         if n <= Fx::ZERO || n.is_nan() || v.done {
             return Fx::ZERO;
         }
-        let k = or(self.persona(vi).fear_x, Fx::ONE) * self.vuln_k(Unit::V(vi), Some(id!("dark")));
+        let k =
+            or(self.persona(vi).fear_x, Fx::ONE) * self.vuln_k(Unit::V(vi), Some(id!("dark")), fi);
         let val = max(Fx::ONE, round(n * k));
         let now = self.s.visitors[vi].sp - val;
         self.put(vi, Pool::Sp, now);
@@ -1894,23 +1972,21 @@ impl Game {
             Unit::Boss(_) => id!("blade"),
         }
     }
-    /// 部下在这一层的攻击：养成区加上层主专精，炎魔的层里每层燃烧再加几成。
+    /// 部下在这一层的攻击：养成区加上层主专精，再乘相性（每层加几成）。
     pub fn mob_atk_on(&self, m: &crate::state::Mob, fi: usize) -> Fx {
         let o = self.own_mob(m);
         let d = self.db.mob(o.id);
         let (gear, _) = self.mob_parts(o);
         let spec = self.bt_k(self.lord_of(fi), "mob_atk");
         let base = self.mob_max(m).atk + round(d.atk * gear * spec);
-        let hot = self
-            .dom(fi)
-            .and_then(|d| d.hot_atk)
-            .map_or(Fx::ZERO, |k| k * m.st.n(tag::BURN));
-        max(Fx::ONE, round(base * (Fx::ONE + hot)))
+        max(Fx::ONE, round(base * self.aff_atk(Unit::Mob(m.uid), fi)))
     }
     fn unit_atk(&self, u: Unit, fi: usize) -> Fx {
         match u {
-            Unit::V(i) => self.s.visitors[i].atk,
-            Unit::Boss(b) => self.boss_max(self.boss_ref(b).unwrap()).atk,
+            Unit::V(i) => round(self.s.visitors[i].atk * self.aff_atk(u, fi)),
+            Unit::Boss(b) => {
+                round(self.boss_max(self.boss_ref(b).unwrap()).atk * self.aff_atk(u, fi))
+            }
             Unit::Mob(m) => self.mob_atk_on(self.mob_ref(m).unwrap(), fi),
         }
     }
@@ -2152,7 +2228,7 @@ impl Game {
         };
         let b = self.boss_ref(bu).unwrap();
         let elem = self.db.boss(b.id).elem;
-        let atk = self.boss_max(b).atk;
+        let atk = round(self.boss_max(b).atk * self.aff_atk(Unit::Boss(bu), fi));
         let mut ctx = Ctx::new(fi, atk, Src::new("boss", bu));
         ctx.by = Some(Unit::Boss(bu));
         self.hit(&ctx, Unit::V(vi), elem, Fx::ONE);
@@ -2204,7 +2280,7 @@ impl Game {
         if let Some(c) = self.dom(fi).and_then(|d| d.charm) {
             if self.layers(Unit::V(vi), tag::FEAR) >= c {
                 if let Some(o) = self.here(fi).into_iter().find(|&o| o != vi) {
-                    let n = self.s.visitors[vi].atk * fx(0.5);
+                    let n = self.unit_atk(Unit::V(vi), fi) * fx(0.5);
                     self.visitor_strike(vi, fi, Unit::V(o), n);
                     self.st("charm", Fx::ONE);
                     return;
@@ -2233,7 +2309,7 @@ impl Game {
         };
         match tgt {
             Some(t) => {
-                let n = self.s.visitors[vi].atk;
+                let n = self.unit_atk(Unit::V(vi), fi);
                 self.visitor_strike(vi, fi, t, n);
             }
             None if !last => {
@@ -2371,7 +2447,7 @@ impl Game {
                 continue;
             }
             let fear = self.layers(u, tag::FEAR);
-            if fear > Fx::ZERO {
+            if fear > Fx::ZERO && !self.has_aff(u, tag::FEAR, fi) {
                 let dp = self.dp_of(u, tag::FEAR).unwrap_or(self.pw());
                 let d = self.scare(vi, fear * dp * b.fear_k, fi);
                 self.st("dmg:dot:fear", d);
@@ -2393,8 +2469,23 @@ impl Game {
                 self.st("dmg:rx:unnerve", d);
             }
         }
-        // 消退：离开来源才掉（本层有制造这个标签的道具时不掉）
-        let src = self.sources(fi);
+        // 相性（中毒）：每拍按层回复生命
+        for &u in &units {
+            if !self.alive(u) {
+                continue;
+            }
+            let k = self.aff_sum(u, "heal", fi);
+            if k > Fx::ZERO {
+                let amt = self.hp_max_of(u) * k;
+                self.heal(u, false, amt, fi);
+            }
+        }
+        // 消退：离开来源才掉（本层有制造这个标签的道具时不掉）；本层没有冒险者的拍，道具停手，照常消退（12-16 甲）
+        let src = if self.here(fi).is_empty() {
+            0
+        } else {
+            self.sources(fi)
+        };
         let hold = dom.as_ref().and_then(|d| d.hold).and_then(|h| tag::of(&h));
         for &u in &units {
             if !self.alive(u) {
@@ -2584,6 +2675,7 @@ impl Game {
                 if b.atk_t <= Fx::ZERO {
                     let b = self.boss_ref(bu).unwrap();
                     let a = Self::aspd_of(b.haste_t, b.haste_x, self.boss_max(b).aspd);
+                    let a = self.aff_aspd(Unit::Boss(bu), fi, a);
                     self.boss_mut(bu).unwrap().atk_t = a;
                     self.boss_attack(bu, fi);
                 }
@@ -2599,6 +2691,7 @@ impl Game {
             if m.atk_t <= Fx::ZERO {
                 let m = self.mob_ref(mu).unwrap();
                 let a = Self::aspd_of(m.haste_t, m.haste_x, self.mob_max(m).aspd);
+                let a = self.aff_aspd(Unit::Mob(mu), fi, a);
                 self.mob_mut(mu).unwrap().atk_t = a;
                 self.mob_attack(mu, fi);
             }
@@ -2639,7 +2732,10 @@ impl Game {
             v.pile = pile;
             v.atk_t -= dt;
             if v.atk_t <= Fx::ZERO {
-                v.atk_t = Self::aspd_of(v.haste_t, v.haste_x, v.aspd);
+                let a = Self::aspd_of(v.haste_t, v.haste_x, v.aspd);
+                let a = self.aff_aspd(Unit::V(vi), fi, a);
+                let v = &mut self.s.visitors[vi];
+                v.atk_t = a;
                 if v.stun <= Fx::ZERO {
                     self.visitor_act(vi, fi);
                 }

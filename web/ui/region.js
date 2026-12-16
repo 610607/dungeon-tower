@@ -59,7 +59,7 @@
         return `<div class="camp-pin" style="left:${c.pos[0]}%;top:${c.pos[1]}%"><button class="camp${c.id === curCamp ? " cur" : ""}${open ? "" : " locked"}" data-camp="${c.id}"${open ? "" : " disabled"}><b>${t("camp." + c.id)}</b><small>${open ? campKinds(c).map(k => t("kind." + k)).join("、") : t("camp_lock", { n: starN(c.open) })}</small></button></div>`; }).join("")}</div>
       ${cc ? `<div class="camp-card"><b>${t("camp." + cc.id)}</b>
         <div class="small">${t("camp_foes")}：${campKinds(cc).map(k => { const tg = kindTags(k); return t("kind." + k) + (tg ? `（${tg}）` : ""); }).join("、")}</div>
-        ${[...new Set(campKinds(cc).flatMap(k => (G.KINDS[k] || {}).traits || []))].map(x => `<div class="small dim">${t("trait." + x)}：${t("trait_desc." + x, { x: B.brave_sp })}</div>`).join("")}
+        ${[...new Set(campKinds(cc).flatMap(k => (G.KINDS[k] || {}).traits || []))].map(x => `<div class="small dim">${t("trait." + x)}：${traitDesc(x)}</div>`).join("")}
         <div class="small dim">${t("camp_spec")}</div><div class="camp-drops">${campPool(cc).map(([k, id]) => `<span><i class="art-icon" style="${artStyle(k + "." + id, 32)}"></i><small>${t(k + "." + id)}</small></span>`).join("")}</div></div>` : ""}</div>` : "";
     // 难度栏放最前：复试桌面玩家停在营地地图，没往下滚，整局没找到调难度的地方
     // 档位（普通/困难/噩梦）套在五个区外面：打退最后一区的勇者小队开下一档，换档后从新手村重来

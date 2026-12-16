@@ -142,13 +142,36 @@
   // 旧名字留着：符文的说明和符文面
   const affixText = gl => runeText(gl);
   const affixFace = gl => gl ? t("affix_name." + gl.id) : "";
+  // 相性（12-16 甲）：单位身上的 aff_<标签> 特质，加上本层层主领域给我方的那一种。返回标签 id 的集合
+  function affTags(kind, o, fi) {
+    const s = new Set();
+    if (!o) return s;
+    const tr = kind === "visitor" ? (o.traits || []) : kind === "mob" ? ((G.MOBS[(G.ownMob(o) || o).id] || {}).traits || []) : kind === "boss" ? ((G.BOSSES[o.id] || {}).traits || []) : [];
+    for (const x of tr) if (x.startsWith("aff_")) s.add(x.slice(4));
+    if (kind !== "visitor" && fi != null) {
+      const f = S().floors[fi], b = f && f.boss != null ? G.findBoss(f.boss) : null;
+      const im = b && !(b.revive > 0) && b.hp > 0 && ((G.BOSSES[b.id] || {}).domain || {}).immune;
+      if (im) s.add(im);
+    }
+    return s;
+  }
+  // 特质说明：相性的数从标签表取（每层多少），别的照旧
+  function traitDesc(x) {
+    if (x.startsWith("aff_")) {
+      const a = (G.TAGS[x.slice(4)] || {}).aff || {}, k = Object.keys(a)[0], v = a[k] || 0;
+      return t("trait_desc." + x, { p: k === "coat" ? v : Math.round(v * 1000) / 10 });
+    }
+    return t("trait_desc." + x, { x: B.brave_sp });
+  }
+  const affNames = tr => (tr || []).filter(x => x.startsWith("aff_")).map(x => t("trait." + x)).join("、");
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
     if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + kwDmg(d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
     const o = G.ownMob(m), f = G.formOf(o);
     const nm = (f ? t("form." + m.id + "_" + f.id) + " · " : "") + (d.role ? t("role." + d.role) + " · " : "");
     const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
-    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: nm + kwDmg(d.elem) + " · " + (base.length ? sayText(base) : t("mob_plain", { r: LOC.rar[1], d: sayText(d.say || []) })), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
+    const af = affNames(d.traits);
+    return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }) + (af ? " · " + af : ""), skill: nm + kwDmg(d.elem) + " · " + (base.length ? sayText(base) : t("mob_plain", { r: LOC.rar[1], d: sayText(d.say || []) })), innate: inn.length ? t("innate", { r: LOC.rar[rarOf("mob", o)], d: sayText(inn) }) : "" };
   }
   function bossText(b) {
     const d = G.BOSSES[b.id], mx = G.bossMax(b), s = G.pw();
@@ -156,7 +179,8 @@
     const pas = LOC.boss_domain && LOC.boss_domain[b.id] ? t("boss_domain_h") + t("boss_domain." + b.id) : "";
     const s2 = d.skill2.say ? sayText(d.skill2.say, mx.pow) : t("boss_skill2." + d.skill2.id);
     const act = d.act ? "。" + actText(d.act, mx.atk, d.elem) : "";
-    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }), skill: (advName(b) ? advName(b) + " · " : "") + (aw ? t("aw_lv", { n: aw.lv }) + " · " : "") + sayText(sk, mx.pow) + act, pas, s2 };
+    const af = affNames(d.traits);
+    return { stat: t("boss_stat", { hp: nf(mx.hp), atk: nf(mx.atk), cd: rt(mx.cd) }) + (af ? " · " + af : ""), skill: (advName(b) ? advName(b) + " · " : "") + (aw ? t("aw_lv", { n: aw.lv }) + " · " : "") + sayText(sk, mx.pow) + act, pas, s2 };
   }
   function skillText(id) { const d = G.SKILLS[id]; return fxText(d.fx, 1, null) + " · " + t("t_s", { s: rt(d.cd) }); }
   const kindOf = { item: "items", mob: "mobs", boss: "bosses" };
