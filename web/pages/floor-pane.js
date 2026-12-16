@@ -37,8 +37,8 @@
 
   // 层名、连锁条、布置按钮：桌面左栏和手机本层页共用
   const FloorHead = ({ fi }) => html`<${FloorTitle} fi=${fi} /><${ChainStrip} fi=${fi} /><${FloorBar} fi=${fi} />`;
-  // 整个左栏（设计者 12-16：桌面最右那栏的对比和详情挪到左下，右边只放仓库等分页）
+  // 整个左栏
   function FloorPane({ fi }) {
     const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
-    return html`<div class="dk dk-floor idle" data-ready=${ready} data-floor=${fi}><${FloorHead} fi=${fi} /><${Raw} as="div" class="dk-bar" markup=${barHtml(fi).main} /></div>`;
+    return html`<div class="dk dk-floor idle" data-ready=${ready} data-floor=${fi}><${FloorHead} fi=${fi} /></div>`;
   }

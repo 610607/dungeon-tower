@@ -106,9 +106,7 @@
   #pagewrap { grid-area:page; min-width:0; }
   #page-nav { grid-area:nav; }
   #page-nav .tab { flex:1 1 0; max-width:120px; }
-  #floorpane .dk { height:auto; min-height:100%; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto minmax(0, 1fr); grid-template-areas:"title" "chain" "slots" "bar"; align-content:stretch; }
-  #floorpane .dk.dk-floor { height:100%; min-height:0; overflow:hidden; }
-  #floorpane .dk-bar { display:flex; overflow:hidden; border-left:0; border-top:2px solid var(--line); }
+  #floorpane .dk { height:auto; min-height:100%; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
   /* 右边层主页：上面筛选，左仓库右详情 */
   #page-body[data-page=here] { overflow:hidden; }
   /* 右栏窄了：地区三块改成左两块叠、右边选地区；图鉴详情的技能放到名字下面 */
@@ -120,7 +118,7 @@
   #page-body .reg3 > .col:nth-child(3) { grid-area:c; }
   #page-body .team-det { grid-template-columns:150px minmax(0, 1fr); }
   #page-body .team-det .team-ab { grid-column:1 / -1; grid-row:auto; }
-  #page-body .dk.dk-side { overflow:hidden; grid-template-columns:minmax(0, 1fr); grid-template-rows:42px minmax(0, 1fr); grid-template-areas:"filter" "grid"; }
+  #page-body .dk.dk-side { overflow:hidden; grid-template-columns:minmax(0, 1fr) clamp(260px, 44%, 330px); grid-template-rows:42px minmax(0, 1fr); grid-template-areas:"filter bar" "grid bar"; }
   #page-body .wk-filter { flex-wrap:wrap; row-gap:4px; }
   #page-body .wk-finline { display:flex; align-items:center; gap:4px; margin-left:auto; }
   #page-body .wk-finline .seg { margin-left:4px; }
