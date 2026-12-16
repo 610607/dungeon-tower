@@ -2,6 +2,8 @@
 
 能放进塔里的东西有三种：**道具**、**部下**、**层主**。每层 4 件道具、4 个部下、1 个层主，最多 3 层。表：[data/items.csv](data/items.csv)（23 件）、[data/mobs.csv](data/mobs.csv)（10 个）、[data/bosses.csv](data/bosses.csv)（11 个）、[data/rarity.csv](data/rarity.csv)。
 
+道具和部下的分工、人物化身撤掉的决定见 [19-items-vs-mobs.md](19-items-vs-mobs.md)（12-16）。
+
 ## 一件装备上有什么（现状，已定）
 
 | 部分 | 道具 | 部下 | 层主 |
