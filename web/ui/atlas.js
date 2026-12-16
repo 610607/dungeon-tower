@@ -1,13 +1,19 @@
   // 本地图集。LIBM[key] = [[x,y,w,h], ...] 每帧一项
   // 图集 data URI 有七十多万字：直接挂在 CSS 变量上，每算一次图标样式都要代进去一遍（换页卡一两秒）。
   // 先转成 blob 短地址再挂。
-  const LIBU = (() => {
-    const m = /^data:([^;,]+);base64,/.exec(LIBA);
-    if (!m || typeof URL.createObjectURL !== "function") return LIBA;
-    const bin = atob(LIBA.slice(m[0].length)), buf = new Uint8Array(bin.length);
+  const blobUrl = uri => {
+    const m = /^data:([^;,]+);base64,/.exec(uri);
+    if (!m || typeof URL.createObjectURL !== "function") return uri;
+    const bin = atob(uri.slice(m[0].length)), buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     return URL.createObjectURL(new Blob([buf], { type: m[1] }));
-  })();
+  };
+  const LIBU = blobUrl(LIBA);
+  // 头像图集：守方胸像，key “谁.形态”，图里一律朝右；界面上的守方都是我方，一律镜像成朝左
+  const PTU = blobUrl(PTA), PTI = new Image(); PTI.src = PTU; PTI.onload = () => { dirty = true; };
+  document.documentElement.style.setProperty("--portraits", `url(${PTU})`);
+  const PT_N = Object.keys(PTM.tiles).length, PT_W = PTM.cols * PTM.size, PT_H = Math.ceil(PT_N / PTM.cols) * PTM.size;
+  const ptRect = key => { const tl = PTM.tiles[key.slice(3)]; if (!tl) return null; const s = PTM.size; return [(tl.at % PTM.cols) * s, Math.floor(tl.at / PTM.cols) * s, s, s]; };
   const LIBI = new Image(); LIBI.src = LIBU;
   document.documentElement.style.setProperty("--atlas", `url(${LIBU})`);
   const LIBW = 1024, LIBH = __ATLAS_HEIGHT__;
@@ -32,6 +38,11 @@
   }
   function artStyle(key, px, maxSc) {
     if (key?.startsWith("party-")) return dolls.style(key, px);
+    if (key?.startsWith("pt.")) {
+      const r = ptRect(key); if (!r) return "";
+      const fit = px / r[2], sc = fit >= 1 ? Math.min(maxSc || 2, Math.floor(fit)) : fit, d = r[2] * sc, m = (px - d) / 2;
+      return `width:${d}px;height:${d}px;margin:${m}px;background-image:var(--portraits);background-size:${PT_W * sc}px ${PT_H * sc}px;background-position:${-r[0] * sc}px ${-r[1] * sc}px;scale:-1 1;`;
+    }
     const k = libKey(key); if (!k) return "";
     const [x, y, w, h] = LIBM[k][0];
     // 整数倍：最多 2 倍，放不下才缩小，格子里像素点一样大

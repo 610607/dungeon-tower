@@ -166,11 +166,20 @@
     if (kind === "boss") return costumeLook(kind, o);
     return null;
   }
-  const artOf = (kind, o, body = false) => dolls.badge(allyLook(kind, o), body) ||
+  // 守方头像只走头像图集（portraits.json）一个入口：“谁.形态”，形态没定是 base。收编来的冒险者和图集里没有的照旧用纸娃娃拼
+  function ptKey(kind, o) {
+    if (!o || (kind !== "mob" && kind !== "boss")) return null;
+    const u = kind === "mob" ? (G.ownMob(o) || o) : o;
+    if (u.visitorId) return null;
+    const k = u.id + "." + ((kind === "mob" && G.formIdOf(u)) || "base");
+    return PTM.tiles[k] ? "pt." + k : null;
+  }
+  // 全身线冻结（美术 12-16）：大图也用头像放大，不再取全身（body 参数留着不用）
+  const artOf = (kind, o, body = false) => ptKey(kind, o) || dolls.badge(allyLook(kind, o), false) ||
     (kind === "mob" ? mobKey(o) : kind === "boss" ? bossKey(o) : kind === "item" ? itemKey(o) : kind + "." + o.id);
   function portraitOf(kind, o) {
     const key = artOf(kind, o);
-    if (key?.startsWith("party-")) return key;
+    if (key?.startsWith("party-") || key?.startsWith("pt.")) return key;
     const face = (kind === "boss" ? "boss." + o.id : key) + ".portrait";
     return LIBM[face] ? face : key;
   }

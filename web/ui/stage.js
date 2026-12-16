@@ -83,17 +83,22 @@
     }
     return im.complete && im.naturalWidth ? im : null;
   }
-  function drawFace(look, libKey, x, y, s, alpha) {
-    const im = faceOfLook(look);
+  // flip：我方（层主、部下，含收编来的冒险者）朝左；图都朝右，我方左右镜像（美术 12-16）
+  function drawFace(look, libKey, x, y, s, alpha, flip) {
+    const pt = libKey && libKey.startsWith("pt.") && PTI.complete ? ptRect(libKey) : null;
+    const im = pt ? null : faceOfLook(look);
     ctx.imageSmoothingEnabled = false;
     if (alpha != null) ctx.globalAlpha = alpha;
-    if (im) ctx.drawImage(im, Math.round(x), Math.round(y), s, s);
+    if (flip) { ctx.save(); ctx.translate(Math.round(x) * 2 + s, 0); ctx.scale(-1, 1); }
+    if (pt) ctx.drawImage(PTI, pt[0], pt[1], pt[2], pt[3], Math.round(x), Math.round(y), s, s);
+    else if (im) ctx.drawImage(im, Math.round(x), Math.round(y), s, s);
     else if (libKey && LIBM[libKey] && LIBI.complete) {
       // 没有头像的（兽形小怪、道具图标）：按宽放大到整数倍，高出头像框的部分只取上半身
       const [sx, sy, w, h] = LIBM[libKey][0], k = s / w, sc = k >= 1 ? Math.floor(k) : k;
       const dw = w * sc, dh = Math.min(h * sc, s), srcH = dh / sc;
       ctx.drawImage(LIBI, sx, sy, w, srcH, Math.round(x + (s - dw) / 2), Math.round(y + s - dh - (h * sc < s ? (s - dh) / 2 : 0)), dw, dh);
     }
+    if (flip) ctx.restore();
     ctx.globalAlpha = 1;
   }
   function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -308,7 +313,7 @@
         const pushed = cardPush(f, cx, cy, bw, C.h);
         const look = allyLook("boss", b), col = G.BOSSES[b.id].color || "#c8a060";
         cardBase(cx, cy, bw, C.h, b.exposed && !dead ? "#3a1a1c" : "#262033", "#e0b04a", hi);
-        drawFace(look, portraitOf("boss", b), cx + (bw - C.face) / 2, cy + 3, C.face, dead ? 0.3 : 1);
+        drawFace(look, portraitOf("boss", b), cx + (bw - C.face) / 2, cy + 3, C.face, dead ? 0.3 : 1, true);
         flashCard(cx, cy, bw, C.h, hk);
         if (dead) {
           // 层主复活中：卡变灰，中间大字读秒，不留空场
@@ -346,7 +351,7 @@
       trailCard(f, cx, cy, C.w, C.h, RAR_COL[rarOf("mob", m)] || "#4a5a80");
       const pushed = cardPush(f, cx, cy, C.w, C.h);
       cardBase(cx, cy, C.w, C.h, "#1e2233", RAR_COL[rarOf("mob", m)] || "#4a5a80", hi);
-      drawFace(allyLook("mob", m), portraitOf("mob", m), cx + 3, cy + 3, C.face, dead ? 0.3 : 1);
+      drawFace(allyLook("mob", m), portraitOf("mob", m), cx + 3, cy + 3, C.face, dead ? 0.3 : 1, true);
       flashCard(cx, cy, C.w, C.h, hk);
       if (dead) {
         ctx.fillStyle = "#0b0912a0"; rr(cx, cy, C.w, C.h, 5); ctx.fill();
