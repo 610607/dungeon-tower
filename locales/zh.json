@@ -472,6 +472,7 @@
     "cmp_pair": "{text}，{state}",
     "cmp_affix": "词条 {n} 条",
     "cmp_cur": "现役",
+    "cmp_sel": "选中",
     "d_hp": "生命 {v}",
     "d_atk": "攻 {v}",
     "d_aspd": "间隔 {v} 秒",

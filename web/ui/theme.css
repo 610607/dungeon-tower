@@ -309,12 +309,12 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 /* ---------- 逐页收回色板（#159；设计者 12-15：随逐页换部件一起清） ----------
    换成组件的页在 #page-body 上用 #59 规格的令牌，老颜色只留在还没换的页。换一页就把它加进 :is() 里。
    令牌：夜紫 #221f52 页底、面板 #3a3c70、厚底 #17183c、凹槽 #1f2149、石 #5a5eaa、白 #f3f5ff、灰紫 #b3b7ea、金 #ffc94a、绯红 #d43a4c、橙 #ff8a3c。 */
-:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) {
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) {
   --bg:#221f52; --deep:#17183c; --strip:#1f2149; --panel:#3a3c70; --panel2:#1f2149; --panel3:#5a5eaa; --line:#5a5eaa;
   --ink:#f3f5ff; --dim:#b3b7ea; --gold:#ffc94a; --brass:#5a5eaa; --claret:#5a5eaa;
   color:var(--ink);
 }
-:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) {
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) {
   /* 面板、凹槽 */
   & .box-card, & .milestone, & .team-list, & .team-pic, & .team-ab, & .team-det > div, & .jail-bar.has { background:var(--panel); }
   & .xp-line, & .bar2, & .prog { background:var(--well, #1f2149); border-color:var(--stone, #5a5eaa); }
@@ -338,9 +338,9 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
   & .team-head.on { background:var(--stone); border-color:var(--gold); }
   & .team-head.off { background:var(--well); }
 }
-:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) .seg button.on { color:var(--ink); }
-:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) :is(.eff-card b) { color:var(--gold); }
-:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane) :is(.need.no b) { color:inherit; }
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) .seg button.on { color:var(--ink); }
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) :is(.eff-card b) { color:var(--gold); }
+:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) :is(.need.no b) { color:inherit; }
 /* 连锁页：每层一块面板，层号白字、数字金色，分隔线和条底用石色、凹槽 */
 #page-body[data-page="chain"] {
   & .ch-floor { background:var(--panel); border-color:var(--stone); }
@@ -368,8 +368,24 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
   & button.on, & button.sm.on, & .wk-tabs button.on { color:var(--ink); }
   & button.gold:not(:disabled) { color:var(--deep); }
 }
+/* 整卡（wkCard）在合成页和桌面布置页都出：技能行白字，没开的灰紫，开着的金；镶了符文的位置用面板底 + 暗紫边；
+   合成台的空格、箭头、产出格用凹槽和石色（方案甲，设计者 12-16） */
+#page-body:is([data-page="here"], [data-page="bag"]) {
+  & .wr.skill { color:var(--ink); }
+  & .wr.skill.off, & .wr.skill.note { color:var(--dim); }
+  & .wr.skill.on, & .wr.skill b.on { color:var(--gold); }
+  & .wr.skill.innate { color:#4db4ff; }
+  & .ln .lc.rn { background:var(--panel); border-color:#a77bf5; }
+  & .cb-table .cell.empty { background:var(--well); border-color:var(--stone); color:var(--dim); }
+  & .cb-table .cell.empty.cb-out { background:var(--panel); }
+  & .cb-arrow { color:var(--dim); }
+  & .c-tr.use { color:#57d06a; }
+  & .cb-foot { background:var(--panel); }
+  & .wk-auto { border-top-color:var(--stone); color:var(--ink); }
+  & .cb-info, & .cb-info span { color:var(--ink); }
+}
 /* 本层页和桌面左栏：面板、对比小卡、详情卡用面板底，边框用石色；增减用绿、橙；上阵的“在第几层”用绿字凹槽底 */
-:is(#page-body[data-page="here"], #floorpane) {
+:is(#page-body[data-page="here"], #floorpane, #stash) {
   & .dk, & .dk-side, & .pm, & .insp-box.dcard, & .dk-bar { background:var(--panel); }
   & .dk-bar, & .pm, & .power { border-color:var(--stone); }
   & button.gold.main:not(:disabled) { background:var(--gold); color:var(--deep); }

@@ -56,6 +56,7 @@
   // 第 4 步起左栏是 Preact 组件（web/pages/floor-pane.js），只改变了的节点；拖着时重新标一下能放的槽
   function renderFloorPane() {
     mount(WIDE() ? html`<${FloorPane} fi=${floorPrep()} />` : null, $("floorpane"));
+    mount(WIDE() ? html`<${Stash} />` : null, $("stash"));
     if (typeof markDrop === "function") markDrop();
   }
   let loggedTab = null;

@@ -111,6 +111,7 @@
     else if (d.do) {
       const k = ui.slotSel ? ui.slotSel.kind : ui.pick && ui.pick.kind;
       if (d.do === "detail") { ui.dkDetail = !ui.dkDetail; dirty = true; return; }
+      if (d.do === "forge" && WIDE()) { const [kk, u] = d.u.split(":"); toStash(kk, +u); return; }
       if (d.do === "forge") { const [kk, u] = d.u.split(":"); ui.tab = "bag"; ui.wkTab = "store"; ui.peek = null; ui.bagKind = "all"; affSel = null; ui.filter = "all"; setSel({ kind: kk, uid: +u }); lastTab = null; saveUi(); return; }
       if (d.do === "off") { const u = slotOcc(ui.slotSel.kind, ui.slotSel.fi, ui.slotSel.si); if (u) { r = G.uninstall(ui.slotSel.kind, u); toast(t("drop_off")); } }
       if (d.do === "put" && ui.pick) {
@@ -123,6 +124,7 @@
     else if (d.logexp) { const raw = JSON.stringify(G.logGet()), box = $("save-box"); if (box) box.value = raw; try { navigator.clipboard.writeText(raw).then(() => toast(t("save_copied")), () => {}); } catch (e) {} return; }
     else if (d.imp) { const box = $("save-box"); if (box && box.value.trim() && window.__import(box.value.trim())) { toast(t("save_loaded")); lastTab = null; } else toast(t("save_bad")); return; }
     else if (d.reorder) { if (ui.slotSel && ui.slotSel.kind === "item") place("item", +d.reorder, ui.slotSel.fi, ui.slotSel.si); return; }
+    else if (d.info && WIDE()) { const [k, u] = d.info.split(":"); toStash(k, +u); return; }
     else if (d.info) { const [k, u] = d.info.split(":"); ui.tab = "bag"; ui.wkTab = "store"; ui.peek = null; ui.bagKind = k; wkUnl = false; lastTab = null; saveUi(); setSel({ kind: k, uid: +u }); return; }
     else if (d.put) { const [k, u] = d.put.split(":"); if (ui.slotSel) place(k, +u, ui.slotSel.fi, ui.slotSel.si); return; }
     else if (d.heat) { r = G.setHeat(G.heatOf(S().region) + +d.heat); if (r.ok) toast(t("heat_set", { n: G.heatOf(S().region) + 1 })); }
@@ -131,12 +133,15 @@
     else if (d.camp) { r = G.setCamp(d.camp); if (r.ok) toast(t("camp_now", { name: t("camp." + d.camp) })); }
     else if (d.go) { r = G.setRegion(d.go); if (r.ok) toast(t("region_now", { name: regionName(d.go) })); }
     else if (d.regdetail) { openRegions(); return; }
+    else if (d.desel && ui.tab === "here") { ui.pick = null; ui.slotSel = null; affSel = null; gpick = false; dirty = true; return; }
     else if (d.desel) setSel(null);
     else if (d.reset) { if (b.dataset.armed) window.__reset(); else { b.dataset.armed = "1"; b.textContent = t("reset_confirm"); } return; }
     else return;
     save(); dirty = true;
   }
   // 稀有以上、插着符文的件，单件分解要点两次
+  // 桌面：去左下仓库看这一件（右边布置页出它的整卡），代替“在仓库看”跳合成页
+  function toStash(k, u) { ui.tab = "here"; ui.dkKind = k; ui.slotSel = null; ui.pick = { kind: k, uid: u }; affSel = null; gpick = false; lastTab = null; saveUi(); dirty = true; }
   function needSure(k, u) { const o = findAny(k, u); return !!o && (rarOf(k, o) >= 2 || G.usedSockets(o) > 0); }
   function onPanelClick(e) {
     // 层主像右上角的专精点：直接开专精，不先选中层主（选中会换布局）
@@ -154,7 +159,7 @@
     const ls = ui.tab === "here" && e.target.closest("[data-lsock]");
     if (ls) { act(ls); return; }
     const cell = ui.tab === "here" && formationCell(e.target);
-    if (cell) {
+    if (cell && !cell.dataset.sock) {
       if (cell.dataset.slot) {
         const [k, fi, si] = cell.dataset.slot.split(":"), same = ui.slotSel && ui.slotSel.kind === k && ui.slotSel.fi === +fi && ui.slotSel.si === +si;
         if (ui.pick && ui.pick.auto != null) ui.pick = null;  // 自动选的那张不跟着点格位放下去，免得误换
@@ -165,11 +170,15 @@
       }
       if (cell.dataset.uid) {
         const u = +cell.dataset.uid, k = cell.dataset.k;
-        ui.pick = ui.pick && ui.pick.uid === u ? null : { kind: k, uid: u };
+        ui.pick = ui.pick && ui.pick.uid === u && ui.pick.kind === k ? null : { kind: k, uid: u };
+        if (k === "glyph") ui.slotSel = null;
+        affSel = null; gpick = false;
         G.markSeen(u); ui.dkDetail = false; dirty = true; return;
       }
     }
-    const sk = ui.tab === "bag" && e.target.closest(".cell[data-sock]");
+    // 整卡（wkCard）桌面也在布置页右边，镶嵌和选词条位置两边都能点
+    const wkOn = ui.tab === "bag" || (ui.tab === "here" && WIDE());
+    const sk = wkOn && e.target.closest(".cell[data-sock]");
     if (sk) {
       const [gu, lu, k] = sk.dataset.sock.split(":").map(Number), r = G.socketGlyph(gu, lu, k);
       if (r.ok) { gpick = false; affSel = k; flash = { uid: gu, ai: k, until: performance.now() + 900, up: "" }; save(); }
@@ -179,7 +188,7 @@
     const wc = ui.tab === "bag" && e.target.closest(".cell[data-uid]");
     if (wc && ui.wkTab !== "store") { if (wc.dataset.k !== "glyph") { const u = +wc.dataset.uid; ui.peek = ui.peek && ui.peek.uid === u ? null : { kind: wc.dataset.k, uid: u }; dirty = true; } return; }
     if (wc) { gpick = false; const u = +wc.dataset.uid; affSel = null; setSel(ui.sel && ui.sel.uid === u ? null : { kind: wc.dataset.k, uid: u }); return; }
-    const row = ui.tab === "bag" && e.target.closest("[data-aff]");
+    const row = wkOn && e.target.closest("[data-aff]");
     if (row) { affSel = +row.dataset.aff; gpick = false; dirty = true; return; }
     const hb = e.target.closest("[data-huntset]");
     if (hb) { const [rid, k] = hb.dataset.huntset.split("|"); G.setHunt(rid, k); save(); dirty = true; return; }
@@ -189,6 +198,9 @@
   // 左栏点了本层的格子：右边换回层主页，好看仓库和详情
   $("floorpane").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { ui.tab = "here"; saveUi(); } }, true);
   $("floorpane").addEventListener("click", onPanelClick);
+  // 桌面左下仓库：别的页签下点了格子，右边换回布置页看这一件（合成、分解页里的用法在下一步）
+  $("stash").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest(".cell[data-uid]")) { ui.tab = "here"; lastTab = null; saveUi(); } }, true);
+  $("stash").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("click", e => {
     const b = e.target.closest("[data-wearpick]"); if (!b) return;
     const [kind, uid] = b.dataset.wearpick.split(":"), unit = findAny(kind, +uid);
