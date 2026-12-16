@@ -30,11 +30,14 @@ async function open(browser, vp, { pause = true, dev = true, mobile } = {}) {
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 200)); });
   const save = fs.readFileSync(savePath(), 'utf8');
-  await p.addInitScript(([k, s]) => {
+  // 时钟拨回到存档时刻：否则开页时按“离开了多久”算离线收益（宝箱、金币），出存档到开页隔多久就差多少，巡检结果跟着变
+  const seen = JSON.parse(save).state?.lastSeen || 0;
+  await p.addInitScript(([k, s, seen]) => {
+    if (seen) { const real = Date.now, d = real() - seen; Date.now = () => real() - d; }
     if (sessionStorage.getItem('ui-check')) return;
     sessionStorage.setItem('ui-check', '1');
     localStorage.setItem(k, s); localStorage.setItem(k + '-intro', '1');
-  }, [SAVE_KEY, save]);
+  }, [SAVE_KEY, save, seen]);
   await p.goto('file://' + path.join(root, 'dist/index.html') + (dev ? '?dev' : ''));
   await p.waitForFunction(() => window.__T && document.querySelector('#page-nav .tab'), null, { timeout: 30000 });
   await p.waitForTimeout(800);

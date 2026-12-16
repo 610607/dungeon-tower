@@ -41,9 +41,12 @@
     const ws = x => x.replace(/\s+/g, " ").trim();
     if (a.nodeType === 3) return ws(a.data) === ws(b.data) ? "" : `文字 “${a.data}” ≠ “${b.data}”`;
     if (a.tagName !== b.tagName) return `标签 ${a.tagName} ≠ ${b.tagName}`;
-    const names = el => [...el.attributes].map(x => x.name).filter(n => n !== "style").sort().join(",");
+    // option 的 selected：部件（Preact）设的是属性值不是 HTML 属性，按选中没选中比
+    if (a.tagName === "OPTION" && a.selected !== b.selected) return `OPTION 选中 ${a.selected} ≠ ${b.selected}`;
+    const skip = el => n => n !== "style" && !(el.tagName === "OPTION" && n === "selected");
+    const names = el => [...el.attributes].map(x => x.name).filter(skip(el)).sort().join(",");
     if (names(a) !== names(b)) return `${a.tagName} 属性 ${names(a)} ≠ ${names(b)}`;
-    for (const x of a.attributes) if (x.name !== "style" && x.value !== b.getAttribute(x.name)) return `${a.tagName} ${x.name}=“${x.value}” ≠ “${b.getAttribute(x.name)}”`;
+    for (const x of a.attributes) if (skip(a)(x.name) && x.value !== b.getAttribute(x.name)) return `${a.tagName} ${x.name}=“${x.value}” ≠ “${b.getAttribute(x.name)}”`;
     if ((a.style?.cssText || "") !== (b.style?.cssText || "")) return `${a.tagName} style ${a.style.cssText} ≠ ${b.style.cssText}`;
     const ca = [...a.childNodes].filter(n => n.nodeType !== 3 || n.data.trim()), cb = [...b.childNodes].filter(n => n.nodeType !== 3 || n.data.trim());
     if (ca.length !== cb.length) return `${a.tagName}.${a.className} 子节点 ${ca.length} ≠ ${cb.length}`;
