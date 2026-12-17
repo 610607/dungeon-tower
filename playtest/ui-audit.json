@@ -1,8 +1,8 @@
 {
  "desktop/region thinLine": 1,
- "desktop/bag-sel thinLine": 2,
- "phone/here small": 7,
- "phone/here shortBtn": 10,
+ "desktop/bag-sel thinLine": 6,
+ "phone/here small": 6,
+ "phone/here shortBtn": 9,
  "phone/goal small": 3,
  "phone/goal shortBtn": 7,
  "phone/chain small": 3,
@@ -19,9 +19,9 @@
  "phone/here-slot small": 6,
  "phone/here-slot shortBtn": 9,
  "phone/bag-sel small": 6,
- "phone/bag-sel shortBtn": 16,
+ "phone/bag-sel shortBtn": 19,
  "tablet/bag thinLine": 1,
  "tablet/region thinLine": 1,
  "wide/region thinLine": 1,
- "wide/bag-sel thinLine": 2
+ "wide/bag-sel thinLine": 6
 }

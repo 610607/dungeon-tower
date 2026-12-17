@@ -277,7 +277,28 @@ impl Host for Game {
         if fi >= self.s.floors.len() || !self.dom(fi).is_some_and(|d| d.free_first) {
             return false;
         }
-        let id = self.db.c.reactions[self.db.rx_rows[row as usize]].id;
+        let r = &self.db.c.reactions[self.db.rx_rows[row as usize]];
+        let id = r.id;
+        // 留手：首次免耗只用在消耗所选标签的反应上（别的反应照常消耗，不占这一次）
+        if let Some(p) = self.lord_pick(fi, "free_pick") {
+            let eats = r.eat == Some(p) || r.sub.as_ref().is_some_and(|m| m.contains_key(&p));
+            if !eats {
+                return false;
+            }
+        }
+        // 分身：每队来客各算一次（我方单位算同一队）
+        if self.lord_opt(fi, "free_party").is_some() {
+            let party = match u {
+                Unit::V(vi) => self.s.visitors[vi].party,
+                _ => 0,
+            };
+            let seen = &mut self.s.floors[fi].rx_seen_p;
+            let first = !seen.contains(&(id, party));
+            if first {
+                seen.push((id, party));
+            }
+            return first;
+        }
         let seen = &mut self.s.floors[fi].rx_seen;
         let first = !seen.contains(&id);
         if first {
@@ -413,6 +434,30 @@ impl Host for Game {
             for o in self.units_on(fi) {
                 self.gain(o, tag::BURN, k, p, fi);
             }
+        }
+        self.rx_count += 1;
+        if fl_ok {
+            // 伏笔：层主的技能冷却好了在等反应，这一次反应让它可以放了
+            if let Some(bu) = self.live_boss(fi) {
+                if self.lord_opt(fi, "cast_wait").is_some() {
+                    let b = self.boss_mut(bu).unwrap();
+                    if b.cd <= Fx::ZERO {
+                        b.go = Some(true);
+                    }
+                }
+            }
+        }
+        // 免耗发生是另一件事：带着反应名和本来要消耗的标签
+        if done.free {
+            self.emit(
+                id!("free"),
+                Ev {
+                    u: Some(u),
+                    tag: Some(r.id),
+                    elem: r.eat,
+                    ..Ev::at(fi)
+                },
+            );
         }
         self.emit(
             id!("react"),

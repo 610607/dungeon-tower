@@ -247,6 +247,27 @@ impl Game {
         true
     }
 
+    /// 要选一个的节点（留手）选哪个。马上生效，不花点，不进草稿。
+    pub fn spec_pick(&mut self, uid: Uid, id: &str, pick: &str) -> bool {
+        let Some(b) = self.boss_ref(uid) else {
+            return false;
+        };
+        let ok = self.db.boss(b.id).spec.iter().any(|n| {
+            n.id == id
+                && n.picks
+                    .as_ref()
+                    .is_some_and(|p| p.iter().any(|x| x == pick))
+        });
+        if !ok {
+            return false;
+        }
+        let b = self.boss_mut(uid).unwrap();
+        b.pick
+            .get_or_insert_with(Default::default)
+            .insert(id.into(), pick.into());
+        true
+    }
+
     /// 给界面的草稿一览：点数、每个节点的级数、能不能加、为什么不能、退一级会带走谁。
     pub fn spec_view(&self, uid: Uid) -> Value {
         let Some(b) = self.boss_ref(uid) else {
@@ -255,6 +276,7 @@ impl Game {
         let cur = b.tal.clone().unwrap_or_default();
         let t = self.spec_draft(uid);
         let total = self.spec_total(uid);
+        let spec = &self.db.boss(b.id).spec;
         let nodes: Vec<Value> = self
             .boss_tree(Some(uid))
             .iter()
@@ -265,6 +287,8 @@ impl Game {
                     "lv": num(lv(&t, &n.id)), "cur": num(lv(&cur, &n.id)),
                     "req": n.req.iter().map(|(k, v)| json!({ "id": k, "lv": num(*v) })).collect::<Vec<_>>(),
                     "any": n.any,
+                    "picks": spec.iter().find(|x| x.id == n.id.as_str()).and_then(|x| x.picks.clone()),
+                    "pick": b.pick.as_ref().and_then(|p| p.iter().find(|(k, _)| k.to_string() == n.id).map(|(_, v)| *v)),
                     "why": self.spec_why(uid, &t, n),
                     "drops": sub.map(|(_, d)| d.into_iter().map(|(k, _)| k).collect::<Vec<_>>()),
                 })

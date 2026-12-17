@@ -341,16 +341,41 @@ impl Game {
     }
     /// 幻象：本层道具对这个人再出手一次。
     pub(crate) fn items_again(&mut self, fi: usize, t: Unit) {
-        let skip = self.stripped(fi);
-        let items = self.s.floors[fi].items.clone();
-        for (si, u) in items.iter().enumerate() {
-            let Some(u) = *u else { continue };
-            if skip.contains(&si) || self.item_ref(u).is_none() || !self.alive(t) {
-                continue;
+        let mut list = self.items_live(fi);
+        // 倒序：从后往前。独奏：只出第一件，次数等于件数（独奏说了算）
+        if self.lord_opt(fi, "again_solo").is_some() {
+            list = list.first().map_or(vec![], |&x| vec![x; list.len()]);
+        } else if self.lord_opt(fi, "again_rev").is_some() {
+            list.reverse();
+        }
+        for (si, u) in list {
+            if self.item_ref(u).is_some() && self.alive(t) {
+                self.pulse_item(fi, si, u, &[t]);
             }
-            self.pulse_item(fi, si, u, &[t]);
         }
         self.st("items_again", Fx::ONE);
+    }
+    /// 本层能出手的道具（格子下标、道具），从前往后。被拆掉的不算。
+    fn items_live(&self, fi: usize) -> Vec<(usize, Uid)> {
+        let skip = self.stripped(fi);
+        self.s.floors[fi]
+            .items
+            .iter()
+            .enumerate()
+            .filter_map(|(si, u)| u.map(|u| (si, u)))
+            .filter(|(si, u)| !skip.contains(si) && self.item_ref(*u).is_some())
+            .collect()
+    }
+    /// 第一件道具对这个人出手几次。
+    pub(crate) fn item_first(&mut self, fi: usize, t: Unit, n: Fx) {
+        let Some(&(si, u)) = self.items_live(fi).first() else {
+            return;
+        };
+        for _ in 0..n.to_i64().max(0) {
+            if self.item_ref(u).is_some() && self.alive(t) {
+                self.pulse_item(fi, si, u, &[t]);
+            }
+        }
     }
 }
 
