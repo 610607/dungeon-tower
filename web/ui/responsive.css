@@ -30,9 +30,9 @@
   .dk-bar { flex-direction:row; align-items:center; gap:8px; padding:4px 8px; border-left:0; border-top:1px solid var(--line); }
   .bar-txt { flex:1 1 auto; }
   .bar-l { font-size:12px; line-height:1.35; }
-  /* 手机底栏的描述整句显示（设计者 12-15：描述被截断）：栏高随内容长，最多 96px（12-16 Fable：给仓库让出地方），再长滚动；
+  /* 手机底栏的描述整句显示（设计者 12-15：描述被截断）：栏高随内容长，最多 200px（设计者 12-17：点选后下方显示不全，加高到看得全），再长滚动；
      顶端对齐，不然内容一多第一行会被居中挤出栏外 */
-  .dk:not(.idle) .dk-bar { max-height:96px; overflow-y:auto; align-items:flex-start; }
+  .dk:not(.idle) .dk-bar { max-height:200px; overflow-y:auto; align-items:flex-start; }
   /* 布置按钮行收掉（设计者 12-16）：点层主卡选层主，开格位和专精点画在战斗区里（stage.js NO_BAR） */
   body .dk-bar1 { display:none; }
   .dk:not(.idle) .bar-l { white-space:normal; overflow:visible; text-overflow:clip; }
