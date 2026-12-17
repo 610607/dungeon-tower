@@ -323,6 +323,10 @@ impl Game {
 
     // ---------- 效果队列（给界面） ----------
     pub fn push_fx(&mut self, mut ev: Value) {
+        // 离线推进没人看效果消息，也不开事实记录：不建、不攒
+        if self.away && !self.trace.on() {
+            return;
+        }
         if let Value::Object(m) = &mut ev {
             if m.contains_key("at") {
                 let mut o = serde_json::Map::new();

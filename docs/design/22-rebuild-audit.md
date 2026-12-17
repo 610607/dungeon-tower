@@ -53,6 +53,19 @@
 
 设计者 12-17：“继续按顺序做下去，不需要等我”，第 4、6 条按上面处理。
 
+## 回放对照（总案第 5 步）
+
+总案点名的案例都有用例钉着：
+
+| 案例 | 用例 |
+|---|---|
+| 普通引燃 | `pool_replay.rs` plain_floor_ignite_takes_the_oil |
+| 幻术师连续两位来客 | `pool_replay.rs` illusionist_floor_keeps_the_oil…、the_second_guest_pays… |
+| 骤冷与碎冰（留下的冰算不算新获得：算） | `pool_replay.rs` quench_leaves_ice_that_counts_as_newly_gained |
+| 丢包以后别人来捡 | `pool_replay.rs` a_free_drop_does_not_copy_the_loot、dropped_loot_goes_to_the_next_one_in |
+| 免死与复活 | `spec3.rs` second_chance_is_not_a_fall_and_a_real_revive_resets_it 等 |
+| 在线连续跑和中途存档离线推进，同一输入比局面 | `away.rs` offline_is_the_same_road_as_staying_online、catching_up_in_pieces_ends_where_one_go_ends |
+
 ## 存档
 
 这一步不改存档结构。后面几步会改的：层主专精（节点表、草稿、上一套）、首次机会的记法、地面财宝和残魂的去向、离线推进要存的日程。按约定到时候升存档版本，旧档作废。
@@ -66,7 +79,7 @@
 | 3 | 60.6 秒、60.4 秒 | 64.8 秒、58.6 秒 |
 | 7 | 67.5 秒 | 75.2 秒 |
 
-同一份代码两次相差就有一成，前后的差在这个范围里。连锁峰值、队列、内存、长离线还没量，等事件事实和离线推进做了再量。
+同一份代码两次相差就有一成，前后的差在这个范围里。连锁长度、内存、长离线的读数在 [性能读数](36-perf.md)（12-17）。
 
 ## 建议的下一批
 
