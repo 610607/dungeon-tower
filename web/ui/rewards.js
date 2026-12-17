@@ -37,9 +37,9 @@
       const o = gear(g), delay = `style="animation-delay:${Math.min(180, i * 24)}ms"`;
       // 空位自动上阵已经放上去的，写在哪层；“新”只标以前没有过的
       const at = o && G.placeOf(g.kind, o.uid);
-      if (o) return cellHtml(g.kind, o, { mark: g.up && !g.done ? "up" : o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true }).replace("<button ", `<button data-gi="${i}" ${delay} `);
+      if (o) return cellHtml(g.kind, o, { mark: g.up && !g.done ? "up" : o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true, reward:i });
       const c = gotCard(g);
-      if (c.glyph) return glyphCell(c.glyph, {}).replace('<button ', `<button data-gi="${i}" ${delay} `).replace(/ data-uid="\d+"/, "");
+      if (c.glyph) return glyphCell(c.glyph, { reward:i });
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
     };
     // 自动分解掉的也露个脸（灰的），不然开两箱只看到一件

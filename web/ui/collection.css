@@ -14,7 +14,7 @@
 .team-row { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:5px 0 10px; }
 .team-head {
   position:relative; padding:1px 0; border:2px solid var(--line); background:#494e9b;
-  display:grid; justify-items:center; color:#e4e6ff; font-size:12px; box-shadow:inset 0 -17px #373b75;
+  display:grid; justify-items:center; color:#e4e6ff; font-size:12px; box-shadow:inset 0 -17px var(--socket);
 }
 .team-head.off { filter:saturate(.65); color:var(--dim); background:#3e4384; }
 .team-head.on { border-color:var(--gold); background:#5157ac; color:var(--gold); filter:none; }

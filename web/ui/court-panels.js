@@ -1,10 +1,11 @@
-  // 两种尺寸共用原始数值。只在绘制时限定百分比。
-  function meter(value, max) {
-    const fill = max > 0 ? Math.min(100, Math.max(0, 100 * value / max)) : 0;
-    return `<span class="xp-line" aria-hidden="true"><i style="width:${fill.toFixed(2)}%"></i></span>`;
-  }
-  function sprite(key, size) {
-    return `<span class="art-icon" aria-hidden="true" style="${artStyle(key, size, 3)}"></span>`;
+  // 字符串页面也由组件生成。图标只依赖图集键和尺寸，复用序列化结果。
+  const meter = (value, max) => kitMarkup(Meter, { value, max });
+  const spriteCache = new Map();
+  function sprite(k, size) {
+    if (k?.startsWith("party-")) return kitMarkup(Sprite, { k, size });
+    const key = k + ":" + size;
+    if (!spriteCache.has(key)) spriteCache.set(key, kitMarkup(Sprite, { k, size }));
+    return spriteCache.get(key);
   }
   // The miniature and its slot share click, drag and drop handling.
   function formationCell(target) {
@@ -85,10 +86,5 @@
     return `<div class="goal-page">${milestones(st.floors[ui.activeFi])}${st.floors.map((fl, fi) => fi === ui.activeFi ? "" : milestones(fl, true)).join("")}</div>`;
   }
   function reserveTabs(active, counts, filter, better) {
-    const tabs = ["hunt", "mob", "item", "boss"].concat(counts.glyph != null ? ["glyph"] : []).map(k => {
-      const badge = k === "hunt" ? sprite("icon.t.drop_rate", 18) : `<small>${counts[k]}</small>`;
-      return `<button class="sm" aria-pressed="${active === k}" data-dk="${k}">${t("tab_" + k)}${badge}</button>`;
-    });
-    return `<div class="reserve-tabs">${tabs.join("")}</div>` +
-      (filter ? `<button class="tog ${better ? "on" : ""}" data-better="1">${t("dk_better")}</button>` : "");
+    return kitMarkup(ReserveTabs, { active, counts, filter, better });
   }

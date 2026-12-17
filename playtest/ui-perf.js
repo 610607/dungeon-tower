@@ -59,9 +59,9 @@ async function tabs(b, vp) {
     await p.waitForTimeout(500);
   }
   // 三次取中间那次（头一次进页有缓存要建，偶尔还会碰上垃圾回收）
-  for (const [w, xs] of Object.entries(all)) out[w] = xs.sort((x, y) => x - y)[1];
+  for (const [w, xs] of Object.entries(all)) out[w] = [...xs].sort((x, y) => x - y)[1];
   await ctx.close();
-  return { tabs: out, errs };
+  return { tabs: out, samples: all, errs };
 }
 
 (async () => {
@@ -71,9 +71,10 @@ async function tabs(b, vp) {
   try {
     for (const vp of ['desktop', 'phone']) {
       const i = await idle(b, vp), t = await tabs(b, vp);
-      res[vp] = { ...i, tabs: t.tabs, errs: [...i.errs, ...t.errs] };
+      res[vp] = { ...i, tabs: t.tabs, samples: t.samples, errs: [...i.errs, ...t.errs] };
       const s = res[vp];
       console.log(`${vp} 层主页：${s.fps} 帧，主线程 ${s.mainMs} 毫秒/秒（布局 ${s.layoutMs}，样式 ${s.styleMs}），长任务 ${s.longTasks}；换页 ${Object.entries(s.tabs).map(([k, v]) => k + ' ' + v).join('、')} 毫秒`);
+      console.log(`${vp} 首次进入仓库 ${s.samples.bag[0]} 毫秒，天赋 ${s.samples.rune[0]} 毫秒`);
       if (s.fps < BUDGET.fps) bad.push(`${vp} 帧率 ${s.fps} < ${BUDGET.fps}`);
       for (const k of ['mainMs', 'layoutMs', 'styleMs', 'longTasks']) if (s[k] > BUDGET[k]) bad.push(`${vp} ${k} ${s[k]} > ${BUDGET[k]}`);
       for (const [w, ms] of Object.entries(s.tabs)) if (ms > BUDGET.tabMs) bad.push(`${vp} 换到 ${w} ${ms} 毫秒 > ${BUDGET.tabMs}`);

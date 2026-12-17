@@ -2,6 +2,10 @@
 
 改玩法先改这里，再写代码。总览（给设计者看的一页）在 Claude 文档 [tower 玩法策划案](https://claude.ai/artifact/RMukKoB2sc1QAB2nB8BBVL)；这个目录是分系统的正文、数值表和画曲线的脚本。
 
+玩法实现交接见 [完整文档](32-handoff.md) 与 [Issue #235](https://github.com/610607/dungeon-tower/issues/235)。
+
+当前处于[地下城重构第一步](00c-rebuild.md)，先设计全部系统。视觉试验见[地下城卡牌](31-dungeon.md)。改布局先看[操作流程与牌桌](30-table.md)。界面评审见[战斗卡牌与动效](29-ui-motion.md)。当前整合方案见[从第一件掉落到整塔构筑](28-tower-plan.md)，承接[标签与反应](27-tag-reactions.md)、[专精树与免费重配](26-specialization.md)和[四位层主的职业推演](25-lords.md)，沿用[楼层构筑](24-floor-build.md)，暂不考虑房间。[地图与路线](22b-layout.md)比较旧版和几种布局。[房间、队伍和经营界面](23-rooms.md)推演自由挖掘与多房交战，均为讨论稿。
+
 ## 怎么读
 
 每条规则标了三种状态之一：

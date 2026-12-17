@@ -44,18 +44,18 @@
     by.sort((a, b) => b[1] - a[1]);
     return { by, all, tot: all + rx };
   }
-  const dmgCol = id => id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "#ffc94a";
+  const dmgCol = id => id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "var(--gold)";
   function DmgShare() {
     const { by, all, tot } = dmgSplit(); if (!tot) return null;
     const pc = v => Math.round(v / tot * 100);
     const leg = by.slice(0, 4).filter(([id, v]) => !id.startsWith("consume_") && pc(v) > 0).map(([id, v]) => `<span class="ch-lg">${medal(id, 0)}${pc(v)}%</span>`).join("") + `<span class="ch-lg dim">${t("ch_dmg_plain")} ${pc(all)}%</span>`;
-    return html`<div class="ch-share">${by.slice(0, 5).map(([id, v]) => html`<i style=${`width:${pc(v)}%;background:${dmgCol(id)}`}></i>`)}<i style="flex:1;background:#5a5eaa"></i></div><${Raw} as="div" class="ch-legend" markup=${leg} />`;
+    return html`<div class="ch-share">${by.slice(0, 5).map(([id, v]) => html`<i style=${`width:${pc(v)}%;background:${dmgCol(id)}`}></i>`)}<i style="flex:1;background:var(--stone)"></i></div><${Raw} as="div" class="ch-legend" markup=${leg} />`;
   }
   function DmgSources() {
     const { by, all, tot } = dmgSplit(); if (!tot) return null;
     const pc = v => Math.round(v / tot * 100);
     const bar = (lab, v, c) => html`<div class="ch-dm"><${Raw} class="ch-dl" markup=${lab} /><span class="ch-db"><i style=${`width:${pc(v)}%;background:${c}`}></i></span><b>${pc(v)}%</b></div>`;
-    return html`<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, dmgCol(id)))}${bar(t("ch_dmg_plain"), all, "#5a5eaa")}</div>`;
+    return html`<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, dmgCol(id)))}${bar(t("ch_dmg_plain"), all, "var(--stone)")}</div>`;
   }
   function ChainPage() {
     const st = S(), stat = st.stat || {};

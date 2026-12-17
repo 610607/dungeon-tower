@@ -58,7 +58,7 @@
     let n = 0;
     const cmp = (label, vnode, str) => {
       const a = document.createElement("div"), b = document.createElement("div");
-      mount(vnode, a); b.innerHTML = str; a.normalize(); b.normalize(); n++;  // 相邻文字并成一段再比
+      mount(h(GridSnapshot.Provider, { value:true }, vnode), a); b.innerHTML = str; a.normalize(); b.normalize(); n++;  // 相邻文字并成一段再比
       const d = sameDom(a, b); if (d) bad.push(label + "：" + d);
     };
     for (const [k, s] of [["chest.3", 32], ["icon.t.dig_b2", 18], ["chest.1", 48]]) cmp("Sprite " + k, html`<${Sprite} k=${k} size=${s} />`, sprite(k, s));
@@ -110,7 +110,7 @@
     ui.runeSel = keepR;
     // 合成页：仓库各分类、选中第一格；合成各种类各档；分解各档；看一眼的小卡
     const keepB = { tab: ui.wkTab, kind: ui.bagKind, sel: ui.sel, peek: ui.peek, ck: cubeKind, cr: cubeRar, sr: scrapRar };
-    // 仓库分页只在手机上有（桌面仓库常驻左下，方案甲）。合成、分解两页只有组件版（台上换料、勾选分解以后不再留拼字符串的老函数）
+    // 窄屏仓库列表和详情同页，宽屏的跨栏操作由 ui-surfaces.js 覆盖。
     ui.wkTab = "store";
     if (!WIDE()) for (const k of ["all", "item", "mob", "boss", "glyph"]) { ui.bagKind = k; ui.sel = null; cmp(`BagPage store ${k}`, html`<${BagPage} />`, pageBag()); const e = wkList()[0]; if (e) { ui.sel = { kind: e.k, uid: e.o.uid }; cmp(`BagPage store ${k} sel`, html`<${BagPage} />`, pageBag()); } }
     Object.assign(ui, { wkTab: keepB.tab, bagKind: keepB.kind, sel: keepB.sel, peek: keepB.peek }); cubeKind = keepB.ck; cubeRar = keepB.cr; scrapRar = keepB.sr;

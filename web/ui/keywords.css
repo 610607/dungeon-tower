@@ -26,10 +26,6 @@
 
 /* 战斗卡牌详情面板（stage.js openBp） */
 .bpanel { width:260px; z-index:90; }
-/* 深色皮（设计者 12-16 照 Fable 推荐）：盖过 theme.css 的白底 .htip */
-.htip.bpanel { background:var(--well) !important; color:var(--ink); padding:8px 10px 10px; box-shadow:0 5px 0 rgba(0,0,0,.5), inset 0 0 0 2px var(--stone) !important; }
-.htip.bpanel.lock { box-shadow:0 5px 0 rgba(0,0,0,.5), inset 0 0 0 2px var(--gold) !important; }
-.htip.bpanel .kw-ln, .htip.bpanel .tx { color:var(--ink); }
 .bpanel .bp-head { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
 .bpanel .bp-art { width:52px; height:52px; flex:none; display:flex; align-items:center; justify-content:center; background:var(--deep); border-radius:7px; }
 .bpanel .bp-id { display:flex; flex-direction:column; min-width:0; }

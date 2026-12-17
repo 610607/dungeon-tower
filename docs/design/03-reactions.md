@@ -1,5 +1,7 @@
 # 反应体系
 
+重构讨论见[标签与反应](27-tag-reactions.md)。下文保留早期方案，当前反应以[游戏内容表](../../content/tables/reactions.csv)为准。
+
 反应是“某类伤害或某件事，碰上带某个状态的人”。现状表 [data/reactions.csv](data/reactions.csv)，要加的在 [plan/reactions.csv](plan/reactions.csv)。
 
 ## 反应是固定规则（已定，2026-12-14）

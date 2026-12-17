@@ -17,8 +17,12 @@
       const id = st.slots[i], locked = i >= st.slots.length;
       const cls = "sk" + (locked ? " locked" : id ? "" : " empty");
       if (el.className !== cls) el.className = cls;
-      const html = locked ? `<span>·</span>` : id ? `${icon(G.SKILLS[id].art, "sm")}<div class="cdm"></div>` : `<span>＋</span>`;
-      if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; el.title = locked ? t("locked") : id ? t("skill." + id) : t("skill_none"); }
+      const skill = locked ? "locked" : id || "empty";
+      if (el.dataset.skill !== skill) {
+        el.dataset.skill = skill;
+        el.innerHTML = locked ? "<span>·</span>" : id ? `${icon(G.SKILLS[id].art, "sm")}<div class="cdm"></div>` : "<span>＋</span>";
+        el.title = locked ? t("locked") : id ? t("skill." + id) : t("skill_none");
+      }
       const m = el.querySelector(".cdm");
       if (m && id) { const h = Math.round(Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 100) + "%"; if (m.dataset.h !== h) { m.style.height = h; m.dataset.h = h; } }
     });
@@ -63,8 +67,7 @@
     sheetCtx = { skill: i };
     el.innerHTML = `<div class="sh-h"><b>${t("skill_pick", { n: i + 1 })}</b><button class="sm" data-x="1">✕</button></div>` + st.skills.map(id => `<button class="pick" data-sk="${id}">${icon(G.SKILLS[id].art, "sm")}<div><div class="pn">${t("skill." + id)}${st.slots[i] === id ? " ✓" : ""}</div><div class="ps">${skillText(id)}</div></div></button>`).join("");
     el.classList.add("on");
-    el.style.left = Math.max(6, Math.min(innerWidth - el.offsetWidth - 6, r.left)) + "px";
-    el.style.top = Math.max(6, Math.min(innerHeight - el.offsetHeight - 8, r.bottom + 6)) + "px";
+    Surface.place(el, r, "below");
     e.stopPropagation();
   });
 
@@ -130,10 +133,15 @@
     if (el.innerHTML !== h) { el.innerHTML = h; el.classList.toggle("on", !!cur); }
   }
   $("coach").addEventListener("click", e => { const b = e.target.closest("[data-coach]"); if (b) { G.setCoach(b.dataset.coach); save(); renderCoach(); } });
+  const setHudTitle = (el, value) => { if (el.title !== value) el.title = value; };
+  const setHudText = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+  const packLabel = document.createTextNode(""), packBar = document.createElement("i");
+  packBar.className = "pk-bar";
+  $("pack-chip").append(packLabel, packBar);
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
-    $("mps-num").textContent = t("per_min", { n: nf(m.magicPerMin * TS * ui.speed) }); if (!$("magic-pill").dataset.kw) $("mps-num").title = t("per_min_tip");
-    $("dust-pill").textContent = t("dust", { n: nf(st.dust) }); if (!$("dust-pill").dataset.kw) $("dust-pill").title = t("dust_tip");
+    setHudText($("mps-num"), t("per_min", { n: nf(m.magicPerMin * TS * ui.speed) })); if (!$("magic-pill").dataset.kw) setHudTitle($("mps-num"), t("per_min_tip"));
+    setHudText($("dust-pill"), t("dust", { n: nf(st.dust) })); if (!$("dust-pill").dataset.kw) setHudTitle($("dust-pill"), t("dust_tip"));
     const camp = G.campOf(rid), hc = `<span>${regionName(rid)}${camp ? `<s class="hc-c">·${t("camp." + camp)}</s>` : ""}</span><span class="hc-t">${t("heat_chip", { t: LOC.tier_name[st.tier || 0], n: G.heatOf(rid) + 1 })}</span>`;
     if ($("heat-chip").innerHTML !== hc) $("heat-chip").innerHTML = hc;
     // 胶囊：顶栏唯一的待办。卡包满 > 有卡包 > 可迎战 > 都没有
@@ -142,12 +150,13 @@
     // 宝箱式冷却：胶囊底边一条进度，没卡包时写倒计时
     const cd = m.packCd || 1, left = m.packIn ?? 0;
     const pk = capState === "full" ? t("cap_full", { n: np, cap: m.packCap }) : capState === "ready" ? t("cap_open", { n: np }) : capState === "raid" ? t("cap_raid") : left > 0 ? t("cap_next", { s: secs(left) }) : t("cap_wait");
-    const pkh = `${pk}<i class="pk-bar" style="width:${Math.round((1 - Math.min(1, left / cd)) * 100)}%"></i>`;
-    if ($("pack-chip").innerHTML !== pkh) $("pack-chip").innerHTML = pkh;
+    const progress = Math.round((1 - Math.min(1, left / cd)) * 100) + "%";
+    if (packLabel.data !== pk) packLabel.data = pk;
+    if (packBar.style.width !== progress) packBar.style.width = progress;
     const pc = "chip2 " + capState;
     if ($("pack-chip").className !== pc) $("pack-chip").className = pc;
-    $("spd").title = t("spd_tip");
-    $("pause").textContent = ui.paused ? t("resume") : t("pause");
+    setHudTitle($("spd"), t("spd_tip"));
+    setHudText($("pause"), ui.paused ? t("resume") : t("pause"));
     $("pause").classList.toggle("on", ui.paused);
     if ($("offer").classList.contains("on")) {
       const tag = $("offer").querySelector(".live-tag"), note = t(ui.paused ? "pack_paused" : "pack_live_note");
@@ -205,7 +214,7 @@
     return t("feat_need_soon");
   }
   const newTabs = new Set();  // 刚开放、还没点进去过的页签（#646 试玩：只多一个红点看不出来）
-  const TAB_LABEL = { here: "tab_dungeon", goal: "tab_goal", chain: "tab_chain", team: "tab_team", bag: "tab_forge", rune: "tab_rune", region: "tab_region", set: "tab_set" };
+  const TAB_LABEL = { here: "tab_dungeon", goal: "tab_goal", chain: "tab_chain", team: "tab_team", bag: "tab_store", rune: "tab_rune", region: "tab_region", set: "tab_set" };
   // 底栏红点：买得起的天赋个数，核心一次算完（原来界面挨个问 72 遍）
   const affordableRuneCount = () => G.runesAffordable();
   const power = (kind, o) => o ? G.power(kind, o) : 0;

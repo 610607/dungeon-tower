@@ -1,31 +1,33 @@
   // ---------- 合成页（#139 第 5 步）：仓库、合成、分解三个分页 ----------
   // 格子用部件库的 Cell、GlyphCell；详情卡（wkCard、glyphCard）和看一眼的小卡里的效果句还是字符串，用 Raw 包着。
   // 换成组件以后同页重画只改变了的节点，格子列表、抽屉的滚动位置自己留着。和老的 pageBag() 逐个一致（kit-check 比）。
-  const WkIcon = ({ k }) => html`<div class="art-icon " data-k=${k} data-px="32" style=${artStyle(k, 32)}></div>`;
-  function StoreTab() {
+  function StoreShelf() {
     const st = S(), counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length, glyph: glyphs().length };
     counts.all = counts.item + counts.mob + counts.boss;
-    if (ui.sel && !(ui.sel.kind === "glyph" ? findGlyph(ui.sel.uid) : findAny(ui.sel.kind, ui.sel.uid))) ui.sel = null;
-    let list = wkList();
-    if (wkAuto) { wkAuto = false; if (!ui.sel && list.length && !PHONE()) { const e = list[0]; ui.sel = { kind: e.k, uid: e.o.uid }; list = wkList(); } }
+    const list = wkList();
+    if (wkAuto) { wkAuto = false; if (!ui.sel && list.length && !PHONE()) { const e = list[0]; ui.sel = { kind: e.k, uid: e.o.uid }; } }
     const isSel = (o, selIn) => ui.sel && (ui.sel.uid === o.uid || selIn);
-    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) => k === "glyph" ? html`<${GlyphCell} key=${"g" + o.uid} gl=${o} count=${n} sel=${isSel(o, selIn)} />`
-      : html`<${Cell} key=${k + o.uid} kind=${k} o=${o} nodrag sock count=${n} tag=${pl ? t("floor", { n: st.floors[pl.fi].depth }) : ""} mark=${wkNew.has(o.uid) ? "new" : ""} sel=${isSel(o, selIn)} />`)
+    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) =>
+      stockCell(k, o, n, isSel(o, selIn), pl?.fi, { nodrag:true, sock:true, mark:wkNew.has(o.uid) ? "new" : "" }))
       : html`<div class="dk-none">${t("dk_none")}${st.packs.length ? html`<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : null}</div>`;
-    const fOpts = html`${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"]].map(([k, on, l]) => html`<button class=${`tog ${on ? "on" : ""}`} data-wf=${k}>${t(l)}</button>`)}<div class="seg">${["rar", "lv"].map(k => html`<button class=${`sm ${wkSort === k ? "on" : ""}`} data-wsort=${k}>${t("wk_sort_" + k)}</button>`)}</div>`;
-    const kinds = html`<div class="seg">${["all", "item", "mob", "boss", "glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph).map(k => html`<button class=${`sm ${ui.bagKind === k ? "on" : ""}`} data-bk=${k}>${t(k === "all" ? "f_all" : "tab_" + k)} ${counts[k]}</button>`)}</div>`;
+    const fOpts = html`${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"]].map(([k, on, l]) => html`<${Toggle} on=${on} data-wf=${k}>${t(l)}</${Toggle}>`)}<${Tabs} small cls="seg" attr="data-wsort" value=${wkSort} items=${["rar","lv"].map(id => ({ id, label:t("wk_sort_" + id) }))} />`;
+    const options = ["all","item","mob","boss","glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph);
+    const kinds = html`<${Tabs} small cls="seg" attr="data-bk" value=${ui.bagKind} items=${options.map(id => ({ id, label:t(id === "all" ? "f_all" : "tab_" + id) + " " + counts[id] }))} />`;
     // 桌面不收进“筛选”弹层，直接摆在分类后面（设计者 12-14：页签里不要下拉）
     const fbar = !PHONE() ? html`<div class="wk-filter">${kinds}<div class="wk-finline">${fOpts}</div></div>`
       : html`<div class="wk-filter">${kinds}<button class=${`sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}`} data-fpop="1">${t("wk_filter")}</button>${wkFpop ? html`<div class="wk-fpop">${fOpts}</div>` : null}</div>`;
+    return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : html`<${TagFilters} available=${wkTags} value=${ui.tagF} />`}<${CardGrid} class="wk-grid" id="wk-grid" key=${ui.bagKind} cards=${cells} />`;
+  }
+  function StoreTab() {
     const det = ui.sel ? (ui.sel.kind === "glyph" ? glyphCard(findGlyph(ui.sel.uid)) : wkCard(ui.sel.kind, findAny(ui.sel.kind, ui.sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`;
-    return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : (tags => tags ? html`<${Raw} as="div" class="tag-f" markup=${tags} />` : null)(tagRow(wkTags))}<div class="wk-grid" id="wk-grid">${cells}</div><${Raw} as="div" class=${`wk-detail ${ui.sel ? "" : "none"}`} markup=${det} />`;
+    return html`${!WIDE() && html`<${StoreShelf} />`}<${Raw} as="div" class=${`wk-detail ${ui.sel ? "" : "none"}`} markup=${det} />`;
   }
   // 合成、分解页里点格子出的小卡：看一眼、锁定
   function PeekCard() {
     if (!ui.peek) return null;
     const k = ui.peek.kind, o = findAny(k, ui.peek.uid), pl = G.placeOf(k, o.uid);
     const base = k === "item" ? itemText(o) : mobText(o).stat;
-    return html`<div class="wk-peek"><div class="wk-head"><${WkIcon} k=${artOf(k, o)} /><div><b class=${`rar${gradeOf(k, o)}`}>${nameOf(k, o)}</b><div class="rr">${LOC.rar[rarOf(k, o)]} · ${ilvl(o)}${pl ? " · " + t("floor", { n: S().floors[pl.fi].depth }) : ""}</div></div><button class="sm x" data-peekx="1">✕</button></div>
+    return html`<div class="wk-peek"><div class="wk-head"><${Icon} k=${artOf(k, o)} /><div><b class=${`rar${gradeOf(k, o)}`}>${nameOf(k, o)}</b><div class="rr">${LOC.rar[rarOf(k, o)]} · ${ilvl(o)}${pl ? " · " + t("floor", { n: S().floors[pl.fi].depth }) : ""}</div></div><button class="sm x" data-peekx="1">✕</button></div>
       <div class="pk-body"><${Raw} as="div" markup=${base} />${linesText(o).map(x => html`<${Raw} as="div" class="pk-af" markup=${x} />`)}</div>
       <div class="pk-btns"><button class=${o.lock ? "" : "gold"} data-lock=${o.uid}>${o.lock ? t("unlock") : t("lock")}</button><button data-info=${`${k}:${o.uid}`}>${t("wk_open_store")}</button></div></div>`;
   }
@@ -51,7 +53,10 @@
     if (cubeKind === "glyph") return null;
     const { k, r, list, eat } = cubeState();
     const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
-    return html`<div class="cb-h">${t("cb_cand2", { n: list.length })}</div><div class="wk-grid cb-grid" id="wk-grid">${list.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag mark=${useSet.has(o.uid) ? "use" : ""} />`)}${rest.map(o => html`<${Cell} key=${o.uid} kind=${k} o=${o} nodrag dim tag=${G.placeOf(k, o.uid) ? t("floor", { n: st.floors[G.placeOf(k, o.uid).fi].depth }) : ""} />`)}</div>`;
+    return html`<div class="cb-h">${t("cb_cand2", { n: list.length })}</div><${CardGrid} class="wk-grid cb-grid" id="wk-grid" cards=${[
+      ...list.map(o => stockCell(k, o, 1, null, null, { nodrag:true, mark:useSet.has(o.uid) ? "use" : "" })),
+      ...rest.map(o => stockCell(k, o, 1, null, G.placeOf(k,o.uid)?.fi, { nodrag:true, dim:true }))
+    ]} />`;
   }
   function CubeTab() {
     const st = S(), glyphOn = G.featOpen("glyph") || glyphs().length;
@@ -86,7 +91,7 @@
     const { picked } = scrapState(), on = new Set(picked.map(x => x.k + ":" + x.o.uid));
     // 顺序不跟着勾选变（点了不跳位置），按核心给的顺序排
     const sorted = scrapPreview(SCRAP_ALL).list;
-    return html`<div class="cb-h">${t("sc_pick_h", { n: picked.length })}${scrapSel ? html` <button class="sm" data-screset="1">${t("sc_reset")}</button>` : null}</div><div class="wk-grid cb-grid" id="wk-grid">${sorted.length ? sorted.map(({ k, o }) => { const c = on.has(k + ":" + o.uid); return html`<${Cell} key=${k + o.uid} kind=${k} o=${o} nodrag mark=${c ? "cut" : ""} dim=${!c} />`; }) : html`<div class="dk-none">${t("nothing_scrap")}</div>`}</div>`;
+    return html`<div class="cb-h">${t("sc_pick_h", { n: picked.length })}${scrapSel ? html` <button class="sm" data-screset="1">${t("sc_reset")}</button>` : null}</div><${CardGrid} class="wk-grid cb-grid" id="wk-grid" cards=${sorted.length ? sorted.map(({ k, o }) => { const c = on.has(k + ":" + o.uid); return html`<${Cell} key=${k + o.uid} kind=${k} o=${o} nodrag mark=${c ? "cut" : ""} dim=${!c} />`; }) : html`<div class="dk-none">${t("nothing_scrap")}</div>`} />`;
   }
   function ScrapTab() {
     const st = S(), kinds = ["all", "item", "mob"], { pv, r, sum, hi } = scrapState();
@@ -100,13 +105,15 @@
       <div class="cb-foot"><div class="cb-info"><b>${t("sc_sum", { n: sum.n, d: nf(sum.d), m: nf(sum.m) })}</b><div class="small">${t("sc_safe")}</div></div>
       ${cap >= 0 ? html`<div class="wk-auto col"><span>${t("sc_auto_h")}</span><div class="cb-tiers"><${Tier} on=${!on} data-ascrap="-1">${t("set_off")}</${Tier}>${Array.from({ length: cap + 1 }, (_, x) => html`<${Tier} on=${on && cur === x} data-ascrap=${x}>${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}</${Tier}>`)}</div></div>` : html`<div class="wk-auto"><span>${t("sc_auto_h")}</span><span class="small">${t("set_need", { name: t("rune.auto_scrap") })}</span></div>`}</div></div>`;
   }
-  function BagPage() {
+  function workshopTabs() {
     const mergeOn = G.featOpen("merge");
+    if (ui.sel && !(ui.sel.kind === "glyph" ? findGlyph(ui.sel.uid) : findAny(ui.sel.kind, ui.sel.uid))) ui.sel = null;
     if (ui.wkTab === "cube" && !mergeOn) ui.wkTab = "store";
-    // 桌面仓库常驻左下，这页只留合成、分解（方案甲，改 #649 的三分页）
-    if (WIDE() && ui.wkTab === "store") ui.wkTab = mergeOn ? "cube" : "scrap";
     if (ui.peek && !findAny(ui.peek.kind, ui.peek.uid)) ui.peek = null;
-    const tabs = ["store", "cube", "scrap"].filter(w => (w !== "cube" || mergeOn) && (w !== "store" || !WIDE())).map(w => ({ id: w, label: t("wk_tab_" + w), dot: w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() }));
+    return ["store", "cube", "scrap"].filter(w => w !== "cube" || mergeOn).map(w => ({ id: w, label: t("wk_tab_" + w), dot: w === "cube" && ui.wkTab !== "cube" && !G.autoOn("auto_merge") && cubeReady() }));
+  }
+  function BagPage() {
+    const tabs = workshopTabs();
     const Body = ui.wkTab === "cube" ? CubeTab : ui.wkTab === "scrap" ? ScrapTab : StoreTab;
     return html`<div class=${`wk wk-${ui.wkTab}${ui.peek ? " has-peek" : ""}`} data-sub=${ui.wkTab}><${Tabs} items=${tabs} value=${ui.wkTab} attr="data-wtab" /><${Body} /></div>`;
   }
