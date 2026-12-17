@@ -29,6 +29,7 @@
       if (op.sac) parts.push(t("fx.sac", { n: op.sac }));
       if (op.double_poison) parts.push(t("fx.double_poison", { n: Math.round(op.double_poison * sc) }));
       if (op.items_again) parts.push(t("fx.items_again"));
+      if (op.eat) parts.push(kwStrip(t("fx.eat", { tag: kwSt(op.eat), dmg: kwDmg({ burn: "fire", fear: "dark" }[op.eat] || op.eat), p: Math.round((op.pct || 1) * 100), n: op.n || 1 })));
       if (op.stun) parts.push(t("fx.stun", { n: op.stun }));
       if (op.tag) parts.push(kwStrip(t("fx.tag", { n: Math.round((op.n || 1) * sc), tag: kwSt(op.tag) })));
       if (op.emit) parts.push(t("fx.emit_" + op.emit));
@@ -125,6 +126,7 @@
     let s = role;
     if (d.fx && d.fx.length) s += t("fx.when_every", { s: rt(G.itemCd(it)) }) + fxText(d.fx, G.itemSc(it), it);
     if (d.say && d.say.length) s += (d.fx && d.fx.length ? "。" : "") + sayText(d.say, G.itemSc(it));
+    if (d.seal) s += (s ? "。" : "") + kwStrip(t("fx.seal", { tag: kwSt(d.seal) }));
     return s;
   }
   // 一件装备的“签名”：本体数据 + 词条句做什么位读成的动作（给连锁页、词卡找来源）

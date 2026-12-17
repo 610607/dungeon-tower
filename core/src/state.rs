@@ -286,6 +286,14 @@ pub struct Floor {
     pub once_m: Vec<(Id, Uid)>,
 }
 
+/// 封着的一份标签：哪个、几层、施加时的强度。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Sealed {
+    pub tag: Id,
+    pub n: Fx,
+    pub dp: Fx,
+}
+
 /// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。
 pub mod tag {
     pub const HURT: u32 = 0;
@@ -493,6 +501,12 @@ pub struct Visitor {
     /// 带在身上的残魂（送葬）：到下一层变成自己的惊恐。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub souls: Option<Fx>,
+    /// 封着的标签（封蜡瓶）：到下一层才算获得。逃跑、倒下就没了。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sealed: Vec<Sealed>,
+    /// 本层已经封过一次的标签。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seal_done: Vec<Id>,
     pub fi: usize,
     pub progress: Fx,
     pub entered: bool,

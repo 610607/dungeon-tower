@@ -63,6 +63,12 @@ def build(data):
         if elem == "poison":
             # 毒绿：暗处墨绿、亮处黄绿
             out = Image.merge("RGB", (lum.point(lambda v: min(255, int(20 + v * 0.6))), lum.point(lambda v: min(255, int(50 + v * 0.8))), lum.point(lambda v: int(v * 0.35))))
+        elif elem == "dark":
+            # 暗紫：暗处深紫、亮处淡紫
+            out = Image.merge("RGB", (lum.point(lambda v: min(255, int(45 + v * 0.7))), lum.point(lambda v: int(v * 0.5)), lum.point(lambda v: min(255, int(70 + v * 0.75)))))
+        elif elem in ("blade", "oil"):
+            # 琥珀：暗处褐、亮处金黄
+            out = Image.merge("RGB", (lum.point(lambda v: min(255, int(60 + v * 0.8))), lum.point(lambda v: min(255, int(30 + v * 0.65))), lum.point(lambda v: int(v * 0.3))))
         else:
             # 按亮度上冰蓝：暗处深蓝、亮处近白
             out = Image.merge("RGB", (lum.point(lambda v: int(v * 0.55)), lum.point(lambda v: min(255, int(40 + v * 0.85))), lum.point(lambda v: min(255, int(90 + v * 0.75)))))

@@ -1078,7 +1078,9 @@ impl Game {
             "poison" => {
                 if matches!(ctx.src.kind, "mob" | "boss") {
                     dealt = self.harm(u, amt, Some(elem), ctx.by, fi);
-                    self.gain(u, tag::POISON, Fx::ONE, p, fi);
+                    if !ctx.bare {
+                        self.gain(u, tag::POISON, Fx::ONE, p, fi);
+                    }
                 } else {
                     let k = max(Fx::ONE, round(n * ctx.w * ctx.cond));
                     self.gain(u, tag::POISON, k, p, fi);
@@ -1653,6 +1655,24 @@ impl Game {
                 };
                 self.heal(u, h == "sp", amt, ctx.fi);
             }
+            if let Some(name) = op.eat {
+                // 引毒：每层多打一份，然后拿走几层。不算反应。
+                if let Some(t) = tag::of(&name) {
+                    let have = self.st_of(u).map_or(Fx::ZERO, |s| s.n(t));
+                    if have > Fx::ZERO {
+                        let mut c = ctx.clone();
+                        c.bare = true;
+                        // 卡面写的就是每层几成攻击，不再乘时机系数
+                        c.w = Fx::ONE;
+                        let el = tag_elem(t);
+                        self.push_fx(json!({ "type": "eat", "fi": ctx.fi, "tag": name, "n": min(have, or(op.n, Fx::ONE)), "who": crate::trace::who(self, u) }));
+                        self.hit(&c, u, el, have * or(op.pct, Fx::ONE));
+                        if self.alive(u) {
+                            self.shed(u, t, min(have, or(op.n, Fx::ONE)), ctx.fi);
+                        }
+                    }
+                }
+            }
             if op.items_again.is_some_and(|x| x != Fx::ZERO) {
                 // 聚焦：重放全部打在离门最近的一人身上
                 let t = match self.lord_opt(ctx.fi, "again_focus") {
@@ -1946,6 +1966,16 @@ impl Game {
             self.gain(Unit::V(vi), tag::FEAR, k, p, fi);
             let vid = self.s.visitors[vi].id;
             self.push_fx(json!({ "type": "souls", "fi": fi, "n": k, "vid": vid }));
+        }
+        // 上一层封着的标签（封蜡瓶）：到这一层解封，照常算一次获得
+        self.s.visitors[vi].seal_done.clear();
+        for sl in std::mem::take(&mut self.s.visitors[vi].sealed) {
+            let Some(t) = tag::of(&sl.tag) else { continue };
+            let vid = self.s.visitors[vi].id;
+            self.push_fx(
+                json!({ "type": "unseal", "fi": fi, "vid": vid, "tag": sl.tag, "n": sl.n }),
+            );
+            self.gain(Unit::V(vi), t, sl.n, sl.dp, fi);
         }
         let strip = or(self.persona(vi).strip, Fx::ZERO);
         if strip > Fx::ZERO {
@@ -2714,6 +2744,17 @@ impl Game {
                 ..Ev::at(fi)
             },
         );
+        // 挨打：部下、层主受到普通攻击（它自己的句子听这个）
+        if !matches!(t, Unit::V(_)) {
+            self.emit(
+                id!("struck"),
+                Ev {
+                    u: Some(t),
+                    by: Some(Unit::V(vi)),
+                    ..Ev::at(fi)
+                },
+            );
+        }
         self.run_acts(Unit::V(vi), fi, "strike", None);
     }
     /// 开门的效率：负重（携宝遇沾油）减半。

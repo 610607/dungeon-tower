@@ -65,6 +65,8 @@ pub struct Op {
     pub recite: Option<Id>,
     /// 本层第一件道具对目标触发一次。
     pub item_first: Option<Fx>,
+    /// 引毒：目标身上这个标签每层多打 `pct` 倍攻击的同系伤害（不附带标签），然后拿走 `n` 层。
+    pub eat: Option<Id>,
     // 只在角色技能（act）里用
     pub x: Option<Fx>,
     pub atk: Option<Fx>,
@@ -344,6 +346,12 @@ pub struct Item {
     pub unique: Option<Id>,
     pub cd: Option<Fx>,
     pub pool: Pool,
+    /// 封存：本层每名冒险者第一次获得这个标签时先封着，到下一层才算获得。全塔只有最上面那件生效。
+    pub seal: Option<Id>,
+    /// 掉落时最低的稀有度。
+    pub rar_min: Option<Fx>,
+    /// 从哪个地区起才进公共掉落池。
+    pub drop_from: Option<Id>,
 }
 
 /// 符文：一个标签。状态（state）或事件（event）两族，放进三个位置读法不同（06b）。
@@ -444,6 +452,10 @@ pub struct Mob {
     pub say: Vec<Say>,
     pub forms: Vec<Form>,
     pub pool: Pool,
+    /// 掉落时最低的稀有度。
+    pub rar_min: Option<Fx>,
+    /// 从哪个地区起才进公共掉落池。
+    pub drop_from: Option<Id>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

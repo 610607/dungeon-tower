@@ -475,7 +475,17 @@ impl Game {
             .iter()
             .map(|e| (e.0, e.1, if e.0 == "soul" { e.2 } else { e.2 * k }))
             .collect();
+        let here = self.region_idx(rid);
         for e in &self.db.c.drop_common {
+            // 有的东西到了某个地区才开始掉
+            let from = e.1.and_then(|id| match e.0.as_str() {
+                "item" => self.db.item(id).drop_from,
+                "mob" => self.db.mob(id).drop_from,
+                _ => None,
+            });
+            if from.is_some_and(|r| self.region_idx(&r) > here) {
+                continue;
+            }
             if !spec.iter().any(|s| s.0 == e.0 && s.1 == e.1) {
                 out.push(e.clone());
             }

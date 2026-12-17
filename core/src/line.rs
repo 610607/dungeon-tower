@@ -356,7 +356,7 @@ impl Game {
         self.st("items_again", Fx::ONE);
     }
     /// 本层能出手的道具（格子下标、道具），从前往后。被拆掉的不算。
-    fn items_live(&self, fi: usize) -> Vec<(usize, Uid)> {
+    pub(crate) fn items_live(&self, fi: usize) -> Vec<(usize, Uid)> {
         let skip = self.stripped(fi);
         self.s.floors[fi]
             .items

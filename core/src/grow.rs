@@ -345,7 +345,8 @@ impl Game {
         let rar = if uniq {
             self.rar_unique()
         } else {
-            self.roll_rar(raid, myth, "item")
+            let lo = or(self.db.item(id).rar_min, Fx::ZERO);
+            max(lo, self.roll_rar(raid, myth, "item"))
         };
         let lines = self.roll_lines(id, rar, false);
         let mut it = self.new_item(id, rar, lines);
@@ -372,7 +373,8 @@ impl Game {
         }
     }
     fn roll_mob(&mut self, id: &str, raid: bool, myth: bool, rid: &str) -> Uid {
-        let rar = self.roll_rar(raid, myth, "mob");
+        let lo = or(self.db.mob(id).rar_min, Fx::ZERO);
+        let rar = max(lo, self.roll_rar(raid, myth, "mob"));
         let lines = self.roll_lines(id, rar, true);
         let mut m = self.new_mob(id, rar, lines);
         m.ilvl = self.roll_ilvl(rid, raid);

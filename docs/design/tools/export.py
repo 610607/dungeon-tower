@@ -52,6 +52,9 @@ def act(a):
         return f"加速 {num(a['haste'] * 100)}%，持续 {num(a.get('s', ''))} 秒"
     if "items_again" in a:
         return "本层道具再触发一次"
+    if "eat" in a:
+        st = name("cond", a["eat"])
+        return f"每层[{st}]多造成 {num(a.get('pct', 1) * 100)}% 攻击的伤害，然后消耗 {num(n)} 层[{st}]"
     if "stun" in a:
         return f"冻结 {num(a['stun'])} 拍"
     if "emit" in a:
@@ -70,7 +73,7 @@ def act(a):
 
 
 AT = {"enter": "冒险者进层时", "leave": "冒险者离层时", "attack": "攻击时", "strike": "攻击时", "cast": "施放", "boss": "层主登场时",
-      "rise": "部下登场时", "down": "有单位倒下时", "flee": "冒险者逃跑时", "react": "本层发生反应时", "drop": "有人丢下财宝时",
+      "rise": "部下登场时", "struck": "部下受到攻击时", "down": "有单位倒下时", "flee": "冒险者逃跑时", "react": "本层发生反应时", "drop": "有人丢下财宝时",
       "apply": "有人获得状态时", "heal": "有单位回复时", "pulse": "每隔一阵",
       "every": "每隔几秒", "ally_down": "队友倒下时"}
 WHO = {"it": "对其", "all": "对全体", "fight": "对交战的冒险者", "by": "对攻击者", "party": "对全队", "self": "对自身",
@@ -83,8 +86,8 @@ def say(s):
     out = []
     for y in s:
         at = AT.get(y.get("at"), y.get("at", ""))
-        if y.get("self") and y.get("at") in ("down", "rise", "boss", "attack"):
-            at = {"down": "自己倒下时", "rise": "自己登场时", "boss": "自己登场时", "attack": "自己攻击时"}[y["at"]]
+        if y.get("self") and y.get("at") in ("down", "rise", "boss", "attack", "struck"):
+            at = {"down": "自己倒下时", "rise": "自己登场时", "boss": "自己登场时", "attack": "自己攻击时", "struck": "自己受到攻击时"}[y["at"]]
         if "s" in y:
             at = f"每 {num(y['s'])} 秒"
         cond = f"若[{name('cond', y['if'])}]，" if y.get("if") else ""
@@ -127,7 +130,7 @@ def pool(p):
 
 
 table("items.csv", ["id", "名字", "伤害类型", "节拍效果", "句子", "做什么池", "条件池", "时机池", "稀有默认值", "唯一", "特色掉落"],
-      [[o["id"], name("item", o["id"]), name("tag", o.get("tag", "")), fx(o.get("fx")), say(o.get("say")), *pool(o.get("pool")),
+      [[o["id"], name("item", o["id"]), name("tag", o.get("tag", "")), fx(o.get("fx")), say(o.get("say")) or (f"本层每名冒险者第一次获得[{name('cond', o['seal'])}]时先封存，到下一层才生效" if o.get("seal") else ""), *pool(o.get("pool")),
         "是" if o.get("unique") else "", "、".join(where.get(o["id"], []))] for o in D["items"]])
 table("mobs.csv", ["id", "名字", "伤害类型", "生命", "士气", "攻击", "攻击间隔", "护甲档", "句子", "做什么池", "条件池", "时机池", "稀有默认值", "特色掉落"],
       [[o["id"], name("mob", o["id"]), name("tag", o["elem"]), o["hp"], o.get("sp"), o["atk"], o["aspd"], o.get("armor", 0),
