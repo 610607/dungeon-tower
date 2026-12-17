@@ -1,6 +1,6 @@
 //! 性能读数（#235 第 5 步）：后期存档上量在线推进、同时施加、长离线。
 //!   cargo run --release --example perf
-//! 读 web/preview/late.save。数写进 docs/design/35-perf.md。
+//! 读 web/preview/late.save。数写进 docs/design/36-perf.md。
 use serde_json::Value;
 use std::collections::HashMap;
 use std::time::Instant;
