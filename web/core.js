@@ -100,7 +100,7 @@
     }
     // 操作以后马上并一次局面：界面常常拿着操作前的对象接着读
     const changed = () => { stale = 2; memo.clear(); fxNew = true; if (S) state(); };
-    const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
+    const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (r && r.err === "preset_wait" && opts.onBlocked) opts.onBlocked(r.err); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
     // 行为记录（#193）：opts.log 为真时记每次操作，另可记“回来”“翻页”这类记号（logMark），只在局面外面，不进存档。
     // 一行：t 局内秒，k 操作或记号，其余是参数；snap 是局面摘要（区、档、星、拦截率、金币）。
     const LOG = opts.log ? [] : null, LOG_MAX = opts.logMax || 5000;

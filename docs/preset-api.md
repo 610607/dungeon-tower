@@ -1,6 +1,6 @@
 # 整塔预设的接口
 
-规则见 [整塔预设](design/34-presets.md)。实现在 `core/src/preset.rs`，用例 `core/tests/preset.rs`。界面还没接。
+规则见 [整塔预设](design/34-presets.md)。实现在 `core/src/preset.rs`，用例 `core/tests/preset.rs`。界面在 `web/ui/reports.js` 的 `showPresets`，入口在楼层栏（`web/ui/hud.js`）。
 
 ## 命令
 

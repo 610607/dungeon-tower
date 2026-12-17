@@ -109,6 +109,11 @@
         if (boss) toast(t(fx.how === "swap" ? "spec_swapped" : "spec_applied", { name:nameOf("boss", boss) }));
         return;
       }
+      if (fx.type === "preset") {
+        if (fx.how === "switch") toast(t(fx.missing ? "preset_done_miss" : "preset_done", { name: presetName(G.presets().list[fx.i]), n: fx.missing }));
+        if ($("mbox").querySelector("[data-preset]") && $("modal").classList.contains("on")) { if (fx.how === "switch") closeModal(); else showPresets(); }
+        return;
+      }
       if (fx.type === "raid_snapshot") { recordCrossing(fx); return; }
       if (fx.type === "feat") { toast(t("feat." + fx.id)); for (const w in TAB_FEAT) if (TAB_FEAT[w] === fx.id) newTabs.add(w); dirty = true; return; }
       if (fx.type === "hit") {

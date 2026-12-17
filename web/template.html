@@ -106,7 +106,7 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   let saved = null;
   try { saved = localStorage.getItem(SAVE_KEY); } catch (e) {}
   // 离开期间的战斗分段推进（docs/design/24-offline.md）：先开页面，主循环里一段段推，弹窗显示进度
-  const G = TowerEngine.createGame(DATA, saved, { lag: 50, log: true, defer: true });
+  const G = TowerEngine.createGame(DATA, saved, { lag: 50, log: true, defer: true, onBlocked: () => toast(t("preset_blocked")) });
   // 行为记录（#193）：存本机，设置页“导出记录”复制出来；离开和回来各记一笔
   const LOG_KEY = SAVE_KEY + "-log";
   try { G.logPut(JSON.parse(localStorage.getItem(LOG_KEY) || "[]")); } catch (e) {}

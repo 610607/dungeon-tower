@@ -146,8 +146,8 @@
     const [op, i] = b.dataset.preset.split(":");
     if (op === "plan") showPresets(G.presetPlan(+i));
     else if (op === "save") { G.presetSave(+i); toast(t("preset_saved", { name: presetName(G.presets().list[+i]) })); showPresets(); }
-    else if (op === "go") { const r = G.presetSwitch(+i); if (r.wait) showPresets(); else { closeModal(); toast(t("preset_done", { name: presetName(G.presets().list[+i]) })); } }
-    else if (op === "cancel") { G.presetCancel(); showPresets(); }
+    else if (op === "go") { const r = G.presetSwitch(+i); if (r.wait) showPresets(); else closeModal(); }
+    else if (op === "cancel") G.presetCancel();
     else showPresets();
   });
   function showOffline() {
@@ -156,7 +156,8 @@
       o.sim > 0 && t("offline_sim", { t: spanText(o.sim / TS) }),
       (o.stopped > 0 || o.lost > 0) && t("offline_parties", { a: o.stopped || 0, b: o.lost || 0 }),
       o.packs > 0 && t("offline_packs", { n: o.packs }),
-      o.pending > 0 && t("offline_pending", { n: o.pending })].filter(Boolean);
+      o.pending > 0 && t("offline_pending", { n: o.pending }),
+      o.preset != null && t("offline_preset", { name: presetName(G.presets().list[o.preset]) })].filter(Boolean);
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${rows.join("<br>")}</div><button class="gold" data-close="1">${t("ok")}</button>`;
     $("modal").classList.add("on");
     G.clearOffline();
