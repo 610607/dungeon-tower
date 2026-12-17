@@ -3,7 +3,7 @@
   const fxc = $("fxc"), fctx = fxc.getContext("2d");
   let hitList = [], FH = 124, CW = 600, ZK = 1;
   // 和 responsive.css 收掉布置按钮行的宽度一致
-  const NO_BAR = matchMedia("(max-width: 760px)");
+  const NO_BAR = matchMedia("(max-width: 760px), (min-width: 981px)");  // 桌面也收了布置按钮行（#260）
   const vpos = {}, ipos = {}, readySeen = {};
   const pops = [], beams = [], bursts = [], crystals = [], chests = [], flashes = [], lunges = {}, hurts = {}, lungeTo = {}, cpos = {}, sparks = [], banners = [], popGate = {}, ghosts = [], chains = {};
   const riseAt = {};
@@ -271,7 +271,7 @@
     // 敌我两排（设计者 12-16）：上排冒险者，下排层主 + 部下；道具缩成小格竖排在左边，
     // 右边那一栏留给以后的冒险者道具（桌面先空着，手机放不下先不留）
     const IT = phone ? 28 : 32, itRows = Math.max(1, Math.floor((FH - 26) / (IT + 4)));
-    // 手机没有布置按钮行（设计者 12-16 照 Fable 推荐）：能开的格位画成排尾带价钱的空卡，专精点挂在层主卡角上
+    // 手机、桌面没有布置按钮行（设计者 12-16 照 Fable 推荐；桌面 #260）：能开的格位画成排尾带价钱的空卡，专精点挂在层主卡角上
     const noBar = NO_BAR.matches, lkOk = k => { if (!noBar) return null; const lk = slotLock(k, fl); return lk && !lk[0] ? lk[1] : null; };
     const buyMob = lkOk("mob"), buyItem = lkOk("item");
     const nI = fl.items.length + (buyItem != null ? 1 : 0), itCols = Math.max(1, Math.ceil(nI / itRows));

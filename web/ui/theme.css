@@ -294,8 +294,8 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 .target, .dk-grid .target, .dk-grid.shelf .target { padding:0; gap:0; border-width:3px 3px 4px !important; border-image-source:var(--bf-panel) !important; background:none; }
 .target[aria-pressed=true] { border-image-source:var(--bf-stone) !important; background:none; }
 
-/* 提示条的位置（审阅 12-14）：桌面放左栏底部空处；手机放底栏上面，不压本层标题和战力 */
-@media (min-width:981px) { #toast, #toast.portrait { position:fixed; top:auto; bottom:14px; right:auto; left:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); } }
+/* 提示条的位置（审阅 12-14）：桌面放顶栏中间（#260：原来在左下，盖住仓库末行）；手机放底栏上面，不压本层标题和战力 */
+@media (min-width:981px) { #toast, #toast.portrait { position:fixed; top:8px; bottom:auto; right:auto; left:50%; transform:translateX(-50%); max-width:min(480px, 40vw); } }
 @media (max-width:760px) { #toast, #toast:not(.portrait), #toast.portrait { position:fixed; top:auto; bottom:calc(72px + env(safe-area-inset-bottom)); left:12px; right:12px; width:auto; max-width:none; } }
 
 /* 共用页面规则，颜色从 shell.css 继承。 */

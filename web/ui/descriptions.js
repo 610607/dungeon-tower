@@ -231,13 +231,15 @@
   let watched = null, toastPlace = 0;
   // 仓库可见时借楼层摘要显示提示，保留卡牌和装备按钮的操作区。
   function placeToast(el) {
+    // 桌面固定在顶栏中间（theme.css，#260），不跟着楼层摘要走
+    if (matchMedia("(min-width:981px)").matches) { el.style.bottom = ""; return; }
     const grid = document.querySelector("#dk-grid, #hunt-grid");
     const head = document.querySelector(".dk-title");
     if (grid?.clientHeight && head?.clientHeight) {
       const rect = head.getBoundingClientRect();
       // 非固定定位的平板本就贴近战场下沿。
       if (rect.top >= 0 && rect.bottom <= innerHeight &&
-          matchMedia("(max-width:760px), (min-width:981px)").matches) {
+          matchMedia("(max-width:760px)").matches) {
         el.style.bottom = Math.round(innerHeight - rect.bottom) + "px";
         return;
       }

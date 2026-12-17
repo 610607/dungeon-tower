@@ -149,6 +149,7 @@
   // 稀有以上、插着符文的件，单件分解要点两次
   // 桌面：去左下仓库看这一件（右边布置页出它的整卡），代替“在仓库看”跳合成页
   function toStash(k, u) { ui.tab = "here"; ui.dkKind = k; ui.slotSel = null; ui.pick = { kind: k, uid: u }; affSel = null; gpick = false; lastTab = null; saveUi(); dirty = true; }
+  const findAnyOrGlyph = s => s.kind === "glyph" ? findGlyph(s.uid) : findAny(s.kind, s.uid);
   function needSure(k, u) { const o = findAny(k, u); return !!o && (rarOf(k, o) >= 2 || G.usedSockets(o) > 0); }
   function onPanelClick(e) {
     // 层主像右上角的专精点：直接开专精，不先选中层主（选中会换布局）
@@ -214,8 +215,11 @@
   // 左栏点了本层的格子：右边换回层主页，好看仓库和详情
   $("floorpane").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { ui.tab = "here"; saveUi(); } }, true);
   $("floorpane").addEventListener("click", onPanelClick);
-  // 桌面左下仓库：别的页签下点了格子，右边换回布置页看这一件（合成、分解页里的用法在下一步）
-  $("stash").addEventListener("click", e => { if (ui.tab !== "here" && ui.tab !== "bag" && e.target.closest(".cell[data-uid]")) { ui.tab = "here"; lastTab = null; saveUi(); } }, true);
+  // 桌面左下候选：别的页签下点了格子，不跳页，就地钉一张小卡（装上 / 去布置）（#260）
+  $("stash").addEventListener("click", e => {
+    const c = ui.tab !== "here" && ui.tab !== "bag" && e.target.closest(".cell[data-uid]:is(.c-mob,.c-item,.c-boss)");
+    if (c) { e.stopPropagation(); pinReserve(c); }
+  }, true);
   $("stash").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("click", e => {
     const b = e.target.closest("[data-wearpick]"); if (!b) return;
@@ -242,8 +246,10 @@
     ui.tab = w; ui.filter = "all"; lastTab = null; ui.peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
     if (ui.tab === "bag") { ui.wkTab = "store"; enterBag(); }
     if (ui.tab === "here") dkAuto = true;
-    if (ui.tab !== "bag") setSel(null);
-    if (ui.tab !== "here") { ui.pick = null; ui.dkDetail = false; }
+    // 布置和仓库共用一个选中：切页不清，带过去（#260）
+    if (ui.tab === "bag" && ui.pick && ui.pick.auto == null) { const p = ui.pick; if (p.kind === "glyph") ui.bagKind = "glyph"; else if (ui.bagKind !== "all" && ui.bagKind !== p.kind) ui.bagKind = "all"; setSel({ kind: p.kind, uid: p.uid }); }
+    if (ui.tab === "here" && ui.sel && findAnyOrGlyph(ui.sel)) { ui.pick = { kind: ui.sel.kind, uid: ui.sel.uid }; ui.dkKind = ui.sel.kind; ui.slotSel = null; dkAuto = false; }
+    ui.dkDetail = false;
     dirty = true; saveUi();
   }
   addEventListener("keydown", e => {

@@ -126,14 +126,39 @@
   }, true);
 
   // 仓库与布置共用预览。保留原有轻点、拖放、右键和键盘激活。
-  let preview = null, previewCell = null, previewDelay = 0;
+  let preview = null, previewCell = null, previewDelay = 0, pinned = false;
   function closeReserve() {
     clearTimeout(previewDelay);
     if (previewCell) previewCell.removeAttribute("aria-describedby");
     Surface.remove(preview);
-    preview = previewCell = null;
+    preview = previewCell = null; pinned = false;
   }
+  // 别的页签下点左下候选：钉住这张小卡，带“装上”“去布置”（#260），点外面或 Esc 收起
+  function PinCard({ k, o }) {
+    return html`<${InspectCard} unit=${{ k, o }} detail="reserve" />
+      <div class="pin-acts"><button class="sm gold" data-pin-put=${k + ":" + o.uid}>${t("pin_put", { n: S().floors[ui.activeFi].depth })}</button><button class="sm" data-pin-go=${k + ":" + o.uid}>${t("pin_go")}</button></div>`;
+  }
+  function pinReserve(cell) {
+    const k = cell.dataset.k, o = findAny(k, +cell.dataset.uid);
+    const again = pinned && previewCell === cell;
+    closeReserve();
+    if (!o || again) return;
+    previewCell = cell; pinned = true;
+    preview = Surface.create("bpanel reserve-preview pinned lock");
+    preview.setAttribute("role", "dialog"); preview.id = "reserve-tip"; cell.setAttribute("aria-describedby", preview.id);
+    mount(h(PinCard, { k, o }), preview);
+    Surface.place(preview, cell.getBoundingClientRect());
+  }
+  document.addEventListener("click", e => {
+    const b = preview && pinned && e.target.closest?.("[data-pin-put],[data-pin-go]");
+    if (!b || !preview.contains(b)) return;
+    const [k, u] = (b.dataset.pinPut || b.dataset.pinGo).split(":");
+    closeReserve();
+    if (b.dataset.pinPut) quickPut({ dataset: { k, uid: u } });
+    else toStash(k, +u);
+  });
   function reservePreview(e) {
+    if (pinned) return;
     const cell = e.target.closest?.(".cell[data-uid]:is(.c-mob,.c-item,.c-boss)");
     if (!cell || cell === previewCell || e.buttons || !cell.closest(".dk-grid,.wk-grid")) return;
     closeReserve(); previewCell = cell;
@@ -150,9 +175,9 @@
   document.addEventListener("pointerover", e => { if (e.pointerType === "mouse") reservePreview(e); });
   document.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) reservePreview(e); });
   for (const event of ["pointerout", "focusout"]) document.addEventListener(event, e => {
-    if (previewCell?.contains(e.target) && !previewCell.contains(e.relatedTarget)) closeReserve();
+    if (!pinned && previewCell?.contains(e.target) && !previewCell.contains(e.relatedTarget)) closeReserve();
   });
-  addEventListener("pointerdown", closeReserve, true);
+  addEventListener("pointerdown", e => { if (!(pinned && (preview?.contains(e.target) || previewCell?.contains(e.target)))) closeReserve(); }, true);
   addEventListener("scroll", e => { if (previewCell?.isConnected && e.target.contains?.(previewCell)) closeReserve(); }, true);
   function dismissInspectors() { closeReserve(); closeBp(); ttClose(0); }
   addEventListener("blur", dismissInspectors);
