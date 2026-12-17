@@ -1,7 +1,7 @@
 // 六人试玩页（python3 web/build.py --company）的预设开局，只在没有存档时用：
-// 种子 1、开商路和牢房、开「同伴」和「仓库」页、500 金币、第二个部下位空着、第一件道具换成传说修女。
+// 种子 2、开商路和牢房、开「同伴」和「仓库」页、500 金币、第二个部下位空着、第一件道具换成传说修女。
 if (!saved) {
-  const fresh = TowerEngine.createGame(DATA, null, { seed: 1 });
+  const fresh = TowerEngine.createGame(DATA, null, { seed: 2 });
   G.loadSave(fresh.exportSave());
   fresh.free();
   G.edit(state => {
