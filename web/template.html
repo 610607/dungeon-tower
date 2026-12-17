@@ -118,7 +118,16 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   const UI_KEY = SAVE_KEY + "-ui-strip";
   function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, bagKind: ui.bagKind, wkTab: ui.wkTab, activeFi: ui.activeFi, treeZoom: ui.treeZoom, rmUser, selectedCrew:dolls.company ? ui.teamSel?.uid : undefined })); } catch (e) {} }
   let resetting = false;
-  function save() { if (resetting) return; try { localStorage.setItem(SAVE_KEY, G.exportSave()); localStorage.setItem(LOG_KEY, JSON.stringify(G.logGet())); } catch (e) {} }
+  // 仅读标记可以稍后合并写入。其他存档、离页、隐藏窗口仍立即写入。
+  let seenSaveTimer = null;
+  function saveSeenSoon() {
+    if (seenSaveTimer === null) seenSaveTimer = setTimeout(save, 350);
+  }
+  function save() {
+    if (seenSaveTimer !== null) { clearTimeout(seenSaveTimer); seenSaveTimer = null; }
+    if (resetting) return;
+    try { localStorage.setItem(SAVE_KEY, G.exportSave()); localStorage.setItem(LOG_KEY, JSON.stringify(G.logGet())); } catch (e) {}
+  }
   window.__export = () => G.exportSave();
   window.__import = (raw, now) => { if (G.loadSave(raw, now)) { save(); dirty = true; dkAuto = true; ui.pick = ui.slotSel = ui.teamSel = null; ui.dkDetail = false; return true; } return false; };
   window.__reset = () => { resetting = true; localStorage.removeItem(SAVE_KEY); localStorage.removeItem(UI_KEY); localStorage.removeItem(LOG_KEY); location.reload(); };
@@ -156,7 +165,7 @@ __STORE__
 
   function setFloor(fi) {
     const max = Math.max(0, S().floors.length - 1);
-    if (ui.activeFi !== Math.max(0, Math.min(max, fi))) { ghosts.length = beams.length = tags.length = sfx.length = 0; for (const k in vpos) delete vpos[k]; dkAuto = true; }
+    if (ui.activeFi !== Math.max(0, Math.min(max, fi))) { dismissInspectors(); ghosts.length = beams.length = tags.length = sfx.length = 0; for (const k in vpos) delete vpos[k]; dkAuto = true; }
     ui.activeFi = Math.max(0, Math.min(max, fi));
     dirty = true;
     saveUi();
@@ -165,7 +174,7 @@ __STORE__
 
 __PAGES__
   // ---------- 主循环（开面板、开卡包都不停战斗） ----------
-  let last = performance.now(), acc = 0, slowT = 0, saveT = 0;
+  let last = performance.now(), acc = 0, slowT = 0, saveT = 0, stripAt = 0;
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
     if (!ui.paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
@@ -175,13 +184,21 @@ __PAGES__
       if (n >= 40) acc = 0;
     }
     ingestFx();
-    renderTower(now);
+    if (needsBattleFrame(now)) renderTower(now);
     if (watched) updateWatch(now);
-    renderStrip();
+    if (dirty || (!ui.paused && now >= stripAt)) { renderStrip(); stripAt = now + 100; }
     tickMagic(now);
     slowT += dt; saveT += dt;
-    if (dirty && !ptrDown) { dirty = false; renderHUD(); renderPage(); saveUi(); }
-    if (slowT > 0.35 && !ptrDown) { slowT = 0; renderHUD(); renderCoach(); if (ui.tab !== "bag") renderPage(); }
+    // 交互立刻刷新。定时刷新与操作同帧时合并，暂停时不重复挂载静态页面。
+    const periodic = slowT > 0.35 && !ui.paused;
+    if ((dirty || periodic) && !ptrDown) {
+      const action = dirty;
+      dirty = false; slowT = 0;
+      renderHUD();
+      if (periodic) renderCoach();
+      if (action || ui.tab !== "bag") renderPage();
+      if (action) saveUi();
+    }
     sampleRaid();
     if (saveT > 5) { saveT = 0; save(); }
     requestAnimationFrame(loop);

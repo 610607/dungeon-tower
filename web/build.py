@@ -89,14 +89,16 @@ def bundle(names, ext):
 # Plain script fragments share the closure in template.html. Keep relative script order explicit.
 styles = bundle("shell pages dialogs inventory responsive skin court formation collection wardrobe keywords chain", ".css")
 scripts = bundle(
-    "atlas wardrobe keywords descriptions chain stage feedback hud talents cells court-panels formation workshop "
+    "atlas wardrobe cells surfaces keywords descriptions chain chips stage inspect feedback hud talents court-panels formation workshop "
     "collection settings region navigation actions drag rewards reports", ".js")
 styles += "\n" + read(runtime["stage.css"])
 # 风格规格（#59）放最后，盖过美术包的 stage.css；像素字内嵌进来
 font_path = os.path.join(ROOT, "web", "fonts", "fp12.woff2")
 import pxframe
-styles += "\n" + pxframe.css()
+import stoneart
+styles += "\n" + pxframe.css() + stoneart.css()
 styles += "\n" + component("theme.css").replace("__FONT__", "data:font/woff2;base64," + base64.b64encode(open(font_path, "rb").read()).decode())
+styles += "\n" + component("surfaces.css")
 # 美术包的 stage.js（六人试玩页的钩子）还按旧的全局变量名读写界面状态；界面状态收进 ui 以后（#139），
 # 打包时把这些名字改写成 ui.xxx。美术仓库改成直接写 ui.xxx 以后删掉这段。
 import re

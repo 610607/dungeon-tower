@@ -1,5 +1,5 @@
   // ---------- 引擎事件消费 ----------
-  let lastJailToast = -1e9, lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
+  let heatCheckAt = 0, lastJailToast = -1e9, lastEscToast = -1e9, lastLostToast = -1e9, lastChainToast = -1e9, chainSeen = -1, lastHeatTip = -1e9;
   // 反应在本次打开页面后头顶写过几次；条件写成纯文字（画在画布上）
   const rxTold = {};
   const rxPlainNeed = r => t("cond." + r.a) + " + " + t("cond." + r.b);
@@ -84,7 +84,8 @@
     const now = performance.now();
     const st0 = S(), cc = st0.chainCut || 0;
     if (cc > chainSeen) { if (chainSeen >= 0 && now - lastChainToast > 60000) { lastChainToast = now; toast(t("chain_full", { name: t("rune.chain") })); } chainSeen = cc; } else if (chainSeen < 0) chainSeen = cc;
-    if (now - lastHeatTip > 90000 && G.heatOf(st0.region) < G.heatCapOf(st0.region)) {
+    if (now >= heatCheckAt && now - lastHeatTip > 90000 && G.heatOf(st0.region) < G.heatCapOf(st0.region)) {
+      heatCheckAt = now + 1000;
       const m = G.metrics();
       // 有人逃走就不提示升难度，免得和地区页“升了会漏人”对不上（#181）
       if (m.avgClearS > 0 && m.avgClearS < (B.fast_clear_s || 3) && m.stopsPerMin >= 3 && m.stopRate >= 100) { lastHeatTip = now; toast(t("heat_low_tip")); bump($("heat-chip"), "pulse"); }

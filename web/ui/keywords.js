@@ -2,7 +2,7 @@
   // 词牌：伤害类型（实心）、状态（描边，预备加白框）、反应（色块）、时机（虚线）、层上的痕（冰蓝点线）。
   // 全游戏同一个样子：说明文字先出词牌再拼句子。桌面悬停出小卡，停约 1 秒锁定，可以移进去看里面的词；
   // 手机点一下从底部出卡，带返回。小卡只写效果一句加“本层来源”。
-  const ST_COL = { burn: "#ff8338", poison: "#7fd44a", oil: "#c8a070", laden: "#ebb946", hurt: "#e8695c", fear: "#a382f0", ice: "#8fd3ff", maimed: "#e8695c", fear_half: "#a382f0", iced: "#8fd3ff", raid: "#ff5b49" };
+  const ST_COL = { ...COIN, maimed: COIN.hurt, fear_half: COIN.fear, iced: COIN.ice, raid: "#ff5b49" };
   const kwCol = (k, id) => k === "dmg" ? ((G.DATA.hits || {})[id] || {}).color || "#b4b8c4"
     : k === "rx" ? (G.REACTIONS[id] || {}).color || "#ffe08a"
     : k === "mark" ? "#8fd3ff"
@@ -77,23 +77,19 @@
   }
 
   // 桌面：悬停小卡（照旧仓库 dungeon 版的 htip 栈）
-  const TT_SHOW = 220, TT_LOCK = 1100, TT_GRACE = 260; let tts = [], ttMx = 0, ttMy = 0;
+  const TT_SHOW = 160, TT_LOCK = 420, TT_GRACE = 260; let tts = [], ttMx = 0, ttMy = 0;
   const ttHover = matchMedia("(hover:hover) and (pointer:fine)").matches;
-  function ttClose(from) { while (tts.length > from) { const q = tts.pop(); clearTimeout(q.st); clearTimeout(q.lt); if (q.el) q.el.remove(); } }
+  function ttClose(from) { while (tts.length > from) { const q = tts.pop(); clearTimeout(q.st); clearTimeout(q.lt); Surface.remove(q.el); } }
   function ttOpenAt(level, anchor) {
     ttClose(level);
     const [k, ...rest] = anchor.dataset.kw.split(":"), id = rest.join(":");
     const q = { anchor, rect: anchor.getBoundingClientRect(), key: anchor.dataset.kw, el: null, locked: false, out: 0 }; tts.push(q);
     q.st = setTimeout(() => {
-      if (tts[level] !== q) return;
+      if (tts[level] !== q || !anchor.isConnected) { if (tts[level] === q) ttClose(level); return; }
       const b = kwCard(k, id); if (!b) { ttClose(level); return; }
-      const el = document.createElement("div"); el.className = "htip"; el.style.zIndex = 85 + level;
+      const el = q.el = Surface.create("gloss", 94 + level);
       el.innerHTML = `<i class="ttl" style="animation-duration:${TT_LOCK}ms"></i>` + kwCardHtml(b);
-      document.body.appendChild(el); q.el = el;
-      const r = q.rect, w = el.offsetWidth, h = el.offsetHeight; let x = r.left, y = r.bottom + 6;
-      if (y + h > innerHeight - 6) y = r.top - h - 6;
-      if (y < 6) { y = Math.max(6, Math.min(innerHeight - h - 6, r.top)); x = r.right + 8; if (x + w > innerWidth - 6) x = r.left - w - 8; }
-      x = Math.max(6, Math.min(innerWidth - w - 6, x)); el.style.left = x + "px"; el.style.top = y + "px";
+      Surface.place(el, q.rect, "below");
       q.lt = setTimeout(() => { if (tts[level] !== q) return; q.locked = true; el.classList.add("lock"); }, TT_LOCK);
     }, level ? 120 : TT_SHOW);
   }
@@ -119,7 +115,7 @@
     document.addEventListener("pointerdown", e => { if (!(e.target.closest && e.target.closest(".htip"))) ttClose(0); }, true);
     addEventListener("wheel", e => { if (!(e.target.closest && e.target.closest(".htip"))) ttClose(0); }, { passive: true });
   }
-  addEventListener("keydown", e => { if (e.key === "Escape" && tts.length) ttClose(0); }, true);
+
 
   // 手机（或没有悬停的设备）：点词牌从底部出卡，卡里的词再点叠一层，带返回
   let kwTrail = [];
@@ -138,7 +134,7 @@
     if (tgt.closest("[data-kwx]")) { kwTrail = []; kwSheet(); e.stopPropagation(); return; }
     if (tgt.closest("[data-kwback]")) { kwTrail.pop(); kwSheet(); e.stopPropagation(); return; }
     const a = tgt.closest("[data-kw]");
-    if (!a || ttHover) { if (kwTrail.length && !tgt.closest("#kwsheet")) { kwTrail = []; kwSheet(); } return; }
+    if (!a || (ttHover && e.pointerType !== "touch")) { if (kwTrail.length && !tgt.closest("#kwsheet")) { kwTrail = []; kwSheet(); } return; }
     // 按钮里的词条字（词条位置、快捷镶嵌行）不当词条点：先让按钮本身起作用，不弹说明盖住卡上的按钮（Fable 12-16）
     if (a.parentElement && a.parentElement.closest("button") && !a.closest("#kwsheet")) return;
     const [k, ...rest] = a.dataset.kw.split(":");

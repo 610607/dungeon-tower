@@ -72,7 +72,7 @@ function styleAudit({ phone, tokens }) {
 
 // 风格令牌和豁免：判错的写进 ui-style.json 的 waivers（screen 可以写 * 或前缀，match 是值或元素描述的开头），带理由
 const STYLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-style.json'), 'utf8'));
-STYLE.tokens = Object.values(STYLE.colors).flatMap(g => Object.values(g));
+STYLE.tokens = [...Object.values(require('../web/ui/palette.json')), ...Object.values(STYLE.colors).flatMap(g => Object.values(g))];
 const waive = (screen, out) => {
   for (const [kind, list] of Object.entries(out)) out[kind] = list.filter(v => !STYLE.waivers.some(w => w.kind === kind
     && (w.screen === '*' || screen.startsWith(w.screen)) && v.startsWith(w.match)));

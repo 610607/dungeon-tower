@@ -59,6 +59,26 @@
     mount(WIDE() ? html`<${Stash} />` : null, $("stash"));
     if (typeof markDrop === "function") markDrop();
   }
+  // 只保留一棵全局天赋树。离页后整棵脱离文档，不参与布局、查询和键盘导航。
+  // 回来仍走组件更新，重新计算解锁状态、费用与布局。层主专精有独立的弹窗容器。
+  const runeHost = document.createElement("div");
+  runeHost.style.display = "contents";
+  function mountPage(body, comp) {
+    if (ui.tab === "rune") {
+      if (runeHost.parentNode !== body) {
+        if (body.dataset.vdom) mount(null, body);
+        body.replaceChildren(runeHost);
+        delete body.dataset.vdom;
+      }
+      mount(comp(), runeHost);
+    } else {
+      if (!body.dataset.vdom) {
+        body.replaceChildren();
+        body.dataset.vdom = "1";
+      }
+      mount(comp(), body);
+    }
+  }
   let loggedTab = null;
   function renderPage() {
     if (loggedTab !== ui.tab) { loggedTab = ui.tab; G.logMark("page", { tab: ui.tab }); }
@@ -79,28 +99,33 @@
       // 角标只用点：数字（能点的天赋、新到的卡）容易让人以为是“能做几次”
       // 红点只标新的：进过这页就灭，等能做的事变多了再亮（Fable 问题 8 甲）
       const bdg = newTabs.has(w) ? `<span class="bd">${t("tab_new")}</span>` : w === "rune" && rBuy > (dotSeen.rune ?? 0) ? `<span class="bd g dot"></span>` : w === "bag" && nFresh ? `<span class="bd dot"></span>` : w === "team" && (awN > (dotSeen.team ?? 0) || dolls.company && st.jail?.length) ? `<span class="bd dot"></span>` : w === "region" && raidDot ? `<span class="bd dot"></span>` : "";
-      // 合成没开之前这页只是仓库，叫仓库
-      const html = t(w === "bag" && !G.featOpen("merge") ? "tab_store" : TAB_LABEL[w]) + bdg;
+      // 入口名称不随进度改变。合成、分解是仓库内的操作。
+      const html = t(TAB_LABEL[w]) + bdg;
+      if (b.hasAttribute("aria-current") !== (w === ui.tab)) {
+        if (w === ui.tab) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      }
       if (b.innerHTML !== html) b.innerHTML = html;
       b.classList.toggle("on", w === ui.tab);
     }
     $("coach").hidden = ui.tab !== "here";
+    if (ui.tab === "bag" && ui.wkTab === "cube" && !G.featOpen("merge")) ui.wkTab = "store";
     renderFloorPane();
     if (ui.tab === "team" && document.activeElement?.matches("select[data-wearer]")) return;
     if (ui.tab === "region" && document.activeElement?.matches("select[data-hunt]")) return;
     if (ui.tab === "set" && lastTab === "set") return;
-    $("page-body").dataset.page = ui.tab;
+    if ($("page-body").dataset.page !== ui.tab) $("page-body").dataset.page = ui.tab;
     $("page-body").classList.toggle("fixed", ui.tab === "here" || ui.tab === "bag");
     if (ui.tab === "here") deployN = G.deployCount();
     // 换成组件的页（#139 第 5 步）：交给 Preact，DOM 留着、滚动位置自然不丢；其余页照旧整页 innerHTML
     const body0 = $("page-body"), comp = PAGE_COMPONENTS[ui.tab];
     if (comp) {
-      if (body0.dataset.vdom !== "1") { body0.innerHTML = ""; body0.dataset.vdom = "1"; }
-      if (lastTab !== ui.tab) body0.scrollTop = 0;
+      const entering = lastTab !== ui.tab;
       // 合成页的详情卡还是整块字符串（Raw），内容一变就整块换：留住里面词条列表的滚动位置
-      const r0 = body0.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
-      mount(comp(), body0);
-      const r1 = body0.querySelector(".wk-rows"); if (r1 && r1 !== r0 && rTop) r1.scrollTop = rTop;
+      const r0 = !entering && body0.querySelector(".wk-rows"), rTop = r0 ? r0.scrollTop : 0;
+      mountPage(body0, comp);
+      if (entering) body0.scrollTop = 0;
+      const r1 = rTop && body0.querySelector(".wk-rows"); if (r1 && r1 !== r0 && rTop) r1.scrollTop = rTop;
       // 图鉴：换形态时放一次进化动画（类名放完就摘，下次还能放）；点了谁，详情滚进来
       if (revealForm) {
         const big = body0.querySelector(".team-pic .big");
@@ -109,7 +134,7 @@
       }
       if (teamJump && ui.tab === "team") body0.querySelector(".team-det")?.scrollIntoView({ block: "nearest" });
       // 天赋页：刚进页时把选中的节点滚到树框中间（首屏不再是空白一角）；同页重画树框不换，位置自己留着
-      const tw = lastTab !== ui.tab && body0.querySelector(".twrap");
+      const tw = entering && ui.tab === "rune" && body0.querySelector(".twrap");
       if (tw) {
         const n = tw.querySelector(".tn.sel") || tw.querySelector(".tn.root");
         if (n) { const a = n.getBoundingClientRect(), w = tw.getBoundingClientRect(); tw.scrollLeft += a.left - w.left - (w.width - a.width) / 2; tw.scrollTop += a.top - w.top - (w.height - a.height) / 2; }

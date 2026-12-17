@@ -1,0 +1,267 @@
+/* 地城石壁与铜扣。只绘制表面，沿用卡槽尺寸、命中区与像素字。 */
+#app #hud, #app #page-nav, #app #ltabs, #app #skillbar, #app #stash, #app #floorpane, #app #pagewrap {
+ background:var(--masonry) 0 0/192px 96px var(--panel2); image-rendering:pixelated;
+}
+#app #hud, #app #page-nav {box-shadow:inset 0 2px #927155,inset 0 -2px #513628;}
+#app #hud .pill:not(.on), #app #hud .chip2:not(.gold):not(.ready):not(#pack-chip), #app #spd button:not(.on) {
+ background-color:var(--panel2);box-shadow:inset 0 2px #080f19, inset 0 -2px var(--iron);
+}
+#app #page-nav .tab:not(.on), #app #hud button:not(.gold):not(:disabled):not(.on):not(#pack-chip), #app .dk button.sm:not(.on):not(:disabled):not(.gold):not(.danger) {
+ background-color:var(--btn); box-shadow:inset 0 2px #66818a,inset 0 -3px #1a2d36,0 3px #091219; color:var(--ink);
+}
+#app #page-nav .tab.locked {color:#93a6ac; background-color:var(--panel2)}
+#app #page-nav .tab.on, #app #ltabs .on, #app .dk-filter .on {
+ background-color:var(--crim); box-shadow:inset 0 3px #fbbb5a, inset 0 -4px #641e2b,0 3px #090e16;
+}
+#app #page-nav .tab, #app #hud button, #app .dk button, #app .wk-card, #app .dk .dc-sec, #app .dc-head {border-radius:2px}
+#app #stage, #app #floorpane .dk, #app #stash .dk, #app #page-body[data-page=here] .dk {background:transparent;}
+#app #floorpane .dk-title, #app .dk-filter, #app .tag-f, #app .ch-line, #app #coach, #app .dk-side .pm {background-color:var(--panel2);color:var(--ink)}
+#app .dk-filter {box-shadow:inset 0 2px #967249,inset 0 -2px var(--socket)}
+#app .dk-bar, #app .dk .insp-box.dcard, #app .wk-card {background-color:var(--slab)}
+#app .dk-side.idle .dk-bar {background:var(--banner) 9% top/60px 124px no-repeat,var(--banner) 91% top/60px 124px no-repeat,var(--keep) center bottom/100% auto no-repeat,#152732; box-shadow:inset 0 0 0 4px #09161d,inset 0 0 0 6px #71563f}
+#app .dk-side.idle .bar-tip {position:relative;text-align:center;top:22%;color:#e9d9b9;text-shadow:0 2px #0c1014}
+#app .dc-head, #app .wk-head {background-color:#15222b;border-bottom-color:#ad7746}
+#app .wk-base, #app .dk .dc-sec, #app .wk-rows, #app .lc, #app .wr {background-color:var(--strip)}
+#app .lc.open {background-color:var(--btn)}
+#app .dk .dk-card, #app .dk .dc-sec, #app .wk-card {border-radius:2px}
+#app .dk-bar1 {background:var(--stud) right 10px center/12px 12px no-repeat}
+#app #page-nav .tab.on {background-image:var(--stud),var(--stud);background-position:5px 6px,right 5px top 6px;background-size:9px 9px;background-repeat:no-repeat}
+@media(max-width:760px){#app #page-nav .tab.on {background-image:none}}
+
+#app #page-body[data-page=here] .dk-side:not(.idle) .dk-bar {background:var(--slab);box-shadow:inset 3px 0 #826346}
+#app #page-body[data-page=here] .lc.open {background-color:var(--btn)}
+#app #page-body[data-page=here] .dk-bar .wk-head {border-bottom:0;box-shadow:inset 0 -2px #896742}
+#app .dk-grid {background:var(--strip)}
+#app .dk-grid:has(.dk-none) {background:var(--masonry) 0 0/192px 96px var(--panel2)}
+
+/* 深色卡底，品阶纹样始终在头像上方。选中只改变卡外和铭牌。 */
+:is(#app,#modal,#offer) .cell:is(.c-item,.c-boss,.c-mob,.gl) {
+  --metal:var(--r0);
+  --rim:var(--rim0);
+  background:var(--strip);
+  image-rendering:pixelated;
+  border:2px solid var(--metal);
+  box-shadow:inset 0 0 0 1px #060f17, 0 2px #070e15;
+  border-radius:3px;
+  transform:none;
+  &.r1 { --metal:var(--r1); --rim:var(--rim1); }
+  &.r2 { --metal:var(--r2); --rim:var(--rim2); }
+  &.r3 { --metal:var(--r3); --rim:var(--rim3); }
+  &.r4 { --metal:var(--r4); --rim:var(--rim4); }
+  &.r5 { --metal:var(--r5); --rim:var(--rim5); }
+  &.gl { --metal:#736188; background:#19182b; }
+  &:is(.c-mob,.c-item,.c-boss)::before {
+    content:""; position:absolute; inset:0; z-index:1;
+    pointer-events:none; background:var(--rim) center/100% 100% no-repeat;
+  }
+  & .c-art { left:calc(50% - 24px); top:1px; }
+  & .c-lv {
+    top:1px; left:2px; line-height:14px; padding:0 3px 2px;
+    background:var(--metal); color:var(--metal-ink); text-shadow:none;
+    border-radius:0; clip-path:polygon(0 0,100% 0,100% 78%,84% 78%,84% 100%,0 100%);
+  }
+  & .c-tr { top:1px; right:2px; padding:0 2px; background:var(--deep); line-height:14px; }
+  & .c-tr.up { color:var(--gain); }
+  & .c-tr.down { color:var(--dim); }
+  & .c-nm { background:var(--socket); color:var(--ink); letter-spacing:0; text-shadow:0 1px #000; }
+  & .c-bl, & .c-br { background:var(--deep); bottom:15px; }
+  & .c-lock { font-size:0; width:16px; height:16px; background:#15151c var(--lock-mini) center / 12px 13px no-repeat; }
+  &.dim:not(.src) { opacity:1; filter:none; }
+  &.dim:not(.sel) .c-art { filter:brightness(.75) saturate(.69); }
+  &.dim:not(.sel) .c-nm { color:var(--dim); }
+  &.sel, &[aria-pressed=true] {
+    box-shadow:0 0 0 1px #06111a, 0 0 0 3px var(--selected);
+    & .c-nm { color:var(--well); background:var(--selected); text-shadow:none; }
+    & .c-art { filter:none; }
+  }
+  &.sel::after { content:none; }
+  &:focus-visible { outline:2px solid #85f5ff; outline-offset:1px; }
+}
+:is(#app,#modal,#offer) .cell.gl .c-lv { background:#312740; color:#ffe7c4; }
+#app #dk-grid .cell[data-uid].drop-ok { outline:2px solid var(--gain); }
+#app #dk-grid .cell[data-uid].src { opacity:.35; }
+:is(#app,#modal,#offer) .cell:is(.c-item,.c-boss,.c-mob,.gl):active { filter:brightness(1.16); }
+:is(#app,#modal,#offer) .cell:is(.c-item,.c-boss,.c-mob,.gl):active .c-art { translate:0 2px; }
+#app #dk-grid { box-shadow:inset 0 3px #0b141a; }
+#app .dk .pm {border-color:var(--iron);box-shadow:inset 3px 0 #967446}
+#app .dk .pm.cur {box-shadow:inset 3px 0 #71939a}
+#app .dk .bar-l .dn {color:var(--loss)}
+#app .dk .bar-l .up {color:var(--gain)}
+#app .dk .act, #app .dk .bar-acts {background-color:transparent}
+#app .dk .lm-btn {border-image-source:var(--bf-panel)!important}
+#app .dk .lm-btn.sel {border-image-source:var(--bf-crim)!important}
+#app #page-nav .tab.on::before {filter:drop-shadow(0 2px #451927)}
+#app button:focus-visible {outline:2px solid #90efff;outline-offset:-3px}
+#app button:where(.gold,.green):not(:disabled) {text-shadow:0 1px #ffe89f}
+#app #toast {border-radius:2px;pointer-events:none}
+@media (hover:hover) and (pointer:fine) {
+  :is(#app,#modal,#offer) .cell:is(.c-item,.c-boss,.c-mob,.gl):hover:not(:disabled) {
+    outline:1px solid var(--highlight); outline-offset:1px;
+    & .c-art {filter:brightness(1.1);}
+  }
+  html:not(.still) #app .cell[data-uid]:hover:not(:active) .c-art {translate:0 -2px;}
+  html:not(.still) #app #page-nav button:not(.locked):hover::before {translate:0 -2px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.still) #app :is(.dk-grid,.wk-grid) .c-art,
+  html:not(.still) #app #page-nav button::before {transition:translate 130ms cubic-bezier(.2,.85,.3,1.6)}
+  html:not(.still) #app :is(.dk-grid,.wk-grid) .cell.sel .c-art {animation:card-ready 210ms ease-out}
+  html:not(.still) #app :is(.dk-filter,.bar-acts,#hud,#page-nav,.wk-btns,.tag-f) button:not(:disabled) {
+    transition:translate 90ms ease-out;
+    &:active {transform:none; translate:0 2px; filter:brightness(.9);transition-duration:35ms}
+  }
+}
+@keyframes card-ready {0%{translate:0 2px}45%{translate:0 -3px}100%{translate:0 0}}
+
+/* 金色主操作的扣钉留在两端，不挤占文字。 */
+#app :is(.bar-acts,.wk-btns) button.gold:not(:disabled) {
+  position:relative;
+  &::before, &::after {
+    content:""; position:absolute; width:10px; height:10px; top:calc(50% - 5px);
+    background:var(--stud) center / 100% no-repeat; pointer-events:none;
+  }
+  &::before { left:4px; }
+  &::after { right:4px; }
+}
+#app .dk .dk-ch {color:#ffdb92}
+#app #page-nav .tab:not(.on):not(.locked) {text-shadow:0 2px var(--bg)}
+#app .dk .dk-bar .bar-l {color:var(--ink)}
+#app .dk .dk-bar .bar-l.pair-off {color:var(--dim)}
+#app .dk .dk-bar .bar-l.pair-on {color:var(--warm)}
+#app .dk-grid .cell.gl .g-rune {text-shadow:0 1px #160e2d}
+@media(max-width:760px) {
+  #app :is(.bar-acts,.wk-btns) button.gold::before,
+  #app :is(.bar-acts,.wk-btns) button.gold::after {display:none}
+}
+
+/* 共用石板、铭牌、凹槽与铆钉。颜色和厚度只在这里定义。 */
+:root {
+  --claret:var(--crimd);
+  --bevel:inset 0 2px #44606a, inset 0 -3px var(--pnd), 0 2px #081117;
+  --press:inset 0 3px var(--warm), inset 0 -3px #681f2a, 0 2px #0b131a;
+  --lip:inset 0 2px #0a131b, inset 0 -1px #40535a;
+  --corner:var(--stud) 5px 5px / 9px 9px no-repeat,var(--stud) right 5px top 5px / 9px 9px no-repeat;
+}
+#app :is(.wk-card,.insp-box.dcard,.wk-detail,.ch-floor,.camp-card,.reg-card,.team-list,.team-ab,.cx-c,.jail-c,.tal-card,.set-card,.cb-bench,.milestone,.box-card,.eff-card,.wk-peek,.tdet) {
+  background-color:var(--slab); box-shadow:var(--bevel); border-radius:3px;
+}
+#app :is(.wk-tabs,.wk-filter,.rune-bar,.ch-head,.team-h,.dk-filter,.dc-head,.wk-head,.tdet-h) {
+  background-color:var(--panel2); box-shadow:inset 0 2px #906944, inset 0 -2px #0c1821;
+  color:var(--ink); border-radius:2px;
+}
+#app :is(.wk-rows,.dc-sec,.wk-grid,.dk-grid,.twrap,.ch-body,.wk-empty,.wk-base,.cb-table,.t-node,.wr) {
+  background-color:var(--socket); box-shadow:var(--lip); border-radius:2px;
+}
+#app :is(.wk-tabs,.seg,.dk-filter,.tag-f,.cb-kinds,.crew-tools,.tier-row,.wk-filter) button:not(.gold):not(.danger):not(:disabled) {
+  border-radius:2px; color:var(--ink);
+  &:not(.on) { background-color:var(--btn); box-shadow:var(--bevel); }
+  &.on { background-color:var(--crim); box-shadow:var(--press); color:var(--highlight); }
+}
+#app :is(.dc-sec,.wk-card,.dcard,.cb-bench,.ch-floor,.wk-peek) :is(h4,.wr-title,.dc-label,.ch-lab,.wk-title) {
+  color:var(--warm); letter-spacing:.04em;
+}
+#app :is(.dk,.wk) .ln .lc.rn { background:var(--panel); border-color:var(--muted); }
+#app .kw:not(.kw-at) { color:var(--ink); border-radius:2px; background:var(--pnd); }
+#app .kw.kw-at { background:var(--panel2); color:var(--dim); border-radius:2px; }
+#app :is(.dk-grid,.wk-grid) .cell { contain:layout style; }
+#app .wk-detail.none .wk-empty { color:var(--dim); }
+#app :is(.pm,.wk-head,.dc-head) .art-icon { image-rendering:pixelated; }
+#app #page-nav .tab.on, #app #ltabs .on { box-shadow:var(--press); }
+#app #page-nav .tab[aria-current] {color:var(--highlight)}
+#app #page-nav .tab:not(.on):not(.locked) { color:var(--ink); }
+#app #page-body { scrollbar-gutter:auto; }
+:where(#app,#modal,#sheet,#kwsheet,.htip) * { scrollbar-color:#667c82 var(--well); scrollbar-width:thin; }
+
+/* 浮动表面共用轮廓，锁定与弹窗换铜框，词牌的强调色来自状态本身。 */
+:is(.htip,#kwsheet,#sheet.on,#mbox,.wk-fpop,.offer-panel,.dk-sheet) {
+  --edge:var(--iron);
+  color:var(--ink); background:var(--slab); border:2px solid var(--edge);
+  border-radius:3px; box-shadow:0 0 0 2px #080e16,0 6px 0 #070e16ba,inset 0 2px #435962;
+  overscroll-behavior:contain; scrollbar-color:#637781 var(--socket); scrollbar-width:thin;
+}
+:is(.htip.lock,#sheet.on,#mbox,#kwsheet,.offer-panel,.dk-sheet) { --edge:var(--brass); }
+.htip { width:min(290px,calc(100vw - 16px)); max-height:min(62dvh,480px); line-height:1.5; padding:9px; }
+.htip .ttl { z-index:1; }
+.htip .ttb, #kwsheet .ttb { color:var(--ink); padding:6px 5px 4px; }
+#kwsheet .ttb {padding-inline:14px}
+#kwsheet .kw-bar { background:var(--socket); }
+:is(.htip,#kwsheet,#sheet,#mbox) :is(.tth,.sh-h,.mhead,.bp-head) {
+  background:var(--corner),var(--socket); border-bottom:2px solid #926640;
+  padding:8px 16px; border-radius:1px; color:var(--ink);
+}
+:is(.htip,#kwsheet) .tth b { font-size:16px; line-height:1.25; }
+:is(.htip,#kwsheet) .tmk { color:#ecc78d; border:0; }
+:is(.htip,#kwsheet) .kw-src { padding-top:6px; border-top:2px solid var(--stone); color:#c6d6d3; }
+.htip .bp-head { margin:-6px -6px 8px; gap:10px; border-color:var(--accent); }
+.htip .bp-id b { color:var(--accent); font-size:18px; line-height:1.25; }
+.htip .bp-id small { margin-top:3px; line-height:1.3; color:#c7d3cf; }
+.htip .bp-art { background:#152532; border-radius:2px; box-shadow:inset 0 0 0 2px var(--accent); }
+.htip .bp-sec { box-shadow:none; margin-top:7px; padding-top:0; }
+.htip .bp-sec h4 { display:flex; align-items:center; gap:7px; color:var(--warm); margin-bottom:4px; }
+.htip .bp-sec h4::after { content:""; flex:1; height:2px; background:#485963; }
+.htip .bp-live { padding:1px 8px 5px; background:var(--socket); box-shadow:var(--lip); }
+.htip .bp-bar i,.htip .bp-bar::before { border-radius:0; }
+.htip .bp-ln,.htip .tx { color:var(--ink); }
+.stack-row { display:grid; grid-template-columns:26px 1fr auto; gap:6px; align-items:center;
+  margin:3px 0; padding:5px 7px; background:var(--socket); border-left:3px solid var(--c); line-height:1.4; color:#c2d2d2; }
+.stack-row b,.stack-row strong { color:var(--c); font-size:14px; }
+.stack-row strong { min-width:28px; text-align:right; font-variant-numeric:tabular-nums; }
+.stack-pic { position:relative; width:24px; height:27px; align-self:center; image-rendering:pixelated; }
+.stack-pic i { position:absolute; width:22px; height:11px; left:1px; background:var(--coin-pic) center/100% 100% no-repeat; }
+.stack-pic .large { background-image:var(--coin-big); }
+@keyframes revealSurface { from { opacity:0; transform:translateY(5px) } 75% { transform:translateY(-1px) } to { opacity:1; transform:none } }
+@keyframes dealRow { from { transform:translateX(-5px); opacity:.3 } to { transform:none; opacity:1 } }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.still) :is(.htip:not(.still),#sheet.on,#modal.on #mbox,#kwsheet.on) { animation:revealSurface 150ms ease-out; }
+  html:not(.still) .htip:not(.still) .stack-row { animation:dealRow 160ms ease-out backwards; }
+  html:not(.still) .stack-row:nth-child(3) { animation-delay:30ms; }
+  html:not(.still) .stack-row:nth-child(4) { animation-delay:60ms; }
+  html:not(.still) #app .kw::before { transition:transform 125ms ease-out; }
+  html:not(.still) #app .kw:hover::before { transform:translateY(-2px) rotate(-14deg); }
+}
+@media (max-width:760px) {
+  .htip.bpanel { width:min(350px,calc(100vw - 16px)); max-height:54dvh; }
+  .htip .bp-head {padding:6px 15px}
+  .htip .bp-art { width:48px; height:48px; }
+  .htip .bp-live { display:flex; flex-wrap:wrap; gap:0 9px; }
+  .htip .bp-bar { flex:1; }
+  .htip .bp-ln { width:100%; }
+}
+
+/* 仓库的分类、过滤、选卡与详情在两种布局各挂载一次。 */
+@media(min-width:981px) {
+  #stash .store-shelf { padding:4px 8px; gap:4px; }
+  #stash .wk-grid { flex:1; grid-template-columns:repeat(auto-fill,68px); padding:5px; gap:6px; }
+  #stash .wk-filter { flex-wrap:wrap; gap:4px; padding:4px; }
+  #stash .wk-finline { display:flex; flex-wrap:wrap; gap:4px; }
+  #stash .wk-how { padding:4px 8px; }
+  #page-body .wk-store { grid-template-columns:minmax(0,1fr); grid-template-rows:36px minmax(0,1fr); grid-template-areas:"tabs" "detail"; gap:6px; }
+  #page-body .wk-store .wk-btns { background:var(--socket); }
+}
+@media(max-width:980px) {
+  #app .wk-grid { grid-template-columns:repeat(auto-fill,68px); justify-content:space-evenly; padding-inline:5px; }
+}
+@media (max-width:760px) {
+  #app :is(.rune-bar,.tzoom) button { min-width:40px; min-height:40px; }
+  #app .tdet-f button { min-height:40px; }
+  #app .wk-filter .seg button { min-height:36px; }
+}
+@media (min-width:761px) and (max-width:980px) {
+  #app .wk-filter { flex-wrap:wrap; }
+  #app .wk-finline { display:flex; flex-wrap:wrap; gap:4px; }
+}
+#offer .offer-pick { color:var(--ink); }
+#offer :is(.live-tag,.offer-sum) { color:var(--dim); background:var(--socket); border-radius:3px; }
+#offer .offer-title { color:var(--gold); font-size:16px; }
+#offer .offer-head { padding-bottom:6px; border-bottom:2px solid var(--brass); }
+html.still :is(.offer-panel,.offer-cells .cell,.offer-cells .cell::after,.tn,.ttl) { animation:none !important; }
+
+/* 楼层栏、技能栏和提示条都用内沿分隔。 */
+#app :is(#ltabs,#skillbar,#coach), #app #ltabs .lt { border:0; }
+#app :is(#ltabs,#skillbar,#coach) { box-shadow:var(--lip); }
+#app #page-nav .tab .bd.dot { border:0; box-shadow:inset 0 0 0 2px var(--warm); }
+#app .ch-row { border:0; box-shadow:inset 0 2px var(--stone); }
+#app .dk-title .power { border:0; box-shadow:inset 2px 0 var(--stone); }
+#app .bar2 { border:0; box-shadow:var(--lip); }
+#app .dk .pm { border:0; box-shadow:var(--lip),inset 3px 0 var(--brass); }
+#app .dk .dk-bar { border:0; }

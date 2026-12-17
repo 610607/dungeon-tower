@@ -1,7 +1,7 @@
   // ---------- 编队：一种一个头像；点一个看获得方法、进度、样子和每一转的能力 ----------
   // 图鉴分两页：层主和部下 / 词条（反应、符文组合；未发现的只显示一半，#50 P2）
   function codexSwitch() {
-    return `<div class="seg cx-seg">${[["unit", "cx_units"], ["words", "cx_words"]].map(([k, l]) => `<button class="sm ${ui.teamView === k ? "on" : ""}" data-teamv="${k}">${t(l)}</button>`).join("")}</div>`;
+    return kitMarkup(CodexSwitch, {});
   }
   function pageCodex() {
     const st = S(), stat = st.stat || {}, R = G.DATA.reactions, P = G.DATA.personas || [];
@@ -61,19 +61,7 @@
     return S()[kindOf[kind]].filter(o => o.id === id).sort((a,b) => score(b)-score(a))[0];
   }
   function unitCloset(kind, unit) {
-    const button = dressButton(kind, unit);
-    if (!button) return "";
-    const copies = S()[kindOf[kind]].filter(x => x.id === unit.id);
-    if (copies.length < 2) return button;
-    const options = copies.map((o,i) => {
-      const place = G.placeOf(kind,o.uid);
-      const name = advName(o) || t("dress_unit",{n:i+1});
-      const floor = place ? " · " + t("floor",{n:S().floors[place.fi].depth}) : "";
-      return `<option value="${o.uid}" ${unit===o?"selected":""}>${name}${floor}</option>`;
-    });
-    // 桌面不用下拉，同名的几只直接列成一排按钮（设计者 12-14）
-    if (!PHONE()) return `<div class="seg wearer-seg">${copies.map((o,i) => `<button class="sm ${unit===o?"on":""}" data-wearpick="${kind}:${o.uid}">${advName(o) || t("dress_unit",{n:i+1})}${G.placeOf(kind,o.uid) ? " · " + t("floor",{n:S().floors[G.placeOf(kind,o.uid).fi].depth}) : ""}</button>`).join("")}</div>${button}`;
-    return `<select class="wearer" data-wearer="${kind}" aria-label="${t("tab_"+kind)}">${options.join("")}</select>${button}`;
+    return kitMarkup(UnitCloset, { kind, unit });
   }
   function teamMob(id) {
     const d = G.MOBS[id], fs = d.forms || [], cur = G.formIdOf({ id }), o = { id };
@@ -98,8 +86,8 @@
       const open = !f.id || G.formOpen(o, f), on = (cur || null) === (f.id || null);
       const nm = f.id ? t("form." + id + "_" + f.id) : t("form_base");
       const say = f.id ? (f.say || d.say || []) : (d.say || []);
-      const btn = on ? `<b style="color:#ffc94a">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${id}:${f.id || ""}">${t("form_use")}</button>` : "";
-      return `<div class="ability-row" style="color:${open ? "#f3f5ff" : "#b3b7ea"}">${on ? "◆" : "◇"} <b>${nm}</b> ${btn}<br><small>${sayText(say)}</small></div>`;
+      const btn = on ? `<b style="color:var(--gold)">${t("form_on")}</b>` : open ? `<button class="sm gold" data-form="${id}:${f.id || ""}">${t("form_use")}</button>` : "";
+      return `<div class="ability-row" style="color:${open ? "var(--ink)" : "var(--dim)"}">${on ? "◆" : "◇"} <b>${nm}</b> ${btn}<br><small>${sayText(say)}</small></div>`;
     });
     const inn = (d.innate || []).map((x, i) => `<div class="ability-row" style="color:#4db4ff">${LOC.rar[i + 1]}：<small>${sayText(x)}</small></div>`);
     const right = `<div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="small">${t("mob_plain", { r: LOC.rar[1], d: "" }).replace(/：$/, "")}</div>${rows.join("")}${inn.join("")}</div>`;
@@ -114,7 +102,7 @@
       ${ac != null ? `<button class="gold" data-awk="${b.uid}" ${(st.souls || 0) >= ac ? "" : "disabled"}>${t("awaken_btn", { c: ac, n: st.souls || 0 })}</button>` : nx && G.featOpen("awaken") ? `<button disabled>${t("awaken_at", { n: nx.lv })}</button>` : ""}
       <div class="small" style="color:var(--dim)">${t("soul_tip")}</div></div>`;
     const mid = `<div class="team-pic"><div class="big"><div class="art-icon" style="${artStyle(artOf("boss", b, true), PHONE() ? 96 : 144, 3)}"></div></div><b>${t("boss." + id)}</b><span class="small">${t("aw_n", { n: G.awTier(b) })}</span>${unitCloset("boss",b)}</div>`;
-    const rows = [`<div class="ability-row">◆ <b>${t("team_base")}</b><br><small>${sayText(d.say || [], G.bossMax(b).pow)}</small></div>`].concat((d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return `<div class="ability-row" style="color:${on ? "#ffc94a" : "#b3b7ea"}">${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br><small>${sayText(a.say, G.bossMax(b).pow)}</small></div>`; }));
+    const rows = [`<div class="ability-row">◆ <b>${t("team_base")}</b><br><small>${sayText(d.say || [], G.bossMax(b).pow)}</small></div>`].concat((d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return `<div class="ability-row" style="color:${on ? "var(--gold)" : "var(--dim)"}">${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br><small>${sayText(a.say, G.bossMax(b).pow)}</small></div>`; }));
     const right = `<div class="team-ab"><div class="team-h">${t("team_ab")}</div>${rows.join("")}<button class="sm" data-btree="${b.uid}">${t("team_tree")}</button></div>`;
     return `<div class="team-det">${left}${mid}${right}</div>`;
   }

@@ -32,7 +32,7 @@
     return Math.round((now - (old.m[k] || 0)) * 60 / dt);
   }
   // 反应章：金边单色章，右上角绯红角标写次数；未触发是空座（#59）
-  const medal = (id, n, off) => `<span class="rxmd${off ? " off" : ""}" style="--c:${(G.REACTIONS[id] || {}).color || "#ffc94a"}" data-kw="rx:${id}">${n ? `<b>×${n}</b>` : ""}</span>`;
+  const medal = (id, n, off) => `<span class="rxmd${off ? " off" : ""}" style="--c:${(G.REACTIONS[id] || {}).color || "var(--gold)"}" data-kw="rx:${id}">${n ? `<b>×${n}</b>` : ""}</span>`;
   const HARM = ["blade", "fire", "poison", "ice"];
   const STACK = { fire: "burn", poison: "poison", oil: "oil", ice: "ice", dark: "fear", blade: "hurt" };
   // 一件装备提供的伤害类型和施加的状态
@@ -46,24 +46,24 @@
   // 一件的词条：带的伤害类型和施加的状态，状态归到它的伤害类型（仓库按词条筛，方案甲）
   const tagCache = new Map();
   function unitTags(k, o) {
-    const key = k + ":" + o.uid + ":" + JSON.stringify(o.lines || []) + (k === "mob" ? ":" + (o.lv || 0) : ""), hit = tagCache.get(key);
+    const key = k + ":" + o.id + ":" + o.uid + ":" + JSON.stringify(o.lines || []) + (k === "mob" ? ":" + (o.lv || 0) : ""), hit = tagCache.get(key);
     if (hit) return hit;
     const own = k === "item" ? G.ITEMS[o.id].tag : k === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
     const g = gearGives(gearSig(k, o), own), have = new Set(g.dmg);
     for (const x of g.st) have.add(Object.keys(STACK).find(d => STACK[d] === x) || x);  // 燃烧算火、惊恐算暗……
-    const out = TAG_ORDER().filter(x => have.has(x));
+    const out = TAG_ORDER.filter(x => have.has(x));
     if (tagCache.size > 2000) tagCache.clear();
     tagCache.set(key, out);
     return out;
   }
   const DMG_IDS = ["fire", "ice", "poison", "dark", "oil", "blade", "gold"];
-  const TAG_ORDER = () => [...DMG_IDS, ...Object.keys(LOC.cond).filter(x => !Object.values(STACK).includes(x))];
-  const tagOk = (k, o) => !ui.tagF || k === "glyph" || unitTags(k, o).includes(ui.tagF);
-  // 词条一排：只列这批里出现过的；点一个只留带它的，再点取消
-  function tagRow(seen) {
-    if (ui.tagF) seen.add(ui.tagF);
-    if (seen.size < 2 && !ui.tagF) return "";
-    return TAG_ORDER().filter(x => seen.has(x)).map(x => `<button class="sm tog${ui.tagF === x ? " on" : ""}" data-tagf="${x}">${DMG_IDS.includes(x) ? t("tag." + x) : t("cond." + x)}</button>`).join("");
+  const TAG_ORDER = [...DMG_IDS, ...Object.keys(LOC.cond).filter(x => !Object.values(STACK).includes(x))];
+  // 先收集全量可用标签，再筛选当前卡片，切标签不丢失其他入口。
+  function tagOk(k, o, available) {
+    if (k === "glyph") return true;
+    const tags = unitTags(k, o);
+    for (const tag of tags) available.add(tag);
+    return !ui.tagF || tags.includes(ui.tagF);
   }
   // 一层的“提供”：{ dmg: Map(类型 → 来源名字), st: Map(状态 → 来源名字) }
   // sw：预览用，{ kind, out: 换下的 uid 或 null, in: 换上的那件 }
@@ -153,7 +153,7 @@
     const can = floorCan(fi), miss = G.DATA.reactions.filter(r => rxFound(r.id) && !can.has(r.id) && !(fi === 0 && r.need === "hurt_prev")).slice(0, on.length ? 1 : 2);
     const prevHave = fi > 0 ? floorHave(fi - 1, floorGives(fi - 1), null) : null, have = floorHave(fi, floorGives(fi), prevHave);
     const items = on.map(([r, n]) => `${kwRx(r.id)}<b>${t("ch_rate", { n })}</b>`).concat(miss.map(r => `${kwRx(r.id)}<span class="dim">${t("ch_miss", { what: rxMissing(r, have, prevHave).map(kwAny).join(" ") })}</span>`));
-    return `${items.length ? items.join(`<span class="ch-sep"></span>`) : `<span class="dim">${t("ch_strip_none")}</span>`}${roleRows(fi)}`;
+    return `${items.length ? items.join(`<span class="ch-sep"></span>`) : `<span class="dim">${t("ch_strip_none")}</span>`}${PHONE() ? "" : roleRows(fi)}`;
   }
   const chainStrip = fi => `<div class="ch-line" data-goto="chain">${chainStripInner(fi)}</div>`;
 
@@ -173,13 +173,14 @@
   }
   // 垫场 → 预备 → 收尾：每种能预备的状态一行；收尾没有目标、垫场没有收尾时写出来
   function roleRows(fi) {
+    const sources = floorGives(fi).st;
     const fl = S().floors[fi], out = [];
     const gear = [...fl.items.map(u => u && ["item", G.findItem(u)]), ...fl.mobs.map(u => u && ["mob", G.findMob(u)])].filter(x => x && x[1]);
     const def = ([k, o]) => k === "item" ? G.ITEMS[o.id] : G.MOBS[o.id];
     for (const rt of G.DATA.tags.filter(x => x.hold === "ready")) {
-      const S0 = rt.of, gives = floorGives(fi).st.get(S0) || [];
+      const S0 = rt.of, gives = sources.get(S0) || [];
       const pay = gear.filter(g => def(g).role === "payoff" && JSON.stringify(def(g).fx || def(g).say || []).includes(`"consume":"${S0}"`));
-      const setup = gear.filter(g => def(g).role === "setup" && (floorGives(fi).st.get(S0) || []).includes(nameOf(g[0], g[1])));
+      const setup = gear.filter(g => def(g).role === "setup" && gives.includes(nameOf(g[0], g[1])));
       if (!pay.length && !setup.length) continue;
       const n = (S().stat || {})[`rxf:${fi}:consume_${S0}`] ? rxRate(fi, "consume_" + S0) : 0;
       if (pay.length && !gives.length) { out.push(`<div class="ch-role warn">${t("ch_role_idle", { pay: pay.map(g => nameOf(g[0], g[1])).join("、"), tag: kwSt(rt.id), src: kwSt(S0) })}</div>`); continue; }
@@ -200,11 +201,11 @@
     by.sort((a, b) => b[1] - a[1]);
     // 总数下面一条分色条：各反应的伤害占比，普通伤害放最后
     if (strip) {
-      const col = id => id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "#ffc94a", pc = v => Math.round(v / tot * 100);
-      const segs = by.slice(0, 5).map(([id, v]) => `<i style="width:${pc(v)}%;background:${col(id)}"></i>`).join("") + `<i style="flex:1;background:#5a5eaa"></i>`;
+      const col = id => id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "var(--gold)", pc = v => Math.round(v / tot * 100);
+      const segs = by.slice(0, 5).map(([id, v]) => `<i style="width:${pc(v)}%;background:${col(id)}"></i>`).join("") + `<i style="flex:1;background:var(--stone)"></i>`;
       const leg = by.slice(0, 4).filter(([id, v]) => !id.startsWith("consume_") && pc(v) > 0).map(([id, v]) => `<span class="ch-lg">${medal(id, 0)}${pc(v)}%</span>`).join("") + `<span class="ch-lg dim">${t("ch_dmg_plain")} ${pc(all)}%</span>`;
       return `<div class="ch-share">${segs}</div><div class="ch-legend">${leg}</div>`;
     }
     const bar = (lab, v, c) => `<div class="ch-dm"><span class="ch-dl">${lab}</span><span class="ch-db"><i style="width:${Math.round(v / tot * 100)}%;background:${c}"></i></span><b>${Math.round(v / tot * 100)}%</b></div>`;
-    return `<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "#ffc94a")).join("")}${bar(t("ch_dmg_plain"), all, "#5a5eaa")}</div>`;
+    return `<div class="ch-floor"><div class="ch-head"><b>${t("ch_dmg")}</b></div>${by.slice(0, 6).map(([id, v]) => bar(id.startsWith("consume_") ? t("fx_consume_tag", { k: "", tag: t("cond." + id.slice(8)) }).replace(/\s+/g, "") : kwRx(id), v, id.startsWith("consume_") ? "#ff8a3c" : (G.REACTIONS[id] || {}).color || "var(--gold)")).join("")}${bar(t("ch_dmg_plain"), all, "var(--stone)")}</div>`;
   }

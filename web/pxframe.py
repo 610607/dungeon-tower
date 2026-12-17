@@ -39,17 +39,27 @@ def frame(out, hi, face, lo, deep, bot=2, cut=2):
                 px[y][x] = lo
             else:
                 px[y][x] = face
+    # 九宫格四角保留锻痕与包边，中央拉伸区保持纯色。
+    if bot:
+        for y in range(3, N - 2 - bot):
+            px[y][1], px[y][-2] = hi, lo
+        for x in (2, N - 3):
+            px[2][x] = deep
+            px[-4][x] = hi
+        for x in (3, N - 4):
+            px[-3][x] = lo
+            px[1][x] = face
     return "url(data:image/png;base64," + base64.b64encode(_png(px)).decode() + ")"
 
 
 FRAMES = {
-    "stone": frame("15163a", "8d91d6", "5a5eaa", "474b93", "2b2d5c"),
+    "stone": frame("0a1019", "91aaab", "48646c", "30444f", "1b2d38"),
     "gold": frame("2a1a08", "ffe9a8", "ffc94a", "d99a2a", "8a5a10"),
-    "crim": frame("2a0a12", "ff8a96", "d43a4c", "a82a3a", "6a1522"),
-    "panel": frame("15163a", "5a5eaa", "3a3c70", "33356a", "17183c"),
+    "crim": frame("2a0a12", "e68c65", "ad3535", "852633", "551d2b"),
+    "panel": frame("0a1019", "48646c", "2d434e", "22323b", "10212b"),
     # 凹下去的：不可用、没选中的页签。上沿是暗线，没有厚底
-    "off": frame("15163a", "1b1c40", "2b2d5c", "2b2d5c", "33356a", bot=0),
-    "well": frame("15163a", "15163a", "1f2149", "1f2149", "2a2d5e", bot=0),
+    "off": frame("0a1019", "15202a", "1b2d38", "1b2d38", "22323b", bot=0),
+    "well": frame("0a1019", "0a1019", "11212b", "11212b", "283d46", bot=0),
 }
 
 

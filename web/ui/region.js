@@ -64,7 +64,7 @@
     // 难度栏放最前：复试桌面玩家停在营地地图，没往下滚，整局没找到调难度的地方
     // 档位（普通/困难/噩梦）套在五个区外面：打退最后一区的勇者小队开下一档，换档后从新手村重来
     const tn = st.tier || 0, tmax = st.tierMax || 0, tiers = (B.tier_hp || [1]).length;
-    const tierRow = tiers > 1 ? `<div class="tier-row"><div class="seg">${Array.from({ length: tiers }, (_, i) => `<button class="sm ${i === tn ? "on" : ""}" data-tier="${i}" ${i > tmax || st.raid ? "disabled" : ""}>${tierName(i)}</button>`).join("")}</div><div class="small dim">${tn < tiers - 1 ? (tmax > tn ? t("tier_can", { name: tierName(tn + 1) }) : t("tier_lock", { region: regionName(DATA.regions[DATA.regions.length - 1].id), name: tierName(tn + 1) })) : t("tier_top")}</div></div>` : "";
+    const tierRow = tiers > 1 ? `<div class="tier-row"><div class="seg">${Array.from({ length: tiers }, (_, i) => `<button class="sm ${i === tn ? "on" : ""}" aria-pressed="${i === tn}" data-tier="${i}" ${i > tmax || st.raid ? "disabled" : ""}>${tierName(i)}</button>`).join("")}</div><div class="small dim">${tn < tiers - 1 ? (tmax > tn ? t("tier_can", { name: tierName(tn + 1) }) : t("tier_lock", { region: regionName(DATA.regions[DATA.regions.length - 1].id), name: tierName(tn + 1) })) : t("tier_top")}</div></div>` : "";
     const heatBox = `      <div class="box-card"><div class="lsec-h">${t("heat_h", { t: tierName(tn), s: stars(hn) })}<span class="dim">${cap === Infinity ? t("heat_nocap", { m: starN(hm) }) : t("heat_cap", { m: starN(hm), c: starN(cap) })}</span></div>
       ${tierRow}
       <div class="ladder">${Array.from({ length: top + 1 }, (_, i) => `<i class="${i === hn ? "cur" : i <= hm ? "got" : ""} ${i === B.raid_gate && !st.cleared.includes(rid) ? "gate" : ""}">${starN(i)}★</i>`).join("")}${cap !== Infinity ? `<i class="boss ${st.cleared.includes(rid) ? "got" : ""}">${t("raid_pip")}</i>` : ""}</div>
@@ -75,7 +75,7 @@
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
         <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
-        <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "#f3f5ff" : "#ff8a3c"}">${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
+        <div class="eff-card"><b style="color:${m.stopRate >= 90 ? "var(--ink)" : "#ff8a3c"}">${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
       </div>
       <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></div>`;
     const raidBox = `<div class="box-card"><div class="lsec-h">${t("raid_t", { region: regionName(rid) })}<span class="dim">${st.cleared.includes(rid) ? t("raid_done") : next ? t("raid_need", { next: regionName(next.id) }) : ""}</span></div>

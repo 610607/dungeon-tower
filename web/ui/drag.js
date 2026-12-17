@@ -19,8 +19,9 @@
   };
   $("page-body").addEventListener("pointerdown", dragStart);
   $("floorpane").addEventListener("pointerdown", dragStart);
+  $("stash").addEventListener("pointerdown", dragStart);
   function startDrag() {
-    const d = drag; d.on = true;
+    const d = drag; d.on = true; closeBp();
     const r = d.el.getBoundingClientRect(), g = d.el.cloneNode(true);
     g.classList.add("ghost"); g.classList.remove("sel", "dim"); g.style.width = r.width + "px"; g.style.height = r.height + "px";
     document.body.appendChild(g); d.ghost = g;
@@ -65,8 +66,11 @@
     // 松手还在原来那张卡上：是手抖着点了一下，不是拖。照点击算，不吞（设计者 12-14：网页上经常要点几次才生效）
     if (el && d.el.isConnected && d.el.contains(el)) { endDrag(); return; }
     swallowUntil = performance.now() + 400;
-    if (slot?.dataset.slot) {
-      const [k, fi, si] = slot.dataset.slot.split(":");
+    const hit = el === cv ? hitAt({ clientX: x, clientY: y }, false, true) : null;
+    const target = hit && ["boss", "mob", "item"].includes(hit.kind)
+      ? [hit.kind, hit.fi, hit.si] : slot?.dataset.slot?.split(":");
+    if (target) {
+      const [k, fi, si] = target;
       if (k === d.kind && d.from && d.from.fi === +fi && d.from.si === +si) { endDrag(); return; }
       if (k !== d.kind) { dropText(x, y, t("drop_no"), true); endDrag(); return; }
       const wasPlaced = !!G.placeOf(k, d.uid), r = G.install(k, d.uid, +fi, +si);
