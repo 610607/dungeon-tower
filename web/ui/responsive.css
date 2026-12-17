@@ -149,9 +149,6 @@
   #page-body .dk-side .dp-col > .wk-card { flex:1 1 auto; min-height:0; height:auto; }
   #page-body .dk-side .dp-col > .cur-h { margin:0 0 4px; }
   #page-body .dk-side .dk-card .wk-card { position:static; width:auto; }
-  #page-body .dk-side .bar-l { white-space:normal; overflow:visible; text-overflow:clip; }
-  #page-body .dk-side .bar-l .sock-in { display:inline-flex; flex-wrap:wrap; gap:2px 4px; max-width:100%; }
-  #page-body .dk-side .bar-l .kw-sock { white-space:normal; }
   #page-body .wk-filter { flex-wrap:wrap; row-gap:4px; }
   #page-body .wk-finline { display:flex; align-items:center; gap:4px; margin-left:auto; }
   #page-body .wk-finline .seg { margin-left:4px; }
@@ -170,4 +167,9 @@
   /* 本身也放大到 40px 高（顶栏 36px），透明点击区只补缝 */
   button.sm, .tog, [data-wtab], [data-teamv], [data-tier], [data-heat], .dress-open, [data-coach] { min-height: 40px; }
   #hud [data-s], #pause, #set-btn { min-height: 36px; min-width: 36px; }
+}
+@media (min-width:761px) {
+  #page-body .dk .bar-l { white-space:normal; overflow:visible; text-overflow:clip; }
+  #page-body .dk .bar-l .sock-in { display:inline-flex; flex-wrap:wrap; gap:2px 4px; max-width:100%; }
+  #page-body .dk .bar-l .kw-sock { white-space:normal; }
 }

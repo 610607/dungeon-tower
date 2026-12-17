@@ -1,7 +1,8 @@
   // ---------- 图鉴页（#139 第 5 步） ----------
   // 两页：层主和部下 / 词条。牢房收成一行，点开列卡片。和老的 pageTeam() 逐个一致（kit-check 比）。
   // 效果句、词条小卡还是字符串，用 Raw 包着放进去。
-  const CodexSwitch = () => html`<div class="seg cx-seg">${[["unit", "cx_units"], ["words", "cx_words"]].map(([k, l]) => html`<button class=${`sm ${ui.teamView === k ? "on" : ""}`} data-teamv=${k}>${t(l)}</button>`)}</div>`;
+  const CodexSwitch = () => html`<${Tabs} small cls="seg cx-seg" value=${ui.teamView} attr="data-teamv"
+    items=${[["unit", "cx_units"], ["words", "cx_words"]].map(([id, label]) => ({ id, label:t(label) }))} />`;
   // 词条页：反应（未发现的只露一半）和冒险者性格
   function Codex() {
     const stat = S().stat || {}, R = G.DATA.reactions, P = G.DATA.personas || [];
@@ -38,7 +39,8 @@
     const btn = html`<${DressBtn} kind=${kind} o=${unit} />`, copies = S()[kindOf[kind]].filter(x => x.id === unit.id);
     if (copies.length < 2) return btn;
     const floorOf = o => { const pl = G.placeOf(kind, o.uid); return pl ? " · " + t("floor", { n: S().floors[pl.fi].depth }) : ""; };
-    if (!PHONE()) return html`<div class="seg wearer-seg">${copies.map((o, i) => html`<button class=${`sm ${unit === o ? "on" : ""}`} data-wearpick=${`${kind}:${o.uid}`}>${advName(o) || t("dress_unit", { n: i + 1 })}${floorOf(o)}</button>`)}</div>${btn}`;
+    if (!PHONE()) return html`<${Tabs} cls="seg wearer-seg" small value=${kind + ":" + unit.uid} attr="data-wearpick"
+      items=${copies.map((o,i) => ({ id:kind + ":" + o.uid, label:(advName(o) || t("dress_unit", { n:i+1 })) + floorOf(o) }))} />${btn}`;
     return html`<select class="wearer" data-wearer=${kind} aria-label=${t("tab_" + kind)}>${copies.map((o, i) => html`<option value=${o.uid} selected=${unit === o}>${advName(o) || t("dress_unit", { n: i + 1 })}${floorOf(o)}</option>`)}</select>${btn}`;
   }
   // 一种部下：怎么得到、形态进度、样子、每一转的能力（老的 teamMob()）
@@ -61,7 +63,7 @@
       <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="small">${t("mob_plain", { r: LOC.rar[1], d: "" }).replace(/：$/, "")}</div>${[{ id: null }].concat(fs).map(f => {
         const open = !f.id || G.formOpen(o, f), on = (cur || null) === (f.id || null);
         const say = f.id ? (f.say || d.say || []) : (d.say || []);
-        return html`<div class="ability-row" style=${`color:${open ? "#f3f5ff" : "#b3b7ea"}`}>${on ? "◆" : "◇"} <b>${f.id ? t("form." + id + "_" + f.id) : t("form_base")}</b> ${on ? html`<b style="color:#ffc94a">${t("form_on")}</b>` : open ? html`<button class="sm gold" data-form=${`${id}:${f.id || ""}`}>${t("form_use")}</button>` : null}<br /><${Raw} as="small" markup=${sayText(say)} /></div>`;
+        return html`<div class="ability-row" style=${`color:${open ? "var(--ink)" : "var(--dim)"}`}>${on ? "◆" : "◇"} <b>${f.id ? t("form." + id + "_" + f.id) : t("form_base")}</b> ${on ? html`<b style="color:var(--gold)">${t("form_on")}</b>` : open ? html`<button class="sm gold" data-form=${`${id}:${f.id || ""}`}>${t("form_use")}</button>` : null}<br /><${Raw} as="small" markup=${sayText(say)} /></div>`;
       })}${(d.innate || []).map((x, i) => html`<div class="ability-row" style="color:#4db4ff">${LOC.rar[i + 1]}：<${Raw} as="small" markup=${sayText(x)} /></div>`)}</div></div>`;
   }
   // 一种层主：等级、觉醒、样子、每一次觉醒的能力（老的 teamBoss()）
@@ -74,7 +76,7 @@
       ${ac != null ? html`<button class="gold" data-awk=${b.uid} disabled=${(st.souls || 0) < ac}>${t("awaken_btn", { c: ac, n: st.souls || 0 })}</button>` : nx && G.featOpen("awaken") ? html`<button disabled>${t("awaken_at", { n: nx.lv })}</button>` : null}
       <div class="small" style="color:var(--dim)">${t("soul_tip")}</div></div>
       <div class="team-pic"><${Big} k=${artOf("boss", b, true)} /><b>${t("boss." + id)}</b><span class="small">${t("aw_n", { n: G.awTier(b) })}</span><${UnitCloset} kind="boss" unit=${b} /></div>
-      <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("team_base")}</b><br /><${Raw} as="small" markup=${sayText(d.say || [], pow)} /></div>${(d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return html`<div class="ability-row" style=${`color:${on ? "#ffc94a" : "#b3b7ea"}`}>${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br /><${Raw} as="small" markup=${sayText(a.say, pow)} /></div>`; })}<button class="sm" data-btree=${b.uid}>${t("team_tree")}</button></div></div>`;
+      <div class="team-ab"><div class="team-h">${t("team_ab")}</div><div class="ability-row">◆ <b>${t("team_base")}</b><br /><${Raw} as="small" markup=${sayText(d.say || [], pow)} /></div>${(d.aw || []).map((a, ai) => { const on = ai < G.awTier(b); return html`<div class="ability-row" style=${`color:${on ? "var(--gold)" : "var(--dim)"}`}>${on ? "★" : "☆"} <b>${t("aw_lv", { n: a.lv })}</b><br /><${Raw} as="small" markup=${sayText(a.say, pow)} /></div>`; })}<button class="sm" data-btree=${b.uid}>${t("team_tree")}</button></div></div>`;
   }
   // 六人试玩和能俘虏以后：图鉴页顶上一行“演武”按钮和选中收编者的上阵按钮。
   // 原来在美术包 stage.js 里改写 pages.team 加上去（crewControls()），图鉴页换组件后搬到这里，打包时去掉那段改写（build.py）。

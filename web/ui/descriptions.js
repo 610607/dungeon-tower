@@ -220,8 +220,19 @@
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(LOC.rar.length - 1, (o.star || 1) - 1)) : (B.rar_unique ?? 3);
 
   let watched = null, toastPlace = 0;
-  // 手机上提示条贴在底部那排东西的上面：底栏，和选中东西时的详情条（高度随内容变，#181）
+  // 仓库可见时借楼层摘要显示提示，保留卡牌和装备按钮的操作区。
   function placeToast(el) {
+    const grid = document.querySelector("#dk-grid, #hunt-grid");
+    const head = document.querySelector(".dk-title");
+    if (grid?.clientHeight && head?.clientHeight) {
+      const rect = head.getBoundingClientRect();
+      // 非固定定位的平板本就贴近战场下沿。
+      if (rect.top >= 0 && rect.bottom <= innerHeight &&
+          matchMedia("(max-width:760px), (min-width:981px)").matches) {
+        el.style.bottom = Math.round(innerHeight - rect.bottom) + "px";
+        return;
+      }
+    }
     if (!matchMedia("(max-width:760px)").matches) { el.style.bottom = ""; return; }
     let top = innerHeight;
     for (const b of document.querySelectorAll("#page-nav, .dk-bar")) {

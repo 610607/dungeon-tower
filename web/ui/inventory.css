@@ -128,7 +128,7 @@
 .cb-grow span { flex:1; min-width:0; }
 .cb-grow button { width:96px; height:40px; }
 .c-tr.use { color:#7dff95; font-size:12px; }
-.c-tr.cut { color:#ff8a3c; font-size:12px; }
+.c-tr.cut { color:var(--or); font-size:12px; }
 .cell.dim { opacity:.45; }
 .wk-peek { position:absolute; right:0; bottom:0; z-index:7; width:300px; display:flex; flex-direction:column; background:#353971; border:1.5px solid var(--gold); box-shadow:0 8px 18px #101223cc; font-size:12px; }
 .wk-peek .wk-head .x { display:block; }

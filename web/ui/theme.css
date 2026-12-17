@@ -1,5 +1,5 @@
 /* ===== 界面风格规格：地下城的宝藏（#59，设计者 12-13 定）=====
-   放在所有样式表最后（含美术包 stage.css），只管样子：色彩职责、像素字三档、面板、按钮、页签、旗、币、章、说明小卡。
+   在美术包之后加载，具体表面由 surfaces.css 统一：色彩职责、像素字三档、面板、按钮、页签、旗、币、章、说明小卡。
    不描细线，不用半透明和渐变按钮。色值在 shell.css 的 :root。 */
 @font-face { font-family:"TowerPx"; src:url(__FONT__) format("woff2"); font-display:block; }
 html, body, button, input, select, textarea { font-family:"TowerPx","Noto Sans CJK SC","Noto Sans SC",monospace; -webkit-font-smoothing:none; font-smooth:never; }
@@ -7,11 +7,11 @@ body { background:var(--bg); color:var(--ink); }
 b, strong, h1, h2, h3, h4, h5, h6, .kw, button { font-weight:400; }   /* 像素字没有粗体，加粗会糊 */
 
 /* 一 面板：圆角 10、厚底 4、上沿一条石色高光 */
-.wk-card, .ch-floor, .mbox, .team-list, .team-ab, .cx-c, .jail-c, .cb-grow, .reg-card, .tal-card, .set-card, .htip, #kwsheet, .mile, .milestone {
-  border-radius:10px; border:0 !important; background-color:var(--panel);
-  box-shadow:0 4px 0 var(--pnd), inset 0 2px 0 var(--stone) !important;
+.wk-card, .ch-floor, .mbox, .team-list, .team-ab, .cx-c, .jail-c, .cb-grow, .reg-card, .tal-card, .set-card, .mile, .milestone {
+  border-radius:3px; border:0; background-color:var(--panel);
+  box-shadow:var(--bevel);
 }
-.cx-c.off { background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3) !important; outline:2px dashed #5a5eaa; outline-offset:-2px; }
+.cx-c.off { background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3) !important; outline:2px dashed var(--stone); outline-offset:-2px; }
 /* 凹槽：圆角 7、内影 */
 .qs, .wk-grid, .cx-f, .af, .wr, .bar, .pk-bar, .seg { border-radius:7px; }
 .af, .wr { background:var(--well); border:0 !important; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
@@ -22,7 +22,7 @@ button { border:0; border-radius:7px; background:var(--stone); color:var(--ink);
 button:hover:not(:disabled) { filter:brightness(1.08); }
 button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 var(--pnd), inset 0 3px 0 #45488c; }
 button:disabled, button.short { background:#2b2d5c; color:#7d81b5; opacity:1; box-shadow:inset 0 3px 0 rgba(0,0,0,.35); }
-button.gold, button.green, .wk-btns button.gold { background:var(--gold); color:#3a2400; text-shadow:0 1px 0 #ffe7a6;
+button.gold, button.green, .wk-btns button.gold { background:var(--gold); color:var(--gold-ink); text-shadow:0 1px 0 #ffe7a6;
   box-shadow:0 4px 0 #8a5a10, inset 0 -4px 0 #d9981f, inset 0 3px 0 #ffe7a6; }
 button.gold:active:not(:disabled) { box-shadow:0 1px 0 #8a5a10, inset 0 3px 0 #d9981f; }
 button.raid, button.arm, button.danger { background:var(--crim); color:#fff; box-shadow:0 4px 0 #5e1222, inset 0 -4px 0 var(--crimd), inset 0 3px 0 #ef6b7a; }
@@ -42,7 +42,7 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 #mps-num { color:var(--dim); }
 #dust-pill { color:var(--ink); }
 #pack-chip { color:var(--gold); }
-#pack-chip.ready { background:var(--gold); color:#3a2400; box-shadow:0 3px 0 #8a5a10, inset 0 2px 0 #ffe7a6; }
+#pack-chip.ready { background:var(--gold); color:var(--gold-ink); box-shadow:0 3px 0 #8a5a10, inset 0 2px 0 #ffe7a6; }
 #pack-chip.full, #pack-chip.raid { background:var(--crim); color:#fff; box-shadow:0 3px 0 #5e1222; }
 #pack-chip .pk-bar { background:var(--gold); }
 
@@ -66,7 +66,7 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 /* 六 词条币（P0 先用网页画：带齿纹的彩色币；缺少是虚线圈，空槽是暗坑）。字留在币右边，币面图案由美术后补 */
 .kw { border:0 !important; border-radius:9px; padding:0 5px 0 0; background:var(--well); color:var(--ink); box-shadow:inset 0 2px 0 rgba(0,0,0,.3); display:inline-flex; align-items:center; gap:3px; vertical-align:-3px; line-height:16px; }
 .kw::before { content:""; width:16px; height:16px; flex:none; border-radius:50%;
-  background:radial-gradient(circle,var(--c,#5a5eaa) 0 56%,rgba(0,0,0,.28) 57% 62%,transparent 63%),repeating-conic-gradient(#fff 0 18deg,var(--c,#5a5eaa) 18deg 45deg);
+  background:radial-gradient(circle,var(--c,var(--stone)) 0 56%,rgba(0,0,0,.28) 57% 62%,transparent 63%),repeating-conic-gradient(#fff 0 18deg,var(--c,var(--stone)) 18deg 45deg);
   box-shadow:0 1px 0 rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.25); }
 .kw-dmg { background:var(--well); color:var(--ink); }
 .kw-st { color:var(--ink); }
@@ -76,21 +76,13 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 .kw-mark::before { background:none; box-shadow:none; outline:2px dotted var(--c); outline-offset:-2px; }
 /* 反应章：金边单色章，后面写名字 */
 .kw-rx { background:var(--well); color:var(--ink); border-left:0 !important; }
-.kw-rx::before { background:var(--c,#ffc94a); box-shadow:0 0 0 2px var(--gold), 0 0 0 3px #8a5a10, inset 0 2px 0 rgba(255,255,255,.3); margin:2px 2px 2px 3px; width:12px; height:12px; }
+.kw-rx::before { background:var(--c,var(--gold)); box-shadow:0 0 0 2px var(--gold), 0 0 0 3px #8a5a10, inset 0 2px 0 rgba(255,255,255,.3); margin:2px 2px 2px 3px; width:12px; height:12px; }
 /* 符文是币：镶嵌着的写词和数，空孔是暗坑 */
 .kw-sock { background:var(--well); color:var(--ink); }
 .kw-sock.empty { background:none; color:var(--dim); }
 .kw-sock.empty::before { background:#12132f; box-shadow:inset 0 2px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.18); }
 
 /* 七 说明小卡：浅色底，绯红标题条，带点线的词能再点开 */
-.htip, #kwsheet { background:#f3f5ff !important; color:#22244f; padding:0 0 8px; overflow:auto; box-shadow:0 5px 0 rgba(0,0,0,.5) !important; }
-.htip .tth, #kwsheet .tth { background:var(--crim); color:#fff; margin:0 0 6px; padding:5px 10px 6px; text-shadow:0 1px 0 rgba(0,0,0,.4); }
-.htip .tth b, #kwsheet .tth b { border-left:0 !important; padding-left:0 !important; color:#fff; }
-.htip .tmk, #kwsheet .tmk { color:#ffd9de; border:0; }
-.htip .ttb, #kwsheet .ttb { padding:0 10px; color:#22244f; }
-.htip .ttb .kw, #kwsheet .ttb .kw { background:transparent; color:#22244f; box-shadow:none; border-bottom:2px dotted var(--crim) !important; border-radius:0; }
-.htip .ttb .kw-h, .htip .ttb .kw-src, #kwsheet .kw-h, #kwsheet .kw-src { color:#5a5e8a; }
-.htip.lock { box-shadow:0 5px 0 rgba(0,0,0,.5), 0 0 0 3px var(--gold) !important; }
 .htip .ttl { background:var(--gold); }
 #kwsheet { border-radius:10px 10px 0 0; }
 #kwsheet .kw-bar button { background:var(--stone); }
@@ -123,16 +115,16 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 #kwsheet .kw-bar + * .tth, #kwsheet .kw-bar ~ .tth { margin-top:0; }
 
 /* ===== P1：卡、币槽、提示条（#59） ===== */
-/* 卡：圆角；小怪红底、道具蓝底；边框材质表示稀有度（铁、铜、银、金）；层主金框 */
+/* 通用卡。仓库各品阶的金属边与刻纹见下方。 */
 .cell { border-radius:8px; border-width:3px; box-shadow:0 4px 0 rgba(0,0,0,.5); background-color:#27406e; }
 .cell.c-mob, .cell.c-mob:not(.lm) { background-color:#5a2536; }
 .cell.c-item, .cell.c-item:not(.lm) { background-color:#27406e; }
 .cell.c-boss { border-color:var(--gold); box-shadow:0 0 0 2px #8a5a10, 0 4px 0 rgba(0,0,0,.5); }
-.cell.r0 { border-color:#8d93a8; } .cell.r1 { border-color:#c98a4b; } .cell.r2 { border-color:#dfe6f5; } .cell.r3 { border-color:#b98cff; } .cell.r4 { border-color:#ffc94a; } .cell.r5 { border-color:#ff5d5d; }
+.cell.r0 { border-color:var(--r0); } .cell.r1 { border-color:var(--r1); } .cell.r2 { border-color:var(--r2); } .cell.r3 { border-color:var(--r3); } .cell.r4 { border-color:var(--r4); } .cell.r5 { border-color:var(--r5); }
 .cell .c-lv { background:currentColor; }
 .cell.r0 .c-lv, .cell.r1 .c-lv, .cell.r2 .c-lv, .cell.r3 .c-lv, .cell.r4 .c-lv, .cell.r5 .c-lv { color:#1b1436; border-radius:0 0 6px 0; padding:0 4px; }
-.cell.r0 .c-lv { background:#8d93a8; } .cell.r1 .c-lv { background:#c98a4b; } .cell.r2 .c-lv { background:#dfe6f5; } .cell.r3 .c-lv { background:#b98cff; } .cell.r4 .c-lv { background:#ffc94a; } .cell.r5 .c-lv { background:#ff5d5d; }
-.cell.sel, .cell[aria-pressed=true] { transform:translateY(-4px); box-shadow:0 0 0 3px #f3f5ff, 0 0 10px 3px rgba(243,245,255,.55), 0 6px 0 rgba(0,0,0,.4); }
+.cell.r0 .c-lv { background:var(--r0); } .cell.r1 .c-lv { background:var(--r1); } .cell.r2 .c-lv { background:var(--r2); } .cell.r3 .c-lv { background:var(--r3); } .cell.r4 .c-lv { background:var(--r4); } .cell.r5 .c-lv { background:var(--r5); }
+.cell.sel, .cell[aria-pressed=true] { transform:translateY(-4px); box-shadow:0 0 0 3px var(--ink), 0 0 10px 3px rgba(243,245,255,.55), 0 6px 0 rgba(0,0,0,.4); }
 .cell.dim { filter:brightness(.6) saturate(.7); }
 .cell.gl { background-color:var(--well); }
 /* 币槽：镶嵌着的是一枚彩色币，空槽是暗坑 */
@@ -148,7 +140,7 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
   background:var(--c); box-shadow:0 0 0 3px var(--gold), 0 0 0 4px #8a5a10, 0 4px 0 3px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.22), inset 0 3px 0 2px rgba(255,255,255,.3); margin:4px 6px 4px 4px; }
 .rxmd::after { content:""; position:absolute; inset:8px; border-radius:50%; box-shadow:inset 0 2px 0 rgba(0,0,0,.3), 0 1px 0 rgba(255,255,255,.35); }
 .rxmd b { position:absolute; right:-14px; top:-9px; background:var(--crim); color:#fff; border-radius:8px; padding:0 4px 1px; font-size:12px; line-height:14px; box-shadow:0 2px 0 rgba(0,0,0,.45); }
-.rxmd.off { background:#12132f; box-shadow:0 0 0 3px #5a5eaa, inset 0 3px 0 rgba(0,0,0,.5); }
+.rxmd.off { background:#12132f; box-shadow:0 0 0 3px var(--stone), inset 0 3px 0 rgba(0,0,0,.5); }
 .ch-legend .rxmd { width:16px; height:16px; margin:0 4px 0 2px; box-shadow:0 0 0 2px var(--gold), 0 2px 0 2px rgba(0,0,0,.4); }
 .ch-legend .rxmd::after { inset:5px; }
 .ch-md { display:inline-flex; align-items:center; margin-right:14px; }
@@ -204,31 +196,31 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 @media(max-width:760px) and (max-height:780px) { #page-body .dk.idle { grid-template-rows:34px auto auto 36px auto minmax(108px,1fr) 30px; } }
 
 /* 天赋树：石板上的币（#77，设计者 12-14 选“圆币”） */
-.twrap { background:#1f2149 radial-gradient(#2a2d5e 1.5px, transparent 2px) 0 0/16px 16px !important; border:0 !important; border-radius:10px !important; box-shadow:inset 0 4px 0 rgba(0,0,0,.35), 0 2px 0 #5a5eaa !important; }
-.tree line { stroke:#15163a !important; stroke-width:8 !important; stroke-linecap:round; }
-.tree line.open { stroke:#4a4e96 !important; }
-.tree line.on { stroke:#ffc94a !important; stroke-width:6 !important; filter:drop-shadow(0 2px 0 #8a5a10); }
-.tn { border-radius:50% !important; border:0 !important; background:#3a3c70 !important; filter:none !important; box-shadow:0 0 0 3px #5a5eaa, 0 0 0 5px #15163a, 0 6px 0 3px #15163a, inset 0 3px 0 rgba(255,255,255,.18) !important; overflow:visible; }
-.tn.locked { background:#17183c !important; box-shadow:inset 0 4px 0 rgba(0,0,0,.5), 0 0 0 2px #2c2f5d !important; }
+.twrap { background:var(--socket) radial-gradient(#263946 1.5px, transparent 2px) 0 0/16px 16px !important; border:0 !important; border-radius:3px !important; box-shadow:inset 0 4px 0 rgba(0,0,0,.35), 0 2px 0 var(--stone) !important; }
+.tree path { stroke:var(--deep) !important; stroke-width:8 !important; stroke-linecap:round; }
+.tree path.open { stroke:var(--stone) !important; }
+.tree path.on { stroke:var(--gold) !important; stroke-width:6 !important;  }
+.tn { border-radius:50% !important; border:0 !important; background:var(--slab) !important; filter:none !important; box-shadow:0 0 0 3px var(--stone), 0 0 0 5px var(--deep), 0 6px 0 3px var(--deep), inset 0 3px 0 rgba(255,255,255,.18) !important; overflow:visible; }
+.tn.locked { background:var(--deep) !important; box-shadow:inset 0 4px 0 rgba(0,0,0,.5), 0 0 0 2px var(--panel) !important; }
 .tn.locked .art-icon { filter:grayscale(1) brightness(.5); opacity:.55; }
 .tn.open .art-icon { filter:saturate(.6) brightness(.85); }
-.tn:has(i) { background:#4d3a1c !important; box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a, inset 0 3px 0 rgba(255,255,255,.25) !important; }
-.tn.max { background:#5a2536 !important; box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a, inset 0 3px 0 rgba(255,255,255,.25) !important; }
-.tn.max::after { content:""; position:absolute; inset:-9px; border-radius:50%; border:4px dotted #ffc94a; pointer-events:none; }
-.tn.can { box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a, 0 0 14px 6px #ffc94a88 !important; animation:tnp 1.2s infinite; }
+.tn.learned { background:#4d3a1c !important; box-shadow:0 0 0 3px var(--gold), 0 0 0 5px #8a5a10, 0 6px 0 3px var(--deep), inset 0 3px 0 rgba(255,255,255,.25) !important; }
+.tn.max { background:#5a2536 !important; box-shadow:0 0 0 3px var(--gold), 0 0 0 5px #8a5a10, 0 6px 0 3px var(--deep), inset 0 3px 0 rgba(255,255,255,.25) !important; }
+.tn.max::after { content:""; position:absolute; inset:-9px; border-radius:50%; border:4px dotted var(--gold); pointer-events:none; }
+.tn.can { box-shadow:0 0 0 3px var(--gold), 0 0 0 5px #8a5a10, 0 6px 0 3px var(--deep), 0 0 14px 6px #ffc94a88 !important; animation:tnp 1.2s 2; }
 @keyframes tnp { 50% { transform:translateY(-3px); } }
 .tn.sel { outline:3px solid #fff !important; outline-offset:6px !important; }
-.tn i { right:-8px !important; bottom:-6px !important; min-width:16px; height:16px; line-height:16px; padding:0 3px; border-radius:8px; background:#d43a4c; color:#fff; font-size:12px !important; text-shadow:none !important; text-align:center; box-shadow:0 2px 0 #7a1c2a; z-index:2; }
-.tn.max i { background:#ffc94a; color:#3a2400; box-shadow:0 2px 0 #8a5a10; }
-.tn s { margin-top:9px !important; padding:1px 6px !important; border-radius:7px !important; background:#ffc94a !important; color:#3a2400 !important; box-shadow:0 2px 0 #8a5a10; line-height:14px !important; }
-.tn.open s { background:#17183c !important; color:#b3b7ea !important; box-shadow:none; }
-.tn.root { background:#d43a4c !important; transform:scale(1.15); box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10, 0 6px 0 3px #15163a !important; }
-.rune-bar { border:0 !important; border-radius:10px !important; background:#3a3c70 !important; box-shadow:0 4px 0 #17183c, inset 0 2px 0 #5a5eaa; }
+.tn i { right:-8px !important; bottom:-6px !important; min-width:16px; height:16px; line-height:16px; padding:0 3px; border-radius:8px; background:var(--crim); color:#fff; font-size:12px !important; text-shadow:none !important; text-align:center; box-shadow:0 2px 0 #7a1c2a; z-index:2; }
+.tn.max i { background:var(--gold); color:var(--gold-ink); box-shadow:0 2px 0 #8a5a10; }
+.tn s { margin-top:9px !important; padding:1px 6px !important; border-radius:7px !important; background:var(--gold) !important; color:var(--gold-ink) !important; box-shadow:0 2px 0 #8a5a10; line-height:14px !important; }
+.tn.open s { background:var(--deep) !important; color:var(--dim) !important; box-shadow:none; }
+.tn.root { background:var(--crim) !important; transform:scale(1.15); box-shadow:0 0 0 3px var(--gold), 0 0 0 5px #8a5a10, 0 6px 0 3px var(--deep) !important; }
+.rune-bar { border:0 !important; border-radius:3px !important; background:var(--slab) !important; box-shadow:0 4px 0 var(--deep), inset 0 2px 0 var(--stone); }
 .rune-bar b { font-size:24px !important; color:#fff !important; }
-.tdet { border:0 !important; border-radius:10px !important; background:#3a3c70 !important; box-shadow:0 4px 0 #17183c, inset 0 2px 0 #5a5eaa; padding:12px !important; }
+.tdet { border:0 !important; border-radius:3px !important; background:var(--slab) !important; box-shadow:0 4px 0 var(--deep), inset 0 2px 0 var(--stone); padding:12px !important; }
 .tdet-h b { font-size:24px !important; color:#fff !important; line-height:28px; }
-.tdet-h > .art-icon { box-shadow:0 0 0 3px #ffc94a, 0 0 0 5px #8a5a10; border-radius:50%; background:#4d3a1c; margin:5px; }
-.tdet-d { background:#1f2149; border-radius:7px; padding:8px 10px; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
+.tdet-h > .art-icon { box-shadow:0 0 0 3px var(--gold), 0 0 0 5px #8a5a10; border-radius:50%; background:#4d3a1c; margin:5px; }
+.tdet-d { background:var(--socket); border-radius:7px; padding:8px 10px; box-shadow:inset 0 3px 0 rgba(0,0,0,.3); }
 @media (prefers-reduced-motion:reduce) { .tn.can { animation:none; } }
 
 /* 其余页面换部件（#77）：面板圆角厚底、凹槽放字、金只给当前和可做的 */
@@ -244,10 +236,10 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 .ladder { gap:6px; margin:8px 0; }
 .ladder i { width:30px; height:28px; border:0; border-radius:7px; font-weight:400; background:var(--well); color:#6970d3; box-shadow:inset 0 3px 0 rgba(0,0,0,.35); }
 .ladder i.got { background:var(--stone); color:#fff; box-shadow:0 3px 0 var(--pnd), inset 0 2px 0 rgba(255,255,255,.2); }
-.ladder i.cur { background:var(--gold); color:#3a2400; box-shadow:0 3px 0 #8a5a10, inset 0 2px 0 #ffe7a6; transform:translateY(-2px); }
+.ladder i.cur { background:var(--gold); color:var(--gold-ink); box-shadow:0 3px 0 #8a5a10, inset 0 2px 0 #ffe7a6; transform:translateY(-2px); }
 .ladder i.gate { outline:0; box-shadow:0 0 0 2px var(--crim), 0 3px 0 var(--pnd); }
 /* 营地图：石板地面，营地是立着的牌子 */
-.camp-map { border:0; border-radius:7px; background:#1f2149 radial-gradient(#2a2d5e 1.5px, transparent 2px) 0 0/16px 16px; box-shadow:inset 0 4px 0 rgba(0,0,0,.35); }
+.camp-map { border:0; border-radius:7px; background:var(--socket) radial-gradient(#263946 1.5px, transparent 2px) 0 0/16px 16px; box-shadow:inset 0 4px 0 rgba(0,0,0,.35); }
 .camp { border:0; border-radius:9px; background:var(--panel); box-shadow:0 4px 0 var(--pnd), inset 0 2px 0 var(--stone); padding:7px 10px; }
 .camp.cur { background:var(--crim); color:#fff; box-shadow:0 4px 0 var(--crimd), inset 0 3px 0 var(--gold); }
 .camp.cur small { color:#ffe1e5; }
@@ -269,7 +261,7 @@ button.sm:disabled { box-shadow:inset 0 2px 0 rgba(0,0,0,.35); }
 .team-pic .big { border:0; border-radius:7px; box-shadow:inset 0 0 0 3px var(--pnd); }
 .team-h::after { height:2px; background:var(--pnd); }
 .team-ab .ability-row { margin-top:4px; padding:6px 9px; border-bottom:0; border-radius:7px; background:var(--well); }
-.team-head { border-radius:9px; }
+.team-head { border-radius:3px; }
 .jail-bar { padding:6px 12px; }
 .jail-c.empty { opacity:1; background:var(--well); box-shadow:inset 0 3px 0 rgba(0,0,0,.3) !important; }
 /* 设置：一行一条凹槽 */
@@ -306,18 +298,11 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 @media (min-width:981px) { #toast, #toast.portrait { position:fixed; top:auto; bottom:14px; right:auto; left:max(14px, calc((100vw - 1680px) / 2 + 14px)); max-width:min(480px, 40vw); } }
 @media (max-width:760px) { #toast, #toast:not(.portrait), #toast.portrait { position:fixed; top:auto; bottom:calc(72px + env(safe-area-inset-bottom)); left:12px; right:12px; width:auto; max-width:none; } }
 
-/* ---------- 逐页收回色板（#159；设计者 12-15：随逐页换部件一起清） ----------
-   换成组件的页在 #page-body 上用 #59 规格的令牌，老颜色只留在还没换的页。换一页就把它加进 :is() 里。
-   令牌：夜紫 #221f52 页底、面板 #3a3c70、厚底 #17183c、凹槽 #1f2149、石 #5a5eaa、白 #f3f5ff、灰紫 #b3b7ea、金 #ffc94a、绯红 #d43a4c、橙 #ff8a3c。 */
-:is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) {
-  --bg:#221f52; --deep:#17183c; --strip:#1f2149; --panel:#3a3c70; --panel2:#1f2149; --panel3:#5a5eaa; --line:#5a5eaa;
-  --ink:#f3f5ff; --dim:#b3b7ea; --gold:#ffc94a; --brass:#5a5eaa; --claret:#5a5eaa;
-  color:var(--ink);
-}
+/* 共用页面规则，颜色从 shell.css 继承。 */
 :is(#page-body:is([data-page="goal"], [data-page="region"], [data-page="team"], [data-page="chain"], [data-page="rune"], [data-page="bag"], [data-page="here"]), #floorpane, #stash) {
   /* 面板、凹槽 */
   & .box-card, & .milestone, & .team-list, & .team-pic, & .team-ab, & .team-det > div, & .jail-bar.has { background:var(--panel); }
-  & .xp-line, & .bar2, & .prog { background:var(--well, #1f2149); border-color:var(--stone, #5a5eaa); }
+  & .xp-line, & .bar2, & .prog { background:var(--well); border-color:var(--stone); }
   & .xp-line i, & .prog span, & .bar2 span { background:var(--gold); }
   /* 字：标题金、正文白、次要灰紫 */
   & h3, & .lsec-h, & .team-h { color:var(--gold); }
@@ -354,7 +339,7 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
 }
 /* 天赋页：学过的节点用面板底加金圈（原来是棕底），节点上的字用白和厚底 */
 #page-body[data-page="rune"] {
-  & .tn:has(i):not(.max, .root) { background:var(--panel) !important; }
+  & .tn.learned:not(.max, .root) { background:var(--panel) !important; }
   & .tn i { color:var(--ink); }
   & .tn.max i, & .tn:not(.open) s { color:var(--deep) !important; }
   & .tdet-req { color:var(--or); }
@@ -374,12 +359,12 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
   & .wr.skill { color:var(--ink); }
   & .wr.skill.off, & .wr.skill.note { color:var(--dim); }
   & .wr.skill.on, & .wr.skill b.on { color:var(--gold); }
-  & .wr.skill.innate { color:#4db4ff; }
-  & .ln .lc.rn { background:var(--panel); border-color:#a77bf5; }
+  & .wr.skill.innate { color:var(--cyan); }
+  & .ln .lc.rn { background:var(--panel); border-color:var(--fear); }
   & .cb-table .cell.empty { background:var(--well); border-color:var(--stone); color:var(--dim); }
   & .cb-table .cell.empty.cb-out { background:var(--panel); }
   & .cb-arrow { color:var(--dim); }
-  & .c-tr.use { color:#57d06a; }
+  & .c-tr.use { color:var(--green); }
   & .cb-foot { background:var(--panel); }
   & .wk-auto { border-top-color:var(--stone); color:var(--ink); }
   & .cb-info, & .cb-info span { color:var(--ink); }
@@ -390,13 +375,13 @@ button:where(:not(.cell, .tn, .lt, .camp, .team-head, .jail-bar)):disabled, butt
   & .dk-bar, & .pm, & .power { border-color:var(--stone); }
   & button.gold.main:not(:disabled) { background:var(--gold); color:var(--deep); }
   & .dress-open { background:var(--stone); }
-  & .up, & .c-tr.up { color:#57d06a; }
+  & .up, & .c-tr.up { color:var(--green); }
   & .c-tr.down { color:var(--dim); }
   & .dn, & .bad { color:var(--or); }
-  & .where.on { background:var(--well); color:#57d06a; }
+  & .where.on { background:var(--well); color:var(--green); }
   & .dk-ch { color:var(--gold); }
   & .lm-nm, & button.sm, & .lm-pt { color:var(--ink); }
-  & .lm-rev { color:#4db4ff; }
+  & .lm-rev { color:var(--cyan); }
   & .lm-lv { color:var(--dim); }
   & .lm-pt { background:var(--crim); }
   & small { color:var(--dim); }

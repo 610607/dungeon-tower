@@ -215,7 +215,7 @@
   $("floorpane").addEventListener("click", e => { if (ui.tab !== "here" && e.target.closest("[data-stand],[data-slot]")) { ui.tab = "here"; saveUi(); } }, true);
   $("floorpane").addEventListener("click", onPanelClick);
   // 桌面左下仓库：别的页签下点了格子，右边换回布置页看这一件（合成、分解页里的用法在下一步）
-  $("stash").addEventListener("click", e => { if (ui.tab !== "here" && !(ui.tab === "bag" && ui.wkTab !== "store") && e.target.closest(".cell[data-uid]")) { ui.tab = "here"; lastTab = null; saveUi(); } }, true);
+  $("stash").addEventListener("click", e => { if (ui.tab !== "here" && ui.tab !== "bag" && e.target.closest(".cell[data-uid]")) { ui.tab = "here"; lastTab = null; saveUi(); } }, true);
   $("stash").addEventListener("click", onPanelClick);
   $("page-body").addEventListener("click", e => {
     const b = e.target.closest("[data-wearpick]"); if (!b) return;
@@ -240,7 +240,7 @@
   function goTab(w) {
     if (TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w])) { toast(featNeedText(TAB_FEAT[w])); return; }
     ui.tab = w; ui.filter = "all"; lastTab = null; ui.peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");
-    if (ui.tab === "bag") enterBag();
+    if (ui.tab === "bag") { ui.wkTab = "store"; enterBag(); }
     if (ui.tab === "here") dkAuto = true;
     if (ui.tab !== "bag") setSel(null);
     if (ui.tab !== "here") { ui.pick = null; ui.dkDetail = false; }

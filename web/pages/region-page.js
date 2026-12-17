@@ -23,7 +23,7 @@
   function TierRow() {
     const st = S(), tn = st.tier || 0, tmax = st.tierMax || 0, tiers = (B.tier_hp || [1]).length;
     if (tiers <= 1) return null;
-    return html`<div class="tier-row"><div class="seg">${Array.from({ length: tiers }, (_, i) => html`<button class=${`sm ${i === tn ? "on" : ""}`} data-tier=${i} disabled=${i > tmax || !!st.raid}>${tierName(i)}</button>`)}</div><div class="small dim">${tn < tiers - 1 ? (tmax > tn ? t("tier_can", { name: tierName(tn + 1) }) : t("tier_lock", { region: regionName(DATA.regions[DATA.regions.length - 1].id), name: tierName(tn + 1) })) : t("tier_top")}</div></div>`;
+    return html`<div class="tier-row"><${Tabs} cls="seg" small value=${tn} attr="data-tier" items=${Array.from({ length:tiers }, (_, id) => ({ id, label:tierName(id), disabled:id > tmax || !!st.raid }))} /><div class="small dim">${tn < tiers - 1 ? (tmax > tn ? t("tier_can", { name: tierName(tn + 1) }) : t("tier_lock", { region: regionName(DATA.regions[DATA.regions.length - 1].id), name: tierName(tn + 1) })) : t("tier_top")}</div></div>`;
   }
   // 难度：星级梯子、升降、预计
   function HeatBox({ rid }) {
@@ -68,7 +68,7 @@
       <div class="eff-grid">
         <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
         <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
-        <div class="eff-card"><b style=${`color:${m.stopRate >= 90 ? "#f3f5ff" : "#ff8a3c"}`}>${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
+        <div class="eff-card"><b style=${`color:${m.stopRate >= 90 ? "var(--ink)" : "#ff8a3c"}`}>${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
       </div>
       <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></${Box}>`;
   }
