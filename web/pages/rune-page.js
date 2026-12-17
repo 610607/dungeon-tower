@@ -7,40 +7,40 @@
       state.set(id, { lv, st, price });
       return id + ":" + lv + ":" + st + ":" + price;
     }).join("|");
-    return useMemo(() => drawTalentTree(nodes, o, state), [signature, o.sel, o.root, o.attr, o.gap, PHONE()]);
+    return useMemo(() => drawTalentTree(nodes, o, state), [signature, o.sel, o.root, o.attr, o.gap, o.revision, PHONE()]);
   }
   function drawTalentTree(nodes, o, state) {
-    const U = Math.round((PHONE() ? 44 : 58) * (o.gap || 1)), N = PHONE() ? 40 : 44;
+    const U = o.spacing || Math.round((PHONE() ? 44 : 58) * (o.gap || 1)), V = o.row || U, N = PHONE() ? 40 : 44;
     const all = [{ id: "root", pos: [0, 0] }, ...nodes];
     const xs = all.map(n => n.pos[0]), ys = all.map(n => n.pos[1]);
-    const x0 = Math.min(...xs), y0 = Math.min(...ys), W = (Math.max(...xs) - x0 + 1) * U, H = (Math.max(...ys) - y0 + 1) * U;
-    const points = new Map(all.map(n => [n.id, [(n.pos[0] - x0 + .5) * U, (n.pos[1] - y0 + .5) * U]]));
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), W = (Math.max(...xs) - x0 + 1) * U, H = (Math.max(...ys) - y0 + 1) * V;
+    const points = new Map(all.map(n => [n.id, [(n.pos[0] - x0 + .5) * U, (n.pos[1] - y0 + .5) * V]]));
     const P = id => points.get(id);
     const box = (id, markup, cls, at) => { const [x, y] = P(id); return html`<${Raw} as="button" key=${id} class=${`tn ${cls}`} ...${at} style=${`left:${x - N / 2}px;top:${y - N / 2}px;width:${N}px;height:${N}px`} markup=${markup} />`; };
     const edges = { "":"", open:"", on:"" };
-    for (const [a,b] of treeEdges(nodes)) {
+    for (const [a,b] of o.edges || treeEdges(nodes)) {
       const lit = (a === "root" || state.get(a).lv > 0) && state.get(b).st !== "locked";
-      edges[state.get(b).lv > 0 ? "on" : lit ? "open" : ""] += `M${P(a)}L${P(b)}`;
+      edges[state.get(b).lv > 0 && (!o.edges || lit) ? "on" : lit ? "open" : ""] += `M${P(a)}L${P(b)}`;
     }
     return html`<div class="tree" style=${`width:${W}px;height:${H}px`}><svg width=${W} height=${H}>${Object.entries(edges).map(([cls,d]) => d && html`<path class=${cls} d=${d} fill="none" />`)}</svg>${box("root", o.root, "root", {})}${nodes.map(n => {
       const { st, lv, price } = state.get(n.id);
-      return box(n.id, `${icon(o.ic(n.id), "")}${lv ? `<i>${lv}</i>` : ""}${price ? `<s>${price}</s>` : ""}`, `b-${n.branch} ${st}${lv ? " learned" : ""}${o.sel === n.id ? " sel" : ""}`, { [o.attr]: n.id, title: o.name(n.id) });
+      return box(n.id, `${icon(o.ic(n.id), "")}${lv ? `<i>${lv}</i>` : ""}${price ? `<s>${price}</s>` : ""}${o.caption ? o.caption(n) : ""}`, `b-${n.branch} ${st}${o.mark ? o.mark(n) : ""}${lv ? " learned" : ""}${o.sel === n.id ? " sel" : ""}`, { [o.attr]: n.id, title: o.name(n.id), "aria-label":o.name(n.id), "aria-pressed":String(o.sel === n.id) });
     })}</div>`;
   }
   function TalentPane({ nodes, o, modal, children }) {
     return html`<div class=${modal ? "tpage modal-t" : "tpage"}><div class="tzoom">
-      <button class="sm" data-tz="-1">－</button><button class="sm" data-tz="1">＋</button>
+      <button class="sm" aria-label=${t("spec_minus")} data-tz="-1">－</button><button class="sm" aria-label=${t("spec_plus")} data-tz="1">＋</button>
     </div><div class="twrap"><${Tree} nodes=${nodes} o=${o} /></div>${children}</div>`;
   }
-  function TalentDetail({ node, art, name, branch, lv, desc, note, reqs, locked, action, can, cost }) {
+  function TalentDetail({ node, art, name, branch, lv, desc, note, reqs, locked, action, can, cost, levels, children }) {
     return html`<div class=${"tdet b-" + node.branch}>
-      <div class="tdet-h"><${Icon} k=${art} /><div><b>${name}</b><div class="small">${branch} · ${t("rune_lv", { n:lv, m:node.max })}</div></div></div>
+      <div class="tdet-h"><${Icon} k=${art} /><div><b>${name}</b><div class="small">${levels || `${branch} · ${t("rune_lv", { n:lv, m:node.max })}`}</div></div></div>
       <div class="tdet-d">${desc}</div>
       ${note && html`<div class="small dim">${note}</div>`}
       ${reqs && html`<div class="tdet-req">${reqs}</div>`}
       ${locked && html`<div class="tdet-req">${locked}</div>`}
-      <div class="tdet-f">${lv >= node.max ? html`<button disabled>${t("rune_max")}</button>`
-        : html`<button class=${can ? "gold" : ""} ...${{ [action]:node.id }} disabled=${!can}>${cost}</button>`}</div>
+      <div class="tdet-f">${children || (lv >= node.max ? html`<button disabled>${t("rune_max")}</button>`
+        : html`<button class=${can ? "gold" : ""} ...${{ [action]:node.id }} disabled=${!can}>${cost}</button>`)}</div>
     </div>`;
   }
   function RuneDetail({ r }) {
