@@ -104,6 +104,8 @@ pub struct Ev {
     pub tag: Option<Id>,
     /// “视为发生了一次”：只让监听它的句子触发、次数加一，不记战绩。
     pub as_if: bool,
+    /// 这件事在事实记录里的编号（没开记录是 0）。
+    pub seq: u64,
 }
 
 impl Ev {
@@ -781,9 +783,9 @@ impl Game {
                 } else {
                     let now = v.hp + round(amt);
                     self.put(vi, Pool::Hp, now);
-                    let v = &mut self.s.visitors[vi];
+                    let v = &self.s.visitors[vi];
                     if v.hp >= v.hp_max {
-                        v.st.flag(tag::HURT, false);
+                        self.shed(u, tag::HURT, Fx::ONE, fi);
                     }
                 }
             }
@@ -806,9 +808,7 @@ impl Game {
                     Unit::V(_) => false,
                 };
                 if full {
-                    if let Some(st) = self.st_mut(u) {
-                        st.flag(tag::HURT, false);
-                    }
+                    self.shed(u, tag::HURT, Fx::ONE, fi);
                 }
             }
         }
@@ -872,6 +872,8 @@ impl Game {
                 fl.souls += n;
             }
         }
+        // 倒下时身上的状态清空
+        self.fact(|g| json!({ "type": "tags_clear", "fi": fi, "who": crate::trace::who(g, u), "why": "down" }));
         self.st(if is_boss { "bossdown" } else { "mobdown" }, Fx::ONE);
         self.push_fx(
             json!({ "type": if is_boss { "boss_down" } else { "mob_down" }, "fi": fi, "uid": uid }),
@@ -1010,6 +1012,11 @@ impl Game {
         e.ev = ev;
         let cap = (self.chain_cap().floor().max(Fx::ZERO)).to_i64() as u32;
         self.cas.set_cap(cap);
+        e.seq = self.fact(|g| {
+            json!({ "type": "ev", "ev": e.ev, "fi": e.fi,
+                "who": e.u.map(|u| crate::trace::who(g, u)), "from": e.by.map(|u| crate::trace::who(g, u)),
+                "item": e.item, "elem": e.elem, "tag": e.tag, "as_if": e.as_if, "depth": g.cas.depth() + 1 })
+        });
         self.count_ev(&e);
         if self.cas.emit(e).is_none() {
             self.s.chain_cut = Some(self.s.chain_cut.unwrap_or(Fx::ZERO) + Fx::ONE);
@@ -1026,8 +1033,12 @@ impl Game {
         }
         self.settle_bands();
         while let Some(x) = self.cas.next() {
+            // 办这件事时发生的，直接原因是它
+            let seq = x.seq;
+            self.trace.enter(seq);
             self.dispatch(x);
             self.settle_bands();
+            self.trace.leave(seq);
         }
         self.cas.done();
     }
@@ -2505,10 +2516,7 @@ impl Game {
                         continue;
                     }
                 }
-                if let Some(st) = self.st_mut(u) {
-                    let now = max(Fx::ZERO, st.n(t) - k);
-                    st.set(t, now);
-                }
+                self.shed(u, t, k, fi);
             }
         }
         let here = self.here(fi);

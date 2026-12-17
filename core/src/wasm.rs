@@ -385,6 +385,11 @@ pub fn call(req: &str) -> String {
             "state" => full(gi, g),
             "diff" => diff(gi, g),
             "fx" => serde_json::to_string(&g.drain_fx()).unwrap(),
+            "trace_on" => {
+                g.set_trace(r["on"].as_bool().unwrap_or(true));
+                "{\"ok\":true}".to_string()
+            }
+            "trace" => serde_json::to_string(&g.drain_trace()).unwrap(),
             "cmd" => g.cmd(name, &args).to_string(),
             "q" => g.query(name, &args).to_string(),
             "save" => {

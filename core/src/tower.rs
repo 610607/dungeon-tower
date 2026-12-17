@@ -867,6 +867,7 @@ impl Game {
 
     /// 走一步（局内秒）。
     pub fn step(&mut self, dt: Fx) {
+        self.trace_trim();
         let t = self.s.time + dt;
         self.s.time = t;
         while self.s.recent.first().is_some_and(|x| t - x.t > fx(30.0)) {

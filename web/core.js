@@ -123,6 +123,9 @@
 
     function step(dt) { if (dt !== pendDt) { flush(); pendDt = dt; } pend++; }
     function drainFx() { flush(); if (!fxNew) return []; fxNew = false; return JSON.parse(call({ op: "fx" })); }
+    // 事实记录（docs/facts.md）：开着时规则里每件事记一条，回放和演出读。默认关，不影响局面。
+    function setTrace(on) { flush(); call({ op: "trace_on", on: on !== false }); }
+    function drainTrace() { flush(); return JSON.parse(call({ op: "trace" })); }
     function exportSave(now) { flush(); const s = call({ op: "save", now: now ?? Date.now() }); changed(); return s; }
     function loadSave(r, now) { flush(); const res = JSON.parse(call({ op: "load", raw: typeof r === "string" ? r : JSON.stringify(r), now: now ?? Date.now() })); lastLoadErr = res.err || null; changed(); return res.ok; }
     // 测试和调试用：直接改局面，改完整份写回 Rust
@@ -206,7 +209,7 @@
       loaded: !!made.loaded,
       // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
       get loadErr() { return lastLoadErr; },
-      step, drainFx, exportSave, loadSave, edit, free,
+      step, drainFx, setTrace, drainTrace, exportSave, loadSave, edit, free,
       // 行为记录（opts.log）
       logMark, logGet: () => LOG ? LOG.slice() : [], logPut: l => { if (LOG && Array.isArray(l)) { LOG.length = 0; LOG.push(...l.slice(-LOG_MAX)); } },
       // 查找
