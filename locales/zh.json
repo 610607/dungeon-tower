@@ -1040,7 +1040,11 @@
     "emit_flee": "视为逃跑一次",
     "emit_react": "视为反应一次",
     "emit_drop": "视为丢下财宝一次",
-    "emit_apply": "视为施加状态一次"
+    "emit_apply": "视为施加状态一次",
+    "eat": "每层[{tag}]多造成 {p}% 攻击的{dmg}伤害，然后消耗 {n} 层[{tag}]",
+    "emit_struck": "视为受击一次",
+    "seal": "本层每名冒险者第一次获得[{tag}]时先封存，到下一层才生效。同类道具只有最上层的一件生效",
+    "seal_bottom": "放在最底层无效"
   },
   "cond": {
     "hurt": "受伤",
@@ -1157,7 +1161,8 @@
     "maiden": "铁处女",
     "reliquary": "圣遗物",
     "bell": "丧钟",
-    "banner": "战旗"
+    "banner": "战旗",
+    "wax_bottle": "封蜡瓶"
   },
   "mob": {
     "snow_wolf": "雪狼",
@@ -1179,7 +1184,10 @@
     "mage": "法师",
     "bounty": "赏金猎人",
     "fox": "火狐",
-    "moth": "月蛾"
+    "moth": "月蛾",
+    "alchemist": "炼金术士",
+    "witch": "女巫",
+    "bannerman": "旗手"
   },
   "mob_rise": {
     "bat": "复活快。复活时对交战的冒险者造成暗伤害",
@@ -1196,7 +1204,10 @@
     "plague": "攻击附带中毒 {poison}",
     "goo": "每攻击 {every} 次，施加沾油",
     "flare": "攻击附带燃烧",
-    "greed": "对携宝的伤害 ×{x}"
+    "greed": "对携宝的伤害 ×{x}",
+    "volatile": "受到攻击时，攻击者沾油",
+    "hex": "攻击时引爆目标身上的中毒",
+    "rally": "登场时，在场冒险者惊恐"
   },
   "boss": {
     "yuki": "雪女",
@@ -1346,7 +1357,9 @@
     "at_down_self": "倒下时，",
     "at_react": "本层发生反应时，",
     "at_drop": "有人丢下财宝时，",
-    "who_adv": "对在场冒险者"
+    "who_adv": "对在场冒险者",
+    "at_struck": "部下受到攻击时，",
+    "at_struck_self": "受到攻击时，"
   },
   "form": {
     "snow_wolf_pack": "雪狼群",
@@ -1370,7 +1383,13 @@
     "fox_flare": "焰尾狐",
     "fox_kitsune": "三尾狐仙",
     "moth_mist": "雾蛾",
-    "moth_luna": "月蛾妖精"
+    "moth_luna": "月蛾妖精",
+    "alchemist_adept": "炼金师",
+    "alchemist_sage": "炼金大师",
+    "witch_bogwitch": "沼泽女巫",
+    "witch_archwitch": "大女巫",
+    "bannerman_ensign": "掌旗官",
+    "bannerman_marshal": "军旗长"
   },
   "ladder": {
     "chest": "传说宝箱",
@@ -1567,7 +1586,8 @@
     "flee": "逃跑",
     "react": "反应",
     "drop": "丢下财宝",
-    "apply": "施加状态"
+    "apply": "施加状态",
+    "struck": "受击"
   },
   "persona": {
     "plain": "普通",

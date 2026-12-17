@@ -4917,6 +4917,38 @@
      "nth3"
     ]
    }
+  },
+  {
+   "id": "wax_bottle",
+   "tag": "oil",
+   "art": "wax_bottle",
+   "borrow": "barrel",
+   "seal": "oil",
+   "rar_min": 3,
+   "drop_from": "outpost",
+   "pool": {
+    "do": [
+     "oil",
+     "burn"
+    ],
+    "cond": [
+     "oil",
+     "burn",
+     "poison",
+     "leave"
+    ],
+    "when": [
+     "",
+     "oil",
+     "enter",
+     "leave"
+    ],
+    "rare": [
+     "oil_keep",
+     "full",
+     "lord_cast"
+    ]
+   }
   }
  ],
  "affixes": [
@@ -6270,6 +6302,307 @@
      "lord_cast"
     ]
    }
+  },
+  {
+   "id": "alchemist",
+   "art": "alchemist",
+   "borrow": "mimic",
+   "elem": "blade",
+   "hp": 45,
+   "atk": 3,
+   "aspd": 1.6,
+   "skill": {
+    "id": "volatile"
+   },
+   "say": [
+    {
+     "at": "struck",
+     "self": true,
+     "who": "by",
+     "do": [
+      {
+       "tag": "oil",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "adept",
+     "need": {
+      "key": "attack",
+      "n": 80
+     },
+     "say": [
+      {
+       "at": "struck",
+       "self": true,
+       "who": "by",
+       "do": [
+        {
+         "tag": "oil",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "sage",
+     "need": {
+      "key": "part",
+      "n": 1200
+     },
+     "say": [
+      {
+       "at": "struck",
+       "self": true,
+       "who": "by",
+       "do": [
+        {
+         "tag": "oil",
+         "n": 1
+        }
+       ]
+      },
+      {
+       "at": "down",
+       "self": true,
+       "who": "adv",
+       "do": [
+        {
+         "tag": "oil",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "sp": 27,
+   "armor": 0,
+   "traits": [],
+   "pool": {
+    "do": [
+     "oil",
+     "burn"
+    ],
+    "cond": [
+     "oil",
+     "burn",
+     "poison",
+     "leave"
+    ],
+    "when": [
+     "",
+     "oil",
+     "enter",
+     "leave"
+    ],
+    "rare": [
+     "oil_keep",
+     "full",
+     "lord_cast"
+    ]
+   },
+   "rar_min": 1,
+   "drop_from": "trade"
+  },
+  {
+   "id": "witch",
+   "art": "witch",
+   "borrow": "moth",
+   "elem": "poison",
+   "hp": 30,
+   "atk": 4,
+   "aspd": 1.4,
+   "skill": {
+    "id": "hex"
+   },
+   "say": [
+    {
+     "at": "attack",
+     "self": true,
+     "who": "it",
+     "do": [
+      {
+       "eat": "poison",
+       "n": 2,
+       "pct": 0.3
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "bogwitch",
+     "need": {
+      "key": "attack",
+      "n": 80
+     },
+     "say": [
+      {
+       "at": "attack",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "eat": "poison",
+         "n": 2,
+         "pct": 0.3
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "archwitch",
+     "need": {
+      "key": "part",
+      "n": 1200
+     },
+     "say": [
+      {
+       "at": "attack",
+       "self": true,
+       "who": "it",
+       "do": [
+        {
+         "eat": "poison",
+         "n": 2,
+         "pct": 0.4
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "sp": 18,
+   "armor": 0,
+   "traits": [
+    "aff_poison"
+   ],
+   "pool": {
+    "do": [
+     "poison",
+     "oil"
+    ],
+    "cond": [
+     "poison",
+     "oil",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "poison",
+     "heal",
+     "down"
+    ],
+    "rare": [
+     "poison2x",
+     "full",
+     "nth3"
+    ]
+   },
+   "rar_min": 1,
+   "drop_from": "border"
+  },
+  {
+   "id": "bannerman",
+   "art": "bannerman",
+   "borrow": "skeleton",
+   "elem": "dark",
+   "hp": 65,
+   "atk": 3,
+   "aspd": 1.8,
+   "skill": {
+    "id": "rally"
+   },
+   "say": [
+    {
+     "at": "rise",
+     "self": true,
+     "who": "adv",
+     "do": [
+      {
+       "tag": "fear",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "id": "ensign",
+     "need": {
+      "key": "attack",
+      "n": 80
+     },
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "adv",
+       "do": [
+        {
+         "tag": "fear",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "marshal",
+     "need": {
+      "key": "part",
+      "n": 1200
+     },
+     "say": [
+      {
+       "at": "rise",
+       "self": true,
+       "who": "adv",
+       "do": [
+        {
+         "tag": "fear",
+         "n": 1.5
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "sp": 39,
+   "armor": 0,
+   "traits": [],
+   "pool": {
+    "do": [
+     "fear",
+     "laden"
+    ],
+    "cond": [
+     "fear",
+     "laden",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "fear",
+     "flee",
+     "down"
+    ],
+    "rare": [
+     "fear3",
+     "per_kind",
+     "any_rx"
+    ]
+   },
+   "rar_min": 1,
+   "drop_from": "trade"
   }
  ],
  "bosses": [
@@ -8257,6 +8590,26 @@
   [
    "mob",
    "snow_wolf",
+   1
+  ],
+  [
+   "mob",
+   "alchemist",
+   1
+  ],
+  [
+   "mob",
+   "witch",
+   1
+  ],
+  [
+   "mob",
+   "bannerman",
+   1
+  ],
+  [
+   "item",
+   "wax_bottle",
    1
   ]
  ],

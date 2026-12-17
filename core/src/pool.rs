@@ -36,8 +36,45 @@ impl Game {
         } else {
             1
         };
+        if self.seal_try(u, t, n, dp, fi) {
+            return;
+        }
         let db = self.db.clone();
         pool::gain(self, &db.pool, (u, fi), t, n, Some(dp));
+    }
+    /// 全塔生效的那件封存道具（最上面一层、没被拆掉的那件）在第几层。
+    pub fn seal_floor(&self, name: &str) -> Option<usize> {
+        (0..self.s.floors.len()).find(|&fi| {
+            self.items_live(fi).into_iter().any(|(_, u)| {
+                self.item_ref(u)
+                    .is_some_and(|it| self.db.item(&it.id).seal.as_deref() == Some(name))
+            })
+        })
+    }
+    /// 封蜡瓶：这名冒险者本层第一次获得这个标签，先封着不给。最底层没有下一层，不封。
+    fn seal_try(&mut self, u: Unit, t: u32, n: i32, dp: Fx, fi: usize) -> bool {
+        let Unit::V(vi) = u else { return false };
+        let Some(&name) = tag::NAMES.get(t as usize) else {
+            return false;
+        };
+        if fi + 1 >= self.s.floors.len() || self.seal_floor(name) != Some(fi) {
+            return false;
+        }
+        let key: crate::id::Id = name.into();
+        let v = &mut self.s.visitors[vi];
+        if v.seal_done.contains(&key) {
+            return false;
+        }
+        v.seal_done.push(key);
+        v.sealed.push(crate::state::Sealed {
+            tag: key,
+            n: Fx::from(n),
+            dp,
+        });
+        let vid = v.id;
+        self.st("seal", Fx::ONE);
+        self.push_fx(json!({ "type": "seal", "fi": fi, "vid": vid, "tag": name, "n": n }));
+        true
     }
     /// 拿走几层（消退、治好了）：走引擎的标签池，不引出反应。
     pub fn shed(&mut self, u: Unit, t: u32, n: Fx, fi: usize) {
