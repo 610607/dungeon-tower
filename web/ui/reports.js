@@ -17,7 +17,7 @@
     $("mbox").innerHTML = h;
     $("modal").classList.add("on");
   }
-  function closeModal() { $("modal").classList.remove("on"); renderHUD(); }
+  function closeModal() { releaseSpec(); $("modal").classList.remove("on"); renderHUD(); }
   $("modal").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (e.target === $("modal") || (b && b.dataset.close)) { closeModal(); return; }
@@ -32,10 +32,8 @@
       return;
     }
     if (b && b.dataset.go) { G.setRegion(b.dataset.go); save(); closeModal(); toast(t("region_now", { name: regionName(b.dataset.go) })); dirty = true; }
-    if (b && b.dataset.bnode) { ui.btSel = b.dataset.bnode; renderBossTree(); }
-    if (b && b.dataset.btal) { if (G.buyBossTal(ui.btUid, b.dataset.btal).ok) { save(); dirty = true; } renderBossTree(); }
-    if (b && b.dataset.btreset) { G.resetBossTal(ui.btUid); save(); dirty = true; renderBossTree(); }
-    if (b && b.dataset.btlv) { if (G.levelBoss(ui.btUid).ok) { save(); dirty = true; } renderBossTree(); }
+    if (b?.dataset.bnode) { confirmSpecSwap = false; ui.btSel = b.dataset.bnode; renderBossTree(); }
+    if (b?.dataset.spec) specCommand(b.dataset.spec);
   });
   let raidLog = null, raidSpeed = null, raidFollowFi = -1;
   function sampleRaid() {

@@ -140,6 +140,7 @@
   $("pack-chip").append(packLabel, packBar);
   function renderHUD() {
     const st = S(), rid = st.region, m = G.metrics();
+    syncSpec(st);
     setHudText($("mps-num"), t("per_min", { n: nf(m.magicPerMin * TS * ui.speed) })); if (!$("magic-pill").dataset.kw) setHudTitle($("mps-num"), t("per_min_tip"));
     setHudText($("dust-pill"), t("dust", { n: nf(st.dust) })); if (!$("dust-pill").dataset.kw) setHudTitle($("dust-pill"), t("dust_tip"));
     const camp = G.campOf(rid), hc = `<span>${regionName(rid)}${camp ? `<s class="hc-c">·${t("camp." + camp)}</s>` : ""}</span><span class="hc-t">${t("heat_chip", { t: LOC.tier_name[st.tier || 0], n: G.heatOf(rid) + 1 })}</span>`;

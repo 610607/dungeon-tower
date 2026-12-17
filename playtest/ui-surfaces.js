@@ -120,8 +120,8 @@ async function check(browser, vp) {
   await node.click();
   await modal.locator(".tn.sel[data-bnode='" + id + "']").waitFor();
   assert(!/undefined|btal_desc\./.test(await modal.locator(".tdet").innerText()));
-  const buy = modal.locator("[data-btal]");
-  if (await buy.count()) assert.equal(await buy.getAttribute("data-btal"), id);
+  assert.equal(await modal.locator("[data-spec=add]").count(), 1);
+  assert.equal(await modal.locator("[data-spec=sub]").count(), 1);
   // 在隔离的测试存档里购买一级，检查缓存树切回时的等级和选中状态。
   await p.locator("#mbox [data-close]").click();
   await p.evaluate(() => window.__T.edit(st => { st.magic = 1e12; }));

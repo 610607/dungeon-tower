@@ -104,6 +104,11 @@
   function one(fx, now) {
     const pop = popAt(now);
     {
+      if (fx.type === "spec") {
+        const boss = G.findBoss(fx.uid);
+        if (boss) toast(t(fx.how === "swap" ? "spec_swapped" : "spec_applied", { name:nameOf("boss", boss) }));
+        return;
+      }
       if (fx.type === "raid_snapshot") { recordCrossing(fx); return; }
       if (fx.type === "feat") { toast(t("feat." + fx.id)); for (const w in TAB_FEAT) if (TAB_FEAT[w] === fx.id) newTabs.add(w); dirty = true; return; }
       if (fx.type === "hit") {
