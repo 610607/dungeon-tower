@@ -88,7 +88,8 @@
     S().floors.forEach((_, fi) => {
       for (const kind of ["mob", "item", "boss", "hunt"]) for (const sel of [null, { kind: "boss", fi, si: 0 }, { kind: "mob", fi, si: 0 }]) {
         ui.activeFi = fi; ui.slotSel = sel; ui.pick = null; ui.dkKind = kind; ui.dkDetail = false;
-        cmp(`HerePage ${fi} ${kind} ${sel ? sel.kind : "-"}`, html`<${HerePage} />`, here());
+        // 桌面什么都没选时右栏是本层战报（#260），老函数没有这一块，不比
+        if (!(WIDE() && !sel)) cmp(`HerePage ${fi} ${kind} ${sel ? sel.kind : "-"}`, html`<${HerePage} />`, here());
       }
       ui.activeFi = fi; ui.slotSel = { kind: "mob", fi, si: 0 }; ui.dkKind = "mob";
       const sh = G.shelf(fi, "mob", 0, false), u = sh.list[0] && sh.list[0].uid;
