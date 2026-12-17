@@ -173,15 +173,12 @@ impl Game {
                         }
                     }
                 }
+                // 翻倍 = 再获得同样多层：走引擎的获得入口，封顶、查反应、记事实都和别的增加一样
                 if let Some(t) = r.mul.and_then(|t| tag::of(&t)) {
                     let cur = self.layers(c, t);
-                    let mx = self.tag_max(t);
-                    let now = min(mx, cur * fx(2.0));
-                    if let Some(st) = self.st_mut(c) {
-                        st.set(t, now);
-                    }
-                    if now != cur {
-                        self.fact(|g| json!({ "type": "tag", "fi": fi, "who": crate::trace::who(g, c), "tag": tag::NAMES[t as usize], "was": cur, "now": now, "how": "line_mul" }));
+                    if cur > Fx::ZERO {
+                        let dp = self.dp_of(c, t).unwrap_or(ctx.pow);
+                        self.gain(c, t, cur, dp, fi);
                     }
                 }
                 if let Some(s) = r.stun {
