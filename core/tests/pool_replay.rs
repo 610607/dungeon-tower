@@ -166,3 +166,55 @@ fn the_second_guest_pays_on_an_illusionist_floor() {
     g.gain(v, tag::OIL, Fx::ONE, Fx::ONE, 0);
     assert_eq!(g.layers(v, tag::OIL).to_i64(), 0, "第二位：引燃照常耗油");
 }
+
+/// 骤冷和碎冰（总案“保底恢复是否算新获得”）：骤冷留下的那层冰算新获得，接着查反应。
+/// 没带伤：骤冷的伤害带出受伤，冰碰受伤碎一次；留下的冰再碎一次。带着伤：骤冷一次、碎冰一次。
+#[test]
+fn quench_leaves_ice_that_counts_as_newly_gained() {
+    for (hurt, shatters) in [(0.0, 2), (1.0, 1)] {
+        let (mut g, u) = with_guest(None);
+        let Unit::V(vi) = u else { unreachable!() };
+        g.s.visitors[vi].st = Default::default();
+        g.gain(u, tag::BURN, fx(2.0), Fx::ONE, 0);
+        if hurt > 0.0 {
+            g.gain(u, tag::HURT, fx(hurt), Fx::ONE, 0);
+        }
+        let (q, s) = (fired(&g, "quench"), fired(&g, "shatter"));
+        g.gain(u, tag::ICE, Fx::ONE, Fx::ONE, 0);
+        assert_eq!(fired(&g, "quench") - q, 1, "带伤 {hurt}");
+        assert_eq!(fired(&g, "shatter") - s, shatters, "带伤 {hurt}");
+        assert_eq!(g.layers(u, tag::ICE).to_i64(), 0, "冰都碎掉了");
+        assert_eq!(g.layers(u, tag::BURN).to_i64(), 0, "火灭了");
+    }
+}
+
+/// 丢包以后别人来捡：地上的财宝由下一个进层的人整份捡走，不多不少，丢的人不会自己捡回去。
+#[test]
+fn dropped_loot_goes_to_the_next_one_in() {
+    let (mut g, u) = with_guest(None);
+    let Unit::V(vi) = u else { unreachable!() };
+    let me = g.s.visitors[vi].id;
+    let was = g.s.floors[0].loot;
+    g.gain(u, tag::LADEN, fx(2.0), Fx::ONE, 0);
+    g.gain(u, tag::FEAR, fx(5.0), Fx::ONE, 0);
+    let dropped = g.s.floors[0].loot;
+    assert_eq!((dropped - was).to_i64(), 2);
+    g.drain_fx();
+    let pick = loop {
+        g.step(fx(0.1));
+        let got = g
+            .drain_fx()
+            .into_iter()
+            .find(|e| e["type"] == "pickup" && e["fi"] == 0);
+        if let Some(e) = got {
+            break e;
+        }
+        assert!(g.s.time < fx(900.0), "一直没人来捡");
+    };
+    assert_ne!(
+        pick["vid"].as_u64().unwrap(),
+        me as u64,
+        "丢的人自己捡回去了"
+    );
+    assert!(pick["n"].as_f64().unwrap() >= dropped.to_f64(), "{pick}");
+}

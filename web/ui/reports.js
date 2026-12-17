@@ -103,7 +103,7 @@
   function catchUpStep() {
     if (!catching) return false;
     const t0 = performance.now();
-    do { catching.left = G.catchUp(30); } while (catching.left > 0 && performance.now() - t0 < 12);
+    do { catching.left = G.catchUp(10); } while (catching.left > 0 && performance.now() - t0 < 12);
     const p = Math.round(100 * (1 - catching.left / catching.total));
     const bar = $("offline-bar"), pct = $("offline-pct");
     if (bar) bar.style.width = p + "%";
