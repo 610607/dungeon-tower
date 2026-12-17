@@ -9,7 +9,7 @@ module.exports = function makeBot(g, DATA, opts = {}) {
   // 天赋树都是无损的：所有节点按价格从低到高点
   const RUNE_PRIO = DATA.runes.map(r => r.id);
 
-  let regionT = 0, heatT = 0;
+  let regionT = 0, heatT = 0, tryT = -1e9;
   const retryT = {};
   function act() {
     const st = S();
@@ -54,7 +54,8 @@ module.exports = function makeBot(g, DATA, opts = {}) {
         const better = st.mobs.filter(x => !g.placeOf("mob", x.uid) && g.mobMax(x).atk > g.mobMax(cur).atk * 1.05).sort((a, b) => g.mobMax(b).atk - g.mobMax(a).atk)[0];
         if (better) g.install("mob", better.uid, fi, si);
       }));
-      if (PICK === "try" && !st.raid) trySwaps(st);
+      // opts.tryEvery（局内秒）：试装隔多久做一次；长局机器人每 15 秒操作一次，每次都试跑太慢
+      if (PICK === "try" && !st.raid && st.time - tryT >= (opts.tryEvery || 0)) { tryT = st.time; trySwaps(st); }
     }
     for (const [i, id] of st.slots.entries()) {
       const available = st.skills.find(s => !st.slots.includes(s));

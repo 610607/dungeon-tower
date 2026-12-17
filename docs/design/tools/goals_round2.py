@@ -3,7 +3,7 @@
 
     python3 docs/design/tools/goals_round2.py
 
-读 data/goals/round2/{old,try30,talent,lord,spec}/seed-*.csv（长局机器人，五组各十个种子 × 40 小时）、
+读 data/goals/round2/{old,try30,talent,lord,spec,try}/seed-*.csv（长局机器人，六组各十个种子 × 40 小时）、
 data/goals/personas.json 和 personas-r2.json（性格机器人两轮）、plan/schedule.csv（时间表目标）。
 """
 import csv, glob, json
@@ -51,7 +51,8 @@ def med(xs):
 
 
 ARMS = [("old", "现在的数", HAVE), ("try30", "前哨、圣城倍数和天赋价各让三成以内", SOFT),
-        ("talent", "前哨、圣城天赋价降到 1/8、1/10", "#b0731a"), ("lord", "层主等级上限每档 +6", "#8a6fc2"), ("spec", "数不动，机器人点上层主专精", PLAN)]
+        ("talent", "前哨、圣城天赋价降到 1/8、1/10", "#b0731a"), ("lord", "层主等级上限每档 +6", "#8a6fc2"), ("spec", "数不动，机器人点上层主专精", PLAN),
+        ("try", "数不动，机器人点专精又会试装", "#1f7a5c")]
 
 
 def chart_progress():
@@ -74,7 +75,6 @@ def chart_progress():
         ax.set_xlim(0, HOURS)
         ax.set_ylim(0, 12)
         ax.legend(loc="upper left", frameon=False)
-    axs[5].axis("off")
     for i in (0, 3):
         axs[i].set_ylabel("打完的区数（跨档累计，每档 5 区）")
     fig.tight_layout()
