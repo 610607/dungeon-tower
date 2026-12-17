@@ -279,6 +279,8 @@ impl Game {
             "awCost" => opt(self.aw_cost(u(0))),
             "awTier" => json!(self.aw_tier(&boss(0))),
             "bossTalPoints" => num(self.boss_tal_points(u(0))),
+            "specDraft" => self.spec_view(u(0)),
+            "specSubPreview" => self.spec_sub_preview(u(0), &s(1)),
             "bossTalReqOk" => json!(self.boss_tal_req_ok(u(0), &s(1))),
             "canBossTal" => json!(self.can_boss_tal(u(0), &s(1))),
             "bossSoulsNeed" => num(self.boss_souls_need(&boss(0))),

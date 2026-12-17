@@ -34,6 +34,8 @@ pub struct Db {
     pub rx_rows: Vec<usize>,
     /// 七种状态：（标签编号，内容表里的下标）。
     pub state_tags: Vec<(u32, usize)>,
+    /// 有没有句子听“自然消退”（没有就不发这件事，省得每拍白跑）。
+    pub heard_fade: bool,
     pub personas: IdMap<usize>,
     /// 没写性格的按普通。
     pub plain: data::Persona,
@@ -200,6 +202,12 @@ impl Db {
             pool,
             rx_rows,
             state_tags,
+            heard_fade: c.bosses.iter().any(|b| {
+                b.say
+                    .iter()
+                    .chain(b.spec.iter().flat_map(|n| n.say.iter()))
+                    .any(|s| s.at == "fade")
+            }),
             personas: index(&c.personas, |x| x.id),
             plain: data::Persona {
                 id: id!("plain"),
