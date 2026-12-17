@@ -450,6 +450,9 @@ impl Host for Game {
                 v.rx.insert(r.id, Fx::ONE);
                 v.rx_tot += Fx::ONE;
             }
+            if fl_ok {
+                self.report_rx(vi, fi, r.id, done.free);
+            }
         }
         if fl_ok {
             self.record_rx(fi, &r.id);
