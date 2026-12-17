@@ -17,6 +17,7 @@ pub mod gold;
 pub mod grow;
 pub mod line;
 pub mod pool;
+pub mod preset;
 pub mod report;
 pub mod spec;
 pub mod state;

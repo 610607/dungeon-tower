@@ -33,7 +33,7 @@ fn set(t: &mut Tal, id: &str, n: Fx) {
     }
 }
 /// 两套加点是不是一样（不看顺序，0 级等于没有）。
-fn same(a: &Tal, b: &Tal) -> bool {
+pub(crate) fn same(a: &Tal, b: &Tal) -> bool {
     let f = |x: &Tal, y: &Tal| {
         x.iter()
             .filter(|(_, v)| **v > Fx::ZERO)
@@ -199,7 +199,7 @@ impl Game {
 
     // ---------- 生效 ----------
     /// 换上一套加点：生命上限变了保留生命比例，别的战斗状态不动。
-    fn spec_set(&mut self, uid: Uid, t: Tal) {
+    pub(crate) fn spec_set(&mut self, uid: Uid, t: Tal) {
         let old = self.boss_max(self.boss_ref(uid).unwrap()).hp;
         self.boss_mut(uid).unwrap().tal = Some(t);
         let mx = self.boss_max(self.boss_ref(uid).unwrap()).hp;

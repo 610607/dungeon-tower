@@ -929,7 +929,11 @@ impl Game {
                 *v -= dt;
             }
         }
-        self.s.spawn_t -= dt;
+        // 等整塔换装：不放新队，放人的读秒也停着
+        let hold = self.s.preset_wait.is_some();
+        if !hold {
+            self.s.spawn_t -= dt;
+        }
         let crowded = self
             .s
             .visitors
@@ -941,6 +945,7 @@ impl Game {
             && self.s.raid.is_none()
             && Fx::from(self.s.parties.len()) < self.b().max_parties
             && !crowded
+            && !hold
         {
             let pid = self.spawn_party(false);
             let n = Fx::from(
@@ -963,6 +968,7 @@ impl Game {
         self.settle_bands();
         self.cast_skills(dt);
         self.finish_parties();
+        self.preset_tick();
         self.s.feat_t = Some(nn(self.s.feat_t, Fx::ZERO) - dt);
         if self.s.feat_t.unwrap() <= Fx::ZERO {
             self.s.feat_t = Some(Fx::ONE);

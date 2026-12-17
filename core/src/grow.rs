@@ -1446,6 +1446,7 @@ impl Game {
     pub fn raid_ready(&self) -> bool {
         let rid = &self.s.region;
         self.s.raid.is_none()
+            && self.s.preset_wait.is_none()
             && or(self.s.raid_cd.get(rid).copied(), Fx::ZERO) <= Fx::ZERO
             && self.heat_max_of(rid) >= self.b().raid_gate
             && self.stops_in(rid) >= or(self.db.region(rid).raid_stops, Fx::ZERO)
@@ -1484,7 +1485,7 @@ impl Game {
                 self.push_fx(json!({ "type": "auto", "id": "auto_merge", "n": n + g }));
             }
         }
-        if self.auto_on("auto_socket") {
+        if self.auto_on("auto_socket") && self.s.preset_wait.is_none() {
             let n = self.socket_all();
             if n > 0 {
                 self.push_fx(json!({ "type": "auto", "id": "auto_socket", "n": n }));

@@ -791,6 +791,43 @@ pub struct State {
     /// 连续几队有人走出去（到 `lost_runs` 自动退一阶）。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lost_run: Option<Fx>,
+    /// 整塔预设（`preset.rs`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presets: Option<Vec<Preset>>,
+    /// 在等来客走完、要换上的那一份。等的时候不放新队。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset_wait: Option<usize>,
+}
+
+/// 预设里的一层：格位上的实例，空格也记。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PresetFloor {
+    pub boss: Option<Uid>,
+    pub items: Vec<Option<Uid>>,
+    pub mobs: Vec<Option<Uid>>,
+}
+/// 预设里的一块符文：哪件装备、哪个位置、什么符文、几阶。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PresetRune {
+    pub uid: Uid,
+    pub k: usize,
+    pub id: Id,
+    pub t: Fx,
+}
+/// 一份整塔预设。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preset {
+    /// 玩家起的名字（没起就用默认的）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub saved: bool,
+    pub at: Fx,
+    pub floors: Vec<PresetFloor>,
+    pub runes: Vec<PresetRune>,
+    pub tal: Vec<(Uid, IdMap<Fx>)>,
 }
 
 /// 一档的地区进度：开了哪些区、打退过哪些、各区到第几步、拦下多少队、阶梯奖励领过哪些。
