@@ -73,6 +73,10 @@ pub struct Ctx {
     pub e: Option<Rc<Ev>>,
     /// 这一下护甲失效（稀有默认值“破甲”）。
     pub sunder: bool,
+    /// 只打伤害，不附带标签。
+    pub bare: bool,
+    /// 遗留：这句话每个目标分到几层、按什么强度（`run_say` 先算好）。
+    pub share: Option<(Fx, Fx)>,
 }
 
 impl Ctx {
@@ -88,6 +92,8 @@ impl Ctx {
             item: None,
             e: None,
             sunder: false,
+            bare: false,
+            share: None,
         }
     }
 }
@@ -520,6 +526,38 @@ impl Game {
             .and_then(|b| self.boss_ref(b))
     }
     /// 本层层主的领域：层主站着才生效。
+    /// 站着的层主点亮了带这个开关的专精节点：返回开关带的数（没写是 1）。
+    pub fn lord_opt(&self, fi: usize, name: &str) -> Option<Fx> {
+        let b = self.boss_ref(self.live_boss(fi)?)?;
+        self.db
+            .boss(b.id)
+            .spec
+            .iter()
+            .find(|n| n.opt.as_deref() == Some(name) && Self::bt_lv(Some(b), n.id) > Fx::ZERO)
+            .map(|n| or(n.n, Fx::ONE))
+    }
+    /// 层主在要选一个的节点上选了什么（没选是第一个）。
+    pub fn lord_pick(&self, fi: usize, name: &str) -> Option<Id> {
+        let b = self.boss_ref(self.live_boss(fi)?)?;
+        let n =
+            self.db.boss(b.id).spec.iter().find(|n| {
+                n.opt.as_deref() == Some(name) && Self::bt_lv(Some(b), n.id) > Fx::ZERO
+            })?;
+        let picks = n.picks.as_ref()?;
+        b.pick
+            .as_ref()
+            .and_then(|p| p.get(&n.id).copied())
+            .filter(|p| picks.contains(p))
+            .or_else(|| picks.first().copied())
+    }
+    /// 还有几拍不消退的记号（冒险者、部下、层主都有）。
+    fn hold_mut(&mut self, u: Unit) -> Option<&mut Option<data::Map<Fx>>> {
+        match u {
+            Unit::V(vi) => Some(&mut self.s.visitors[vi].hold),
+            Unit::Mob(m) => self.mob_mut(m).map(|m| &mut m.hold),
+            Unit::Boss(b) => self.boss_mut(b).map(|b| &mut b.hold),
+        }
+    }
     pub fn dom(&self, fi: usize) -> Option<data::Domain> {
         let b = self.live_boss(fi)?;
         Some(self.db.boss(self.boss_ref(b)?.id).domain.clone())
@@ -716,7 +754,39 @@ impl Game {
                 }
             }
         }
-        let val = max(Fx::ONE, round(val));
+        let mut val = max(Fx::ONE, round(val));
+        // 骨盾：先挡掉一部分，挡完了才掉血
+        let mut broke = false;
+        if let Unit::Mob(m) = u {
+            if let Some(w) = self
+                .mob_ref(m)
+                .and_then(|m| m.ward)
+                .filter(|&w| w > Fx::ZERO)
+            {
+                let took = min(w, val);
+                broke = took >= w;
+                self.mob_mut(m).unwrap().ward = if broke { None } else { Some(w - took) };
+                val -= took;
+                self.st("ward", took);
+                self.push_fx(
+                    json!({ "type": "ward", "fi": fi, "uid": m, "n": took, "broke": broke }),
+                );
+                if broke {
+                    self.emit(
+                        id!("ward_break"),
+                        Ev {
+                            u: Some(u),
+                            by,
+                            ..Ev::at(fi)
+                        },
+                    );
+                }
+                if val <= Fx::ZERO || !self.alive(u) {
+                    return Fx::ZERO;
+                }
+            }
+        }
+        let _ = broke;
         let down = match u {
             Unit::V(vi) => {
                 let now = self.s.visitors[vi].hp - val;
@@ -837,6 +907,15 @@ impl Game {
                     mm.hp = max(Fx::ONE, round(mx * k));
                     self.st("second", Fx::ONE);
                     self.push_fx(json!({ "type": "second", "fi": fi, "uid": m }));
+                    // 免死是一件事（不算倒下，不发倒下、登场，不留残魂）
+                    self.emit(
+                        id!("second"),
+                        Ev {
+                            u: Some(u),
+                            by,
+                            ..Ev::at(fi)
+                        },
+                    );
                     return;
                 }
             }
@@ -844,13 +923,20 @@ impl Game {
         let is_boss = matches!(u, Unit::Boss(_));
         match u {
             Unit::Mob(m) => {
+                let seq = or(self.s.down_seq, Fx::ZERO) + Fx::ONE;
+                self.s.down_seq = Some(seq);
                 let m = self.mob_mut(m).unwrap();
                 m.hp = Fx::ZERO;
                 // 倒着，等层主拉起来（不自己复活）
                 m.revive = Fx::ONE;
                 m.revive_max = None;
                 m.half = None;
-                m.st = Status::default();
+                m.ward = None;
+                m.hold = None;
+                m.fell = Some(seq);
+                let st = std::mem::take(&mut m.st);
+                let dp = m.dp.clone();
+                self.fallen = Some((uid, st, dp));
             }
             Unit::Boss(b) => {
                 let rm = pow(self.b().revive_lord_step, self.rune_lv(id!("legion_hp")));
@@ -889,6 +975,9 @@ impl Game {
         for o in self.ours_live(fi) {
             self.run_acts(o, fi, "ally_down", None);
         }
+        if self.fallen.as_ref().is_some_and(|f| f.0 == uid) {
+            self.fallen = None;
+        }
     }
     /// 拉起本层倒着的部下（层主的技能节拍、招魂一类的句子）。
     pub fn raise_mob(&mut self, fi: usize, n: Fx) -> Fx {
@@ -896,7 +985,13 @@ impl Game {
             return Fx::ZERO;
         }
         let mut k = Fx::ZERO;
-        for uid in self.s.floors[fi].mobs.clone().into_iter().flatten() {
+        let mut list: Vec<Uid> = self.s.floors[fi].mobs.iter().flatten().copied().collect();
+        // 后起：先救最后倒下的（默认按站位从前往后）
+        if self.lord_opt(fi, "raise_last").is_some() {
+            let fell = |g: &Game, u: Uid| g.mob_ref(u).and_then(|m| m.fell).unwrap_or(Fx::ZERO);
+            list.sort_by(|&a, &b| fell(self, b).partial_cmp(&fell(self, a)).unwrap());
+        }
+        for uid in list {
             let Some(m) = self.mob_ref(uid) else { continue };
             if m.revive <= Fx::ZERO || k >= n {
                 continue;
@@ -906,6 +1001,9 @@ impl Game {
             m.revive = Fx::ZERO;
             m.hp = hp;
             m.half = None;
+            m.ward = None;
+            m.hold = None;
+            m.fell = None;
             m.st = Status::default();
             k += Fx::ONE;
             self.push_fx(json!({ "type": "revive", "fi": fi, "uid": uid }));
@@ -959,17 +1057,23 @@ impl Game {
             "blade" => dealt = self.harm(u, amt, Some(elem), ctx.by, fi),
             "fire" => {
                 dealt = self.harm(u, amt, Some(elem), ctx.by, fi);
-                self.gain(u, tag::BURN, Fx::ONE, p, fi);
+                if !ctx.bare {
+                    self.gain(u, tag::BURN, Fx::ONE, p, fi);
+                }
             }
             "ice" => {
                 dealt = self.harm(u, amt, Some(elem), ctx.by, fi);
-                self.gain(u, tag::ICE, Fx::ONE, p, fi);
+                if !ctx.bare {
+                    self.gain(u, tag::ICE, Fx::ONE, p, fi);
+                }
             }
             "dark" => {
                 if let Unit::V(vi) = u {
                     dealt = self.scare(vi, amt, fi);
                 }
-                self.gain(u, tag::FEAR, Fx::ONE, p, fi);
+                if !ctx.bare {
+                    self.gain(u, tag::FEAR, Fx::ONE, p, fi);
+                }
             }
             "poison" => {
                 if matches!(ctx.src.kind, "mob" | "boss") {
@@ -1174,6 +1278,12 @@ impl Game {
         if sy.self_ && !me {
             return false;
         }
+        if let (Who::Boss(b), true) = (o, sy.lit.is_some() || sy.unlit.is_some()) {
+            let on = |id: Id| Self::bt_lv(self.boss_ref(b), id) > Fx::ZERO;
+            if sy.lit.is_some_and(|x| !on(x)) || sy.unlit.is_some_and(on) {
+                return false;
+            }
+        }
         if sy.other && me {
             return false;
         }
@@ -1267,14 +1377,32 @@ impl Game {
                 best.map(|(i, _)| Tg::U(Unit::V(i))).into_iter().collect()
             }
             // 离开门最近的冒险者（门开得最多的；一样多取先来的）
-            Some("door") => {
-                let mut best: Option<usize> = None;
-                for i in self.here(fi) {
-                    if best.is_none_or(|b| self.s.visitors[i].door > self.s.visitors[b].door) {
-                        best = Some(i);
-                    }
+            Some("door") => self
+                .door_first(fi)
+                .map(|i| Tg::U(Unit::V(i)))
+                .into_iter()
+                .collect(),
+            // 我方部下：前位、生命比例最低、全部；mate 是除了这件事里那只以外的
+            Some(k @ ("mob1" | "mob_low" | "mate_low" | "mobs" | "mates")) => {
+                let mut l = self.live_mobs(fi);
+                if k.starts_with("mate") {
+                    l.retain(|&m| e.u != Some(Unit::Mob(m)));
                 }
-                best.map(|i| Tg::U(Unit::V(i))).into_iter().collect()
+                let l: Vec<Unit> = match k {
+                    "mob1" => l.first().copied().into_iter().map(Unit::Mob).collect(),
+                    "mob_low" | "mate_low" => {
+                        let mut best: Option<(Uid, Fx)> = None;
+                        for m in l {
+                            let r = self.hp_of(Unit::Mob(m)) / self.hp_max_of(Unit::Mob(m));
+                            if best.is_none_or(|(_, x)| r < x) {
+                                best = Some((m, r));
+                            }
+                        }
+                        best.map(|(m, _)| Unit::Mob(m)).into_iter().collect()
+                    }
+                    _ => l.into_iter().map(Unit::Mob).collect(),
+                };
+                l.into_iter().map(Tg::U).collect()
             }
             Some("self") => vec![match who {
                 Who::V(i) => Tg::U(Unit::V(i)),
@@ -1330,6 +1458,24 @@ impl Game {
         }
         ctx.w = w;
         ctx.e = Some(e.clone());
+        // 遗留：刚倒下的那只身上还剩的层数，按这句话的成数平分给各个目标；分走的从剩下的里扣
+        if let Some(op) = sy.do_.iter().find(|op| op.will.is_some()) {
+            let t = op.will.and_then(|t| tag::of(&t));
+            let left = match (&self.fallen, t) {
+                (Some((_, st, _)), Some(t)) => st.n(t),
+                _ => Fx::ZERO,
+            };
+            let each = (left * or(op.n, Fx::ONE) / Fx::from(tg.len())).floor();
+            if let (Some(t), true) = (t, each > Fx::ZERO) {
+                let f = self.fallen.as_mut().unwrap();
+                f.1.set(t, left - each * Fx::from(tg.len()));
+                let dp =
+                    f.2.as_ref()
+                        .and_then(|d| d.get(tag::NAMES[t as usize]).copied())
+                        .unwrap_or(self.pw());
+                ctx.share = Some((each, dp));
+            }
+        }
         for t in tg {
             if let Tg::U(u) = t {
                 if !self.alive(u) {
@@ -1390,7 +1536,26 @@ impl Game {
                 x.as_if = true;
                 self.emit(*ev, x);
             }
+            if let Some(k) = op.recite {
+                self.recite(ctx, k.as_str());
+            }
             let Some(u) = u else { continue };
+            if let (Some(_), Unit::Mob(m)) = (op.ward, u) {
+                let w = round(self.hp_max_of(u) * or(op.pct, fx(0.2)));
+                let mm = self.mob_mut(m).unwrap();
+                if mm.ward.is_none_or(|x| x < w) {
+                    mm.ward = Some(w);
+                    self.st("ward_on", Fx::ONE);
+                    self.push_fx(json!({ "type": "ward_on", "fi": ctx.fi, "uid": m, "n": w }));
+                }
+            }
+            if let (Some(t), Some((n, dp))) = (op.will.and_then(|t| tag::of(&t)), ctx.share) {
+                self.gain(u, t, n, dp, ctx.fi);
+                self.credit_to(u, &ctx.src);
+            }
+            if op.item_first.is_some_and(|x| x != Fx::ZERO) {
+                self.item_first(ctx.fi, u, Fx::ONE);
+            }
             if let Some(h) = op.hit {
                 if let Some(pct) = op.pct.filter(|&x| x != Fx::ZERO) {
                     let rf = if h == "dark" {
@@ -1400,14 +1565,27 @@ impl Game {
                     } * self.pw();
                     let c = Ctx {
                         pow: Fx::ONE,
+                        bare: op.bare,
                         ..ctx.clone()
                     };
                     self.hit(&c, u, h, rf * pct);
+                } else if op.bare {
+                    let c = Ctx {
+                        bare: true,
+                        ..ctx.clone()
+                    };
+                    self.hit(&c, u, h, nn(op.n, Fx::ONE));
                 } else {
                     self.hit(ctx, u, h, nn(op.n, Fx::ONE));
                 }
             }
             if let Some(tid) = op.tag {
+                // “ev”：这件事带的那种标签（免耗的反应本来要消耗的）
+                let tid = if tid == "ev" {
+                    ctx.e.as_ref().and_then(|e| e.elem).unwrap_or(tid)
+                } else {
+                    tid
+                };
                 if let Some(t) = tag::of(&tid) {
                     let n = max(Fx::ONE, round(or(op.n, Fx::ONE) * ctx.w * ctx.cond));
                     self.gain(u, t, n, ctx.pow, ctx.fi);
@@ -1418,15 +1596,14 @@ impl Game {
                 self.stun(u, b);
                 self.credit_to(u, &ctx.src);
             }
-            if let (Some(tid), Unit::V(vi)) = (op.hold, u) {
+            if let Some(tid) = op.hold {
                 let n = or(op.n, Fx::ONE);
-                let h = self.s.visitors[vi]
-                    .hold
-                    .get_or_insert_with(Default::default);
-                let cur = h.get(tid.as_str()).copied().unwrap_or(Fx::ZERO);
-                h.insert(tid.to_string(), max(cur, n));
-                let vid = self.s.visitors[vi].id;
-                self.fact(|_| json!({ "type": "hold", "fi": ctx.fi, "who": { "vid": vid }, "tag": tid, "n": n }));
+                if let Some(h) = self.hold_mut(u) {
+                    let h = h.get_or_insert_with(Default::default);
+                    let cur = h.get(tid.as_str()).copied().unwrap_or(Fx::ZERO);
+                    h.insert(tid.to_string(), max(cur, n));
+                    self.fact(|g| json!({ "type": "hold", "fi": ctx.fi, "who": crate::trace::who(g, u), "tag": tid, "n": n }));
+                }
             }
             if let (Some(t), Unit::V(vi)) = (op.pass.and_then(|t| tag::of(&t)), u) {
                 let other = self.here(ctx.fi).into_iter().find(|&o| o != vi);
@@ -1472,16 +1649,65 @@ impl Game {
                         _ => Fx::ZERO,
                     }
                 } else {
-                    self.hp_max_of(u) * or(op.n, fx(0.1))
+                    self.hp_max_of(u) * op.pct.unwrap_or(or(op.n, fx(0.1)))
                 };
                 self.heal(u, h == "sp", amt, ctx.fi);
             }
             if op.items_again.is_some_and(|x| x != Fx::ZERO) {
-                self.items_again(ctx.fi, u);
+                // 聚焦：重放全部打在离门最近的一人身上
+                let t = match self.lord_opt(ctx.fi, "again_focus") {
+                    Some(_) => self.door_first(ctx.fi).map_or(u, Unit::V),
+                    None => u,
+                };
+                self.items_again(ctx.fi, t);
             }
         }
     }
 
+    /// 离门最近的冒险者（门开得最多的；一样多取先来的）。
+    pub(crate) fn door_first(&self, fi: usize) -> Option<usize> {
+        let mut best: Option<usize> = None;
+        for i in self.here(fi) {
+            if best.is_none_or(|b| self.s.visitors[i].door > self.s.visitors[b].door) {
+                best = Some(i);
+            }
+        }
+        best
+    }
+    /// 重演一只部下的登场句：只执行句子，不发登场事件，别的东西听不到。
+    fn recite(&mut self, ctx: &Ctx, which: &str) {
+        let fi = ctx.fi;
+        let m = match which {
+            "it" => match ctx.e.as_ref().and_then(|e| e.u) {
+                Some(Unit::Mob(m)) => {
+                    // 每只每阵一次
+                    let key = (id!("recite"), m);
+                    if self.s.floors[fi].once_m.contains(&key) {
+                        return;
+                    }
+                    self.s.floors[fi].once_m.push(key);
+                    Some(m)
+                }
+                _ => None,
+            },
+            _ => self.live_mobs(fi).first().copied(),
+        };
+        let Some(m) = m else { return };
+        let db = self.db.clone();
+        let e = Rc::new(Ev {
+            ev: id!("rise"),
+            u: Some(Unit::Mob(m)),
+            as_if: true,
+            ..Ev::at(fi)
+        });
+        self.st("recite", Fx::ONE);
+        self.push_fx(json!({ "type": "recite", "fi": fi, "uid": m }));
+        for sy in self.mob_says(&db, m) {
+            if sy.at == "rise" {
+                self.run_say(sy, &e, Who::Mob(m), None);
+            }
+        }
+    }
     /// 献祭：把本层一个站着的部下剩下的生命 × k，平分成对在场冒险者的伤害。
     fn sacrifice(&mut self, ctx: &Ctx, k: Fx) {
         let fi = ctx.fi;
@@ -1668,10 +1894,16 @@ impl Game {
             out.extend(d.skill2.say.iter());
         }
         // 点亮的专精节点
+        let mut first: Vec<&Say> = vec![];
         for n in &d.spec {
             if Self::bt_lv(Some(b), n.id) > Fx::ZERO {
-                out.extend(n.say.iter());
+                first.extend(n.say.iter().filter(|s| s.first));
+                out.extend(n.say.iter().filter(|s| !s.first));
             }
+        }
+        if !first.is_empty() {
+            first.extend(out);
+            return first;
         }
         out
     }
@@ -2386,6 +2618,15 @@ impl Game {
         if self.here(fi).is_empty() {
             return false;
         }
+        // 伏笔：冷却好了先不放，等本层下一次反应（`pool.rs` 的 fired 里记）
+        if self.lord_opt(fi, "cast_wait").is_some() {
+            let b = self.boss_mut(bu).unwrap();
+            if b.go != Some(true) {
+                return false;
+            }
+            b.go = None;
+        }
+        let rx0 = self.rx_count;
         self.emit(
             id!("cast"),
             Ev {
@@ -2393,6 +2634,10 @@ impl Game {
                 ..Ev::at(fi)
             },
         );
+        // 返场：这次施法期间发生过反应，冷却缩短
+        if let (Some(k), true) = (self.lord_opt(fi, "encore"), self.rx_count > rx0) {
+            self.cd_cut = k;
+        }
         let id = self.db.boss(self.boss_ref(bu).unwrap().id).skill.id;
         self.push_fx(json!({ "type": "boss_skill", "fi": fi, "uid": bu, "id": id }));
         true
@@ -2649,15 +2894,13 @@ impl Game {
                     }
                 }
                 // 延迟消退（寒意之类）
-                if let Unit::V(vi) = u {
-                    let held = self.s.visitors[vi]
-                        .hold
-                        .as_ref()
-                        .and_then(|h| h.get(tag::NAMES[t as usize]).copied())
-                        .is_some_and(|x| x > Fx::ZERO);
-                    if held {
-                        continue;
-                    }
+                let held = self
+                    .hold_mut(u)
+                    .and_then(|h| h.as_ref())
+                    .and_then(|h| h.get(tag::NAMES[t as usize]).copied())
+                    .is_some_and(|x| x > Fx::ZERO);
+                if held {
+                    continue;
                 }
                 let was = self.layers(u, t);
                 self.shed(u, t, k, fi);
@@ -2673,14 +2916,14 @@ impl Game {
                     );
                 }
             }
-            if let Unit::V(vi) = u {
-                if let Some(h) = self.s.visitors[vi].hold.as_mut() {
+            if let Some(slot) = self.hold_mut(u) {
+                if let Some(h) = slot.as_mut() {
                     h.retain(|_, x| {
                         *x -= Fx::ONE;
                         *x > Fx::ZERO
                     });
                     if h.is_empty() {
-                        self.s.visitors[vi].hold = None;
+                        *slot = None;
                     }
                 }
             }
@@ -2784,7 +3027,8 @@ impl Game {
                 b.cd -= dt;
                 if b.cd <= Fx::ZERO {
                     let cd = if self.lord_beat(bu, fi) {
-                        self.boss_max(self.boss_ref(bu).unwrap()).cd
+                        let cut = std::mem::take(&mut self.cd_cut);
+                        max(Fx::ZERO, self.boss_max(self.boss_ref(bu).unwrap()).cd - cut)
                     } else {
                         Fx::ZERO
                     };
@@ -2829,6 +3073,8 @@ impl Game {
             fl.souls = Fx::ZERO;
             fl.rx_seen.clear();
             fl.once.clear();
+            fl.rx_seen_p.clear();
+            fl.once_m.clear();
             return;
         }
         self.item_timers(fi, dt);

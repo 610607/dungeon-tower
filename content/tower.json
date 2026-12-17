@@ -6484,7 +6484,8 @@
        "do": [
         {
          "hit": "dark",
-         "pct": 0.03
+         "pct": 0.03,
+         "bare": true
         }
        ]
       }
@@ -6604,7 +6605,224 @@
    "domain": {
     "cls": "immune",
     "immune": "burn"
-   }
+   },
+   "spec": [
+    {
+     "id": "bloodfire",
+     "cost": 1,
+     "say": [
+      {
+       "at": "rise",
+       "on": "mob",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "spark",
+     "cost": 1,
+     "say": [
+      {
+       "at": "react",
+       "tag": "ignite",
+       "who": "mob1",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "pyre",
+     "cost": 2,
+     "any": [
+      "bloodfire",
+      "spark",
+      "legacy"
+     ],
+     "say": [
+      {
+       "at": "down",
+       "on": "mob",
+       "who": "mates",
+       "unlit": "legacy",
+       "do": [
+        {
+         "will": "burn"
+        }
+       ]
+      },
+      {
+       "at": "down",
+       "on": "mob",
+       "who": "mates",
+       "lit": "legacy",
+       "do": [
+        {
+         "will": "burn",
+         "n": 0.5
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "legacy",
+     "cost": 1,
+     "say": [
+      {
+       "at": "down",
+       "on": "mob",
+       "who": "by",
+       "do": [
+        {
+         "will": "burn"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "afterglow",
+     "cost": 1,
+     "say": [
+      {
+       "at": "leave",
+       "on": "adv",
+       "who": "mobs",
+       "do": [
+        {
+         "hold": "burn",
+         "n": 3
+        }
+       ]
+      },
+      {
+       "at": "flee",
+       "on": "adv",
+       "who": "mobs",
+       "do": [
+        {
+         "hold": "burn",
+         "n": 3
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gale",
+     "cost": 1,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "adv",
+       "if": "oil",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ],
+       "first": true
+      }
+     ]
+    },
+    {
+     "id": "furnace",
+     "cost": 1,
+     "say": [
+      {
+       "at": "attack",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cofire",
+     "cost": 2,
+     "any": [
+      "bloodfire",
+      "spark",
+      "furnace"
+     ],
+     "say": [
+      {
+       "at": "apply",
+       "tag": "burn",
+       "on": "boss",
+       "who": "mob_low",
+       "do": [
+        {
+         "tag": "burn",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ash",
+     "cost": 2,
+     "any": [
+      "bloodfire",
+      "afterglow",
+      "furnace"
+     ],
+     "say": [
+      {
+       "at": "fade",
+       "tag": "burn",
+       "on": "mob",
+       "do": [
+        {
+         "heal": "hp",
+         "pct": 0.02
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "sear",
+     "cost": 2,
+     "any": [
+      "legacy",
+      "afterglow",
+      "gale"
+     ],
+     "say": [
+      {
+       "at": "fade",
+       "tag": "burn",
+       "on": "adv",
+       "do": [
+        {
+         "hit": "fire",
+         "pct": 0.02,
+         "bare": true
+        }
+       ]
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "lich",
@@ -6630,10 +6848,11 @@
     {
      "at": "cast",
      "self": true,
-     "who": "self",
+     "who": "mob_low",
      "do": [
       {
-       "raise": 1
+       "ward": 1,
+       "pct": 0.2
       }
      ]
     }
@@ -6661,7 +6880,184 @@
    "domain": {
     "cls": "keep",
     "second": 0.5
-   }
+   },
+   "spec": [
+    {
+     "id": "aegis",
+     "cost": 1,
+     "say": [
+      {
+       "at": "second",
+       "on": "mob",
+       "do": [
+        {
+         "ward": 1,
+         "pct": 0.2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lastfirst",
+     "cost": 1,
+     "opt": "raise_last"
+    },
+    {
+     "id": "shelter",
+     "cost": 1,
+     "say": [
+      {
+       "at": "rise",
+       "on": "mob",
+       "who": "mate_low",
+       "do": [
+        {
+         "ward": 1,
+         "pct": 0.2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "recite",
+     "cost": 1,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "self",
+       "do": [
+        {
+         "recite": "front"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "rot",
+     "cost": 1,
+     "say": [
+      {
+       "at": "second",
+       "on": "mob",
+       "who": "by",
+       "do": [
+        {
+         "tag": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "stillbreath",
+     "cost": 1,
+     "say": [
+      {
+       "at": "rise",
+       "on": "mob",
+       "who": "adv",
+       "do": [
+        {
+         "hold": "poison",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cycle",
+     "cost": 2,
+     "any": [
+      "aegis",
+      "lastfirst",
+      "shelter"
+     ],
+     "say": [
+      {
+       "at": "rise",
+       "on": "mob",
+       "do": [
+        {
+         "ward": 1,
+         "pct": 0.2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "riposte",
+     "cost": 2,
+     "any": [
+      "aegis",
+      "shelter",
+      "rot"
+     ],
+     "say": [
+      {
+       "at": "ward_break",
+       "on": "mob",
+       "who": "by",
+       "do": [
+        {
+         "hit": "dark",
+         "n": 0.5,
+         "bare": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lastword",
+     "cost": 2,
+     "any": [
+      "lastfirst",
+      "recite",
+      "stillbreath"
+     ],
+     "say": [
+      {
+       "at": "down",
+       "on": "mob",
+       "who": "self",
+       "do": [
+        {
+         "recite": "it"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "wake",
+     "cost": 2,
+     "any": [
+      "recite",
+      "rot",
+      "stillbreath"
+     ],
+     "say": [
+      {
+       "at": "down",
+       "on": "mob",
+       "who": "mates",
+       "do": [
+        {
+         "heal": "hp",
+         "pct": 0.1
+        }
+       ]
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "manticore",
@@ -6799,7 +7195,118 @@
    "domain": {
     "cls": "make",
     "free_first": true
-   }
+   },
+   "spec": [
+    {
+     "id": "foreshadow",
+     "cost": 1,
+     "opt": "cast_wait"
+    },
+    {
+     "id": "reverse",
+     "cost": 1,
+     "opt": "again_rev"
+    },
+    {
+     "id": "reserve",
+     "cost": 1,
+     "opt": "free_pick",
+     "picks": [
+      "oil",
+      "burn",
+      "poison",
+      "ice"
+     ]
+    },
+    {
+     "id": "solo",
+     "cost": 1,
+     "opt": "again_solo"
+    },
+    {
+     "id": "phantom",
+     "cost": 1,
+     "say": [
+      {
+       "at": "free",
+       "on": "adv",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 0.5
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "shadow",
+     "cost": 1,
+     "say": [
+      {
+       "at": "rise",
+       "on": "mob",
+       "who": "door",
+       "do": [
+        {
+         "item_first": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "double",
+     "cost": 2,
+     "any": [
+      "reserve",
+      "phantom"
+     ],
+     "opt": "free_party"
+    },
+    {
+     "id": "encore",
+     "cost": 2,
+     "any": [
+      "foreshadow",
+      "reverse",
+      "solo"
+     ],
+     "opt": "encore",
+     "n": 2
+    },
+    {
+     "id": "forgery",
+     "cost": 2,
+     "any": [
+      "reserve",
+      "phantom",
+      "shadow"
+     ],
+     "say": [
+      {
+       "at": "free",
+       "who": "mob1",
+       "do": [
+        {
+         "tag": "ev",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "focus",
+     "cost": 2,
+     "any": [
+      "reverse",
+      "solo",
+      "shadow"
+     ],
+     "opt": "again_focus"
+    }
+   ]
   },
   {
    "id": "succubus",

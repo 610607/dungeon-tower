@@ -158,6 +158,15 @@ pub struct Mob {
     pub half: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<Uid>,
+    /// 骨盾还能挡多少伤害。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ward: Option<Fx>,
+    /// 还有几拍不消退（按标签名）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold: Option<Map<Fx>>,
+    /// 第几个倒下的（全塔的倒下次序，后起用）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fell: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revive_max: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -217,6 +226,15 @@ pub struct Boss {
     pub rec: Option<Rec>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposed: Option<bool>,
+    /// 还有几拍不消退（按标签名）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold: Option<Map<Fx>>,
+    /// 伏笔：技能冷却好了，等到了本层的一次反应，可以放了。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub go: Option<bool>,
+    /// 要选一个的专精节点选了什么（节点 → 选项）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pick: Option<IdMap<Id>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revive_max: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -260,6 +278,12 @@ pub struct Floor {
     /// 本层这一阵已经用掉的“只一次”（句子的 `once_floor`）。没人在场时清空。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub once: Vec<Id>,
+    /// 分身：每队来客各自发生过的反应（反应、队伍）。没人在场时清空。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rx_seen_p: Vec<(Id, Uid)>,
+    /// 对每只部下只一次的记号（记号、部下）。没人在场时清空。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub once_m: Vec<(Id, Uid)>,
 }
 
 /// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。
@@ -660,6 +684,9 @@ pub struct State {
     pub ev_n: Option<IdMap<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chain_cut: Option<Fx>,
+    /// 全塔一共倒下过几只部下（给每只记倒下的次序）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub down_seq: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub heat: Option<IdMap<Fx>>,
     #[serde(skip_serializing_if = "Option::is_none")]

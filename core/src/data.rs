@@ -55,6 +55,16 @@ pub struct Op {
     pub pass: Option<Id>,
     /// 目标带走本层还没结算的残魂，到下一层变成自己的惊恐。
     pub carry: Option<Fx>,
+    /// 只打伤害（或士气），不附带这一系的标签。
+    pub bare: bool,
+    /// 骨盾：目标（部下）挡下相当于生命上限几成的伤害，不叠加。成数写在 `pct`。
+    pub ward: Option<Fx>,
+    /// 遗留：把刚倒下的单位身上还没分走的这个标签给目标，`n` 是分走几成（没写是全部），几个目标平分。
+    pub will: Option<Id>,
+    /// 重演登场句：`front` 前位部下，`it` 这件事里的单位（每只每阵一次）。只执行句子，不发登场事件。
+    pub recite: Option<Id>,
+    /// 本层第一件道具对目标触发一次。
+    pub item_first: Option<Fx>,
     // 只在角色技能（act）里用
     pub x: Option<Fx>,
     pub atk: Option<Fx>,
@@ -86,6 +96,11 @@ pub struct Say {
     pub once_floor: Option<Id>,
     /// 对每名冒险者在本层只触发一次（进层时重置）：写一个名字当记号。
     pub once_unit: Option<Id>,
+    /// 层主的句子：点亮了这个节点才算 / 没点亮才算。
+    pub lit: Option<Id>,
+    pub unlit: Option<Id>,
+    /// 专精节点的句子：排在层主自己的句子前面办（焚风要赶在烈焰点着油之前）。
+    pub first: bool,
 }
 
 /// 角色技能（冒险者和部下通用）：时机、对谁（相对说法）、做什么。
@@ -477,6 +492,12 @@ pub struct SpecNode {
     pub cost: Option<Fx>,
     pub any: Option<Vec<Id>>,
     pub say: Vec<Say>,
+    /// 改规则的开关：点亮后层主的技能、领域按这个名字换一种做法（`Game::lord_opt`）。
+    pub opt: Option<Id>,
+    /// 开关带的数。
+    pub n: Option<Fx>,
+    /// 点亮时要选一个的（留手选标签）。没选用第一个。
+    pub picks: Option<Vec<Id>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

@@ -69,7 +69,7 @@ const rows = g.drainTrace();   // 取走攒着的，按 seq 从小到大
 
 ### `ev`：规则里的一件事
 
-`ev`（进层 `enter`、攻击、施法、获得标签、倒下、登场……）、`fi`、`who`、`from`（谁引起的）、`item`、`elem`、`tag`、`as_if`（“视为”触发的）、`depth`（连锁第几层）。听到这件事的句子做的事，`by` 指着它。
+`ev`（进层 `enter`、攻击、施法、获得标签、倒下、登场……；12-17 加了免死 `second`、骨盾被打破 `ward_break`、反应免耗发生 `free`，`free` 的 `tag` 是反应名、`elem` 是本来要消耗的标签）、`fi`、`who`、`from`（谁引起的）、`item`、`elem`、`tag`、`as_if`（“视为”触发的）、`depth`（连锁第几层）。听到这件事的句子做的事，`by` 指着它。
 
 ## 原样抄来的效果消息
 
@@ -84,6 +84,9 @@ const rows = g.drainTrace();   // 取走攒着的，按 seq 从小到大
 | `cast`、`boss_skill` | 技能 | `fi`、`id`、`slot`、`uid` |
 | `pickup` | 冒险者捡起掉落 | `fi`、`vid`、`n` |
 | `down`、`escape`、`revive` | 下层、逃脱、复活 | `fi`、`vid`、`uid` |
+| `second` | 部下免死（巫妖领域），不算倒下 | `fi`、`uid` |
+| `ward_on`、`ward` | 部下获得骨盾；骨盾挡下伤害（`broke` 是打破了） | `fi`、`uid`、`n`、`broke` |
+| `recite` | 重演一只部下的登场句（不发登场事件） | `fi`、`uid` |
 | `settle` | 一个冒险者结算 | `fi`、`vid`、`kind`、`end`、`gained`、`pile`、`mult` |
 | `levelup`、`goal`、`feat`、`heat_open`、`pack_drop` | 升级、目标、解锁、热度、宝箱 | 见样本 |
 

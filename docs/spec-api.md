@@ -44,6 +44,9 @@ const v = G.specDraft(boss);
 | `G.specCancel(uid)` | 丢掉草稿 | `{ok}` |
 | `G.specApply(uid)` | 草稿整套生效，在用的变成上一套 | `{ok}` |
 | `G.specSwap(uid)` | 在用的和上一套对调 | `{ok}` |
+| `G.specPick(uid, id, pick)` | 要选一个的节点（幻术师的留手）选哪个标签。马上生效，不花点，不进草稿 | `{ok}` |
+
+`specDraft` 的每个节点多两项：`picks`（能选的标签，没有选项的节点是空）、`pick`（现在选的，没选过是空，规则按第一个算）。
 
 应用和换回不花钱、没有冷却，不重置技能冷却、免死、首次免耗，不发登场事件。生命上限变了保留生命比例。草稿和在用的一样时应用什么都不变。成功时发一条效果消息 `{type: "spec", uid, how: "apply" | "swap"}`。
 

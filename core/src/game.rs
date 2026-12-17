@@ -268,6 +268,12 @@ pub struct Game {
     pub(crate) trace: crate::trace::Trace,
     /// 正在做离线推进（`away.rs`）：不去新地区、不开箱，装不下的宝箱记成待领。
     pub(crate) away: bool,
+    /// 刚倒下的部下身上的标签和强度（遗留一类的句子从这里分）。办完倒下这件事就清掉。
+    pub(crate) fallen: Option<(Uid, crate::state::Status, Option<data::Map<Fx>>)>,
+    /// 一共发生过几次反应（返场看重放期间有没有反应）。
+    pub(crate) rx_count: u64,
+    /// 这一次施法以后冷却少几秒（返场）。
+    pub(crate) cd_cut: Fx,
 }
 
 /// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
@@ -288,6 +294,9 @@ impl Game {
             nest: Default::default(),
             trace: Default::default(),
             away: false,
+            fallen: None,
+            rx_count: 0,
+            cd_cut: Fx::ZERO,
         };
         g.start_new(seed);
         g

@@ -1101,6 +1101,7 @@ impl Game {
             "specCancel" => ok(self.spec_cancel(u(0))),
             "specApply" => ok(self.spec_apply(u(0))),
             "specSwap" => ok(self.spec_swap(u(0))),
+            "specPick" => ok(self.spec_pick(u(0), &s(1), &s(2))),
             "setForm" => {
                 let id = args.get(1).and_then(Value::as_str);
                 ok(self.set_form(args.first().unwrap_or(&Value::Null), id))

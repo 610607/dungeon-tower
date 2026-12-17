@@ -245,7 +245,7 @@
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"),
       // 专精重配（#235，docs/spec-api.md）：改草稿不影响战斗，应用才生效
-      specAdd: cmd("specAdd"), specSub: cmd("specSub"), specClear: cmd("specClear"), specUndo: cmd("specUndo"), specCancel: cmd("specCancel"), specApply: cmd("specApply"), specSwap: cmd("specSwap"),
+      specAdd: cmd("specAdd"), specSub: cmd("specSub"), specClear: cmd("specClear"), specUndo: cmd("specUndo"), specCancel: cmd("specCancel"), specApply: cmd("specApply"), specSwap: cmd("specSwap"), specPick: cmd("specPick"),
       specDraft: b => b ? q("specDraft", b.uid) : null, specSubPreview: (b, id) => b ? q("specSubPreview", b.uid, id) : null, setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
       recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setTier: cmd("setTier"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
       setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), setCamp: cmd("setCamp"), startRaid: cmd("startRaid"),
