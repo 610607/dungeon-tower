@@ -89,10 +89,38 @@
     $("mbox").innerHTML = `<div class="mhead"><h2>${win ? t("toast_raid_win") : t("toast_raid_lost")}</h2></div><div style="font-size:13.5px;margin:8px 0 10px;line-height:1.6">${body}</div>${lines}<div class="row-btns" style="margin-top:10px">${win && next && S().open.includes(next.id) && S().region !== next.id ? `<button class="gold" data-go="${next.id}">${t("go_next", { name: regionName(next.id) })}</button>` : ""}<button class="${win ? "" : "gold"}" data-close="1">${t("ok")}</button></div>`;
     $("modal").classList.add("on");
   }
+  const spanText = s => { const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60); return hh ? t("t_h", { h: hh, m: mm }) : t("t_m", { m: mm }); };
+  // 离开期间的战斗：读档只记下要推多久，这里每帧推一小段，弹窗里走进度条；推完换成回报
+  let catching = null;
+  function startCatchUp() {
+    const left = S().catchUp || 0;
+    if (!(left > 0)) { showOffline(); return; }
+    catching = { total: left, left };
+    $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div role="status" style="font-size:14px;margin:8px 0 14px;line-height:1.7"><div>${t("offline_run")}</div><span class="xp-line" aria-hidden="true"><i id="offline-bar" style="width:0%"></i></span><strong id="offline-pct">0%</strong></div>`;
+    $("modal").classList.add("on");
+  }
+  // 主循环每帧调：还在推就占用这一帧（约 12 毫秒），返回真；在线的推进先停着
+  function catchUpStep() {
+    if (!catching) return false;
+    const t0 = performance.now();
+    do { catching.left = G.catchUp(30); } while (catching.left > 0 && performance.now() - t0 < 12);
+    const p = Math.round(100 * (1 - catching.left / catching.total));
+    const bar = $("offline-bar"), pct = $("offline-pct");
+    if (bar) bar.style.width = p + "%";
+    if (pct) pct.textContent = p + "%";
+    if (catching.left > 0) return true;
+    catching = null; dirty = true;
+    showOffline();
+    return true;
+  }
   function showOffline() {
-    const o = S().offline; if (!o) return;
-    const hh = Math.floor(o.secs / 3600), mm = Math.floor(o.secs % 3600 / 60);
-    $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${t("offline_s", { t: hh ? t("t_h", { h: hh, m: mm }) : t("t_m", { m: mm }), n: nf(o.gain) })}${o.packs > 0 ? `<br>${t("offline_packs", { n: o.packs })}` : ""}</div><button class="gold" data-close="1">${t("ok")}</button>`;
+    const o = S().offline; if (!o) { if ($("offline-bar")) closeModal(); return; }
+    const rows = [t("offline_s", { t: spanText(o.secs), n: nf(o.gain) }),
+      o.sim > 0 && t("offline_sim", { t: spanText(o.sim / TS) }),
+      (o.stopped > 0 || o.lost > 0) && t("offline_parties", { a: o.stopped || 0, b: o.lost || 0 }),
+      o.packs > 0 && t("offline_packs", { n: o.packs }),
+      o.pending > 0 && t("offline_pending", { n: o.pending })].filter(Boolean);
+    $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${rows.join("<br>")}</div><button class="gold" data-close="1">${t("ok")}</button>`;
     $("modal").classList.add("on");
     G.clearOffline();
   }
