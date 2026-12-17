@@ -113,13 +113,51 @@
     showOffline();
     return true;
   }
+  // 整塔预设（docs/design/34-presets.md）：三份；切换先看对照，确认后等来客离塔再整套换上
+  const presetName = p => p.name || t("preset_n", { n: p.i + 1 });
+  const presetWho = (kind, uid) => { const st = S(), o = kind === "boss" ? G.findBoss(uid) : (kind === "mob" ? st.mobs : st.items).find(x => x.uid === uid); return o ? nameOf(kind, o) : t("preset_gone"); };
+  const presetAt = p => p ? t("preset_at", { f: t("floor", { n: S().floors[p.fi].depth }), n: p.si + 1 }) : t("preset_store");
+  function showPresets(plan) {
+    const v = G.presets();
+    let body;
+    if (v.wait != null) {
+      body = `<div class="rg"><div class="rh"><b>${t("preset_wait_t", { name: presetName(v.list[v.wait]) })}</b><span class="chip">${t("preset_here", { n: v.here })}</span></div><div class="rs">${t("preset_wait_d")}</div></div><button class="gold" data-preset="cancel">${t("preset_cancel")}</button>`;
+    } else if (plan) {
+      const p = v.list[plan.i], rows = [];
+      plan.moves.forEach(m => rows.push(t("preset_move", { name: presetWho(m.kind, m.uid), a: presetAt(m.from), b: presetAt(m.to) })));
+      if (plan.runes) rows.push(t("preset_runes", { n: plan.runes }));
+      plan.specs.filter(x => x.ok).forEach(x => rows.push(t("preset_spec", { name: presetWho("boss", x.uid) })));
+      const miss = [];
+      plan.missing.forEach(m => miss.push(t("preset_miss", { a: presetAt(m) })));
+      plan.runesMissing.forEach(m => miss.push(t("preset_miss_rune", { name: presetWho(S().mobs.some(x => x.uid === m.uid) ? "mob" : "item", m.uid) })));
+      plan.specs.filter(x => !x.ok).forEach(x => miss.push(t("preset_miss_spec", { name: presetWho("boss", x.uid) })));
+      body = `<div class="rg"><div class="rh"><b>${t("preset_plan_t", { name: presetName(p) })}</b><span class="chip">${t("preset_changes", { n: rows.length })}</span></div>${rows.length ? rows.map(x => `<div class="rs">${x}</div>`).join("") : `<div class="rs">${t("preset_same")}</div>`}</div>`
+        + (miss.length ? `<div class="rg"><div class="rh"><b>${t("preset_missing_t")}</b><span class="chip">${miss.length}</span></div>${miss.map(x => `<div class="rs">${x}</div>`).join("")}</div>` : "")
+        + `<div class="rs">${plan.wait ? t("preset_will_wait", { n: v.here }) : t("preset_now")}</div><button class="gold" data-preset="go:${plan.i}">${t("preset_go")}</button> <button class="sm" data-preset="back">${t("preset_back")}</button>`;
+    } else {
+      body = v.list.map(p => `<div class="rg"><div class="rh"><b>${presetName(p)}</b><span class="chip">${p.saved ? t("preset_floors", { n: p.floors }) : t("preset_empty")}</span></div><div class="rs"><button class="sm" data-preset="plan:${p.i}"${p.saved ? "" : " disabled"}>${t("preset_switch")}</button> <button class="sm" data-preset="save:${p.i}">${t("preset_save")}</button></div></div>`).join("");
+    }
+    $("mbox").innerHTML = `<div class="mhead"><h2>${t("preset_t")}</h2><button class="sm" data-close="1">✕</button></div>${body}`;
+    $("modal").classList.add("on");
+  }
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-presets]")) { showPresets(); return; }
+    const b = e.target.closest("[data-preset]"); if (!b) return;
+    const [op, i] = b.dataset.preset.split(":");
+    if (op === "plan") showPresets(G.presetPlan(+i));
+    else if (op === "save") { G.presetSave(+i); toast(t("preset_saved", { name: presetName(G.presets().list[+i]) })); showPresets(); }
+    else if (op === "go") { const r = G.presetSwitch(+i); if (r.wait) showPresets(); else closeModal(); }
+    else if (op === "cancel") G.presetCancel();
+    else showPresets();
+  });
   function showOffline() {
     const o = S().offline; if (!o) { if ($("offline-bar")) closeModal(); return; }
     const rows = [t("offline_s", { t: spanText(o.secs), n: nf(o.gain) }),
       o.sim > 0 && t("offline_sim", { t: spanText(o.sim / TS) }),
       (o.stopped > 0 || o.lost > 0) && t("offline_parties", { a: o.stopped || 0, b: o.lost || 0 }),
       o.packs > 0 && t("offline_packs", { n: o.packs }),
-      o.pending > 0 && t("offline_pending", { n: o.pending })].filter(Boolean);
+      o.pending > 0 && t("offline_pending", { n: o.pending }),
+      o.preset != null && t("offline_preset", { name: presetName(G.presets().list[o.preset]) })].filter(Boolean);
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("offline_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${rows.join("<br>")}</div><button class="gold" data-close="1">${t("ok")}</button>`;
     $("modal").classList.add("on");
     G.clearOffline();

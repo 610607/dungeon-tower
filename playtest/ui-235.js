@@ -105,13 +105,53 @@ async function bottle(browser, vp) {
   await ctx.close();
 }
 
+async function presets(browser, vp) {
+  const { p, ctx, tab, errs } = await open(browser, vp, { pause: false });
+  p.setDefaultTimeout(3500);
+  // 现在的布置存第一份；卸一件道具存第二份
+  const it = await p.evaluate(() => { const g = window.__T; g.presetSave(0); const it = g.state.floors[0].items.find(Boolean); g.uninstall("item", it); g.presetSave(1); return it; });
+  await tab("here");
+  await p.click("#ltabs [data-presets]");
+  const box = p.locator("#mbox");
+  assert.equal(await box.locator("[data-preset^=plan]").count(), 3, "三份");
+  assert(await box.locator('[data-preset="plan:2"]').isDisabled(), "没存过的不能切");
+  await box.locator('[data-preset="plan:0"]').click();
+  assert.match(await box.innerText(), /1 处变动/);
+  await shot(p, "preset-plan-" + vp);
+  // 对照只看不改；返回回到列表
+  assert.equal(await p.evaluate(it => __T.state.floors[0].items.includes(it), it), false);
+  await box.locator('[data-preset="back"]').click();
+  assert.equal(await box.locator("[data-preset^=plan]").count(), 3);
+  // 等有人在场再切：进入等待，改布置被拦，撤销回到列表
+  await p.waitForFunction(() => __T.presets().here > 0);
+  await p.evaluate(() => document.getElementById("pause").click());
+  await box.locator('[data-preset="plan:0"]').click();
+  await box.locator('[data-preset^="go"]').click();
+  await box.locator('[data-preset="cancel"]').waitFor();
+  assert.equal(await p.evaluate(() => __T.presets().wait), 0);
+  assert.equal(await p.evaluate(it => __T.install("item", it, 0).err, it), "preset_wait");
+  await shot(p, "preset-wait-" + vp);
+  await box.locator('[data-preset="cancel"]').click();
+  await box.locator('[data-preset="plan:0"]').waitFor();
+  assert.equal(await p.evaluate(() => __T.presets().wait), null);
+  // 再切一次，放开时间：来客走完整套换上，弹窗自己关
+  await box.locator('[data-preset="plan:0"]').click();
+  await box.locator('[data-preset^="go"]').click();
+  await p.evaluate(() => { for (let i = 0; i < 6000 && __T.presets().wait != null; i++) __T.step(0.1); document.getElementById("pause").click(); });
+  assert.equal(await p.evaluate(it => __T.presets().wait == null && __T.state.floors[0].items.includes(it), it), true);
+  await p.waitForFunction(() => !document.querySelector("#modal.on"));
+  assert.deepEqual(errs, []);
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   for (const vp of ["desktop", "phone"]) {
     await pick(browser, vp);
     await bottle(browser, vp);
     await offline(browser, vp);
-    console.log(vp, "留手选标签、封蜡瓶卡面、离线推进通过");
+    await presets(browser, vp);
+    console.log(vp, "留手选标签、封蜡瓶卡面、离线推进、整塔预设通过");
   }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });
