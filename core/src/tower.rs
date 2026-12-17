@@ -500,7 +500,7 @@ impl Game {
         true
     }
     fn should_auto_open(&self, pk: &Pack) -> bool {
-        if pk.raid == Some(true) || !self.s.auto_open_on {
+        if pk.raid == Some(true) || !self.s.auto_open_on || self.away {
             return false;
         }
         self.rune_lv(id!("auto_open")) >= Fx::ONE && or(Some(pk.tier), Fx::ZERO) <= Fx::ONE
@@ -695,6 +695,11 @@ impl Game {
                             self.s.packs_got += Fx::ONE;
                             got_pack = Fx::ONE;
                             self.push_fx(json!({ "type": "pack_drop", "region": p.region, "tier": t, "treasure": p.treasure }));
+                        } else if self.away {
+                            // 离线时装不下的不丢：记成待领
+                            self.s.pack_pending.push(pk);
+                            self.s.packs_got += Fx::ONE;
+                            got_pack = Fx::ONE;
                         } else {
                             self.s.packs_lost = Some(or(self.s.packs_lost, Fx::ZERO) + Fx::ONE);
                             self.push_fx(json!({ "type": "pack_lost", "region": p.region, "tier": t, "treasure": p.treasure }));
@@ -868,6 +873,14 @@ impl Game {
     /// 走一步（局内秒）。
     pub fn step(&mut self, dt: Fx) {
         self.trace_trim();
+        // 待领的宝箱：在线时有空位就补一个进来
+        if !self.away
+            && !self.s.pack_pending.is_empty()
+            && Fx::from(self.s.packs.len()) < self.pack_cap()
+        {
+            let pk = self.s.pack_pending.remove(0);
+            self.s.packs.push(pk);
+        }
         let t = self.s.time + dt;
         self.s.time = t;
         while self.s.recent.first().is_some_and(|x| t - x.t > fx(30.0)) {

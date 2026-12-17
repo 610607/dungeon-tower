@@ -127,7 +127,10 @@
     function setTrace(on) { flush(); call({ op: "trace_on", on: on !== false }); }
     function drainTrace() { flush(); return JSON.parse(call({ op: "trace" })); }
     function exportSave(now) { flush(); const s = call({ op: "save", now: now ?? Date.now() }); changed(); return s; }
-    function loadSave(r, now) { flush(); const res = JSON.parse(call({ op: "load", raw: typeof r === "string" ? r : JSON.stringify(r), now: now ?? Date.now() })); lastLoadErr = res.err || null; changed(); return res.ok; }
+    // 读档。离线的时间照在线规则推进（docs/design/24-offline.md）：默认读档时一次推完；
+    // opts.defer 为真只记下要推进多久，之后一段段调 catchUp(秒)（返回还剩几秒游戏时间），界面好显示进度。
+    function loadSave(r, now, opts) { flush(); const res = JSON.parse(call({ op: "load", raw: typeof r === "string" ? r : JSON.stringify(r), now: now ?? Date.now(), defer: !!(opts && opts.defer) })); lastLoadErr = res.err || null; changed(); return res.ok; }
+    function catchUp(secs) { flush(); const r = JSON.parse(call({ op: "cmd", name: "catchUp", args: secs == null ? [] : [secs] }), revive); whole = true; changed(); return r.left; }
     // 测试和调试用：直接改局面，改完整份写回 Rust
     function edit(fn) { flush(); stale = 2; const s = state(); fn(s); const r = JSON.parse(call({ op: "put", S: s })); if (!r.ok) throw new Error(r.err); whole = true; changed(); return s; }
     function free() { call({ op: "free" }); }
@@ -211,7 +214,7 @@
       loaded: !!made.loaded,
       // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
       get loadErr() { return lastLoadErr; },
-      step, drainFx, setTrace, drainTrace, exportSave, loadSave, edit, free,
+      step, drainFx, setTrace, drainTrace, exportSave, loadSave, catchUp, edit, free,
       // 行为记录（opts.log）
       logMark, logGet: () => LOG ? LOG.slice() : [], logPut: l => { if (LOG && Array.isArray(l)) { LOG.length = 0; LOG.push(...l.slice(-LOG_MAX)); } },
       // 查找

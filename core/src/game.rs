@@ -266,6 +266,8 @@ pub struct Game {
     pub(crate) nest: engine::rules::pool::Nest<(crate::fight::Unit, usize)>,
     /// 事实记录（`trace.rs`）：开着时每件事记一条，给回放和演出读。不进存档，不影响规则。
     pub(crate) trace: crate::trace::Trace,
+    /// 正在做离线推进（`away.rs`）：不去新地区、不开箱，装不下的宝箱记成待领。
+    pub(crate) away: bool,
 }
 
 /// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
@@ -285,6 +287,7 @@ impl Game {
             bands: Default::default(),
             nest: Default::default(),
             trace: Default::default(),
+            away: false,
         };
         g.start_new(seed);
         g
@@ -671,7 +674,9 @@ impl Game {
     /// 存档：`{ S }`，和 JS 的 exportSave 同形（lastSeen 由外面给）。
     /// 存档：引擎的存档信封（格式标签、版本、校验，#180）。
     pub fn export_save(&self) -> String {
-        engine::kernel::save::encode(&self.s)
+        let mut s = self.s.clone();
+        s.rng = serde_json::to_string(&self.rng).ok();
+        engine::kernel::save::encode(&s)
     }
 }
 

@@ -1495,7 +1495,7 @@ impl Game {
             self.start_raid();
             self.push_fx(json!({ "type": "auto", "id": "auto_raid", "n": 1 }));
         }
-        if self.auto_on("auto_region") && self.s.raid.is_none() {
+        if self.auto_on("auto_region") && self.s.raid.is_none() && !self.away {
             let t = self.s.time;
             let b = self.db.c.balance.clone();
             let a = self

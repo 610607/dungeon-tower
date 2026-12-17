@@ -710,6 +710,18 @@ pub struct State {
     pub bodies: Option<Vec<Mob>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offline: Option<Value>,
+    /// 随机数走到哪（只在存档里写；读档接着走，不重新起头）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rng: Option<String>,
+    /// 离线还要推进几秒（`away.rs`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catch_up: Option<Fx>,
+    /// 这次离线推进开头的几个数（推完算差值，写进 `offline`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub away0: Option<Value>,
+    /// 离线时装不下的宝箱：在线时宝箱有空位就补进来。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pack_pending: Vec<Pack>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_scrap_rar: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
