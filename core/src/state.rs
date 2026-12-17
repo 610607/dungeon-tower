@@ -284,6 +284,9 @@ pub struct Floor {
     /// 对每只部下只一次的记号（记号、部下）。没人在场时清空。
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub once_m: Vec<(Id, Uid)>,
+    /// 分层战报：最近一段来客的经过。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log: Option<crate::report::FloorLog>,
 }
 
 /// 封着的一份标签：哪个、几层、施加时的强度。

@@ -1937,6 +1937,7 @@ impl Game {
         }
     }
     pub fn enter_floor(&mut self, vi: usize, fi: usize) {
+        self.report_enter(vi, fi);
         self.raid_snapshot(vi, fi, "enter");
         let t = self.s.time;
         {
@@ -2085,10 +2086,14 @@ impl Game {
         let t0 = or(self.s.visitors[vi].t0, t);
         self.st("life", t - t0);
         let mut gained = Fx::ZERO;
+        if end == "escaped" {
+            self.report_end(vi, fi, end, Fx::ZERO);
+        }
         if end != "escaped" {
             let v = &self.s.visitors[vi];
             gained = max(Fx::ONE, round(pile * fin));
             let (bounty, base) = (v.bounty, v.base);
+            self.report_end(vi, fi, end, gained);
             self.st("inc:bounty", bounty);
             self.st("inc:base", base);
             self.st("inc:pile", pile);
@@ -2829,6 +2834,7 @@ impl Game {
             v.trig += Fx::ONE;
         }
         v.rx_n = Fx::ZERO;
+        self.report_end(vi, fi, "pass", Fx::ZERO);
         self.raid_snapshot(vi, fi, "pass");
         let v = &mut self.s.visitors[vi];
         v.fi += 1;

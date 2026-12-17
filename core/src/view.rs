@@ -323,6 +323,7 @@ impl Game {
             "scrapPreview" => self.scrap_preview(f(0), &s(1)),
             "scrapSum" => self.scrap_sum(&a(0)),
             "goals" => self.goals(f(0).to_usize(), a(1).as_bool().unwrap_or(false)),
+            "floorReport" => self.floor_report(f(0).to_usize()),
             "floorPower" => num(self.floor_power(f(0).to_usize())),
             "itemSlotCost" => opt(self.item_slot_cost(f(0).to_usize())),
             "mobSlotCost" => opt(self.mob_slot_cost(f(0).to_usize())),
