@@ -19,6 +19,10 @@ pub struct TalNode {
     pub id: String,
     pub max: Fx,
     pub req: Vec<(String, Fx)>,
+    /// 一级花几点。
+    pub cost: Fx,
+    /// 这几个里点亮过任意一个就能学（空的不看）。
+    pub any: Vec<String>,
 }
 
 impl Game {
@@ -554,6 +558,8 @@ impl Game {
                     .flatten()
                     .map(|(k, v)| (k.to_string(), *v))
                     .collect(),
+                cost: n.cost.unwrap_or(Fx::ONE),
+                any: n.any.iter().flatten().map(|k| k.to_string()).collect(),
             })
             .collect();
         if let Some(b) = uid.and_then(|u| self.boss_ref(u)) {
@@ -568,6 +574,17 @@ impl Game {
                     } else {
                         vec![]
                     },
+                    cost: n.and_then(|n| n.cost).unwrap_or(Fx::ONE),
+                    any: vec![],
+                });
+            }
+            for n in &self.db.boss(&b.id).spec {
+                out.push(TalNode {
+                    id: n.id.to_string(),
+                    max: Fx::ONE,
+                    req: vec![],
+                    cost: n.cost.unwrap_or(Fx::ONE),
+                    any: n.any.iter().flatten().map(|k| k.to_string()).collect(),
                 });
             }
         }
@@ -580,31 +597,25 @@ impl Game {
         let Some(b) = self.boss_ref(uid) else {
             return Fx::ZERO;
         };
-        let spent = b
-            .tal
-            .as_ref()
-            .map_or(Fx::ZERO, |t| t.values().fold(Fx::ZERO, |a, n| a + n));
-        max(
-            Fx::ZERO,
-            (b.lv - Fx::ONE) * or(self.b().boss_tal_per_lv, Fx::ONE)
-                + or(self.s.boss_pt_bonus, Fx::ZERO)
-                - spent,
-        )
+        let spent = b.tal.as_ref().map_or(Fx::ZERO, |t| self.spec_spent(uid, t));
+        max(Fx::ZERO, self.spec_total(uid) - spent)
     }
     fn bt_lv_of(&self, uid: Uid, id: &str) -> Fx {
         let v = Game::bt_lv(self.boss_ref(uid), id);
         or(Some(v), Fx::ZERO)
     }
     pub fn boss_tal_req_ok(&self, uid: Uid, id: &str) -> bool {
-        self.bt_node(Some(uid), id)
-            .is_none_or(|n| n.req.iter().all(|(k, need)| self.bt_lv_of(uid, k) >= *need))
+        self.bt_node(Some(uid), id).is_none_or(|n| {
+            n.req.iter().all(|(k, need)| self.bt_lv_of(uid, k) >= *need)
+                && (n.any.is_empty() || n.any.iter().any(|k| self.bt_lv_of(uid, k) > Fx::ZERO))
+        })
     }
     pub fn can_boss_tal(&self, uid: Uid, id: &str) -> bool {
         let Some(n) = self.bt_node(Some(uid), id) else {
             return false;
         };
         self.boss_ref(uid).is_some()
-            && self.boss_tal_points(uid) > Fx::ZERO
+            && self.boss_tal_points(uid) >= n.cost
             && self.bt_lv_of(uid, id) < n.max
             && self.boss_tal_req_ok(uid, id)
     }
@@ -612,6 +623,7 @@ impl Game {
         if !self.can_boss_tal(uid, id) {
             return false;
         }
+        self.spec_cancel(uid);
         let old = self.boss_max(self.boss_ref(uid).unwrap()).hp;
         let lv = self.bt_lv_of(uid, id) + Fx::ONE;
         self.boss_mut(uid)
@@ -631,6 +643,7 @@ impl Game {
         if self.boss_ref(uid).is_none() {
             return false;
         }
+        self.spec_cancel(uid);
         self.boss_mut(uid).unwrap().tal = Some(Default::default());
         if self.boss_ref(uid).unwrap().revive <= Fx::ZERO {
             let mx = self.boss_max(self.boss_ref(uid).unwrap()).hp;
@@ -1118,6 +1131,13 @@ impl Game {
             "levelBoss" => ok(self.level_boss(u(0))),
             "buyBossTal" => ok(self.buy_boss_tal(u(0), &s(1))),
             "resetBossTal" => ok(self.reset_boss_tal(u(0))),
+            "specAdd" => self.spec_add(u(0), &s(1)),
+            "specSub" => self.spec_sub(u(0), &s(1)),
+            "specClear" => ok(self.spec_clear(u(0))),
+            "specUndo" => ok(self.spec_undo(u(0))),
+            "specCancel" => ok(self.spec_cancel(u(0))),
+            "specApply" => ok(self.spec_apply(u(0))),
+            "specSwap" => ok(self.spec_swap(u(0))),
             "setForm" => {
                 let id = args.get(1).and_then(Value::as_str);
                 ok(self.set_form(args.first().unwrap_or(&Value::Null), id))

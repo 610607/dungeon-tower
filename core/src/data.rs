@@ -45,6 +45,16 @@ pub struct Op {
     pub stun: Option<Fx>,
     /// 献祭：把本层一个站着的部下剩下的生命 × 这个数，换成对在场冒险者的伤害（平分）。
     pub sac: Option<Fx>,
+    /// 立即结算本层已有的残魂。
+    pub souls_now: Option<Fx>,
+    /// 本层留下几份残魂。
+    pub soul: Option<Fx>,
+    /// 目标的这个标签接下来 `n` 拍不消退。
+    pub hold: Option<Id>,
+    /// 把目标这个标签的一部分（`n`，向下取整，至少 1 层）转给同层另一名冒险者；转来的不再转。
+    pub pass: Option<Id>,
+    /// 目标带走本层还没结算的残魂，到下一层变成自己的惊恐。
+    pub carry: Option<Fx>,
     // 只在角色技能（act）里用
     pub x: Option<Fx>,
     pub atk: Option<Fx>,
@@ -70,6 +80,12 @@ pub struct Say {
     pub elem: Option<Id>,
     pub nth: Option<Fx>,
     pub fx: Option<Value>,
+    /// 这件事发生在哪一类单位身上才算：`mob` 部下、`adv` 冒险者、`boss` 层主。
+    pub on: Option<Id>,
+    /// 本层这一阵只触发一次（空层后重置）：写一个名字当记号。
+    pub once_floor: Option<Id>,
+    /// 对每名冒险者在本层只触发一次（进层时重置）：写一个名字当记号。
+    pub once_unit: Option<Id>,
 }
 
 /// 角色技能（冒险者和部下通用）：时机、对谁（相对说法）、做什么。
@@ -449,6 +465,18 @@ pub struct Boss {
     pub traits: Vec<Id>,
     pub from: Option<Id>,
     pub act: Vec<Act>,
+    /// 专精节点（#235）：每个一级，点亮后它的句子生效。
+    pub spec: Vec<SpecNode>,
+}
+
+/// 层主的一个专精节点：花几点、从哪些入口能学、点亮后多哪些句子。
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct SpecNode {
+    pub id: Id,
+    pub cost: Option<Fx>,
+    pub any: Option<Vec<Id>>,
+    pub say: Vec<Say>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -459,6 +487,10 @@ pub struct TalentNode {
     pub max: Fx,
     pub step: Option<Fx>,
     pub req: Option<IdMap<Fx>>,
+    /// 一级花几点（不写是 1）。
+    pub cost: Option<Fx>,
+    /// 这几个里点亮过任意一个就能学（不写就不看）。
+    pub any: Option<Vec<Id>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -466,6 +498,7 @@ pub struct TalentNode {
 pub struct OwnNode {
     pub max: Fx,
     pub step: Option<Fx>,
+    pub cost: Option<Fx>,
 }
 
 /// 功能开关的条件。

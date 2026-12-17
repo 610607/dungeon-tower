@@ -6341,7 +6341,199 @@
    "domain": {
     "cls": "keep",
     "souls": 1
-   }
+   },
+   "spec": [
+    {
+     "id": "chase",
+     "cost": 1,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "low",
+       "do": [
+        {
+         "hit": "blade",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "knell",
+     "cost": 1,
+     "say": [
+      {
+       "at": "down",
+       "on": "mob",
+       "once_floor": "knell",
+       "who": "self",
+       "do": [
+        {
+         "souls_now": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hellfire",
+     "cost": 1,
+     "say": [
+      {
+       "at": "cast",
+       "self": true,
+       "who": "adv",
+       "if": "burn",
+       "do": [
+        {
+         "tag": "fear",
+         "n": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "hoard",
+     "cost": 1,
+     "say": [
+      {
+       "at": "pickup",
+       "do": [
+        {
+         "tag": "fear",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "chill",
+     "cost": 1,
+     "say": [
+      {
+       "at": "apply",
+       "tag": "ice",
+       "on": "adv",
+       "do": [
+        {
+         "hold": "fear",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "usher",
+     "cost": 1,
+     "say": [
+      {
+       "at": "rise",
+       "on": "mob",
+       "who": "door",
+       "do": [
+        {
+         "tag": "fear",
+         "n": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "reave",
+     "cost": 2,
+     "any": [
+      "chase",
+      "chill",
+      "usher"
+     ],
+     "say": [
+      {
+       "at": "react",
+       "tag": "unnerve",
+       "on": "adv",
+       "once_unit": "reave",
+       "do": [
+        {
+         "soul": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "echo",
+     "cost": 2,
+     "any": [
+      "chase",
+      "knell",
+      "hellfire",
+      "chill"
+     ],
+     "say": [
+      {
+       "at": "fade",
+       "tag": "fear",
+       "on": "adv",
+       "if": "hurt",
+       "do": [
+        {
+         "hit": "dark",
+         "pct": 0.03
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "doubt",
+     "cost": 2,
+     "any": [
+      "hellfire",
+      "hoard"
+     ],
+     "say": [
+      {
+       "at": "apply",
+       "tag": "fear",
+       "on": "adv",
+       "if": "laden",
+       "once_unit": "doubt",
+       "do": [
+        {
+         "pass": "fear",
+         "n": 0.5
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "funeral",
+     "cost": 2,
+     "any": [
+      "knell",
+      "hoard",
+      "usher"
+     ],
+     "say": [
+      {
+       "at": "leave",
+       "on": "adv",
+       "do": [
+        {
+         "carry": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
   },
   {
    "id": "salamander",

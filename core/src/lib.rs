@@ -16,6 +16,7 @@ pub mod gold;
 pub mod grow;
 pub mod line;
 pub mod pool;
+pub mod spec;
 pub mod state;
 pub mod tower;
 pub mod trace;

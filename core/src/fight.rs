@@ -1148,6 +1148,23 @@ impl Game {
         if sy.tag.is_some() && sy.tag != e.tag {
             return false;
         }
+        if let Some(on) = sy.on.as_deref() {
+            let k = match e.u {
+                Some(Unit::Mob(_)) => "mob",
+                Some(Unit::V(_)) => "adv",
+                Some(Unit::Boss(_)) => "boss",
+                None => "",
+            };
+            if on != k {
+                return false;
+            }
+        }
+        if sy
+            .once_floor
+            .is_some_and(|k| self.s.floors[e.fi].once.contains(&k))
+        {
+            return false;
+        }
         let me = match o {
             Who::Mob(u) => e.doer() == Some(Unit::Mob(u)),
             Who::V(i) => e.doer() == Some(Unit::V(i)),
@@ -1237,6 +1254,28 @@ impl Game {
                 .map(|i| Tg::U(Unit::V(i)))
                 .collect(),
             Some("by") => alive(self, e.by).map(Tg::U).into_iter().collect(),
+            // 生命比例最低的冒险者
+            Some("low") => {
+                let mut best: Option<(usize, Fx)> = None;
+                for i in self.here(fi) {
+                    let v = &self.s.visitors[i];
+                    let r = v.hp / v.hp_max;
+                    if best.is_none_or(|(_, x)| r < x) {
+                        best = Some((i, r));
+                    }
+                }
+                best.map(|(i, _)| Tg::U(Unit::V(i))).into_iter().collect()
+            }
+            // 离开门最近的冒险者（门开得最多的；一样多取先来的）
+            Some("door") => {
+                let mut best: Option<usize> = None;
+                for i in self.here(fi) {
+                    if best.is_none_or(|b| self.s.visitors[i].door > self.s.visitors[b].door) {
+                        best = Some(i);
+                    }
+                }
+                best.map(|i| Tg::U(Unit::V(i))).into_iter().collect()
+            }
             Some("self") => vec![match who {
                 Who::V(i) => Tg::U(Unit::V(i)),
                 Who::Mob(u) if self.alive(Unit::Mob(u)) => Tg::U(Unit::Mob(u)),
@@ -1253,6 +1292,15 @@ impl Game {
         }
         let mut ctx = self.speaker_ctx(who, fi, si);
         let kind = ctx.src.kind;
+        if let Some(k) = sy.once_unit {
+            tg.retain(|t| match *t {
+                Tg::U(Unit::V(vi)) => self.once(vi, &ctx.src, k.as_str()),
+                _ => false,
+            });
+        }
+        if let (Some(k), false) = (sy.once_floor, tg.is_empty()) {
+            self.s.floors[fi].once.push(k);
+        }
         if tg.is_empty() {
             self.st(&format!("say0:{kind}:{}", sy.at), Fx::ONE);
             return;
@@ -1329,6 +1377,14 @@ impl Game {
             if let Some(n) = op.raise.filter(|&x| x != Fx::ZERO) {
                 self.raise_mob(ctx.fi, n);
             }
+            if op.souls_now.is_some_and(|x| x != Fx::ZERO) {
+                let on = self.dom(ctx.fi).is_some();
+                self.souls_settle(ctx.fi, on);
+            }
+            if let Some(n) = op.soul.filter(|&x| x > Fx::ZERO) {
+                self.s.floors[ctx.fi].souls += n;
+                self.fact(|_| json!({ "type": "soul", "fi": ctx.fi, "n": n, "how": "say" }));
+            }
             if let (Some(ev), Some(e)) = (&op.emit, &ctx.e) {
                 let mut x = (**e).clone();
                 x.as_if = true;
@@ -1361,6 +1417,42 @@ impl Game {
             if let Some(b) = op.stun.filter(|&x| x > Fx::ZERO) {
                 self.stun(u, b);
                 self.credit_to(u, &ctx.src);
+            }
+            if let (Some(tid), Unit::V(vi)) = (op.hold, u) {
+                let n = or(op.n, Fx::ONE);
+                let h = self.s.visitors[vi]
+                    .hold
+                    .get_or_insert_with(Default::default);
+                let cur = h.get(tid.as_str()).copied().unwrap_or(Fx::ZERO);
+                h.insert(tid.to_string(), max(cur, n));
+                let vid = self.s.visitors[vi].id;
+                self.fact(|_| json!({ "type": "hold", "fi": ctx.fi, "who": { "vid": vid }, "tag": tid, "n": n }));
+            }
+            if let (Some(t), Unit::V(vi)) = (op.pass.and_then(|t| tag::of(&t)), u) {
+                let other = self.here(ctx.fi).into_iter().find(|&o| o != vi);
+                let have = self.layers(u, t);
+                let n = max(Fx::ONE, (have * or(op.n, fx(0.5))).floor());
+                // 收过转来的人，在本层不再往外转
+                let mark = format!("passed:{}", tag::NAMES[t as usize]);
+                let got = self.s.visitors[vi].mult_got.contains_key(&mark);
+                if let (Some(o), true) = (other, have > Fx::ZERO && !got) {
+                    let dp = self.dp_of(u, t).unwrap_or(self.pw());
+                    self.shed(u, t, n, ctx.fi);
+                    self.s.visitors[o].mult_got.insert(mark, Fx::ONE);
+                    self.gain(Unit::V(o), t, n, dp, ctx.fi);
+                    self.credit_to(Unit::V(o), &ctx.src);
+                }
+            }
+            if let (Some(_), Unit::V(vi)) = (op.carry.filter(|&x| x != Fx::ZERO), u) {
+                let fi = ctx.fi;
+                let n = self.s.floors[fi].souls;
+                if n > Fx::ZERO && fi + 1 < self.s.floors.len() {
+                    self.s.floors[fi].souls = Fx::ZERO;
+                    let v = &mut self.s.visitors[vi];
+                    v.souls = Some(or(v.souls, Fx::ZERO) + n);
+                    let vid = v.id;
+                    self.fact(|_| json!({ "type": "soul", "fi": fi, "n": n, "how": "carry", "who": { "vid": vid } }));
+                }
             }
             if let (Some(bx), Unit::V(vi)) = (op.base_x.filter(|&x| x != Fx::ZERO), u) {
                 if self.once(vi, &ctx.src, "bx") {
@@ -1575,6 +1667,12 @@ impl Game {
         if Self::bt_lv(Some(b), "skill2") > Fx::ZERO {
             out.extend(d.skill2.say.iter());
         }
+        // 点亮的专精节点
+        for n in &d.spec {
+            if Self::bt_lv(Some(b), n.id) > Fx::ZERO {
+                out.extend(n.say.iter());
+            }
+        }
         out
     }
 
@@ -1586,7 +1684,7 @@ impl Game {
             self.push_fx(o);
         }
     }
-    fn enter_floor(&mut self, vi: usize, fi: usize) {
+    pub fn enter_floor(&mut self, vi: usize, fi: usize) {
         self.raid_snapshot(vi, fi, "enter");
         let t = self.s.time;
         {
@@ -1609,6 +1707,14 @@ impl Game {
             let vid = self.s.visitors[vi].id;
             self.push_fx(json!({ "type": "pickup", "fi": fi, "vid": vid, "n": loot }));
         }
+        // 从上一层带下来的残魂（送葬）：变成自己的惊恐
+        if let Some(n) = self.s.visitors[vi].souls.take().filter(|&n| n > Fx::ZERO) {
+            let k = min(self.b().soul_cap, n);
+            let p = self.pw();
+            self.gain(Unit::V(vi), tag::FEAR, k, p, fi);
+            let vid = self.s.visitors[vi].id;
+            self.push_fx(json!({ "type": "souls", "fi": fi, "n": k, "vid": vid }));
+        }
         let strip = or(self.persona(vi).strip, Fx::ZERO);
         if strip > Fx::ZERO {
             let vid = self.s.visitors[vi].id;
@@ -1623,6 +1729,16 @@ impl Game {
                 ..Ev::at(fi)
             },
         );
+        // 拾取是一件真实的事：听它的句子（守财之类）靠它触发。排在进层之后
+        if loot > Fx::ZERO && self.alive(Unit::V(vi)) {
+            self.emit(
+                id!("pickup"),
+                Ev {
+                    u: Some(Unit::V(vi)),
+                    ..Ev::at(fi)
+                },
+            );
+        }
         if self.alive(Unit::V(vi)) {
             self.run_acts(Unit::V(vi), fi, "enter", None);
         }
@@ -2441,8 +2557,24 @@ impl Game {
         self.push_fx(json!({ "type": "down", "vid": vid, "fi": nfi }));
     }
 
+    /// 残魂变成在场冒险者的惊恐（每拍一次；丧钟提前办一次）。
+    pub(crate) fn souls_settle(&mut self, fi: usize, dom_on: bool) {
+        let souls = self.s.floors[fi].souls;
+        if souls <= Fx::ZERO {
+            return;
+        }
+        self.s.floors[fi].souls = Fx::ZERO;
+        if dom_on {
+            let k = min(self.b().soul_cap, souls);
+            let p = self.pw();
+            for vi in self.here(fi) {
+                self.gain(Unit::V(vi), tag::FEAR, k, p, fi);
+            }
+            self.push_fx(json!({ "type": "souls", "fi": fi, "n": k }));
+        }
+    }
     /// 一拍（`beat_s`）：持续伤害、消退、残魂、牧师、门漏、眩晕。
-    fn beat(&mut self, fi: usize) {
+    pub fn beat(&mut self, fi: usize) {
         let b = self.b().clone();
         self.s.floors[fi].beat_n += Fx::ONE;
         let n = self.s.floors[fi].beat_n;
@@ -2516,23 +2648,47 @@ impl Game {
                         continue;
                     }
                 }
+                // 延迟消退（寒意之类）
+                if let Unit::V(vi) = u {
+                    let held = self.s.visitors[vi]
+                        .hold
+                        .as_ref()
+                        .and_then(|h| h.get(tag::NAMES[t as usize]).copied())
+                        .is_some_and(|x| x > Fx::ZERO);
+                    if held {
+                        continue;
+                    }
+                }
+                let was = self.layers(u, t);
                 self.shed(u, t, k, fi);
+                // 自然消退是一件事：听它的句子（余悸之类）靠它触发。反应消耗不走这里
+                if was > self.layers(u, t) && self.db.heard_fade {
+                    self.emit(
+                        id!("fade"),
+                        Ev {
+                            u: Some(u),
+                            tag: Some(crate::id::Id::of(tag::NAMES[t as usize])),
+                            ..Ev::at(fi)
+                        },
+                    );
+                }
+            }
+            if let Unit::V(vi) = u {
+                if let Some(h) = self.s.visitors[vi].hold.as_mut() {
+                    h.retain(|_, x| {
+                        *x -= Fx::ONE;
+                        *x > Fx::ZERO
+                    });
+                    if h.is_empty() {
+                        self.s.visitors[vi].hold = None;
+                    }
+                }
             }
         }
         let here = self.here(fi);
         // 死神：残魂变成在场冒险者的惊恐
-        let souls = self.s.floors[fi].souls;
-        if souls > Fx::ZERO {
-            self.s.floors[fi].souls = Fx::ZERO;
-            if dom.is_some() {
-                let k = min(b.soul_cap, souls);
-                let p = self.pw();
-                for &vi in &here {
-                    self.gain(Unit::V(vi), tag::FEAR, k, p, fi);
-                }
-                self.push_fx(json!({ "type": "souls", "fi": fi, "n": k }));
-            }
-        }
+        // 领域按这一拍开头算（这一拍里层主倒下，这一拍的残魂照结）
+        self.souls_settle(fi, dom.is_some());
         // 赏金猎人：受伤的冒险者叠中毒
         if let Some(k) = dom.as_ref().and_then(|d| d.hurt_poison) {
             let p = self.pw();
@@ -2672,6 +2828,7 @@ impl Game {
             fl.downs = Fx::ZERO;
             fl.souls = Fx::ZERO;
             fl.rx_seen.clear();
+            fl.once.clear();
             return;
         }
         self.item_timers(fi, dt);

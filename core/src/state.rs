@@ -202,6 +202,15 @@ pub struct Boss {
     pub xp: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tal: Option<IdMap<Fx>>,
+    /// 专精的草稿：改它不影响战斗，应用时整套换上（`spec.rs`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tal_draft: Option<IdMap<Fx>>,
+    /// 上一套在用的加点，可以换回。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tal_prev: Option<IdMap<Fx>>,
+    /// 草稿走过的每一步，撤销用。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tal_undo: Option<Vec<IdMap<Fx>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub aw: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -248,6 +257,9 @@ pub struct Floor {
     pub downs: Fx,
     /// 本层这一阵发生过的反应（幻术师：第一次不消耗）。
     pub rx_seen: Vec<Id>,
+    /// 本层这一阵已经用掉的“只一次”（句子的 `once_floor`）。没人在场时清空。
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub once: Vec<Id>,
 }
 
 /// 冒险者身上的标签编号（引擎 `rules::tags::Bag` 的键）。存档里还是按名字写，字段名不变。
@@ -451,6 +463,12 @@ pub struct Visitor {
     pub credit: Vec<String>,
     pub res_n: Fx,
     pub mult_got: Map<Fx>,
+    /// 还有几拍不消退（按标签名）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold: Option<Map<Fx>>,
+    /// 带在身上的残魂（送葬）：到下一层变成自己的惊恐。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub souls: Option<Fx>,
     pub fi: usize,
     pub progress: Fx,
     pub entered: bool,
