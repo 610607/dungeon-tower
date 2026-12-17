@@ -6,6 +6,7 @@
 #[macro_use]
 pub mod id;
 pub mod act;
+pub mod away;
 pub mod balance;
 pub mod bot;
 pub mod data;

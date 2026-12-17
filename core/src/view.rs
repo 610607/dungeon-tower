@@ -124,6 +124,7 @@ impl Game {
             bands: Default::default(),
             nest: Default::default(),
             trace: Default::default(),
+            away: false,
         };
         let rid = g.s.region.clone();
         let hm = max(g.heat_max_of(&rid), n);

@@ -851,8 +851,18 @@ impl Game {
     pub fn load_save(&mut self, raw: &str, now: Fx) -> bool {
         self.try_load_save(raw, now).is_ok()
     }
-    /// 读不成时给原因的文字键（`err.save.*`，引擎 `kernel::save::SaveError::key`）。
+    /// 读档并把离线的时间一次推完。
     pub fn try_load_save(&mut self, raw: &str, now: Fx) -> Result<(), &'static str> {
+        self.try_load_save_with(raw, now, false)
+    }
+    /// 读不成时给原因的文字键（`err.save.*`，引擎 `kernel::save::SaveError::key`）。
+    /// `defer`：只记下要推进多久，不马上推；之后一段段调 `catch_up`（界面显示进度用）。
+    pub fn try_load_save_with(
+        &mut self,
+        raw: &str,
+        now: Fx,
+        defer: bool,
+    ) -> Result<(), &'static str> {
         let mut s: State = engine::kernel::save::decode(raw).map_err(|e| {
             // 信封以前的存档（`{ S }`）一律算旧版本
             if serde_json::from_str::<Value>(raw).is_ok_and(|d| d.get("S").is_some()) {
@@ -875,77 +885,30 @@ impl Game {
         if self.s.feats.is_none() {
             self.check_feats(true);
         }
-        let seed = ((Fx::from(self.s.seed) + (self.s.time * fx(1000.0)).floor())
-            .rem_euclid(fx(4294967296.0)))
-        .to_i64() as u64;
-        self.rng = Rng::new(seed);
+        // 随机数接着存档里的位置走；老存档没记，按时间起头
+        self.rng = match self
+            .s
+            .rng
+            .take()
+            .and_then(|r| serde_json::from_str(&r).ok())
+        {
+            Some(r) => r,
+            None => {
+                let seed = ((Fx::from(self.s.seed) + (self.s.time * fx(1000.0)).floor())
+                    .rem_euclid(fx(4294967296.0)))
+                .to_i64() as u64;
+                Rng::new(seed)
+            }
+        };
         self.fx.clear();
-        let ts = or(b.time_scale, Fx::ONE);
         let last = if self.s.last_seen != Fx::ZERO && !self.s.last_seen.is_nan() {
             self.s.last_seen
         } else {
             now
         };
-        let away = min(
-            self.offline_cap_s(),
-            max(Fx::ZERO, (now - last) / fx(1000.0)),
-        ) * ts;
-        self.s.offline = None;
-        if away > fx(60.0) {
-            let rate = self.offline_rate();
-            let gain = round(self.s.mps_avg * away * rate);
-            self.s.magic += gain;
-            self.s.total_magic += gain;
-            let finished = self.s.parties_stopped + self.s.parties_lost;
-            let xp_rate = (self.s.parties_stopped * b.mob_xp_stop
-                + self.s.parties_lost * b.mob_xp_defense)
-                / max(Fx::ONE, self.s.time);
-            let mob_xp = if finished != Fx::ZERO && b.mob_xp_on {
-                (xp_rate * away * rate).floor()
-            } else {
-                Fx::ZERO
-            };
-            for u in self.garrison() {
-                self.award_mob_xp(u, mob_xp);
-            }
-            let cap = self.pack_cap();
-            let rid = self.s.region.clone();
-            let ppm = or(
-                Some(self.s.packs_per_min_avg),
-                if self.stops_in(&rid) > Fx::ZERO {
-                    fx(0.5)
-                } else {
-                    Fx::ZERO
-                },
-            );
-            let mut n = min(
-                max(Fx::ZERO, cap - Fx::from(self.s.packs.len())),
-                (ppm * (away / fx(60.0)) * rate).floor(),
-            );
-            if n == Fx::ZERO
-                && away >= fx(300.0)
-                && self.stops_in(&rid) > Fx::ZERO
-                && Fx::from(self.s.packs.len()) < cap
-            {
-                n = Fx::ONE;
-            }
-            let mut i = Fx::ZERO;
-            while i < n {
-                let t = self.roll_tier(&[]);
-                let pk = self.make_hunt_pack(&rid, t);
-                self.s.packs.push(pk);
-                self.s.packs_got += Fx::ONE;
-                i += Fx::ONE;
-            }
-            let hunt = self
-                .s
-                .hunt_targets
-                .as_ref()
-                .and_then(|h| h.get(&*rid))
-                .is_some_and(|k| !k.is_empty());
-            self.s.offline = Some(
-                json!({ "secs": round(away / ts), "gain": gain, "mobXp": mob_xp, "packs": n, "huntRegion": if n > Fx::ZERO && hunt { json!(rid) } else { Value::Null } }),
-            );
+        self.away_begin(max(Fx::ZERO, (now - last) / fx(1000.0)));
+        if !defer {
+            self.catch_up(Fx::NAN);
         }
         self.s.last_seen = now;
         self.reopen_regions();
@@ -1180,6 +1143,14 @@ impl Game {
                     .get_or_insert_with(Default::default)
                     .insert(s(0), v);
                 ok(true)
+            }
+            "catchUp" => {
+                let left = self.catch_up(
+                    args.first()
+                        .and_then(Value::as_f64)
+                        .map_or(Fx::NAN, Fx::from_f64),
+                );
+                json!({ "ok": true, "left": crate::view::num(left) })
             }
             "clearOffline" => {
                 self.s.offline = None;

@@ -404,9 +404,10 @@ pub fn call(req: &str) -> String {
                 }
                 Err(e) => json!({ "ok": false, "err": e.to_string() }).to_string(),
             },
-            "load" => match g.try_load_save(
+            "load" => match g.try_load_save_with(
                 r["raw"].as_str().unwrap_or(""),
                 Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)),
+                r["defer"].as_bool().unwrap_or(false),
             ) {
                 Ok(()) => json!({ "ok": true }).to_string(),
                 Err(k) => json!({ "ok": false, "err": k }).to_string(),
