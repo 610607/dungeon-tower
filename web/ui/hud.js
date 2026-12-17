@@ -26,7 +26,7 @@
       const m = el.querySelector(".cdm");
       if (m && id) { const h = Math.round(Math.max(0, Math.min(1, st.skillCd[i] / G.SKILLS[id].cd)) * 100) + "%"; if (m.dataset.h !== h) { m.style.height = h; m.dataset.h = h; } }
     });
-    const dc = G.digCost(), lockDig = dc == null ? digLock() : null, nf2 = st.floors.length + (dc != null || lockDig ? 1 : 0), th = Math.min(44, Math.floor(128 / Math.max(1, nf2)));
+    const dc = G.digCost(), lockDig = dc == null ? digLock() : null, nf2 = st.floors.length + (dc != null || lockDig ? 1 : 0) + 1, th = Math.min(44, Math.floor(128 / Math.max(1, nf2)));
     let lh = st.floors.map((fl, fi) => {
       const s = floorState(fl, fi), alarm = s === "broken" || s === "boss", b = fl.boss && G.findBoss(fl.boss);
       const face = b ? `<div class="lt-face${b.revive > 0 ? " dead" : ""}">${icon(artOf("boss", b), "sm")}</div>` : `<div class="lt-face none">?</div>`;
@@ -34,13 +34,14 @@
     }).join("");
     if (dc != null) lh += `<button class="lt dig${st.magic >= dc ? " can" : ""}" data-dig="1" title="${t("lm_dig_tip", { n: st.floors.length + 1 })}" style="height:${th}px"><b>＋B${st.floors.length + 1}</b><i>${nf(dc)}</i></button>`;
     else if (lockDig) lh += `<button class="lt dig lock" data-dig="lock" data-need="${lockDig.need}" title="${t("dig_lock", { n: st.floors.length + 1, name: runeName(lockDig.direct) })}" style="height:${th}px"><b>🔒</b><i>${t("floor", { n: st.floors.length + 1 })}</i></button>`;
+    lh += `<button class="lt" data-presets="1" title="${t("preset_t")}" style="height:${th}px"><b>${t("preset_btn")}</b></button>`;
     if (lh !== ltabsHtml) { $("ltabs").innerHTML = lh; ltabsHtml = lh; }
   }
   // 下一层的开掘节点还没学到前置：层签底下留一个锁着的“＋”，点了去天赋页选中缺的那个（核心算，G.digLock）
   const digLock = () => G.digLock();
   $("dust-pill").addEventListener("click", () => toast(t("dust_tip")));
   $("ltabs").addEventListener("click", e => {
-    const b = e.target.closest(".lt"); if (!b) return;
+    const b = e.target.closest(".lt"); if (!b || b.dataset.presets) return;
     if (b.dataset.dig === "lock") {
       toast(b.title); ui.runeSel = b.dataset.need; goTab("rune"); return;
     }
