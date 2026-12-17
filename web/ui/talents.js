@@ -65,6 +65,12 @@
     }
     confirmSpecSwap = false;
     if (action === "keep") { renderBossTree(); return; }
+    // 要选一个标签的节点（留手）：马上生效，不进草稿
+    if (action.startsWith("pick:")) {
+      if (G.specPick(uid, id, action.slice(5)).ok) { save(); dirty = true; }
+      else toast(t("spec_failed"));
+      renderBossTree(); return;
+    }
     const commands = { add:G.specAdd, sub:G.specSub, undo:G.specUndo, cancel:G.specCancel,
       clear:G.specClear, apply:G.specApply, swap:G.specSwap };
     const cmd = commands[action];
@@ -123,6 +129,11 @@
         note=${node.why !== "req" && reqs} reqs=${node.why === "req" && reqs}
         locked=${node.why === "points" && t("spec_need", { n:node.cost })}>
       ${refund && html`<div class=${drops.length ? "spec-refund loss" : "spec-refund"}>${refund}</div>`}
+      ${node.picks?.length && html`<div class="spec-step">
+        <span>${t("spec_pick")}</span>
+        <div class="seg wrap" role="group" aria-label=${t("spec_pick")}>${node.picks.map(id =>
+          html`<button key=${id} class=${(node.pick || node.picks[0]) === id ? "on" : ""} aria-pressed=${(node.pick || node.picks[0]) === id} data-spec=${"pick:" + id}>${t("cond." + id)}</button>`)}</div>
+      </div>`}
       <div class="spec-step">
         <button data-spec="sub" disabled=${!preview?.ok}>${t("spec_sub")}</button>
         <button data-spec="add" disabled=${!!node.why}>${cost}</button>

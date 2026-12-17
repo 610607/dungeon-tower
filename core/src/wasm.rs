@@ -3,7 +3,7 @@
 //!
 //! 请求：
 //! 可以同时开好几局：`new` 给一个编号 `g`，以后的请求都带上它。
-//! - `{"op":"new","data":"<tower.json 文本>","seed":n,"saved":"<存档>"|null,"now":毫秒}` → `{"ok":true,"g":编号,"loaded":bool,"loadErr":读不成的原因键|null}`
+//! - `{"op":"new","data":"<tower.json 文本>","seed":n,"saved":"<存档>"|null,"now":毫秒,"defer":bool}` → `{"ok":true,"g":编号,"loaded":bool,"loadErr":读不成的原因键|null}`
 //! - `{"op":"free","g":编号}` → 关掉这一局
 //! - `{"op":"step","n":步数,"dt":秒}` → `{"ok":true}`
 //! - `{"op":"state"}` → 局面 S
@@ -343,7 +343,11 @@ pub fn call(req: &str) -> String {
         let mut loaded = false;
         let mut err: Option<&str> = None;
         if let Some(saved) = r["saved"].as_str() {
-            let res = g.try_load_save(saved, Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)));
+            let res = g.try_load_save_with(
+                saved,
+                Fx::from_f64(r["now"].as_f64().unwrap_or(0.0)),
+                r["defer"].as_bool().unwrap_or(false),
+            );
             loaded = res.is_ok();
             err = res.err();
             if !loaded {

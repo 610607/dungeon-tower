@@ -126,7 +126,14 @@
     let s = role;
     if (d.fx && d.fx.length) s += t("fx.when_every", { s: rt(G.itemCd(it)) }) + fxText(d.fx, G.itemSc(it), it);
     if (d.say && d.say.length) s += (d.fx && d.fx.length ? "。" : "") + sayText(d.say, G.itemSc(it));
-    if (d.seal) s += (s ? "。" : "") + kwStrip(t("fx.seal", { tag: kwSt(d.seal) }));
+    if (d.seal) {
+      s += (s ? "。" : "") + kwStrip(t("fx.seal", { tag: kwSt(d.seal) }));
+      // 放的位置不生效时说原因：在最底层，或上面的层已经有一件
+      const at = it.uid != null ? G.placeOf("item", it.uid) : null, fl = S().floors;
+      const upper = at && fl.slice(0, at.fi).some(f => f.items.some(u => u != null && G.ITEMS[G.findItem(u)?.id]?.seal === d.seal));
+      if (at && at.fi === fl.length - 1) s += "。" + t("fx.seal_bottom");
+      else if (upper) s += "。" + t("fx.seal_upper");
+    }
     return s;
   }
   // 一件装备的“签名”：本体数据 + 词条句做什么位读成的动作（给连锁页、词卡找来源）

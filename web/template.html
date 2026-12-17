@@ -105,7 +105,8 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   // ---------- 开局与存档 ----------
   let saved = null;
   try { saved = localStorage.getItem(SAVE_KEY); } catch (e) {}
-  const G = TowerEngine.createGame(DATA, saved, { lag: 50, log: true });
+  // 离开期间的战斗分段推进（docs/design/24-offline.md）：先开页面，主循环里一段段推，弹窗显示进度
+  const G = TowerEngine.createGame(DATA, saved, { lag: 50, log: true, defer: true });
   // 行为记录（#193）：存本机，设置页“导出记录”复制出来；离开和回来各记一笔
   const LOG_KEY = SAVE_KEY + "-log";
   try { G.logPut(JSON.parse(localStorage.getItem(LOG_KEY) || "[]")); } catch (e) {}
@@ -177,7 +178,8 @@ __PAGES__
   let last = performance.now(), acc = 0, slowT = 0, saveT = 0, stripAt = 0;
   function loop(now) {
     const dt = Math.min(0.25, (now - last) / 1000); last = now;
-    if (!ui.paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
+    if (catchUpStep(now)) acc = 0;
+    else if (!ui.paused && !(companyPreview && document.querySelector("#modal.on .intro-art"))) {
       acc += dt * ui.speed * TS;
       let n = 0;
       while (acc >= 0.1 && n < 40) { G.step(0.1); acc -= 0.1; n++; }
@@ -221,7 +223,7 @@ __PAGES__
     }
   } catch (e) {}
   document.documentElement.classList.toggle("still",RM);
-  renderHUD(); renderStrip(); renderPage(); showOffline();
+  renderHUD(); renderStrip(); renderPage(); startCatchUp();
   // 旧档没读成（#180）：说原因，原档已另存
   if (saved && !G.loaded) {
     $("mbox").innerHTML = `<div class="mhead"><h2>${t("save_unread_t")}</h2></div><div style="font-size:14px;margin:8px 0 14px;line-height:1.7">${t("save_unread_s", { why: t(G.loadErr || "err.save.unreadable") })}</div><button class="gold" data-close="1">${t("ok")}</button>`;

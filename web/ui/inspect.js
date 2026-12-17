@@ -38,6 +38,7 @@
       sub = [t("kind." + o.kind), o.persona ? t("persona." + o.persona) : ""].filter(Boolean).join(" · ");
       live = bpBar(t("hp"), o.done ? 0 : shownHp(o), o.hpMax, "#e85042") + bpBar(t("sp"), o.sp, o.spMax, "#8fc7e8")
         + `<div class="bp-ln">${t("watch_pile", { n: nf(Math.round(o.pile || 0)), d: Math.round(Math.min(1, (o.door || 0) / (B.door_need || 10)) * 100) })}</div>`;
+      if (o.sealed?.length) live += `<div class="bp-ln">${t("watch_sealed", { list: o.sealed.map(x => t("cond." + x.tag)).join("、") })}</div>`;
       if (o.persona) body = sec(t("persona." + o.persona), t("persona_desc." + o.persona, { n: (G.DATA.personas.find(p => p.id === o.persona) || {}).leave_at || 2 }));
     } else {
       art = artOf(k, o); name = nameOf(k, o); col = RAR_COL[rarOf(k, o)] || "";

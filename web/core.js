@@ -63,7 +63,7 @@
     // ---------- 和 wasm 来回 ----------
     const seed = (opts.seed ?? Date.now()) >>> 0;
     const now0 = opts.now ?? Date.now();
-    const made = JSON.parse(raw({ op: "new", data: JSON.stringify(DATA), seed, saved: saved == null ? null : typeof saved === "string" ? saved : JSON.stringify(saved), now: now0 }));
+    const made = JSON.parse(raw({ op: "new", data: JSON.stringify(DATA), seed, saved: saved == null ? null : typeof saved === "string" ? saved : JSON.stringify(saved), now: now0, defer: !!opts.defer }));
     if (!made.ok) throw new Error(made.err || "tower core");
     const gid = made.g;
     let lastLoadErr = made.loadErr || null;

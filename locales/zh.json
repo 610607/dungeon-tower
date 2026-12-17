@@ -807,7 +807,20 @@
     "cx_pay": "报酬 ×{x}",
     "cx_persona_h": "冒险者性格",
     "cx_persona_tip": "同一队里每人性格不同，不预告下一队。",
-    "kw_at": "{n} 层"
+    "kw_at": "{n} 层",
+    "offline_run": "正在结算离开期间的战斗",
+    "offline_sim": "战斗推进 {t}",
+    "offline_parties": "拦下 {a} 队，失守 {b} 队",
+    "offline_pending": "另有 {n} 个宝箱待领，宝箱有空位后送达",
+    "spec_pick": "所选标签",
+    "fx_second": "免死",
+    "fx_ward_on": "骨盾",
+    "fx_ward_break": "骨盾碎裂",
+    "fx_recite": "重演",
+    "fx_eat_tag": "引爆{tag}，消耗 {n} 层",
+    "fx_seal_tag": "{tag}已封存",
+    "fx_unseal_tag": "{tag}解封",
+    "watch_sealed": "已封存：{list}，到下一层生效"
   },
   "btal_branch": {
     "act": "技能",
@@ -1044,7 +1057,8 @@
     "eat": "每层[{tag}]多造成 {p}% 攻击的{dmg}伤害，然后消耗 {n} 层[{tag}]",
     "emit_struck": "视为受击一次",
     "seal": "本层每名冒险者第一次获得[{tag}]时先封存，到下一层才生效。同类道具只有最上层的一件生效",
-    "seal_bottom": "放在最底层无效"
+    "seal_bottom": "放在最底层无效",
+    "seal_upper": "上层已有同类道具，这件无效"
   },
   "cond": {
     "hurt": "受伤",

@@ -150,6 +150,14 @@
       } else if (fx.type === "revive") {
         if (!RM) riseAt[fx.uid] = now;
         const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
+      } else if (fx.type === "second" || fx.type === "ward_on" || fx.type === "recite" || (fx.type === "ward" && fx.broke)) {
+        // 免死、骨盾、骨盾碎裂、重演：部下头顶写一个词
+        const key = fx.type === "ward" ? "ward_break" : fx.type;
+        pop(fx.fi, mpos[fx.uid], t("fx_" + key), key === "ward_break" ? "#ff9a7a" : "#e8e2c8", false, key + fx.uid);
+      } else if (fx.type === "eat" || fx.type === "seal" || fx.type === "unseal") {
+        // 引毒、封存、解封：冒险者头顶的标签条
+        const vid = fx.vid ?? fx.who?.vid, p = vpos[vid], col = fx.tag === "poison" ? "#7fd44a" : "#e3a23c";
+        if (p && fx.fi === ui.activeFi && tags.length < 8) tags.push({ vid, txt: t("fx_" + fx.type + "_tag", { n: Math.round(fx.n || 1), tag: t("cond." + fx.tag) }), col, t: now, dur: 1200 });
       } else if (fx.type === "mark_step") {
         const p = vpos[fx.vid];
         // 一队踩冰只写一次
