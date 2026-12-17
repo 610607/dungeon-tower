@@ -17,6 +17,8 @@ const realMin = s => s / TS / 60;
 const PERSONAS = [
   { id: "busy", name: "勤快", every: 1, pick: "score" },
   { id: "idle", name: "挂机", every: 30, pick: "score" },
+  // 回来以后不是只点一下：待 stay 分钟，每分钟操作一次（第二轮加的，见 37-goals-round2.md）
+  { id: "idle3", name: "挂机，回来待 3 分钟", every: 30, stay: 3, pick: "score" },
   { id: "rarity", name: "只看稀有度", every: 5, pick: "rar" },
   { id: "chain", name: "研究连锁", every: 5, pick: "try" },
 ];
@@ -27,7 +29,7 @@ const NEW_THING = new Set(["rune", "install", "dig", "slot", "levelup"]);
 function run(P, seed) {
   const g = createGame(DATA, null, { seed });
   const act = makeBot(g, DATA, { pick: P.pick, seed });
-  const stepsPer = Math.round(P.every * 60 * TS / 0.1), N = Math.round(HOURS * 3600 * TS / 0.1);
+  const stepsPer = Math.round(P.every * 60 * TS / 0.1), perMin = Math.round(60 * TS / 0.1), stay = (P.stay || 1) * perMin, N = Math.round(HOURS * 3600 * TS / 0.1);
   const visits = [], newT = [], clears = [];
   let firstReact = null, rx = 0, tier0 = 0, lastCleared = 0;
   const tryAt = n => { const r = g.heatTry(g.heatOf(g.state.region)); return { rate: r.rate, mpm: r.magicPerMin }; };
@@ -35,7 +37,7 @@ function run(P, seed) {
   for (let t = 0; t < N; t++) {
     g.step(0.1);
     if (t % 10 === 9 || t % stepsPer === 0) for (const e of g.drainFx()) if (e.type === "react") { rx++; if (firstReact == null) firstReact = realMin(g.state.time); }
-    if (t % stepsPer !== 0) continue;
+    if (t % stepsPer >= stay || t % stepsPer % perMin !== 0) continue;
     const s = g.state, mins = realMin(s.time);
     // 试跑看收益：勤快每 5 分钟才看一次，免得太慢
     const look = !s.raid && mins >= nextTry;
@@ -62,7 +64,8 @@ const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? 
 const pct = (n, d) => d ? Math.round(n / d * 100) : null;
 
 const runs = [];
-for (const P of PERSONAS) for (const seed of SEEDS) {
+const ONLY = process.env.PERSONAS ? process.env.PERSONAS.split(",") : null;   // 只跑其中几种（读数表不全，只看单局输出）
+for (const P of PERSONAS.filter(p => !ONLY || ONLY.includes(p.id))) for (const seed of SEEDS) {
   const t0 = Date.now(); const r = run(P, seed); runs.push(r);
   console.error(`${P.name} 种子 ${seed}：${((Date.now() - t0) / 1000).toFixed(0)} 秒，档 ${r.tier} 区 ${r.region} 星 ${r.star}，累计金币 ${r.gold.toExponential(2)}`);
 }
@@ -70,6 +73,7 @@ for (const P of PERSONAS) for (const seed of SEEDS) {
 const by = id => runs.filter(r => r.persona === id);
 const sum = {};
 for (const P of PERSONAS) {
+  if (!by(P.id).length) continue;
   const rs = by(P.id), vs = rs.flatMap(r => r.visits);
   const withOps = vs.filter(v => v.ops.length), withUse = vs.filter(v => v.ops.some(k => k !== "pack_open"));
   const tried = vs.filter(v => v.before && v.after);
@@ -87,6 +91,7 @@ for (const P of PERSONAS) {
     clearNormalH: rs.map(r => (r.clears.find(c => c.tier === 0) || {}).h ?? null),
   };
 }
+if (ONLY) { console.log(JSON.stringify(sum, null, 1)); process.exit(0); }
 sum.G6 = SEEDS.map((seed, i) => +(sum.idle.gold[i] / sum.busy.gold[i]).toFixed(2));
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify({ hours: HOURS, seeds: SEEDS, summary: sum }, null, 1) + "\n");

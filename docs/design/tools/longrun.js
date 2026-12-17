@@ -4,13 +4,13 @@
 //   node docs/design/tools/longrun.js <小时> <种子>
 const fs = require("fs"), path = require("path");
 const R = path.resolve(__dirname, "../../..");
-const DATA = JSON.parse(fs.readFileSync(R + "/content/tower.json", "utf8"));
+const DATA = JSON.parse(fs.readFileSync(process.env.TOWER_JSON || R + "/content/tower.json", "utf8"));   // TOWER_JSON：拿另一份内容表对照
 const { createGame } = require(R + "/playtest/core.js");
 const HOURS = +process.argv[2] || 60, SEED = +process.argv[3] || 7;
 const g = createGame(DATA, null, { seed: SEED });
-const act = require(R + "/playtest/policy.js")(g, DATA);
+const act = require(R + "/playtest/policy.js")(g, DATA, { pick: process.env.LONGRUN_PICK || "score", btal: process.env.LONGRUN_BTAL !== "0", seed: SEED });   // 默认点层主专精（LONGRUN_BTAL=0 不点，12-17 以前的读数是不点的）；LONGRUN_PICK=try：会试装的打法
 const head = ["hours", "tier", "region", "opened", "cleared", "star", "total_gold", "talent_lv", "floors", "packs", "stop_rate", "items", "mobs", "glyphs"];
-const out = path.resolve(__dirname, "../data/longrun");
+const out = process.env.LONGRUN_OUT || path.resolve(__dirname, "../data/longrun");   // LONGRUN_OUT：试数时写到别处，不盖提交的读数
 fs.mkdirSync(out, { recursive: true });
 const file = `${out}/seed-${SEED}.csv`;
 fs.writeFileSync(file, head.join(",") + "\n");
