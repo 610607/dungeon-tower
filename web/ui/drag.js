@@ -111,9 +111,11 @@
     if (!to) { const row = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs; let mi = -1, mp = Infinity; row.forEach((x, si) => { const q = power(k, findAny(k, x)); if (q < mp) { mp = q; mi = si; } }); if (mi >= 0) to = { fi, si: mi }; }
     if (to) { place(k, u, to.fi, to.si); ui.pick = null; }
   }
-  for (const host of ["page-body", "floorpane"]) {
-    $(host).addEventListener("contextmenu", e => { const c = (ui.tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
-    $(host).addEventListener("dblclick", e => { const c = (ui.tab === "here" || onFloor(e)) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
+  // 桌面左下候选也能双击、右键直接装上（#260；仓库页的格子不算）
+  const quickOk = (host, e) => ui.tab === "here" || onFloor(e) || (host === "stash" && ui.tab !== "bag");
+  for (const host of ["page-body", "floorpane", "stash"]) {
+    $(host).addEventListener("contextmenu", e => { const c = quickOk(host, e) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
+    $(host).addEventListener("dblclick", e => { const c = quickOk(host, e) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
   }
   document.addEventListener("click", e => { if (performance.now() < swallowUntil) { swallowUntil = 0; e.stopPropagation(); e.preventDefault(); } }, true);
   addEventListener("keydown", e => { if (e.key === "Escape" && drag) endDrag(); });

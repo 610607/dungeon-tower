@@ -42,3 +42,6 @@
 .bpanel .bp-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; }
 /* 相性（12-16 甲）：有相性的那种状态，名字用金色，说明写好处 */
 .htip.bpanel .kw-ln.aff b { color:#ffc94a; }
+/* 钉住的候选小卡（#260）：别的页签下点左下候选，带“装上”“去布置” */
+.bpanel.pinned { pointer-events:auto; }
+.bpanel .pin-acts { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; }

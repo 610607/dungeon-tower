@@ -109,6 +109,7 @@
       b.classList.toggle("on", w === ui.tab);
     }
     $("coach").hidden = ui.tab !== "here";
+    if ($("app").dataset.tab !== ui.tab) $("app").dataset.tab = ui.tab;  // 桌面仓库页对调两块（responsive.css，#260）
     if (ui.tab === "bag" && ui.wkTab === "cube" && !G.featOpen("merge")) ui.wkTab = "store";
     renderFloorPane();
     if (ui.tab === "team" && document.activeElement?.matches("select[data-wearer]")) return;

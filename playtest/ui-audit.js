@@ -82,9 +82,8 @@ const waive = (screen, out) => {
 const STATES = {
   // 槽只在战斗区的卡上（12-16 布置栏收成一行按钮）：点画布上第一张部下卡
   'here-slot': async p => { const h = (await p.evaluate(() => window.__hits())).find(x => x.kind === 'mob'); await p.mouse.click(h.cx, h.cy); },
-  // 桌面仓库常驻左下（方案甲）：在别的页签（目标）点左下仓库的一件，右边换回布置页出它的整卡；手机照旧点合成页仓库
-  // （桌面合成页里左下换成候选格，点了是放上台，不出整卡）
-  'bag-sel': async p => { const st = p.locator('#stash .dk-grid .cell[data-uid]'); if (await st.count()) { await p.locator('#page-nav [data-w=goal]').click(); await p.waitForTimeout(300); await st.nth(1).click({ timeout: 1500 }); return; } await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
+  // 仓库页选一件：桌面仓库页对调以后（#260）格子在右栏（#stash），整卡在左下（#page-body）；手机照旧点合成页仓库
+  'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#stash .wk-grid .cell[data-uid], #page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
 };
 
 (async () => {

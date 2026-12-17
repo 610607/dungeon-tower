@@ -42,8 +42,30 @@
       <${Raw} as="div" class="dk-bar" markup=${bar.main} />
       ${PHONE() && ui.dkDetail && bar.card ? html`<${Raw} as="div" class="dk-sheet" markup=${`<div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}`} />` : null}`;
   }
+  // 桌面布置页什么都没选时：右栏放本层战报（#260，数据是 G.floorReport，docs/report-api.md）
+  const ENDS = ["dead", "dual", "fled", "captured", "escaped", "pass"];
+  const pct = x => x == null ? "—" : Math.round(x * 100) + "%";
+  const avgTags = o => Object.entries(o || {}).filter(([, v]) => v >= 0.1).sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([id, v]) => t("fr_tag", { name: t("cond." + id), n: v.toFixed(1) })).join(" · ") || t("fr_none");
+  function FloorReport({ fi }) {
+    const r = G.floorReport(fi), now = r && r.now, prev = r && r.prev, depth = S().floors[fi].depth;
+    const tip = html`<div class="fr-tip">${t("dk_idle_tip_wide")}</div>`;
+    if (!now || !now.n) return html`<div class="fr"><h3>${t("fr_title", { n: depth })}</h3><div class="fr-l dim">${t("fr_empty")}</div>${tip}</div>`;
+    const box = (lab, val, sub) => html`<div class="fr-box"><small>${lab}</small><b>${val}</b>${sub ? html`<small>${sub}</small>` : null}</div>`;
+    const ends = ENDS.filter(k => now.ends && now.ends[k]).map(k => t("fr_end." + k) + " " + now.ends[k]).join(" · ") || t("fr_none");
+    const rx = (now.rx || []).map(x => t("fr_rx", { name: t("reaction." + x.id), n: x.n })).join(" · ") || t("fr_none");
+    return html`<div class="fr">
+      <h3>${t("fr_title", { n: depth })} <small>${t("fr_count", { n: now.n })}</small></h3>
+      <div class="fr-row">${box(t("fr_stay"), pct(now.stay))}${box(t("fr_gain"), nf(Math.round(now.gain || 0)), t("fr_avg", { n: nf(Math.round(now.gainAvg || 0)) }))}${box(t("fr_pass"), t("fr_people", { n: (now.ends && now.ends.pass) || 0 }))}</div>
+      <div class="fr-l"><b>${t("fr_ends")}</b>${ends}</div>
+      <div class="fr-l"><b>${t("fr_rxh")}</b>${rx}</div>
+      <div class="fr-l"><b>${t("fr_in")}</b>${avgTags(now.in)}<br /><b>${t("fr_out")}</b>${avgTags(now.out)}</div>
+      ${prev && prev.n ? html`<div class="fr-l dim"><b>${t("fr_prev")}</b>${t("fr_prev_l", { stay: pct(prev.stay), gain: nf(Math.round(prev.gain || 0)), n: prev.n })}</div>` : null}
+      ${tip}</div>`;
+  }
   function HerePage() {
     const fi = floorPrep(), idle = !ui.pick && !ui.slotSel, ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
+    if (WIDE() && idle) return html`<div class="dk dk-side report" data-floor=${fi}><div class="dk-bar"><${FloorReport} fi=${fi} /></div></div>`;
     if (WIDE()) return html`<div class=${`dk dk-side${idle ? " idle" : ""}`} data-ready=${ready} data-floor=${fi}><${Raw} as="div" class="dk-bar" markup=${barHtml(fi).main} /></div>`;
     return html`<div class=${`dk compact${idle ? " idle" : ""}`} data-ready=${ready} data-floor=${fi}><${FloorHead} fi=${fi} /><${HereSide} fi=${fi} /></div>`;
   }
