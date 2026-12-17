@@ -962,6 +962,9 @@ impl Game {
             })
         };
         let ok = |b: bool| json!({ "ok": b });
+        if self.s.preset_wait.is_some() && Self::preset_blocks(name) {
+            return json!({ "ok": false, "err": "preset_wait" });
+        }
         match name {
             "openPack" => self.open_pack().unwrap_or_else(|| ok(false)),
             "buyRune" | "dig" | "buySkillSlot" => {
@@ -1102,6 +1105,11 @@ impl Game {
             "specApply" => ok(self.spec_apply(u(0))),
             "specSwap" => ok(self.spec_swap(u(0))),
             "specPick" => ok(self.spec_pick(u(0), &s(1), &s(2))),
+            "presetSave" => ok(self.preset_save(ix(0))),
+            "presetName" => ok(self.preset_name(ix(0), &s(1))),
+            "presetPlan" => self.preset_plan(ix(0)),
+            "presetSwitch" => self.preset_switch(ix(0)),
+            "presetCancel" => ok(self.preset_cancel()),
             "setForm" => {
                 let id = args.get(1).and_then(Value::as_str);
                 ok(self.set_form(args.first().unwrap_or(&Value::Null), id))

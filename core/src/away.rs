@@ -129,6 +129,8 @@ impl Game {
             // 推进期间的计数：rx:反应、rxf:层:反应、end:结局、endfi:结局:层、spawn 来客
             "stat": stat,
             "mobXp": 0,
+            // 推进期间换上的整塔预设（没换是空）
+            "preset": a["preset"],
             "huntRegion": if packs > Fx::ZERO && hunt { json!(rid) } else { Value::Null },
         }));
     }

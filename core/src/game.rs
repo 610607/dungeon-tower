@@ -664,6 +664,8 @@ impl Game {
         for r in &self.db.c.regions {
             self.s.pack_cd.insert(r.id, r.pack_cd);
         }
+        // 第一份预设开局就是当前布置
+        self.preset_save(0);
         self.fx.clear();
     }
 
