@@ -3,7 +3,7 @@
   let pageHtml = "", lastTab = null, revealForm = false, teamJump = false, hereKey = "";
   let treePan = null, treeSwallow = 0;
   // 树框：手指拖动走原生滚动；鼠标按住也能拖。拖过了不算点
-  $("page-body").addEventListener("pointerdown", e => {
+  document.addEventListener("pointerdown", e => {
     const tw = e.target.closest(".twrap"); if (!tw) return;
     if (e.pointerType === "mouse" && e.button === 0) treePan = { tw, x: e.clientX, y: e.clientY, l: tw.scrollLeft, t: tw.scrollTop, moved: false };
   });
@@ -14,7 +14,7 @@
     if (p.moved) { p.tw.scrollLeft = p.l - dx; p.tw.scrollTop = p.t - dy; }
   });
   addEventListener("pointerup", () => { if (treePan?.moved) { treeSwallow = performance.now() + 250; treePan.tw.classList.remove("panning"); } treePan = null; });
-  $("page-body").addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener("click", e => { if (performance.now() < treeSwallow && e.target.closest(".twrap")) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 树的缩放：按钮、滚轮、双指。以指着的那一点为中心缩放，缩完那一点还在原处
   const TZ_MIN = 0.5, TZ_MAX = 1.8;
   function applyZoom() { document.documentElement.style.setProperty("--tz", ui.treeZoom); }

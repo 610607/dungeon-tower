@@ -21,6 +21,9 @@ TALENTS.update({k[2:]: i for k, i in layout["extra"].items() if k.startswith("t.
 with open(os.path.join(libart.HERE, 'beasts.json')) as source:
     BEASTS = json.load(source)
 BOSS_TALENTS = dict(pow=skills["burst"], cd=skills["clock"], skill2=skills["cards"], hp=skills["heart"], regen=skills["potion"], revive=skills["wing"], mob_atk=24, mob_regen=skills["potion"], mob_revive=skills["wing"], rise_x=62)
+BOSS_TALENTS.update(chase=74, knell=skills["hourglass"], hellfire=7, hoard=66,
+                    chill=layout["extra"]["item.frost"], usher=skills["wing"],
+                    reave=23, echo=TALENTS["rx_echo"], doubt=skills["chain"], funeral=skills["stair"])
 
 
 def build(data):
