@@ -316,6 +316,10 @@ impl Host for Game {
         }
         let r = &self.db.c.reactions[self.db.rx_rows[row as usize]];
         let id = r.id;
+        // 期间有效的反应（负重、封存、惊焰、破胆）本来就不消耗，不占首次免耗，也不标成免耗
+        if r.keep.is_some() {
+            return false;
+        }
         // 留手：首次免耗只用在消耗所选标签的反应上（别的反应照常消耗，不占这一次）
         if let Some(p) = self.lord_pick(fi, "free_pick") {
             let eats = r.eat == Some(p) || r.sub.as_ref().is_some_and(|m| m.contains_key(&p));

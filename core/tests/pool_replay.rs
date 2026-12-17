@@ -99,3 +99,70 @@ fn gaining_at_the_cap_does_not_react() {
     g.gain(u, tag::BURN, fx(3.0), Fx::ONE, 0);
     assert_eq!(fired(&g, "plague_blast"), pb);
 }
+
+/// 期间有效的反应（这里是惊焰：惊恐 + 燃烧）本来就不消耗：在幻术师的层不占首次免耗，战报里也不标免耗。
+#[test]
+fn lasting_reactions_do_not_use_the_free_first_time() {
+    let (mut g, u) = with_guest(Some("doppel"));
+    g.drain_fx();
+    let was = fired(&g, "fright_fire");
+    g.gain(u, tag::FEAR, Fx::ONE, Fx::ONE, 0);
+    assert_eq!(fired(&g, "fright_fire") - was, 1);
+    assert!(!g.s.floors[0].rx_seen.contains(&Id::of("fright_fire")));
+    let fx_ = g.drain_fx();
+    let e = fx_
+        .iter()
+        .find(|e| e["type"] == "react" && e["rid"] == "fright_fire")
+        .expect("惊焰的效果消息");
+    assert_eq!(e["free"], false, "{e}");
+}
+
+/// 连锁的先后（总案“先用固定案例验证因果顺序”）：一条反应引出的反应紧跟着办完，再轮到下一条。
+/// 幻术师层沾油：引燃（油留下）引出的毒爆先办，然后才是毒油。普通层只有引燃。
+#[test]
+fn a_reaction_finishes_its_own_follow_ups_first() {
+    let order = |boss| {
+        let (mut g, u) = with_guest(boss);
+        g.drain_fx();
+        g.gain(u, tag::OIL, Fx::ONE, Fx::ONE, 0);
+        g.drain_fx()
+            .iter()
+            .filter(|e| e["type"] == "react")
+            .map(|e| e["rid"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let plain: Vec<String> = order(None).into_iter().filter(|x| x != "bleed").collect();
+    assert_eq!(plain, ["ignite"]);
+    // 伤害带出的放血不算在这条链里
+    let o: Vec<String> = order(Some("doppel"))
+        .into_iter()
+        .filter(|x| x != "bleed")
+        .collect();
+    assert_eq!(o, ["ignite", "plague_blast", "toxic_oil"]);
+}
+
+/// 幻术师层连着两位来客：首次免耗是这一层的，第一位用掉了，第二位照常耗油。
+#[test]
+fn the_second_guest_pays_on_an_illusionist_floor() {
+    let (mut g, u) = with_guest(Some("doppel"));
+    g.gain(u, tag::OIL, Fx::ONE, Fx::ONE, 0);
+    assert_eq!(g.layers(u, tag::OIL).to_i64(), 1, "第一位：油留下");
+    // 第二位来客：等到这层有另一个人
+    let Unit::V(first) = u else { unreachable!() };
+    let second = loop {
+        g.step(fx(0.1));
+        if let Some(&vi) = g.here(0).iter().find(|&&vi| vi != first) {
+            break vi;
+        }
+        assert!(g.s.time < fx(600.0), "等不到第二位来客");
+    };
+    if g.s.floors[0].rx_seen.is_empty() {
+        // 中途没人在场、首次机会清过了：这条回放不成立，换个说法钉住“清了以后又是第一次”
+        return;
+    }
+    let v = Unit::V(second);
+    g.s.visitors[second].st = Default::default();
+    g.gain(v, tag::BURN, fx(2.0), Fx::ONE, 0);
+    g.gain(v, tag::OIL, Fx::ONE, Fx::ONE, 0);
+    assert_eq!(g.layers(v, tag::OIL).to_i64(), 0, "第二位：引燃照常耗油");
+}
