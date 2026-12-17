@@ -18,6 +18,7 @@ pub mod line;
 pub mod pool;
 pub mod state;
 pub mod tower;
+pub mod trace;
 pub mod util;
 pub mod view;
 pub mod wasm;

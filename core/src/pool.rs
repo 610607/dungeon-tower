@@ -5,8 +5,9 @@ use crate::fight::{elem_tag, tag_elem, Ev, Unit};
 use crate::fx::{fx, Fx};
 use crate::game::Game;
 use crate::state::{tag, Uid};
+use crate::trace::who;
 use crate::util::{max, nn, or, round};
-use engine::rules::pool::{self, Done, Host, Nest, Row, Table, When};
+use engine::rules::pool::{self, Done, Host, How, Nest, Row, Table, When};
 use engine::rules::ratio::Ratio;
 use engine::rules::tags::Bag;
 use serde_json::json;
@@ -37,6 +38,10 @@ impl Game {
         };
         let db = self.db.clone();
         pool::gain(self, &db.pool, (u, fi), t, n, Some(dp));
+    }
+    /// 拿走几层（消退、治好了）：走引擎的标签池，不引出反应。
+    pub fn shed(&mut self, u: Unit, t: u32, n: Fx, fi: usize) {
+        pool::take(self, (u, fi), t, round(n).to_i64() as i32);
     }
     /// 两个标签都在、一直生效的反应（负重、封冻、惊焰、动摇）。
     pub fn keep_on(&self, u: Unit, key: &str) -> Option<&data::Reaction> {
@@ -227,6 +232,22 @@ impl Host for Game {
     fn cap(&self, t: u32) -> i32 {
         self.tag_max(t).to_i64() as i32
     }
+    /// 每一次层数变化记一条事实。
+    fn moved(&mut self, (u, fi): Self::Who, t: u32, was: i32, now: i32, how: How) {
+        self.fact(|g| {
+            let (how, row) = match how {
+                How::Gain => ("gain", None),
+                How::Take => ("take", None),
+                How::Add(r) => ("add", Some(r)),
+                How::Eat(r) => ("eat", Some(r)),
+                How::Floor(r) => ("floor", Some(r)),
+                How::Sub(r) => ("sub", Some(r)),
+                How::Mul(r) => ("mul", Some(r)),
+            };
+            let rid = row.map(|r| g.db.c.reactions[g.db.rx_rows[r as usize]].id);
+            json!({ "type": "tag", "fi": fi, "who": who(g, u), "tag": tag::NAMES[t as usize], "was": was, "now": now, "how": how, "rid": rid })
+        });
+    }
     /// 记下施加时的强度（持续伤害按它算，取大的）。反应里加的层数沿用原来的，没有就按陷阱强度。
     fn grew(&mut self, (u, _): Self::Who, t: u32, _was: i32, _now: i32, dp: Option<Fx>) {
         let dp = dp.unwrap_or_else(|| self.dp_of(u, t).unwrap_or(self.pw()));
@@ -247,7 +268,12 @@ impl Host for Game {
         );
     }
     /// 幻术师：本层每种反应第一次发生时不消耗。
-    fn free(&mut self, (_, fi): Self::Who, row: u32) -> bool {
+    fn free(&mut self, (u, fi): Self::Who, row: u32) -> bool {
+        // 一条反应从这里开始办（引擎每办一行先问免不免耗），到 fired 办完。
+        self.fact_begin(|g| {
+            let r = &g.db.c.reactions[g.db.rx_rows[row as usize]];
+            json!({ "type": "react", "fi": fi, "who": who(g, u), "rid": r.id, "keep": r.keep.is_some() })
+        });
         if fi >= self.s.floors.len() || !self.dom(fi).is_some_and(|d| d.free_first) {
             return false;
         }
@@ -374,6 +400,12 @@ impl Host for Game {
             Unit::V(vi) => (Some(self.s.visitors[vi].id), None),
             Unit::Mob(m) | Unit::Boss(m) => (None, Some(m)),
         };
+        self.fact_close(|_| {
+            let eaten = done
+                .eaten
+                .map(|(t, n)| json!({ "tag": tag::NAMES[t as usize], "n": n }));
+            json!({ "free": done.free, "spared": done.spared, "eaten": eaten, "n": dsum })
+        });
         self.push_fx(json!({ "type": "react", "fi": fi, "vid": vid, "to": to, "rid": r.id, "n": dsum, "free": done.free }));
         // 魔导师：本层每发生一次反应，所有在场单位叠燃烧
         if let Some(k) = rx_burn {

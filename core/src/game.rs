@@ -256,6 +256,8 @@ pub struct Game {
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
     /// 反应引出反应的深度（引擎标签池的嵌套计数，到连锁上限不再引出）。不进存档。
     pub(crate) nest: engine::rules::pool::Nest<(crate::fight::Unit, usize)>,
+    /// 事实记录（`trace.rs`）：开着时每件事记一条，给回放和演出读。不进存档，不影响规则。
+    pub(crate) trace: crate::trace::Trace,
 }
 
 /// [0,1) 里均匀的一个数，精确到万分之一（取高位乘一万）。
@@ -274,6 +276,7 @@ impl Game {
             cas: engine::rules::chain::Cascade::new(0),
             bands: Default::default(),
             nest: Default::default(),
+            trace: Default::default(),
         };
         g.start_new(seed);
         g
@@ -310,6 +313,10 @@ impl Game {
                 // 时间放最前面（和原来新建一个再并进去一样）
                 m.shift_insert(0, "at".into(), json!(self.s.time));
             }
+        }
+        // 反应另有一条更全的事实（pool.rs），这里不重复抄
+        if self.trace.on() && ev["type"] != "react" {
+            self.trace.put(self.s.time, ev.clone());
         }
         self.fx.push(ev);
         if self.fx.len() > 400 {

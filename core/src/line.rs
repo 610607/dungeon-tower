@@ -176,8 +176,12 @@ impl Game {
                 if let Some(t) = r.mul.and_then(|t| tag::of(&t)) {
                     let cur = self.layers(c, t);
                     let mx = self.tag_max(t);
+                    let now = min(mx, cur * fx(2.0));
                     if let Some(st) = self.st_mut(c) {
-                        st.set(t, min(mx, cur * fx(2.0)));
+                        st.set(t, now);
+                    }
+                    if now != cur {
+                        self.fact(|g| json!({ "type": "tag", "fi": fi, "who": crate::trace::who(g, c), "tag": tag::NAMES[t as usize], "was": cur, "now": now, "how": "line_mul" }));
                     }
                 }
                 if let Some(s) = r.stun {
