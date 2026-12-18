@@ -164,7 +164,7 @@ start_mob_ilvl,15
 step_rar_k,0.08
 tick_s,3
 tier_boss_lv,"[20, 30, 40]"
-tier_curve,"[1, 0.85, 0.75]"
+tier_curve,"[1, 0.85, 0.7]"
 tier_glyph_max,"[3, 5, 7]"
 tier_gold,"[1, 3000, 2710000]"
 tier_hp,"[1, 1800, 1050000]"
