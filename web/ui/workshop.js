@@ -142,7 +142,8 @@
     for (let li = 0; li < (o.lines || []).length; li++) for (let p = 0; p < open; p++) return li * 3 + p;
     return null;
   }
-  function wkCard(kind, o) {
+  // lead：桌面布置页把“装备/卸下”放进卡底同一排（#260 后续，设计者 12-18：不要单独一块大按钮）
+  function wkCard(kind, o, lead = "") {
     const st = S(), placed = G.placeOf(kind, o.uid), now = performance.now();
     if (kind === "boss") affSel = null;
     else if (affSel == null || !slotAt(o, affSel) || affSel % 3 >= openN(o)) affSel = defAff(o);
@@ -215,7 +216,7 @@
       <div class="wk-rows">${rows.join("")}</div>
       ${note ? `<div class="wk-note">${note}</div>` : ""}
       <div class="wk-extra">${extra}</div>
-      <div class="wk-btns">${left}<div class="right">${right}</div></div>
+      <div class="wk-btns">${lead}${left}<div class="right">${right}</div></div>
     </div>`;
   }
   // 地城页的只读详情卡用（ro）

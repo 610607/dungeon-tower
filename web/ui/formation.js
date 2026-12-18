@@ -143,13 +143,16 @@
     else if (sk) main = btn("put", t("dk_pick_card"), "main", true);
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);
     const show = cand || occ;
+    // 桌面有卡时，主按钮和“返回”进卡底那一排，不另起一条（设计者 12-18）
+    const backBtn = wkBack ? `<button class="sub" data-wkback="1">${t("wk_back")}</button>` : "";
+    const lead = !PHONE() && show ? main + backBtn : "";
     const nS = show && k !== "boss" ? G.socketsOf(show) : 0;
     const sub = show && PHONE() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
     // 手机：底部详情层用简卡。桌面：现役和选中并排（方案甲），选中那张用仓库的整卡（镶嵌、锁定、分解都在上面）
     const card = !show ? "" : PHONE() ? readCard(k, show)
-      : cand && occ ? `<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show)}</div></div>`
-      : wkCard(k, show);
+      : cand && occ ? `<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show, lead)}</div></div>`
+      : wkCard(k, show, lead);
     const mini = !PHONE() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
-    const back = wkBack ? `<button class="sub" data-wkback="1">${t("wk_back")}</button>` : "";
-    return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}${back}</div>`, card };
+    const acts = lead ? "" : `<div class="bar-acts">${main}${sub}${backBtn}</div>`;
+    return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}${acts}`, card };
   }
