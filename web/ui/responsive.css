@@ -171,6 +171,19 @@
   #page-body .fr-l { background:#22254c; border-radius:8px; padding:8px 12px; margin:8px 0; }
   #page-body .fr-l b { color:#e9d9b9; margin-right:4px; }
   #page-body .fr-tip { margin-top:12px; }
+  /* 对比逐条标升降（#269） */
+  #page-body .drag-h { background:var(--panel); color:var(--gain); border:1px solid var(--gain); font-weight:800; padding:6px 10px; border-radius:6px; margin-bottom:6px; }
+  #page-body .dk-pair .ln.ln-lose { box-shadow:inset 3px 0 var(--loss); }
+  #page-body .dk-pair .ln.ln-gain { box-shadow:inset 3px 0 var(--gain); }
+  #page-body .dk-pair .ln-d { display:block; font-style:normal; font-size:12px; line-height:12px; }
+  #page-body .dk-pair .ln-up .ln-d { color:var(--gain); } #page-body .dk-pair .ln-dn .ln-d { color:var(--loss); }
+  #page-body .cmp-tag { margin-left:8px; padding:0 6px; border-radius:4px; background:var(--crimd); color:var(--loss); font-size:12px; font-weight:800; }
+  #page-body .lf { margin-top:12px; background:#22254c; border-radius:8px; padding:8px 12px; }
+  #page-body .lf h4 { margin:0 0 4px; font-size:14px; color:#ffe299; }
+  #page-body .lf-r { font-size:13px; line-height:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #page-body .lf-r small { color:#a9a6c9; margin-right:8px; }
+  #page-body .lf-r .dim { color:#a9a6c9; font-size:12px; }
+  #page-body .lf-r .up { color:var(--gain); font-weight:800; }
   #page-body .wk-body { grid-template-columns:minmax(0, 1fr); grid-template-areas:"bench" "foot"; grid-template-rows:auto minmax(0, 1fr); }
   #page-body .wk-body > .cb-side { display:none; }
   #page-body .wk-body > .cb-foot { border-top:0; }

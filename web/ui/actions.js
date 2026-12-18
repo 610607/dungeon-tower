@@ -54,7 +54,7 @@
     else if (d.sk) { scrapKind = d.sk; scrapSel = null; ui.peek = null; armKey = null; dirty = true; return; }
     else if (d.sr != null) { scrapRar = +d.sr; scrapSel = null; ui.peek = null; armKey = null; dirty = true; return; }
     else if (d.fpop) { wkFpop = !wkFpop; dirty = true; return; }
-    else if (d.wf) { if (d.wf === "unl") wkUnl = !wkUnl; else if (d.wf === "idle") wkIdle = !wkIdle; else wkOpen = !wkOpen; wkRank = new Map(); dirty = true; return; }
+    else if (d.wf) { if (d.wf === "unl") wkUnl = !wkUnl; else if (d.wf === "idle") wkIdle = !wkIdle; else if (d.wf === "junk") wkJunk = !wkJunk; else wkOpen = !wkOpen; wkRank = new Map(); dirty = true; return; }
     else if (d.wsort) { wkSort = d.wsort; wkRank = new Map(); dirty = true; return; }
     else if (d.goslot) {
       // 仓库卡“去 Bn”：跳到层主页选中它的槽，层主页给“回仓库”
@@ -74,6 +74,7 @@
     else if (d.mmerge) r = G.mergeMob(+d.mmerge);
     else if (d.feed) r = G.feedBoss(+d.feed);
     else if (d.lock) r = G.lockItem(+d.lock);
+    else if (d.junk) r = G.junkItem(+d.junk);
     else if ((d.scrap || d.scrapm) && needSure(d.scrap ? "item" : "mob", +(d.scrap || d.scrapm)) && !armed("s:" + (d.scrap || d.scrapm))) { arm("s:" + (d.scrap || d.scrapm)); return; }
     else if (d.scrap) { r = G.scrap(+d.scrap); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
     else if (d.scrapm) { r = G.scrapMob(+d.scrapm); if (r.ok) { toast(t("scrap_got", { d: r.dust, m: nf(r.magic) })); setSel(null); } }
@@ -109,6 +110,7 @@
     else if (d.feat) { G.setAutoFeat(d.feat, !G.autoOn(d.feat)); lastTab = null; }
     else if (d.toggle) { if (d.toggle === "open") G.setAutoOpen(!S().autoOpenOn); else G.setAutoScrap(!S().autoScrapOn); lastTab = null; }
     else if (d.scraprar != null) { G.setAutoScrap(S().autoScrapOn, +d.scraprar); lastTab = null; }
+    else if (d.quicktog) { quickOff = !quickOff; saveUi(); lastTab = null; dirty = true; return; }
     else if (d.rmtog) { rmUser = !rmUser; RM = RM_SYS || rmUser; document.documentElement.classList.toggle("still",RM); saveUi(); lastTab = null; dirty = true; return; }
     else if (d.td) { doTodo(d.td); return; }
     else if (d.dk) { ui.dkKind = d.dk; ui.onlyBetter = null; if (ui.slotSel && ui.slotSel.kind !== ui.dkKind) ui.slotSel = null; ui.pick = null; ui.dkDetail = false; }

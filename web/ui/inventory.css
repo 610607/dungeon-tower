@@ -172,7 +172,7 @@
 .wk-btns button { height:44px; width:124px; padding:0 4px; font-weight:800; font-size:12px; white-space:nowrap; }
 .wk-btns button.wide { width:254px; }
 .wk-btns button.n3 { width:124px; }
-.wk-btns .right { flex:1 0 100%; display:flex; gap:6px; }
+.wk-btns .right { flex:1 0 100%; display:flex; flex-wrap:wrap; gap:6px; }
 .wk-btns .right:empty { display:none; }
 .wk-btns .right button { width:124px; }
 .wk-btns button.short { opacity:.55; }

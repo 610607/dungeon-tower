@@ -22,6 +22,8 @@
       runeSel: null,      // 天赋页选中的节点
       btUid: null,        // 层主专精看的哪个层主
       btSel: null,        // 层主专精选中的节点
+      loot: [],           // 最近掉落（界面自己记，不进存档）{at, src, kind, uid}
+      dragOver: null,     // 桌面拖动时悬停的格位 {kind, fi, si}
       paused: false,
       speed: 1,
     };

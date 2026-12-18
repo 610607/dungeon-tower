@@ -82,7 +82,7 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   const SAVE_KEY = "dicheng-tower-idle-v5";
   const $ = id => document.getElementById(id);
   const RM_SYS = matchMedia("(prefers-reduced-motion:reduce)").matches;
-  let rmUser = false, RM = RM_SYS;
+  let rmUser = false, RM = RM_SYS, quickOff = false;
   const B = DATA.balance;
   const fmt = (s, a) => s ? s.replace(/\{(\w+)\}/g, (_, k) => (a && a[k] !== undefined) ? a[k] : "") : "";
   function t(path, args) { const i = path.indexOf("."); const [sec, key] = i < 0 ? ["ui", path] : [path.slice(0, i), path.slice(i + 1)]; return fmt(LOC[sec]?.[key] ?? key, args); }
@@ -117,7 +117,7 @@ new Response(new Blob([Uint8Array.from(atob(TOWER_WASM_GZ), c => c.charCodeAt(0)
   window.__T = G;
   const S = () => G.state;
   const UI_KEY = SAVE_KEY + "-ui-strip";
-  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, bagKind: ui.bagKind, wkTab: ui.wkTab, activeFi: ui.activeFi, treeZoom: ui.treeZoom, rmUser, selectedCrew:dolls.company ? ui.teamSel?.uid : undefined })); } catch (e) {} }
+  function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, bagKind: ui.bagKind, wkTab: ui.wkTab, activeFi: ui.activeFi, treeZoom: ui.treeZoom, rmUser, quickOff, selectedCrew:dolls.company ? ui.teamSel?.uid : undefined })); } catch (e) {} }
   let resetting = false;
   // 仅读标记可以稍后合并写入。其他存档、离页、隐藏窗口仍立即写入。
   let seenSaveTimer = null;
@@ -215,7 +215,7 @@ __PAGES__
         const unit = G.findMob(u.selectedCrew);
         if (unit?.visitorId) ui.teamSel = {kind:"mob",id:unit.id,uid:unit.uid};
       }
-      rmUser = !!u.rmUser; RM = RM_SYS || rmUser;
+      rmUser = !!u.rmUser; RM = RM_SYS || rmUser; quickOff = !!u.quickOff;
       if (u.treeZoom > 0) { ui.treeZoom = u.treeZoom; applyZoom(); }
       ui.bagKind = u.bagKind || ui.bagKind;
       if (["store", "cube", "scrap"].includes(u.wkTab)) ui.wkTab = u.wkTab;

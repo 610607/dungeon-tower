@@ -46,8 +46,29 @@
   }
   const ghostXY = () => [drag.lx, drag.ly - (drag.touch ? 40 : 0)];
   function moveGhost() { const [x, y] = ghostXY(); drag.ghost.style.transform = `translate(${x - 34}px,${y - 34}px)`; }
+  // 桌面拖到格位上时，右栏先出那一格的对比（#269），松手或拖走就恢复
+  function dragTarget() {
+    const [x, y] = ghostXY(), el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const hit = el === cv ? hitAt({ clientX: x, clientY: y }, false, true) : null;
+    const tg = hit && ["boss", "mob", "item"].includes(hit.kind) ? [hit.kind, hit.fi, hit.si] : formationCell(el)?.dataset.slot?.split(":");
+    if (!tg || tg[0] !== drag.kind || +tg[1] !== ui.activeFi) return null;
+    if (drag.from && drag.from.fi === +tg[1] && drag.from.si === +tg[2]) return null;
+    return { kind: tg[0], fi: +tg[1], si: +tg[2] };
+  }
+  function dragPeek() {
+    if (!WIDE() || ui.tab !== "here") return;
+    const tg = dragTarget(), cur = ui.dragOver;
+    if (tg ? cur && cur.fi === tg.fi && cur.si === tg.si && cur.kind === tg.kind : !cur) return;
+    if (!drag.prev) drag.prev = { slotSel: ui.slotSel, pick: ui.pick };
+    ui.dragOver = tg;
+    ui.slotSel = tg || drag.prev.slotSel; ui.pick = tg ? { kind: drag.kind, uid: drag.uid } : drag.prev.pick;
+    renderPage();
+  }
   function endDrag() {
     const d = drag; if (!d) return;
+    if (d.prev) { ui.slotSel = d.prev.slotSel; ui.pick = d.prev.pick; }
+    ui.dragOver = null;
     clearTimeout(d.timer); clearTimeout(d.tabT);
     if (d.ghost) d.ghost.remove();
     for (const c of document.querySelectorAll(".drop-ok,.drop-no,.src")) c.classList.remove("drop-ok", "drop-no", "src");
@@ -61,6 +82,8 @@
   }
   function dropAt() {
     const d = drag, [x, y] = ghostXY();
+    if (d.prev) { ui.slotSel = d.prev.slotSel; ui.pick = d.prev.pick; d.prev = null; }
+    ui.dragOver = null;
     d.ghost.style.display = "none";
     const el = document.elementFromPoint(x, y), slot = el && formationCell(el), toGrid = el && el.closest("#dk-grid");
     // 松手还在原来那张卡上：是手抖着点了一下，不是拖。照点击算，不吞（设计者 12-14：网页上经常要点几次才生效）
@@ -98,7 +121,7 @@
       if (!far) return;
       startDrag();
     }
-    moveGhost(); hoverTab(...ghostXY());
+    moveGhost(); hoverTab(...ghostXY()); dragPeek();
   });
   addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) dropAt(); else endDrag(); });
   addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id) endDrag(); });
@@ -112,7 +135,7 @@
     if (to) { place(k, u, to.fi, to.si); ui.pick = null; }
   }
   // 桌面左下候选也能双击、右键直接装上（#260；仓库页的格子不算）
-  const quickOk = (host, e) => ui.tab === "here" || onFloor(e) || (host === "stash" && ui.tab !== "bag");
+  const quickOk = (host, e) => !quickOff && (ui.tab === "here" || onFloor(e) || (host === "stash" && ui.tab !== "bag"));
   for (const host of ["page-body", "floorpane", "stash"]) {
     $(host).addEventListener("contextmenu", e => { const c = quickOk(host, e) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
     $(host).addEventListener("dblclick", e => { const c = quickOk(host, e) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });

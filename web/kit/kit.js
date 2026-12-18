@@ -45,11 +45,11 @@
   // 一件东西的格子（老的 cellHtml()）：kind = item / mob / boss
   // extra：紧跟在 cell 后面的类名（合成台的产出格 cb-out）
   function Cell({ kind, o, slot, sel, dim, mark, tag, sock, count, nodrag, extra, reward }) {
-    const cls = `cell ${extra ? extra + " " : ""}c-${kind} r${rarOf(kind, o)}${sel ? " sel" : ""}${dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}`;
+    const cls = `cell ${extra ? extra + " " : ""}c-${kind} r${rarOf(kind, o)}${sel ? " sel" : ""}${dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}${o.junk ? " junk" : ""}`;
     const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
     const at = slot ? { "data-slot": slot } : { "data-uid": o.uid, "data-k": kind };
     return html`<button class=${cls} aria-pressed=${slot || sel != null ? String(!!sel) : undefined} ...${at} ...${rewardAttrs(reward)} data-drag=${nodrag ? undefined : "1"}>
-      <div class="art-icon c-art" style=${artStyle(artOf(kind, o, !!slot), 48)}></div><span class="c-lv">${lv}</span><${CellMark} mark=${mark} />${tag ? html`<span class="c-bl">${tag}</span>` : null}${sock && kind !== "boss" ? html`<${SockPips} o=${o} />` : null}${o.lock ? html`<span class="c-br c-lock">${t("lock_mark")}</span>` : count > 1 ? html`<span class="c-br">×${count}</span>` : null}<span class="c-nm">${nameOf(kind, o)}</span>
+      <div class="art-icon c-art" style=${artStyle(artOf(kind, o, !!slot), 48)}></div><span class="c-lv">${lv}</span><${CellMark} mark=${mark} />${tag ? html`<span class="c-bl">${tag}</span>` : null}${sock && kind !== "boss" ? html`<${SockPips} o=${o} />` : null}${o.lock ? html`<span class="c-br c-lock">${t("lock_mark")}</span>` : o.junk ? html`<span class="c-br c-junk">${t("junk_mark")}</span>` : count > 1 ? html`<span class="c-br">×${count}</span>` : null}<span class="c-nm">${nameOf(kind, o)}</span>
     </button>`;
   }
   // 符文格子

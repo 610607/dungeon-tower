@@ -33,7 +33,7 @@
     const key = k + ":" + u; if (scrapSel.has(key)) scrapSel.delete(key); else scrapSel.add(key);
   }
   // 仓库筛选（筛选 ▾）：未锁定、未上阵、有空孔；排序 稀有度 / 等级
-  let wkIdle = false, wkOpen = false, wkSort = "rar", wkFpop = false, wkBack = false;
+  let wkIdle = false, wkOpen = false, wkJunk = false, wkSort = "rar", wkFpop = false, wkBack = false;
   let cubeKind = "item", cubeRar = null, cubeLast = null, scrapKind = "all", scrapRar = null;
   // 点两次才做的键：第一次只把键变成“再点一次”，2 秒内再点才算
   let armKey = null, armUntil = 0;
@@ -60,6 +60,7 @@
       if (!tagOk(k, o, wkTags)) continue;
       const pl = G.placeOf(k, o.uid);
       if (wkIdle && pl) continue;
+      if (wkJunk && !o.junk) continue;
       if (wkOpen && (k === "boss" || G.usedSockets(o) >= G.socketsOf(o))) continue;
       if (!pl && !o.lock && !wkNew.has(o.uid) && k !== "boss") {
         const key = stackKey(k, o), hit = stacks.get(key);
@@ -206,7 +207,7 @@
       if (G.ilvlUpCost(o)) left += cost(G.ilvlUpCost(o), `data-ilvl="${o.uid}"`, t("ilvl_up", { n: G.ilvlTarget(), c: nf(G.ilvlUpCost(o)) }), cs ? "" : "gold wide");
       const sv = kind === "item" ? G.scrapValue(o) : G.scrapMobValue(o);
       const why = placed ? t("why_placed") : o.lock ? t("why_locked") : kind === "item" && G.ITEMS[o.id].unique ? t("unique") : "";
-      right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (placed ? `<button class="gold" data-goslot="${kind}:${placed.fi}:${placed.si}">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
+      right = `<button data-lock="${o.uid}">${o.lock ? t("unlock") : t("lock")}</button>` + (placed ? "" : `<button data-junk="${o.uid}">${o.junk ? t("junk_off") : t("junk_on")}</button>`) + (placed ? `<button class="gold" data-goslot="${kind}:${placed.fi}:${placed.si}">${t("wk_go", { n: st.floors[placed.fi].depth })}</button>` : why ? `<button disabled>${why}</button>` : armed("s:" + o.uid) ? `<button class="arm" data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap_confirm")}</button>` : `<button data-${kind === "item" ? "scrap" : "scrapm"}="${o.uid}">${t("scrap", { n: dIco + nf(sv) })}</button>`);
     }
     const sub = kind === "boss" ? `${t("lv", { n: o.lv })} · ${G.bossSoulsNeed(o) === Infinity ? t("max") : t("boss_xp", { n: o.xp || 0, need: G.bossXpNeed(o) }) + " · " + t("souls_pool", { n: st.souls || 0 })}` : `${LOC.rar[rarOf(kind, o)]} · ${ilvl(o)}${placed ? " · " + t("floor", { n: st.floors[placed.fi].depth }) : ""}`;
     const note = kind === "item" ? `${t("trig", { n: nf(o.trig) })} · ${t("earned", { n: nf(o.earned) })}` : kind === "mob" ? t("earned", { n: nf(o.earned) }) : "";

@@ -49,8 +49,8 @@
     .map(([id, v]) => t("fr_tag", { name: t("cond." + id), n: v.toFixed(1) })).join(" · ") || t("fr_none");
   function FloorReport({ fi }) {
     const r = G.floorReport(fi), now = r && r.now, prev = r && r.prev, depth = S().floors[fi].depth;
-    const tip = html`<div class="fr-tip">${t("dk_idle_tip_wide")}</div>`;
-    if (!now || !now.n) return html`<div class="fr"><h3>${t("fr_title", { n: depth })}</h3><div class="fr-l dim">${t("fr_empty")}</div>${tip}</div>`;
+    const tip = html`<div class="fr-tip">${t(quickOff ? "dk_idle_tip_drag" : "dk_idle_tip_wide")}</div>`;
+    if (!now || !now.n) return html`<div class="fr"><h3>${t("fr_title", { n: depth })}</h3><div class="fr-l dim">${t("fr_empty")}</div>${tip}<${LootFeed} /></div>`;
     const box = (lab, val, sub) => html`<div class="fr-box"><small>${lab}</small><b>${val}</b>${sub ? html`<small>${sub}</small>` : null}</div>`;
     const ends = ENDS.filter(k => now.ends && now.ends[k]).map(k => t("fr_end." + k) + " " + now.ends[k]).join(" · ") || t("fr_none");
     const rx = (now.rx || []).map(x => t("fr_rx", { name: t("reaction." + x.id), n: x.n })).join(" · ") || t("fr_none");
@@ -61,7 +61,20 @@
       <div class="fr-l"><b>${t("fr_rxh")}</b>${rx}</div>
       <div class="fr-l"><b>${t("fr_in")}</b>${avgTags(now.in)}<br /><b>${t("fr_out")}</b>${avgTags(now.out)}</div>
       ${prev && prev.n ? html`<div class="fr-l dim"><b>${t("fr_prev")}</b>${t("fr_prev_l", { stay: pct(prev.stay), gain: nf(Math.round(prev.gain || 0)), n: prev.n })}</div>` : null}
-      ${tip}</div>`;
+      ${tip}<${LootFeed} /></div>`;
+  }
+  // 最近掉落（#269）：已经分解、合掉的不列
+  function LootFeed() {
+    const nowT = performance.now(), rows = [];
+    for (const x of ui.loot) {
+      const o = findAny(x.kind, x.uid); if (!o) continue;
+      const up = x.kind !== "boss" && !G.placeOf(x.kind, o.uid) && G.upTarget(x.kind, o.uid, ui.activeFi);
+      const s = Math.round((nowT - x.at) / 1000), ago = s < 5 ? t("loot_now") : s < 60 ? t("loot_s", { n: s }) : t("loot_m", { n: Math.floor(s / 60) });
+      rows.push(html`<div class="lf-r"><small>${ago}</small><small>${t("loot_src." + x.src)}</small><b class=${"rar" + rarOf(x.kind, o)}>${nameOf(x.kind, o)}</b> <span class="dim">${LOC.rar[rarOf(x.kind, o)]}${o.ilvl ? " · " + t("lv_n", { n: o.ilvl }) : ""}</span>${up ? html` <span class="up">${t("loot_up", { n: S().floors[up.fi].depth })}</span>` : null}</div>`);
+      if (rows.length >= 5) break;
+    }
+    if (!rows.length) return null;
+    return html`<div class="lf"><h4>${t("loot_h")}</h4>${rows}</div>`;
   }
   function HerePage() {
     const fi = floorPrep(), idle = !ui.pick && !ui.slotSel, ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";
