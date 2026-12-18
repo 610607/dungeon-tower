@@ -53,6 +53,7 @@
     if (cubeKind === "glyph") return null;
     const { k, r, list, eat } = cubeState();
     const useSet = new Set(eat.map(o => o.uid)), rest = S()[kindOf[k]].filter(o => rarOf(k, o) === r && !list.includes(o) && !o.body && !(k === "item" && G.ITEMS[o.id].unique));
+    if (!list.length && !rest.length) return html`<div class="cb-h">${t("cb_cand2", { n: 0 })}</div><div class="dk-none">${t("cb_none", { r: LOC.rar[r], k: t("tab_" + k) })}</div>`;
     return html`<div class="cb-h">${t("cb_cand2", { n: list.length })}</div><${CardGrid} class="wk-grid cb-grid" id="wk-grid" cards=${[
       ...list.map(o => stockCell(k, o, 1, null, null, { nodrag:true, mark:useSet.has(o.uid) ? "use" : "" })),
       ...rest.map(o => stockCell(k, o, 1, null, G.placeOf(k,o.uid)?.fi, { nodrag:true, dim:true }))
