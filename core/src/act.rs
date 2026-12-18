@@ -75,10 +75,41 @@ impl Game {
             Some(Gear::Item(u)) => {
                 let it = self.item_mut(u).unwrap();
                 it.lock = !it.lock;
+                it.junk = None;
             }
             Some(Gear::Mob(u)) => {
                 let m = self.mob_mut(u).unwrap();
                 m.lock = Some(m.lock != Some(true));
+                m.junk = None;
+            }
+            None => return false,
+        }
+        true
+    }
+    /// 标成垃圾或取消（#269）。标上时解开锁定：锁定和垃圾只能有一个。
+    pub fn junk_item(&mut self, uid: Uid) -> bool {
+        match self.find_gear(uid) {
+            Some(Gear::Item(u)) => {
+                let it = self.item_mut(u).unwrap();
+                it.junk = if it.junk == Some(true) {
+                    None
+                } else {
+                    Some(true)
+                };
+                if it.junk.is_some() {
+                    it.lock = false;
+                }
+            }
+            Some(Gear::Mob(u)) => {
+                let m = self.mob_mut(u).unwrap();
+                m.junk = if m.junk == Some(true) {
+                    None
+                } else {
+                    Some(true)
+                };
+                if m.junk.is_some() {
+                    m.lock = None;
+                }
             }
             None => return false,
         }
@@ -140,8 +171,10 @@ impl Game {
         Some((d, mg))
     }
     /// 批量分解会分掉哪些：kind 为 item / mob 只分那一类，别的都分；锁定、上阵、独特的不动。
+    /// max_rar 小于 0：只分标了垃圾的，不看稀有度（#269）。
     pub fn scrap_targets(&self, max_rar: Fx, kind: &str) -> Vec<(&'static str, Uid)> {
         let mut out = vec![];
+        let junk_only = max_rar < Fx::ZERO;
         if kind != "mob" {
             for it in &self.s.items {
                 let uniq = self
@@ -150,16 +183,24 @@ impl Game {
                     .unique
                     .as_ref()
                     .is_some_and(|s| !s.is_empty());
-                if !it.lock && it.rar <= max_rar && !uniq && self.place_of("item", it.uid).is_none()
-                {
+                let pick = if junk_only {
+                    it.junk == Some(true)
+                } else {
+                    it.rar <= max_rar
+                };
+                if !it.lock && pick && !uniq && self.place_of("item", it.uid).is_none() {
                     out.push(("item", it.uid));
                 }
             }
         }
         if kind != "item" {
             for m in &self.s.mobs {
-                if m.lock != Some(true) && m.rar <= max_rar && self.place_of("mob", m.uid).is_none()
-                {
+                let pick = if junk_only {
+                    m.junk == Some(true)
+                } else {
+                    m.rar <= max_rar
+                };
+                if m.lock != Some(true) && pick && self.place_of("mob", m.uid).is_none() {
                     out.push(("mob", m.uid));
                 }
             }
@@ -1135,6 +1176,7 @@ impl Game {
             "setAutoFeat" => ok(self.set_auto_feat(&s(0), on(1))),
             "setHunt" => ok(self.set_hunt(&s(0), &s(1))),
             "lockItem" => ok(self.lock_item(u(0))),
+            "junkItem" => ok(self.junk_item(u(0))),
             "markSeen" => ok(self.mark_seen(u(0))),
             "markAllSeen" => ok(self.mark_all_seen(&s(0))),
             "setRegion" => ok(self.set_region(&s(0))),

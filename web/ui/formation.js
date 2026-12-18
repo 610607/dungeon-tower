@@ -120,6 +120,22 @@
   const treeBtn = b => { const n = G.bossTalPoints(b); return `<button class="${n ? "gold " : ""}main" data-btree="${b.uid}">${t("btal_open", { n })}</button>`; };
   // 中等宽度（761–980）也按手机的方式出对比栏和详情抽屉：右侧窄栏放不下两张卡（12-18 自查）
   const NARROW = () => !WIDE();
+  // 对比逐条标升降（#269）：两张卡的词条行按“去掉数字后的字”配对。
+  // 现役有、选中没有的标红（换下后没了）；选中有、现役没有的标绿；配上了的比第一个数，大了 ▲ 小了 ▼。
+  function markPair(markup) {
+    const tpl = document.createElement("template"); tpl.innerHTML = markup;
+    const cols = tpl.content.querySelectorAll(".dp-col"); if (cols.length !== 2) return markup;
+    const read = ln => { const c = ln.cloneNode(true); c.querySelectorAll(".ln-n, .tb, small").forEach(x => x.remove()); const s = c.textContent.replace(/\s+/g, ""); const m = s.match(/\d+(\.\d+)?/); return { key: s.replace(/[+-]?\d+(\.\d+)?[kKMB]?/g, "#"), n: m ? +m[0] : null }; };
+    const [a, b] = [...cols].map(c => [...c.querySelectorAll(".ln")].map(ln => ({ ln, ...read(ln) })));
+    const mark = (ln, cls, txt) => { ln.classList.add(cls); const n = ln.querySelector(".ln-n"); if (n && txt) n.insertAdjacentHTML("beforeend", `<i class="ln-d">${txt}</i>`); };
+    const used = new Set();
+    let lose = 0;
+    for (const x of a) { const y = b.find(y => !used.has(y) && y.key === x.key); if (!y) { mark(x.ln, "ln-lose"); lose++; continue; } used.add(y); if (y.n != null && x.n != null && y.n !== x.n) mark(y.ln, y.n > x.n ? "ln-up" : "ln-dn", y.n > x.n ? "▲" : "▼"); }
+    for (const y of b) if (!used.has(y)) mark(y.ln, "ln-gain");
+    const h = cols[0].querySelector(".dc-sock h4");
+    if (h && lose) h.insertAdjacentHTML("beforeend", `<span class="cmp-tag">${t("cmp_lose", { n: lose })}</span>`);
+    return tpl.innerHTML;
+  }
   function barHtml(fi) {
     // 桌面左下仓库里点了符文：右边放符文卡（合成、分解、去镶嵌）
     if (ui.pick && ui.pick.kind === "glyph") { const gl = findGlyph(ui.pick.uid); if (gl) return { main: `<div class="dk-card">${glyphCard(gl)}</div>`, card: "" }; ui.pick = null; }
@@ -128,7 +144,7 @@
     // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
     // 桌面没选格位时放层主的卡，“专精”放在最底下一整条（设计者 12-15：卡里孤零零一个小按钮）
     // 什么都没选时只留一行提示，不放详情（设计者 12-16：取消选择以后详情还在）
-    if (!sk && !pk) return { main: `<div class="bar-tip">${t(NARROW() ? "dk_idle_tip" : "dk_idle_tip_wide")}</div>` };
+    if (!sk && !pk) return { main: `<div class="bar-tip">${t(NARROW() ? "dk_idle_tip" : quickOff ? "dk_idle_tip_drag" : "dk_idle_tip_wide")}</div>` };
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
@@ -152,9 +168,10 @@
     const sub = show && NARROW() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
     // 手机：底部详情层用简卡。桌面：现役和选中并排（方案甲），选中那张用仓库的整卡（镶嵌、锁定、分解都在上面）
     const card = !show ? "" : NARROW() ? readCard(k, show)
-      : cand && occ ? `<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show, lead)}</div></div>`
+      : cand && occ ? markPair(`<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show, lead)}</div></div>`)
       : wkCard(k, show, lead);
     const mini = !NARROW() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
     const acts = lead ? "" : `<div class="bar-acts">${main}${sub}${backBtn}</div>`;
-    return { main: `${mini}<div class="bar-txt">${lines}</div>${NARROW() ? "" : `<div class="dk-card">${card}</div>`}${acts}`, card };
+    const dragH = ui.dragOver && sk ? `<div class="drag-h">${t(occ ? "drag_swap" : "drag_put", { n: S().floors[sk.fi].depth, s: sk.si + 1, name: occ ? nameOf(k, occ) : "" })}</div>` : "";
+    return { main: `${dragH}${mini}<div class="bar-txt">${lines}</div>${NARROW() ? "" : `<div class="dk-card">${card}</div>`}${acts}`, card };
   }

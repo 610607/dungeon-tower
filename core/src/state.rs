@@ -117,6 +117,9 @@ pub struct Item {
     pub trig: Fx,
     pub earned: Fx,
     pub lock: bool,
+    /// 玩家标的“垃圾”（#269）：分解页有一档只分这些。和锁定互斥。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub junk: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ilvl: Option<Fx>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -183,6 +186,9 @@ pub struct Mob {
     pub visitor_id: Option<Uid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lock: Option<bool>,
+    /// 玩家标的“垃圾”（#269）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub junk: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_new: Option<bool>,
     /// 换装（界面的记号，跟存档走）。

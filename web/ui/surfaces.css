@@ -65,6 +65,8 @@
   & .c-tr.down { color:var(--dim); }
   & .c-nm { background:var(--socket); color:var(--ink); letter-spacing:0; text-shadow:0 1px #000; }
   & .c-bl, & .c-br { background:var(--deep); bottom:15px; }
+  & .c-junk { color:var(--loss); background:var(--crimd); padding:0 3px; line-height:14px; font-weight:800; }
+  &.junk:not(.sel) .c-art { filter:brightness(.7) saturate(.35); }
   & .c-lock { font-size:0; width:16px; height:16px; background:#15151c var(--lock-mini) center / 12px 13px no-repeat; }
   &.dim:not(.src) { opacity:1; filter:none; }
   &.dim:not(.sel) .c-art { filter:brightness(.75) saturate(.69); }

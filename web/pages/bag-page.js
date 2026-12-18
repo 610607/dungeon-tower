@@ -10,12 +10,12 @@
     const cells = list.length ? list.map(({ k, o, pl, n, selIn }) =>
       stockCell(k, o, n, isSel(o, selIn), pl?.fi, { nodrag:true, sock:true, mark:wkNew.has(o.uid) ? "new" : "" }))
       : html`<div class="dk-none">${t("dk_none")}${st.packs.length ? html`<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : null}</div>`;
-    const fOpts = html`${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"]].map(([k, on, l]) => html`<${Toggle} on=${on} data-wf=${k}>${t(l)}</${Toggle}>`)}<${Tabs} small cls="seg" attr="data-wsort" value=${wkSort} items=${["rar","lv"].map(id => ({ id, label:t("wk_sort_" + id) }))} />`;
+    const fOpts = html`${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"], ["junk", wkJunk, "wk_junk"]].map(([k, on, l]) => html`<${Toggle} on=${on} data-wf=${k}>${t(l)}</${Toggle}>`)}<${Tabs} small cls="seg" attr="data-wsort" value=${wkSort} items=${["rar","lv"].map(id => ({ id, label:t("wk_sort_" + id) }))} />`;
     const options = ["all","item","mob","boss","glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph);
     const kinds = html`<${Tabs} small cls="seg" attr="data-bk" value=${ui.bagKind} items=${options.map(id => ({ id, label:t(id === "all" ? "f_all" : "tab_" + id) + " " + counts[id] }))} />`;
     // 桌面不收进“筛选”弹层，直接摆在分类后面（设计者 12-14：页签里不要下拉）
     const fbar = !PHONE() ? html`<div class="wk-filter">${kinds}<div class="wk-finline">${fOpts}</div></div>`
-      : html`<div class="wk-filter">${kinds}<button class=${`sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkSort !== "rar" ? "on" : ""}`} data-fpop="1">${t("wk_filter")}</button>${wkFpop ? html`<div class="wk-fpop">${fOpts}</div>` : null}</div>`;
+      : html`<div class="wk-filter">${kinds}<button class=${`sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkJunk || wkSort !== "rar" ? "on" : ""}`} data-fpop="1">${t("wk_filter")}</button>${wkFpop ? html`<div class="wk-fpop">${fOpts}</div>` : null}</div>`;
     return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : html`<${TagFilters} available=${wkTags} value=${ui.tagF} />`}<${CardGrid} class="wk-grid" id="wk-grid" key=${ui.bagKind} cards=${cells} />`;
   }
   function StoreTab() {
@@ -83,8 +83,9 @@
   }
   // 分解：按档一键勾（选档），再点格子增减；候选是所有能分解的，勾上的标“分”（方案甲）
   function scrapState() {
-    const pv = [0, 1, 2].map(r => scrapPreview(r));
-    if (scrapRar == null || scrapRar < 0 || scrapRar > 2) scrapRar = pv.findIndex(p => p.n > 0) < 0 ? 0 : pv.findIndex(p => p.n > 0);
+    // 档位 -1 = 只分标了垃圾的（#269）；pv 按档位号取，pv[-1] 也有
+    const pv = { [-1]: scrapPreview(-1), 0: scrapPreview(0), 1: scrapPreview(1), 2: scrapPreview(2) };
+    if (scrapRar == null || scrapRar < -1 || scrapRar > 2) scrapRar = [-1, 0, 1, 2].find(r => pv[r].n > 0) ?? 0;
     const r = scrapRar, picked = scrapPicked(r), sum = G.scrapSum(picked.map(x => ({ k: x.k, uid: x.o.uid })));
     return { pv, r, picked, sum, hi: picked.some(x => rarOf(x.k, x.o) >= 2) };
   }
@@ -100,7 +101,7 @@
     const cap = G.autoScrapCap(), on = st.autoScrapOn, cur = Math.min(st.autoScrapRar ?? cap, cap);
     return html`<div class="wk-body"><div class="cb-bench">
       <div class="cb-kinds">${kinds.map(k => html`<${Tier} on=${scrapKind === k} data-sk=${k}>${t(k === "all" ? "f_all" : "tab_" + k)}</${Tier}>`)}</div>
-      <div class="cb-tiers">${[0, 1, 2].map(x => html`<${Tier} on=${r === x && !scrapSel} data-sr=${x}>${x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>${t("sc_n", { n: pv[x].n })}</small></${Tier}>`)}</div>
+      <div class="cb-tiers">${[-1, 0, 1, 2].map(x => html`<${Tier} on=${r === x && !scrapSel} data-sr=${x}>${x < 0 ? t("wk_junk") : x ? t("set_upto", { r: LOC.rar[x] }) : LOC.rar[0]}<small>${t("sc_n", { n: pv[x].n })}</small></${Tier}>`)}</div>
       <div class="cb-btns"><button class=${`main ${sum.n ? "gold" : ""}${sure ? "" : " arm"}`} data-scrapall=${r} disabled=${!sum.n}>${armed(key) ? t("scrap_all_confirm", { n: sum.n }) : t("sc_go", { n: sum.n })}</button></div></div>
       <div class="cb-side"><${ScrapSide} /></div>
       <div class="cb-foot"><div class="cb-info"><b>${t("sc_sum", { n: sum.n, d: nf(sum.d), m: nf(sum.m) })}</b><div class="small">${t("sc_safe")}</div></div>

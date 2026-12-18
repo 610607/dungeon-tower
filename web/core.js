@@ -249,7 +249,7 @@
       presetSave: cmd("presetSave"), presetName: cmd("presetName"), presetPlan: cmd("presetPlan"), presetSwitch: cmd("presetSwitch"), presetCancel: cmd("presetCancel"),
       specDraft: b => b ? q("specDraft", b.uid) : null, specSubPreview: (b, id) => b ? q("specSubPreview", b.uid, id) : null, setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
       recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setTier: cmd("setTier"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
-      setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), setCamp: cmd("setCamp"), startRaid: cmd("startRaid"),
+      setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), junkItem: cmd("junkItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), setCamp: cmd("setCamp"), startRaid: cmd("startRaid"),
       // 界面自己的记号（教学提示、离线弹窗、换装），存在局面里跟存档走
       setCoach: cmd("setCoach"), clearOffline: cmd("clearOffline"), setCostumes: cmd("setCostumes"),
     };

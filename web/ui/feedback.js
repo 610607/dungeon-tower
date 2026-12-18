@@ -101,7 +101,12 @@
     for (const fx of live) one(fx, now);
     for (const b of releaseBeats(now)) one(b, now);
   }
+  // 掉落流水（#269）：开箱、俘虏、收编得到的部下和道具记最近几条，战报下面列出来
+  const LOOT_N = 5;
+  function noteLoot(src, kind, uid, now) { if (kind !== "item" && kind !== "mob" && kind !== "boss") return; ui.loot.unshift({ at: now, src, kind, uid }); if (ui.loot.length > LOOT_N * 2) ui.loot.length = LOOT_N * 2; }
   function one(fx, now) {
+    if (fx.type === "pack_open" || fx.type === "pack_auto") for (const g of fx.got || []) noteLoot("chest", g.kind, g.uid, now);
+    else if (fx.type === "recruit") noteLoot("recruit", fx.kind, fx.uid, now);
     const pop = popAt(now);
     {
       if (fx.type === "spec") {
