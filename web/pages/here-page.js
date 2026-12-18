@@ -40,7 +40,7 @@
     const bar = barHtml(fi);
     return html`<${StashGrid} fi=${fi} />
       <${Raw} as="div" class="dk-bar" markup=${bar.main} />
-      ${PHONE() && ui.dkDetail && bar.card ? html`<${Raw} as="div" class="dk-sheet" markup=${`<div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}`} />` : null}`;
+      ${NARROW() && ui.dkDetail && bar.card ? html`<${Raw} as="div" class="dk-sheet" markup=${`<div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}`} />` : null}`;
   }
   // 桌面布置页什么都没选时：右栏放本层战报（#260，数据是 G.floorReport，docs/report-api.md）
   const ENDS = ["dead", "dual", "fled", "captured", "escaped", "pass"];

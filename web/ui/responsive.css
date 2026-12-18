@@ -107,7 +107,7 @@
   #page-body .team-det > div:first-child { grid-column:2; grid-row:1; }
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
   /* 整页两栏（设计者 12-14）：左边战斗画面 + 本层布置常驻，右边其余页面和底栏 */
-  #app { display:grid; max-width:1680px; grid-template-columns:minmax(540px, 1fr) minmax(620px, 1.1fr);
+  #app { display:grid; max-width:1680px; grid-template-columns:minmax(440px, 1fr) minmax(520px, 1.1fr);
     grid-template-rows:auto 192px auto minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "stash page" "stash nav"; }
   #hud { grid-area:hud; }
   #stage { grid-area:stage; min-width:0; }
@@ -139,6 +139,24 @@
   #app[data-tab=bag] #page-body .wk-card > :is(.wk-head, .wk-base, .wk-note, .wk-extra) { grid-column:1; width:auto; min-width:0; }
   #app[data-tab=bag] #page-body .wk-card > .wk-btns { grid-column:1; align-self:end; width:auto; }
   #app[data-tab=bag] #page-body .wk-card > .wk-rows { grid-column:2; grid-row:1 / -1; overflow-y:auto; height:auto; max-height:none; min-height:0; }
+  /* 卡底按钮（设计者 12-18：按钮过大、不要单独一块）：一排普通大小，不铺底色；布置页的装备也在这一排 */
+  #app #page-body .wk-btns { background:none; border-top:0; padding:8px 0 0; gap:6px; flex-wrap:wrap; align-items:center; }
+  #app #page-body .wk-btns button, #app #page-body .wk-btns button.wide, #app #page-body .wk-btns button.n3, #app #page-body .wk-btns .right button { flex:none; width:auto; min-width:76px; height:34px; padding:0 12px; }
+  #app #page-body .wk-btns .right { flex:none; display:flex; gap:6px; }
+  #app #page-body .wk-btns button.main { min-width:110px; }
+  /* 合成、分解、图鉴里的大按钮也收成普通大小（12-18 自查，规矩 5）：主按钮按字宽，不拉满一整条 */
+  #app #page-body .cb-btns button { height:34px; }
+  #app #page-body .cb-btns button.main { flex:none; min-width:160px; }
+  #app #page-body .team-det button[data-awk], #app #page-body .team-det button.gold { height:auto; min-height:34px; width:auto; padding:4px 14px; }
+  #app #page-body .wk-auto .cb-tiers button { min-height:30px; height:30px; }
+  #app #page-body .cb-kinds button { height:30px; min-height:30px; }
+  #app #page-body .cb-tiers button { height:36px; min-height:36px; }
+  #app #page-body .cb-kinds, #app #page-body .cb-tiers { grid-auto-columns:minmax(0,150px); }
+  /* 仓库页右栏：分类和“未锁定/未上阵…”并成一行（规矩 2.6） */
+  #stash .store-shelf .wk-filter { flex-wrap:nowrap; align-items:center; }
+  #stash .store-shelf .wk-filter .seg { flex:none; flex-wrap:nowrap; }
+  #stash .store-shelf .wk-filter .seg button { white-space:nowrap; }
+  #stash .store-shelf .wk-finline { flex:none; flex-wrap:nowrap; margin-left:auto; }
   /* 桌面也收了布置按钮行：开格位、专精点画在战斗区里（stage.js NO_BAR） */
   #floorpane .dk-bar1 { display:none; }
   /* 布置页空闲时右栏的本层战报 */

@@ -232,7 +232,15 @@
   // 仓库可见时借楼层摘要显示提示，保留卡牌和装备按钮的操作区。
   function placeToast(el) {
     // 桌面固定在顶栏中间（theme.css，#260），不跟着楼层摘要走
-    if (matchMedia("(min-width:981px)").matches) { el.style.bottom = ""; return; }
+    if (matchMedia("(min-width:981px)").matches) {
+      // 放进顶栏中间的空处（.spacer），不压开宝箱、魔石这些按钮；空处太窄就放到顶栏下面（12-18 自查）
+      el.style.bottom = "";
+      const gap = document.querySelector("#hud .spacer")?.getBoundingClientRect(), hud = $("hud").getBoundingClientRect();
+      if (gap && gap.width >= 240) { el.style.left = Math.round(gap.left + gap.width / 2) + "px"; el.style.top = ""; el.style.maxWidth = Math.round(gap.width - 16) + "px"; }
+      else { el.style.left = ""; el.style.top = Math.round(hud.bottom + 4) + "px"; el.style.maxWidth = ""; }
+      return;
+    }
+    el.style.left = el.style.top = el.style.maxWidth = "";
     const grid = document.querySelector("#dk-grid, #hunt-grid");
     const head = document.querySelector(".dk-title");
     if (grid?.clientHeight && head?.clientHeight) {
@@ -246,7 +254,7 @@
     }
     if (!matchMedia("(max-width:760px)").matches) { el.style.bottom = ""; return; }
     let top = innerHeight;
-    for (const b of document.querySelectorAll("#page-nav, .dk-bar")) {
+    for (const b of document.querySelectorAll("#page-nav, .dk-bar, #page-body .wk-btns, #page-body .cb-btns")) {
       const r = b.getBoundingClientRect();
       if (r.height > 0 && r.bottom > innerHeight * 0.6 && r.top < top) top = r.top;
     }

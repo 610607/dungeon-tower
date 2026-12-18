@@ -80,7 +80,7 @@
     const side = `<div class="dk-filter">${filt}</div>${tags}
       <div class="dk-grid${showTargets ? " shelf" : ""}" id="${showTargets ? "hunt-grid" : "dk-grid"}" data-list="${k}">${grid}</div>
       <div class="dk-bar">${bar.main}</div>
-      ${PHONE() && ui.dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
+      ${NARROW() && ui.dkDetail && bar.card ? `<div class="dk-sheet"><div class="row-btns" style="justify-content:flex-end;margin-bottom:6px"><button class="sm" data-do="detail">✕</button></div>${bar.card}</div>` : ""}`;
     // 桌面两栏：本层布置（层主、部下、道具）常驻左栏，这一页只剩仓库和详情
     if (part === "floor") return `<div class="dk dk-floor idle" data-ready="${ready}" data-floor="${fi}">${head}</div>`;
     if (part === "side") return `<div class="dk dk-side${idle ? " idle" : ""}" data-ready="${ready}" data-floor="${fi}"><div class="dk-bar">${bar.main}</div></div>`;
@@ -118,6 +118,8 @@
   }
   // 选中后显示对比与操作，空闲时显示本层成长。
   const treeBtn = b => { const n = G.bossTalPoints(b); return `<button class="${n ? "gold " : ""}main" data-btree="${b.uid}">${t("btal_open", { n })}</button>`; };
+  // 中等宽度（761–980）也按手机的方式出对比栏和详情抽屉：右侧窄栏放不下两张卡（12-18 自查）
+  const NARROW = () => !WIDE();
   function barHtml(fi) {
     // 桌面左下仓库里点了符文：右边放符文卡（合成、分解、去镶嵌）
     if (ui.pick && ui.pick.kind === "glyph") { const gl = findGlyph(ui.pick.uid); if (gl) return { main: `<div class="dk-card">${glyphCard(gl)}</div>`, card: "" }; ui.pick = null; }
@@ -126,13 +128,13 @@
     // 没选格位时：桌面右栏放层主的详情卡，手机留一行提示（“接下来”搬去目标页了）
     // 桌面没选格位时放层主的卡，“专精”放在最底下一整条（设计者 12-15：卡里孤零零一个小按钮）
     // 什么都没选时只留一行提示，不放详情（设计者 12-16：取消选择以后详情还在）
-    if (!sk && !pk) return { main: `<div class="bar-tip">${t(PHONE() ? "dk_idle_tip" : "dk_idle_tip_wide")}</div>` };
+    if (!sk && !pk) return { main: `<div class="bar-tip">${t(NARROW() ? "dk_idle_tip" : "dk_idle_tip_wide")}</div>` };
     const btn = (act, lab, cls, dis) => `<button class="${cls || ""}" data-do="${act}" ${dis ? "disabled" : ""}>${lab}</button>`;
     let lines = "", main = "";
     if (cand && occ) lines = `<div class="bar-l">${nmLv(k, occ)} → ${nmLv(k, cand)}</div><div class="bar-l">${diffLine(k, occ, cand)}</div>` + pairLine(k, cand, fi);
     // 桌面右栏下面的卡已经写了这一件的属性，这里不再写一遍（#645）；手机没有卡，照写
-    else if (cand) lines = PHONE() ? `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l wrap">${statLine(k, cand)}</div>` + pairLine(k, cand, fi) : "";
-    else if (occ) lines = PHONE() ? `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l wrap">${statLine(k, occ)}</div>` + pairLine(k, occ, fi) : "";
+    else if (cand) lines = NARROW() ? `<div class="bar-l">${nmLv(k, cand)}</div><div class="bar-l wrap">${statLine(k, cand)}</div>` + pairLine(k, cand, fi) : "";
+    else if (occ) lines = NARROW() ? `<div class="bar-l">${nmLv(k, occ)}</div><div class="bar-l wrap">${statLine(k, occ)}</div>` + pairLine(k, occ, fi) : "";
     else lines = `<div class="bar-tip">${t("dk_empty")}</div>`;
     // 预览：装备后本层新增、失效的反应（#50 P1）
     if (cand) lines += chainPreview(fi, k, cand, sk && occ ? occ : null);
@@ -143,13 +145,16 @@
     else if (sk) main = btn("put", t("dk_pick_card"), "main", true);
     else main = firstEmpty(k, fi) ? btn("put", t(G.placeOf(k, cand.uid) ? "dk_move" : "dk_put"), "gold main") : btn("put", t("dk_pick_slot"), "main", true);
     const show = cand || occ;
+    // 桌面有卡时，主按钮和“返回”进卡底那一排，不另起一条（设计者 12-18）
+    const backBtn = wkBack ? `<button class="sub" data-wkback="1">${t("wk_back")}</button>` : "";
+    const lead = !NARROW() && show ? main + backBtn : "";
     const nS = show && k !== "boss" ? G.socketsOf(show) : 0;
-    const sub = show && PHONE() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
+    const sub = show && NARROW() ? btn("detail", nS ? t("dk_sock", { n: G.usedSockets(show), m: nS }) : t("dk_detail"), "sub" + (nS && G.usedSockets(show) < nS && glyphs().length ? " gold" : "")) : "";
     // 手机：底部详情层用简卡。桌面：现役和选中并排（方案甲），选中那张用仓库的整卡（镶嵌、锁定、分解都在上面）
-    const card = !show ? "" : PHONE() ? readCard(k, show)
-      : cand && occ ? `<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show)}</div></div>`
-      : wkCard(k, show);
-    const mini = !PHONE() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
-    const back = wkBack ? `<button class="sub" data-wkback="1">${t("wk_back")}</button>` : "";
-    return { main: `${mini}<div class="bar-txt">${lines}</div>${PHONE() ? "" : `<div class="dk-card">${card}</div>`}<div class="bar-acts">${main}${sub}${back}</div>`, card };
+    const card = !show ? "" : NARROW() ? readCard(k, show)
+      : cand && occ ? `<div class="dk-pair"><div class="dp-col"><div class="cur-h">${t("cmp_cur")}</div>${readCard(k, occ)}</div><div class="dp-col"><div class="cur-h">${t("cmp_sel")}</div>${wkCard(k, show, lead)}</div></div>`
+      : wkCard(k, show, lead);
+    const mini = !NARROW() && cand && occ ? `<div class="pair-mini"><div class="pm cur">${icon(artOf(k, occ))}<div><b class="rar${rarOf(k, occ)}">${nameOf(k, occ)}</b><small data-l="${t("cmp_cur")}">${k === "boss" ? t("lv", { n: occ.lv }) : ilvl(occ)}</small></div></div><div class="pm">${icon(artOf(k, cand))}<div><b class="rar${rarOf(k, cand)}">${nameOf(k, cand)}</b><small>${k === "boss" ? t("lv", { n: cand.lv }) : ilvl(cand)}</small></div></div></div>` : "";
+    const acts = lead ? "" : `<div class="bar-acts">${main}${sub}${backBtn}</div>`;
+    return { main: `${mini}<div class="bar-txt">${lines}</div>${NARROW() ? "" : `<div class="dk-card">${card}</div>`}${acts}`, card };
   }
