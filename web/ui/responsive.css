@@ -107,7 +107,7 @@
   #page-body .team-det > div:first-child { grid-column:2; grid-row:1; }
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
   /* 整页两栏（设计者 12-14）：左边战斗画面 + 本层布置常驻，右边其余页面和底栏 */
-  #app { display:grid; max-width:1680px; grid-template-columns:minmax(540px, 1fr) minmax(620px, 1.1fr);
+  #app { display:grid; max-width:1680px; grid-template-columns:minmax(440px, 1fr) minmax(520px, 1.1fr);
     grid-template-rows:auto 192px auto minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "stash page" "stash nav"; }
   #hud { grid-area:hud; }
   #stage { grid-area:stage; min-width:0; }
@@ -139,6 +139,11 @@
   #app[data-tab=bag] #page-body .wk-card > :is(.wk-head, .wk-base, .wk-note, .wk-extra) { grid-column:1; width:auto; min-width:0; }
   #app[data-tab=bag] #page-body .wk-card > .wk-btns { grid-column:1; align-self:end; width:auto; }
   #app[data-tab=bag] #page-body .wk-card > .wk-rows { grid-column:2; grid-row:1 / -1; overflow-y:auto; height:auto; max-height:none; min-height:0; }
+  /* 卡底按钮（设计者 12-18：按钮过大、不要单独一块）：一排普通大小，不铺底色；布置页的装备也在这一排 */
+  #app #page-body .wk-btns { background:none; border-top:0; padding:8px 0 0; gap:6px; flex-wrap:wrap; align-items:center; }
+  #app #page-body .wk-btns button, #app #page-body .wk-btns button.wide, #app #page-body .wk-btns button.n3, #app #page-body .wk-btns .right button { flex:none; width:auto; min-width:76px; height:34px; padding:0 12px; }
+  #app #page-body .wk-btns .right { flex:none; display:flex; gap:6px; }
+  #app #page-body .wk-btns button.main { min-width:110px; }
   /* 桌面也收了布置按钮行：开格位、专精点画在战斗区里（stage.js NO_BAR） */
   #floorpane .dk-bar1 { display:none; }
   /* 布置页空闲时右栏的本层战报 */
