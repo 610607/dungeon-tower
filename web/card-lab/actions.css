@@ -121,3 +121,10 @@ main:has(#read:not([hidden])) #formation{visibility:hidden}
   .treasury{font-size:clamp(11px,3.2vw,13px)}
   .treasury button{padding-inline:3px}
 }
+/* 桌面：战场卡跟着窗口高度放大，站位卡不小于仓库卡的九成。 */
+@media(min-width:721px) and (min-height:700px){
+  #formation:not([hidden]){
+    --unit:clamp(60px,min(9vw,10.5dvh),100px);
+    --side:clamp(44px,calc(var(--unit)*.71),70px);
+  }
+}
