@@ -102,7 +102,8 @@ styles += "\n" + component("surfaces.css") + "\n" + component("muster.css") + "\
 # 美术包的 stage.js（六人试玩页的钩子）还按旧的全局变量名读写界面状态；界面状态收进 ui 以后（#139），
 # 打包时把这些名字改写成 ui.xxx。美术仓库改成直接写 ui.xxx 以后删掉这段。
 import re
-UI_KEYS = re.findall(r"^      (\w+):", component("store.js"), re.M)
+# 存取器写的字段（pick、sel）也算：选中状态收成 selection 以后，pick 是 ui 上的存取器。
+UI_KEYS = sorted(set(re.findall(r"^      (?:[gs]et )?(\w+)(?::|\()", component("store.js"), re.M)))
 stage_js = re.sub(r"(?<![\w.$'\"])(" + "|".join(UI_KEYS) + r")\b(?!\s*:)", r"ui.\1", read(runtime["stage.js"]))
 # 演武面板按六种职业排来客，冒险者 12-14 涨到十二人后第 7 人起没有职业、画不出来：按职业轮。
 # 美术仓库修好（art-tools issue 32）以后这行就不再起作用，可以删掉。

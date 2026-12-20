@@ -75,6 +75,9 @@ async function recruit(b, width, height, dir) {
   await shot('demo');
   await click('[data-return]');
   await p.reload();
+  // 上阵以后停在布置页（2026-12-19），刷新回来也在布置页：切回同伴页，再选他
+  await click('[data-w=team]');
+  await click('[data-team="mob:' + jail.kind + '"]');
   await p.waitForSelector(dress);
   await click(dress);
   assert.equal(await face(), changed);
