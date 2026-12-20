@@ -4,6 +4,19 @@ const skirmish=(()=>{
   let last=0,acc=0,painted="",checkpoint=0;
   const surface=desk.registry.bind("surface");
   const running=()=>clock.state==="running";
+  // 战场挂件跟着三件事走：在不在牌桌、战场开没开、时钟走没走。返回这次有没有换状态。
+  const gauges=desk.gauges;
+  function gauge(){
+    const want=surface.state!=="table"||formation.hidden?"hidden":running()?"live":"frozen",was=gauges.state;
+    if(was===want)return false;
+    if(want==="hidden")gauges.send("hide");
+    else{
+      if(was==="hidden")gauges.send("show");
+      if(want==="live")gauges.send("resume");
+      else if(was==="live")gauges.send("freeze");
+    }
+    return true;
+  }
   function syncClock(){
     if(host&&running()===host.paused)clock.send(host.paused?"stop":"start");
   }
@@ -83,7 +96,18 @@ const skirmish=(()=>{
     if(now-checkpoint>5000){persistBook();checkpoint=now}
   }
   function consume(events){
-    if(host){syncClock();campaign.update(events)}
+    if(host){syncClock();campaign.ledger()}
+    // 换状态的那一下补刷一次（暂停时停在最新读数，重新露出时对上局面），之后只有 live 才跟着刷。
+    const turned=gauge();
+    if(gauges.state==="live"||turned&&gauges.state==="frozen")field(events);
+    if(events.some(e=>e.type==="capture"||e.type==="jail_full")){
+      if(!host)stop();notify(events.some(e=>e.type==="capture")?L.encounter.taken:L.encounter.full);
+    }
+    refresh();
+  }
+  function field(events){
+    desk.permit(gauges,["live","frozen"],"战场挂件");
+    if(host)campaign.update(events);
     encounters.sync();
     for(const e of events){
       if(e.fi!==floorIndex)continue;
@@ -97,10 +121,7 @@ const skirmish=(()=>{
       if(e.type==="hit"){visitor?.impact(-1);if(e.src==="item")station?.strike(-1)}
       if(e.type==="react"&&host)campaign.react(e);
     }
-    if(events.some(e=>e.type==="capture"||e.type==="jail_full")){
-      if(!host)stop();notify(events.some(e=>e.type==="capture")?L.encounter.taken:L.encounter.full);
-    }
-    syncHealth();refresh();
+    syncHealth();
   }
   function mount(){
     const row=el("div",formation,null,"battleCards");
@@ -111,6 +132,10 @@ const skirmish=(()=>{
     refresh(true);
   }
   function init(){
+    // 时钟、画面、战场开合任何一个变了，挂件状态跟着变。
+    desk.registry.subscribe(batch=>{if(batch.some(e=>e.name==="battle"||e.name==="surface"))gauge()});
+    new MutationObserver(()=>{if(gauge()&&gauges.state!=="hidden")field([])}).observe(formation,{attributes:true,attributeFilter:["hidden"]});
+    gauge();
     if(host){
       syncClock();refresh(true);campaign.mount();
       host.attach({openDeck:foldingDeck.open,surface,consume,locate:locateFloor,blocked:()=>$("#review").open,refresh:campaign.reconcile,busy:()=>foldingDeck.active||!!drag||desk.trade.state!=="idle"||menu.active});
@@ -119,5 +144,5 @@ const skirmish=(()=>{
     setInterval(()=>tick(performance.now()),120);
     addEventListener("pagehide",stop);
   }
-  return {mount,init,stop,running,activate,paint};
+  return {mount,init,stop,running,activate,paint,gauge};
 })();

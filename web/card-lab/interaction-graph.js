@@ -37,6 +37,11 @@ const interactionGraph=(()=>{
   define("focus",{out:{enter:"in"},in:{leave:"out"}});
   define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
     measuring:{publish:"stable",hide:"hidden",invalidate:"dirty"},hidden:{show:"dirty"}});
+  // 界面更新的许可：每类会动的东西一台机，只在写明的状态里更新。连续的数（血量、冷却、坐标）不进状态机。
+  // 战场挂件（血条、冷却条、状态字、战斗冲量）：战场收起或在系统页时 hidden，暂停时 frozen，只有 live 跟着局面刷。
+  define("gauges",{hidden:{show:"frozen"},frozen:{resume:"live",hide:"hidden"},live:{freeze:"frozen",hide:"hidden"}});
+  // 卡牌物理：有牌在动才有帧循环，全部停稳回到 rest。
+  define("motion",{rest:{wake:"moving"},moving:{settle:"rest"}});
   define("actions",{closed:{hold:"pressed",open:"open"},pressed:{release:"open",close:"closed"},
     open:{more:"more",close:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed"},
     choosing:{back:"open",close:"closed"}});

@@ -6,7 +6,10 @@ let fields=[];
 const defaults=()=>({groups:["id"],sort:"rarity",desc:true,filters:[]});
 let game,catalog,query=defaults(),mode="stacks",kind="",trail=[],hand={entries:[]},handTree;
 let drag=null,saveKey=host?.key||"tower.card-lab.collections.1";
-const PaperStack=createCardStack({material:paperState,face,mini,extended,reduced,decorate:markedFace});
+const PaperStack=createCardStack({material:paperState,face,mini,extended,reduced,decorate:markedFace,gate:{
+  wake(){if(desk.motion.state==="rest")desk.motion.send("wake")},
+  check(){desk.permit(desk.motion,["moving"],"卡牌物理")},
+  settle(){desk.motion.send("settle")}}});
 const centerRect=r=>({x:r.left+r.width/2,y:r.top+r.height/2});
 const textures=new Map(),shelf=$("#shelf"),grid=$("#grid"),dock=$("#dock");
 const shelfRange=createShelfRange(shelf,$("#formation"));

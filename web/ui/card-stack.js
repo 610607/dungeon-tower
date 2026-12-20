@@ -1,16 +1,20 @@
-function createCardStack({material=()=>null,face,mini,extended,decorate=(tex)=>tex,reduced=false,onSettle=()=>{}}){
+function createCardStack({material=()=>null,face,mini,extended,decorate=(tex)=>tex,reduced=false,onSettle=()=>{},gate=null}){
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // 每个视图保留自己的纸张、速度和抓点。换容器只改变约束坐标。
 const motions=new Set();
 let motionFrame=0;
 function requestMotion(view){
   motions.add(view);
-  if(!motionFrame)motionFrame=CardKit.frame(stepMotions);
+  if(!motionFrame){gate?.wake();motionFrame=CardKit.frame(stepMotions)}
 }
+// gate 是调用方给的状态机门（wake、check、settle）：帧循环只在“运动”里走，全部停稳就交回“静止”。
 function stepMotions(now){
   motionFrame=0;
+  gate?.check();
   for(const view of motions)if(!view.step(now))motions.delete(view);
+  if(motionFrame)return;
   if(motions.size)motionFrame=CardKit.frame(stepMotions);
+  else gate?.settle();
 }
 const centerRect=r=>({x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,a:0});
 const zeroPose=()=>({x:0,y:0,w:0,a:0});
