@@ -2316,23 +2316,21 @@ impl Game {
     // ---------- 出手 ----------
     /// 嘲讽：对方优先打他。
     fn taunt_on(&self, u: Unit) -> bool {
-        let kind = match u {
-            Unit::V(i) => Some(self.s.visitors[i].kind),
-            Unit::Mob(m) => self.mob_ref(m).and_then(|m| {
-                self.db
-                    .mob_ix
-                    .get(&m.id)
-                    .and_then(|&i| self.db.mobs[i].from)
-            }),
-            Unit::Boss(b) => self.boss_ref(b).and_then(|b| {
-                self.db
-                    .mob_ix
-                    .get(&b.id)
-                    .and_then(|&i| self.db.mobs[i].from)
-            }),
-        };
-        kind.and_then(|k| self.db.kinds.get(&k).map(|&i| self.db.c.kinds[i].taunt))
-            .unwrap_or(false)
+        self.slot_has(u, |op| op.taunt.is_some())
+    }
+    /// 职业固有槽里有没有这种常驻效果（掩护、嘲讽、优先打谁）。冒险者和收编的部下读同一张表。
+    fn slot_has(&self, u: Unit, f: impl Fn(&data::Op) -> bool) -> bool {
+        let db = self.db.clone();
+        self.kind_row(&db, u).is_some_and(|k| {
+            k.act
+                .iter()
+                .filter(|a| a.at == "passive" || a.at == "ally_hit")
+                .flat_map(|a| a.do_.iter())
+                .any(f)
+        })
+    }
+    fn aims_top(&self, u: Unit) -> bool {
+        self.slot_has(u, |op| op.aim.as_deref() == Some("top"))
     }
     pub fn front_visitor(&self, fi: usize) -> Option<usize> {
         let fs = self.fighters(fi);
@@ -2620,21 +2618,19 @@ impl Game {
     /// 部下打在场的冒险者（嘲讽的先挨打），挨打的人吃这只部下的攻击词条句。
     // 普攻锁定携宝者时，可由同队骑士接手。嘲讽本已选中骑士时也标明保护对象。
     fn intercept(&mut self, target: usize, fi: usize) -> (usize, bool) {
+        let covers = |g: &Self, i: usize| g.slot_has(Unit::V(i), |op| op.cover.is_some());
         let v = &self.s.visitors[target];
-        let party = v.party;
-        let shared = self.s.parties.iter().any(|p| p.id == party && p.stream);
-        let knight = v.kind == "knight";
+        let knight = covers(self, target);
         if !knight && v.st.n(tag::LADEN) <= Fx::ZERO {
             return (target, false);
         }
         let Some(other) = self.fighters(fi).into_iter().find(|&i| {
             let a = &self.s.visitors[i];
             i != target
-                && (shared || a.party == party)
                 && if knight {
                     a.st.n(tag::LADEN) > Fx::ZERO
                 } else {
-                    a.kind == "knight" && !a.covered
+                    covers(self, i) && !a.covered
                 }
         }) else {
             return (target, false);
@@ -2656,8 +2652,7 @@ impl Game {
         let m = self.mob_ref(mu).unwrap();
         let own = self.own_mob(m).uid;
         let elem = db.mob(self.own_mob(m).id).elem;
-        let aim = self.kind_row(&db, Unit::Mob(own)).and_then(|k| k.aim);
-        let v = if aim.as_deref() == Some("top") {
+        let v = if self.aims_top(Unit::Mob(own)) {
             let fs: Vec<Unit> = self.fighters(fi).into_iter().map(Unit::V).collect();
             self.top_hp(&fs).map(|u| match u {
                 Unit::V(i) => i,
@@ -2778,8 +2773,7 @@ impl Game {
         }
         let ms = self.live_mobs(fi);
         let bs = self.live_boss(fi).map(Unit::Boss);
-        let k = self.db.kind(self.s.visitors[vi].kind);
-        let tgt = if k.aim.as_deref() == Some("top") {
+        let tgt = if self.aims_top(Unit::V(vi)) {
             let mut l: Vec<Unit> = ms.iter().map(|&u| Unit::Mob(u)).collect();
             l.extend(bs);
             self.top_hp(&l)

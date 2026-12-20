@@ -26,6 +26,10 @@ pub enum Need {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Op {
+    /// 固有槽里的常驻效果（72-innate-slots）：掩护、嘲讽、优先打谁。
+    pub cover: Option<Fx>,
+    pub taunt: Option<Fx>,
+    pub aim: Option<Id>,
     pub hit: Option<Id>,
     pub n: Option<Fx>,
     pub pct: Option<Fx>,
@@ -198,29 +202,20 @@ pub struct Reaction {
     pub color: Option<String>,
 }
 
-/// 性格：先打谁、什么时候走、报酬系数（12-14 第一版）。
+/// 性格：只管移动（什么时候走、等不等队友）和报酬系数。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Persona {
     pub id: Id,
     pub pay: Fx,
-    /// lord：直奔层主。
-    pub aim: Option<Id>,
     /// 拿够几份财宝就走。
     pub leave_at: Option<Fx>,
-    /// 每拍治疗伤得最重的人，按最大生命的几成。
-    pub heal: Option<Fx>,
-    /// 受伤过半只管开门。
-    pub door_hurt: bool,
-    /// 只管开门。
-    pub door_only: bool,
     /// 不逃跑。
     pub no_flee: bool,
-    /// 逃跑线乘几、受到的惊恐乘几。
+    /// 逃跑线乘几。
     pub flee_x: Option<Fx>,
-    pub fear_x: Option<Fx>,
-    /// 拆掉每层前几件道具。
-    pub strip: Option<Fx>,
+    /// 队友落后时在门口等几秒。
+    pub wait: Option<Fx>,
 }
 
 /// 层主的领域：一条改这一层规则的话（plan/lord_domains.csv）。层主倒下失效。
@@ -271,8 +266,6 @@ pub struct Kind {
     pub bounty_x: Option<Fx>,
     pub laden: bool,
     pub ransom_x: Option<Fx>,
-    pub taunt: bool,
-    pub aim: Option<Id>,
     pub say: Vec<Say>,
     /// 档次：0 新人、1 老手（不写算老手）；精英、领队、勇者小队另算 2。
     pub rank: Option<Fx>,

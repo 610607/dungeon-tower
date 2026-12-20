@@ -338,6 +338,8 @@ adventurers,torchbearer,斥候,innate.1.0.do.0.x,1,"{""hit"": ""fire"", ""x"": 1
 adventurers,torchbearer,斥候,innate.2.0.do.0.haste,0.5,"{""haste"": 0.5, ""s"": 6}"
 adventurers,torchbearer,斥候,innate.2.0.do.0.s,6,"{""haste"": 0.5, ""s"": 6}"
 adventurers,knight,骑士,act.0.do.0.n,0.15,"{""heal"": ""sp"", ""n"": 0.15}"
+adventurers,knight,骑士,act.1.do.0.taunt,1,"{""taunt"": 1}"
+adventurers,knight,骑士,act.2.do.0.cover,1,"{""cover"": 1}"
 adventurers,knight,骑士,innate.0.0.do.0.n,0.05,"{""heal"": ""hp"", ""n"": 0.05}"
 adventurers,knight,骑士,innate.1.0.do.0.n,0.1,"{""heal"": ""sp"", ""n"": 0.1}"
 adventurers,knight,骑士,innate.1.0.s,8,"{""at"": ""every"", ""who"": ""ally"", ""do"": [{""heal"": ""sp"", ""n"": 0.1}], ""s"": 8}"

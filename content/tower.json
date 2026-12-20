@@ -3053,7 +3053,6 @@
     "brave"
    ],
    "elem": "blade",
-   "taunt": true,
    "act": [
     {
      "at": "ally_down",
@@ -3065,6 +3064,26 @@
       }
      ],
      "id": "taunt"
+    },
+    {
+     "at": "passive",
+     "who": "self",
+     "do": [
+      {
+       "taunt": 1
+      }
+     ],
+     "id": "provoke"
+    },
+    {
+     "at": "ally_hit",
+     "who": "laden",
+     "do": [
+      {
+       "cover": 1
+      }
+     ],
+     "id": "cover"
     }
    ],
    "innate": [
@@ -3249,8 +3268,18 @@
     "res_poison"
    ],
    "elem": "blade",
-   "aim": "top",
-   "act": [],
+   "act": [
+    {
+     "at": "passive",
+     "who": "top",
+     "do": [
+      {
+       "aim": "top"
+      }
+     ],
+     "id": "mark"
+    }
+   ],
    "innate": [
     [
      {
@@ -8882,12 +8911,12 @@
  "personas": [
   {
    "id": "plain",
-   "pay": 1.0
+   "pay": 1.0,
+   "wait": 1
   },
   {
    "id": "brawler",
-   "pay": 1.5,
-   "aim": "lord"
+   "pay": 1.5
   },
   {
    "id": "content",
@@ -8897,24 +8926,21 @@
   {
    "id": "cleric",
    "pay": 1.3,
-   "heal": 0.04
+   "wait": 2
   },
   {
    "id": "timid",
    "pay": 1.0,
-   "door_hurt": true,
-   "flee_x": 2,
-   "fear_x": 1.5
+   "flee_x": 2
   },
   {
    "id": "wary",
    "pay": 1.0,
-   "strip": 1
+   "wait": 2
   },
   {
    "id": "greedy",
    "pay": 0.8,
-   "door_only": true,
    "no_flee": true
   }
  ],

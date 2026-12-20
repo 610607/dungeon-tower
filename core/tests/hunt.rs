@@ -62,7 +62,8 @@ fn quick_full_stop_brings_next_party_forward() {
     assert!(g.s.spawn_t < fx(2.));
 }
 #[test]
-fn cover_is_once_per_floor_and_requires_a_teammate() {
+// 72-innate-slots 甲：不再只护同队，同层携宝的都护；每层一次不变。
+fn cover_is_once_per_floor_and_needs_no_team() {
     for same in [false, true] {
         let mut g = duo();
         g.s.floors[0].boss = None;
@@ -81,7 +82,7 @@ fn cover_is_once_per_floor_and_requires_a_teammate() {
         }
         assert_eq!(
             g.drain_fx().iter().filter(|f| f["type"] == "cover").count(),
-            usize::from(same)
+            1
         );
     }
 }
