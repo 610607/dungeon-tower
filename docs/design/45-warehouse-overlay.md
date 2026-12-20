@@ -47,7 +47,7 @@ flowchart TD
 ```mermaid
 flowchart LR
   G[Tower 实体与配置] --> A[游戏适配器]
-  A -->|引用表、字段类型、比较方向| R[card-rules]
+  A -->|引用表、字段类型、比较方向| R[引擎 rules::cards]
   R -->|查询树、编辑结果、数值优劣| A
   A -->|展示投影与实例键| V[牌桌组件]
   V -->|编辑意图| A
@@ -56,7 +56,7 @@ flowchart LR
   P --> V
 ```
 
-- 通用层暂放在独立 Rust 包 `core/card-rules`。只依赖 serde 与 serde_json。字段标识、实例键均为调用方提供的不透明字符串。包内不得引用 Tower，也不读取游戏内容、存档、语言包或屏幕尺寸。
+- 通用层在引擎的 `rules::cards`（2026-12-20 从 `core/card-rules` 搬过去，比数改成不用浮点）。字段标识、实例键均为调用方提供的不透明字符串。包内不得引用 Tower，也不读取游戏内容、存档、语言包或屏幕尺寸。
 - `Schema::query(rows, spec)` 生成只读树，`Schema::facets(rows)` 返回字段候选值和操作符，`Schema::edit(rows, request)` 校验路径、环、重复和展开预算，成功才返回新树。`compare(a, b, preferences)` 忽略无可比数字的字段。其他游戏只需给出自己的字段和比较方向。独立测试使用花色、点数和集合。
 - 游戏层 `core/src/collections.rs` 持有字段白名单、实体映射、符文归属和词条顺序。间隔越短越好只在调用处声明。`warehouseProjection({query,hand,includeRows})` 在一次读取中解析两棵树。首次进入和实体变化回传记录，普通筛选省略记录。`compareProjected` 仅读取两条展示记录，不授权写入。
 - 布局层 `spreadGeometry` 输入容器尺寸、锚点、留牌占高和成员数，输出可视矩形与各张牌的位置。仓库五张以内一行，超过五张均分为两行，手牌始终一行。过长横拨，高度不足纵向滑动。选中牌抬至同堆最前，切换时只移动到足以看到它的位置，之后可自由拨动。底桌网格不移动，手牌邻居按实际宽度挪开。

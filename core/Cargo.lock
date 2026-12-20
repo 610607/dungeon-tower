@@ -3,17 +3,9 @@
 version = 4
 
 [[package]]
-name = "card-rules"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "engine"
-version = "0.12.0"
-source = "git+https://github.com/610607/engine?rev=afef99d#afef99d98af3cf53f462591f9749c2222be3ef24"
+version = "0.13.0"
+source = "git+https://github.com/610607/engine?rev=5d10799#5d10799cdb633029fe4ea92854da90a82234f723"
 dependencies = [
  "serde",
  "serde_json",
@@ -139,7 +131,6 @@ dependencies = [
 name = "tower"
 version = "0.1.0"
 dependencies = [
- "card-rules",
  "engine",
  "indexmap",
  "serde",

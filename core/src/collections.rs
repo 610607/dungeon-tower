@@ -5,7 +5,7 @@ use crate::{
     state::{Glyph, Uid},
     Game,
 };
-use card_rules::{Kind::*, Preference::*, Rows, Schema, Spec};
+use engine::rules::cards::{Kind::*, Preference::*, Rows, Schema, Spec};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
@@ -382,7 +382,7 @@ pub fn compare_projected(input: Value) -> Value {
         return json!({"ok":false});
     };
     let compare = |a: &Value, b: &Value| {
-        let stats = card_rules::compare(
+        let stats = engine::rules::cards::compare(
             &a["stats"],
             &b["stats"],
             &[("hp", Higher), ("atk", Higher), ("delay", Lower)],

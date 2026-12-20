@@ -9,8 +9,7 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-card-rules = { path = "card-rules" }
-engine = { git = "https://github.com/610607/engine", rev = "afef99d", default-features = false, features = ["store"] }
+engine = { git = "https://github.com/610607/engine", rev = "5d10799", default-features = false, features = ["store"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "raw_value"] }
 indexmap = { version = "2", features = ["serde"] }
@@ -32,9 +31,6 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
-
-[workspace]
-members = ["card-rules"]
 
 [features]
 card-lab = []

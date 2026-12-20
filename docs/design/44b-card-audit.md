@@ -150,7 +150,7 @@ node playtest/ui-card-hand.js
 
 - ui-card-overlay.js 在无指针移动时跨断点调整尺寸，逐层核对画布宽度，选择前后检查底桌所有牌位，验证双卡同时收展、换卡继承和窄窗口双轴滚动。
 - card-lab.test.js 覆盖 1 至 130 张的代表牌数、行数上限、露出宽度、共享收展和清空重置。ui-card-hand.js 的停留路径先移动鼠标离开上一落点保护区，静止落点仍由单独用例覆盖。
-- 在 core 下运行 cargo test -p card-rules 可脱离本作数据检验通用规则。cargo test --features card-lab --test collections 核对真实映射、比较方向、查询结果与装配归属。
+- 通用规则的测试在引擎仓库 `tests/cards.rs`，不用本作数据。cargo test --features card-lab --test collections 核对真实映射、比较方向、查询结果与装配归属。
 
 ### 仓库归还与显示成本
 

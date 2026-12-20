@@ -390,4 +390,4 @@ D --> B
 - 网页入口与命令　web/ui/table.js、web/pages、web/ui/hud.js、web/ui/actions.js、web/ui/reports.js、web/ui/settings.js、web/core.js。
 - 战斗与进度　core/src/tower.rs 的 step、pay_hunt、raid_won，fight.rs 的 settle、capture、lord_beat，visitors.rs 的 wants、contract_cmd、end_contract，away.rs 的 away_begin 与 catch_up。
 - 培养与交易　core/src/grow.rs、act.rs、preset.rs、spec.rs、collections.rs、reserve.rs，web/ui/card-transfer.js、rewards.js、workshop.js、talents.js。
-- 样机与通用库　core/card-rules/src/lib.rs、web/card-lab/flow.js、warehouse.js、formation.js、web/ui/card-session.js、card-kit.js。沿用第 44 篇组件规范、第 46 篇仓库路线和第 47 篇操作检查方法。
+- 样机与通用库　引擎 `rules::cards`、web/card-lab/flow.js、warehouse.js、formation.js、web/ui/card-session.js、card-kit.js。沿用第 44 篇组件规范、第 46 篇仓库路线和第 47 篇操作检查方法。
