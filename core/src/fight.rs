@@ -1365,6 +1365,11 @@ impl Game {
         c
     }
     fn run_say(&mut self, sy: &Say, e: &Rc<Ev>, who: Who, si: Option<usize>) {
+        self.fact_begin(|g| json!({ "type": "say", "via": "say", "fi": e.fi, "from": g.speaker(who), "si": si, "when": e.ev }));
+        self.run_say_in(sy, e, who, si);
+        self.fact_close_or_drop();
+    }
+    fn run_say_in(&mut self, sy: &Say, e: &Rc<Ev>, who: Who, si: Option<usize>) {
         let fi = e.fi;
         let alive = |g: &Game, u: Option<Unit>| u.filter(|&u| g.alive(u));
         let mut tg: Vec<Tg> = match sy.who.as_deref() {
@@ -2502,6 +2507,7 @@ impl Game {
             if a.at != at || !self.alive(o) {
                 continue;
             }
+            self.fact_begin(|g| json!({ "type": "say", "via": "act", "fi": fi, "from": crate::trace::who(g, o), "id": a.id, "when": at }));
             let atk = self.unit_atk(o, fi);
             let mut any = false;
             for tg in self.act_who(&a.who, o, fi) {
@@ -2542,6 +2548,7 @@ impl Game {
                     }
                 }
             }
+            self.fact_close_or_drop();
             if any {
                 self.st(
                     &format!("act:{}:{at}", if side_v { "v" } else { "o" }),
@@ -3189,7 +3196,9 @@ impl Game {
                     let a = Self::aspd_of(b.haste_t, b.haste_x, self.boss_max(b).aspd);
                     let a = self.aff_aspd(Unit::Boss(bu), fi, a);
                     self.boss_mut(bu).unwrap().atk_t = a;
+                    self.fact_begin(|_| json!({ "type": "say", "via": "attack", "fi": fi, "from": { "uid": bu, "boss": true } }));
                     self.boss_attack(bu, fi);
+                    self.fact_close_or_drop();
                 }
             }
         }
@@ -3205,7 +3214,11 @@ impl Game {
                 let a = Self::aspd_of(m.haste_t, m.haste_x, self.mob_max(m).aspd);
                 let a = self.aff_aspd(Unit::Mob(mu), fi, a);
                 self.mob_mut(mu).unwrap().atk_t = a;
+                self.fact_begin(
+                    |_| json!({ "type": "say", "via": "attack", "fi": fi, "from": { "uid": mu } }),
+                );
                 self.mob_attack(mu, fi);
+                self.fact_close_or_drop();
             }
         }
         let walk_s = self.b().walk_s;
@@ -3249,7 +3262,9 @@ impl Game {
                 let v = &mut self.s.visitors[vi];
                 v.atk_t = a;
                 if v.stun <= Fx::ZERO {
+                    self.fact_begin(|g| json!({ "type": "say", "via": "attack", "fi": fi, "from": crate::trace::who(g, Unit::V(vi)) }));
                     self.visitor_act(vi, fi);
+                    self.fact_close_or_drop();
                 }
             }
         }
@@ -3285,9 +3300,13 @@ impl Game {
             };
             let d = &db.c.skills[db.skills[&id]];
             let ctx = Ctx::new(best, self.pw(), Src::new("skill", 0));
+            self.fact_begin(
+                |_| json!({ "type": "say", "via": "skill", "fi": best, "id": id, "slot": i }),
+            );
             for vi in self.here(best) {
                 self.run_fx(&ctx, Tg::U(Unit::V(vi)), &d.fx);
             }
+            self.fact_close_or_drop();
             self.s.skill_cd[i] = d.cd;
             self.push_fx(json!({ "type": "cast", "fi": best, "id": id, "slot": i }));
         }

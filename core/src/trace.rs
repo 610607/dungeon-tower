@@ -78,6 +78,21 @@ impl Trace {
             o.extend(m.into_iter().filter(|(_, x)| !x.is_null()));
         }
     }
+    /// 办完了，但期间什么都没记：这条本身也不留（没发动的句子）。返回留没留。
+    pub fn close_or_drop(&mut self, more: Value) -> bool {
+        let Some(&seq) = self.open.last() else {
+            return false;
+        };
+        if self.rows.last().and_then(|r| r["seq"].as_u64()) == Some(seq) {
+            self.open.pop();
+            self.rows.pop();
+            self.seq -= 1;
+            false
+        } else {
+            self.close(more);
+            true
+        }
+    }
     /// 办一条已经记下的事实（连锁里排到的事件）：期间记的以它为直接原因。
     #[inline]
     pub fn enter(&mut self, seq: u64) {
@@ -154,6 +169,23 @@ impl Game {
         if self.trace.on {
             let v = f(self);
             self.trace.close(v);
+        }
+    }
+    /// 一句话发动完：它什么都没引出就不留这条。
+    #[inline]
+    pub(crate) fn fact_close_or_drop(&mut self) {
+        if self.trace.on {
+            self.trace.close_or_drop(Value::Null);
+        }
+    }
+    /// 事实里怎么写说话的：冒险者 `vid`，部下、层主 `uid`，道具 `item`。
+    pub(crate) fn speaker(&self, w: crate::fight::Who) -> Value {
+        use crate::fight::Who;
+        match w {
+            Who::V(i) => json!({ "vid": self.s.visitors[i].id }),
+            Who::Mob(u) => json!({ "uid": u }),
+            Who::Boss(u) => json!({ "uid": u, "boss": true }),
+            Who::Item(u) => json!({ "item": u }),
         }
     }
 }
