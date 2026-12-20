@@ -36,12 +36,14 @@
     if (ART2LIB[key]) return ART2LIB[key];
     return null;
   }
+  // 图集朝向是素材属性，仓库、战场与拖动共用。纸娃娃按它自己生成的朝向绘制。
+  const portraitFacing = key => key?.startsWith("pt.") ? -1 : 1;
   function artStyle(key, px, maxSc) {
     if (key?.startsWith("party-")) return dolls.style(key, px);
     if (key?.startsWith("pt.")) {
       const r = ptRect(key); if (!r) return "";
       const fit = px / r[2], sc = fit >= 1 ? Math.min(maxSc || 2, Math.floor(fit)) : fit, d = r[2] * sc, m = (px - d) / 2;
-      return `width:${d}px;height:${d}px;margin:${m}px;background-image:var(--portraits);background-size:${PT_W * sc}px ${PT_H * sc}px;background-position:${-r[0] * sc}px ${-r[1] * sc}px;scale:-1 1;`;
+      return `width:${d}px;height:${d}px;margin:${m}px;background-image:var(--portraits);background-size:${PT_W * sc}px ${PT_H * sc}px;background-position:${-r[0] * sc}px ${-r[1] * sc}px;scale:${portraitFacing(key)} 1;`;
     }
     const k = libKey(key); if (!k) return "";
     const [x, y, w, h] = LIBM[k][0];

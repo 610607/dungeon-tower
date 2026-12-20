@@ -15,7 +15,7 @@
 #wardrobe header button { width:36px; font-size:24px; line-height:1; }
 .fitting { display:grid; grid-template-columns:240px minmax(0,1fr); gap:12px; }
 #wardrobe canvas,.runway { image-rendering:pixelated; }
-.runway { position:relative; min-height:236px; display:grid; place-items:center; background:var(--hall) center/cover; border:1px solid #bd8c57; }
+.runway { position:relative; min-height:236px; display:grid; place-items:center; background:#211e39; border:1px solid #bd8c57; }
 .body-preview { width:144px; height:144px; margin-top:12px; }
 .head-preview { position:absolute; top:9px; left:9px; outline:1px solid #8288db; background:#363a72e0; }
 #wardrobe [data-motion] { position:absolute; bottom:6px; right:6px; min-height:32px; background:#363a72e0; color:#ffe2a8; }

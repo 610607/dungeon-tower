@@ -6,10 +6,19 @@
       tab: "here",        // 右栏页签
       activeFi: 0,        // 看哪一层
       slotSel: null,      // 层主页选中的槽 {kind, fi, si}
-      sel: null,          // 合成页、天赋页等选中的那件
-      pick: null,         // 层主页仓库里拿起的那件 {kind, uid}
+      // 同时只能选中一个牌库实例。比较槽独立保留，预览和手选不可互相冒充。
+      selection: null,
+      get sel() { return this.selection?.scope==="store" ? this.selection.card : null; },
+      set sel(card) {
+        if(card) this.selection={scope:"store",card};
+        else if(this.sel) this.selection=null;
+      },
+      get pick() { return this.selection?.scope==="reserve" ? this.selection.card : null; },
+      set pick(card) {
+        if(card) this.selection={scope:"reserve",card};
+        else if(this.pick) this.selection=null;
+      },
       dkKind: "mob",      // 层主页仓库的分类
-      onlyBetter: null,   // 仓库“只看更强”（null = 没碰过）
       dkDetail: false,    // 手机上详情抽屉开没开
       wkTab: "store",     // 合成页的分页（仓库、合成、分解）
       peek: null,         // 合成、分解页点开看的那件

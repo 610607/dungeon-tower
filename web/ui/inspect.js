@@ -34,16 +34,17 @@
     let art, name, col, sub, live = "", body = "";
     if (k === "visitor") {
       art = dolls.badge(dolls.appearance(o, S().seed)) || guyKey(o.kind);
-      name = o.rar ? advName(o) : t("kind." + o.kind); col = RAR_COL[VISITOR_RANK];
-      sub = [t("kind." + o.kind), o.persona ? t("persona." + o.persona) : ""].filter(Boolean).join(" · ");
+      name = advName(o) || t("kind." + o.kind); col = RAR_COL[o.rar || 0];
+      sub = [LOC.rar[o.rar||0], visitorRole(o), t("kind." + o.kind), o.persona ? t("persona." + o.persona) : ""].filter(Boolean).join(" · ");
       live = bpBar(t("hp"), o.done ? 0 : shownHp(o), o.hpMax, "#e85042") + bpBar(t("sp"), o.sp, o.spMax, "#8fc7e8")
         + `<div class="bp-ln">${t("watch_pile", { n: nf(Math.round(o.pile || 0)), d: Math.round(Math.min(1, (o.door || 0) / (B.door_need || 10)) * 100) })}</div>`;
       if (o.sealed?.length) live += `<div class="bp-ln">${t("watch_sealed", { list: o.sealed.map(x => t("cond." + x.tag)).join("、") })}</div>`;
-      if (o.persona) body = sec(t("persona." + o.persona), t("persona_desc." + o.persona, { n: (G.DATA.personas.find(p => p.id === o.persona) || {}).leave_at || 2 }));
+      if (o.persona) body = sec(t("persona." + o.persona), visitorBehavior(o));
+      if (o.lines?.length) body+=sec(t("v_base"), visitorLines(o));
     } else {
       art = artOf(k, o); name = nameOf(k, o); col = RAR_COL[rarOf(k, o)] || "";
       sub = k === "boss" ? t("lv", { n: o.lv }) : LOC.rar[rarOf(k, o)] + " · " + ilvl(o);
-      if (o.revive > 0) live = `<div class="bp-ln dead">${t("cards_revive", { s: Math.ceil(o.revive / TS) })}</div>`;
+      if (o.revive > 0) live = `<div class="bp-ln dead">${k==="mob"?t("cards_down"):t("cards_revive", { s: Math.ceil(o.revive / TS) })}</div>`;
       else if (k === "boss") live = bpBar(t("hp"), o.hp, G.bossMax(o).hp, "#62c97a");
       else if (k === "mob") live = bpBar(t("hp"), o.hp, G.mobMax(o).hp, "#62c97a");
       if (k === "item") body = sec(t("dc_fx"), itemText(o));
@@ -160,7 +161,7 @@
   function reservePreview(e) {
     if (pinned) return;
     const cell = e.target.closest?.(".cell[data-uid]:is(.c-mob,.c-item,.c-boss)");
-    if (!cell || cell === previewCell || e.buttons || !cell.closest(".dk-grid,.wk-grid")) return;
+    if (!cell || cell === previewCell || e.buttons || !cell.closest("[data-shelf]") || (WIDE() && cell.matches(".sel"))) return;
     closeReserve(); previewCell = cell;
     previewDelay = setTimeout(() => {
       if (!cell.isConnected || ptrDown || drag?.on || (!cell.matches(":hover") && !cell.matches(":focus-visible"))) return closeReserve();

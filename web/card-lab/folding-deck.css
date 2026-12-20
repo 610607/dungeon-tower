@@ -1,0 +1,107 @@
+#folio{--card:min(355px,44vw,49dvh);--small:min(119px,15dvh,14vw);width:100vw;max-width:none;height:100dvh;max-height:none;inset:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none;overflow:hidden;color:#ffe4b2}
+#folio[open]{display:grid;grid-template-rows:auto auto 1fr 23px calc(var(--small)*1.36 + 42px);align-items:center;justify-items:center}
+#folio::backdrop{background:radial-gradient(ellipse at 50% 42%,#21182ee8,#090714e8)}
+#folio button{cursor:pointer}
+#folio button:disabled{cursor:default;opacity:.55}
+.deckTop,.deckTabs{max-width:94vw;white-space:nowrap;gap:10px}
+.deckTop{width:min(94vw,920px);justify-content:space-between;margin:10px auto 2px;font-size:19px}
+.deckTop span{color:#e8c68e;font-size:15px}
+.deckTop b{font-size:23px}
+.deckTop button,.deckTabs button{padding:4px 12px;color:#cfc2d6;background:transparent;border:none}
+.deckTop button{color:#fbd498}
+.deckTabs{overflow:auto;scrollbar-width:none;flex:none}
+.deckTabs button.active{background:linear-gradient(transparent,#68463166);box-shadow:inset 0 -2px #edb96d;color:#ffd694}
+.deckStage{position:relative;display:grid;place-items:center;width:min(100vw,1120px);height:100%;isolation:isolate}
+.deckHero{width:var(--card);aspect-ratio:320/426;position:absolute;filter:drop-shadow(0 10px 12px #06040eae);z-index:4;color:#f6e5c7;container-type:inline-size}
+.deckHero>canvas{width:100%;height:100%;position:absolute;inset:0;image-rendering:pixelated}
+.deckHero .leafBadge,.deckHero .deckPin{position:absolute;top:6%;color:var(--ink);font-size:6.4cqw}
+.leafBadge{left:8%}
+.deckHero .deckPin{right:5%;top:4%;border:0;background:#1d162cbb;width:40px;font-size:24px;padding:2px}
+.leafContent{position:absolute;inset:46% 7% 19%;overflow:auto;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;font-size:clamp(15px,5.5cqw,20px);text-align:center;line-height:1.35;overflow-wrap:anywhere}
+.leafContent>:first-child{margin-top:auto}
+.leafContent>:last-child{margin-bottom:auto}
+.leafContent div+div{color:#cbbcd4;font-size:.88em}
+.leafContent textarea{width:100%;flex:1;min-height:80px;color:#ebdbbf;background:#100d1a;border:1px solid #796887;resize:none;user-select:text;padding:7px}
+.leafActions{position:absolute;inset:auto 6% 6%;justify-content:center;overflow-x:auto;scrollbar-width:thin;justify-content:safe center}
+.leafActions button{background:#33283c;color:var(--ink);border:1px solid #645267;box-shadow:inset 0 -3px #120f1e;min-height:42px;padding:6px 9px;font-size:clamp(14px,5.3cqw,19px)}
+.leafActions button:last-child{border-color:var(--ink)}
+.leafActions button:hover,.deckPin:hover{filter:brightness(1.28)}
+.deckFlight{position:absolute;transform-origin:center;translate:-50% -50%;pointer-events:none;image-rendering:pixelated;aspect-ratio:144/195}
+.wing{position:absolute;max-width:calc((100vw - var(--card))/2 + 10px);color:#dfbd8c;text-align:center;font-size:15px}
+.wing.left{right:calc(50% + var(--card)/2 - 7px)}
+.wing.right{left:calc(50% + var(--card)/2 - 7px)}
+.wing>div{display:flex;position:relative;overflow-x:auto;gap:4px;padding:6px 2px;scrollbar-width:none;max-width:min(35vw,392px)}
+#folio .wing .tile{flex:none;width:min(11vw,126px);touch-action:pan-x}
+.deckRail.retract,.wing[inert]{opacity:0;pointer-events:none;transition:opacity .16s}
+.wing>span{display:block;animation:revealLink .35s both}
+@keyframes revealLink{0%,42%{opacity:0}100%{opacity:1}}
+.deckRail{display:flex;width:min(100%,1040px);overflow:auto;gap:clamp(6px,1.3vw,18px);padding:26px 16px 12px;scrollbar-width:none;justify-content:safe center;scroll-padding:0 12px}
+#folio .deckRail .tile{width:var(--small);flex:none;touch-action:pan-x}
+.deckRail .chosen{filter:drop-shadow(0 0 5px #ffe79eab)}
+.deckRail .tile:not(.chosen){opacity:.88}
+#folio output{font-size:14px;color:#ffce96}
+@media(max-width:700px){
+ #folio{--small:min(22vw,12dvh);--card:min(80vw,43dvh,330px)}
+ .deckTop{margin-top:4px;font-size:16px}
+ .deckTop b{font-size:19px}
+ .deckTabs{gap:3px}
+ .deckTabs button{padding:3px 10px;font-size:15px}
+ #folio{--leaf:min(21vw,10dvh)}
+ .deckStage:has(.wing) .deckHero{margin-top:calc(var(--leaf)*-1.38)}
+ .wing{display:flex;flex-direction:column-reverse;top:calc(50% + var(--card)*.665 - var(--leaf)*.69 - 7px);max-width:48vw;font-size:13px}
+ .wing.left{right:50%}.wing.right{left:50%}
+ .deckStage:has(.wing.left .tile:only-child):has(.wing.right .tile:nth-child(2)) .left{right:calc(50% + var(--leaf)*.5)}
+ .deckStage:has(.wing.left .tile:only-child):has(.wing.right .tile:nth-child(2)) .right{left:calc(50% - var(--leaf)*.5);max-width:59vw}
+ .wing>div{padding:3px}
+ #folio .wing .tile{width:var(--leaf)}
+ #folio:has(.wing){--card:min(80vw,calc(51dvh - 96px),322px)}
+ .leafActions button{padding:3px 6px;min-height:36px}
+}
+@media(max-height:580px){
+ #folio[open]{overflow-y:auto;grid-template-rows:auto auto minmax(370px,1fr) 22px 135px}
+ #folio,#folio:has(.wing){--card:208px;--small:72px;--leaf:60px}
+ .wing{font-size:12px}
+ .leafContent{font-size:14px}
+}
+.deckTop button:last-child{order:-1}
+.deckTop:has(button:last-child:not([hidden])) span{display:none}
+@media(max-width:700px){
+ .deckStage:not(:has(.wing.left ~ .wing.right)) .wing{left:auto;right:auto;max-width:96vw}
+ .wing>div{max-width:100%}
+}
+#folio .deckHero,#folio .wing .tile,#folio .deckRail .tile{touch-action:none}
+#folio .deckHero>canvas{cursor:grab;pointer-events:auto}
+#folio .deckHero:has(.leafContent textarea){touch-action:pan-y}
+#folio>#dock{position:fixed;bottom:0;left:0;width:100%;z-index:90;background:linear-gradient(transparent,#171024 22%,#100c19 94%);animation:handIn .16s ease-out}
+#folio>#marker{z-index:100}
+#folio.showHand .deckRail{opacity:0;pointer-events:none}
+#folio.showHand .deckStage{filter:brightness(.64)}
+#folio.showHand output{z-index:110;pointer-events:none}
+#folio .folioSource{filter:brightness(.58)}
+#folio .deckRail{transition:opacity .14s}
+@keyframes handIn{from{opacity:.15}to{opacity:1}}
+#folio{user-select:none;-webkit-user-select:none}
+#folio textarea{user-select:text;-webkit-user-select:text}
+#folio .deckHero:has(.scrollable,textarea){touch-action:auto}
+#folio .deckHero>canvas,#folio .leafBadge,#folio .leafContent{touch-action:none}
+#folio .leafContent.scrollable,#folio .leafContent:has(textarea){touch-action:pan-y}
+@media(prefers-reduced-motion:reduce){#folio>#dock{animation:none}}
+#folio.civic .deckTabs{visibility:hidden;height:0}
+#folio.civic .wing>span:empty{display:none}
+#folio.civic .deckTop span{color:#cca998}
+#folio.civic .leafContent div+div{color:var(--ink)}
+#folio.civic .leafActions{gap:10px}
+#folio.civic .leafActions button{min-width:30%}
+@media(max-width:700px){
+  #folio.civic .wing.right{max-width:60vw}
+  #folio.civic .wing.left{max-width:29vw}
+}
+.leafSlots{justify-content:center;gap:6cqw}
+.leafSlots button{position:relative;flex:none;min-width:0;width:22cqw;height:29.86cqw;aspect-ratio:112/152;display:grid;place-items:center;color:var(--ink);padding:0;background:#120f21;border:1px dashed #997856;font-size:8cqw}
+.leafSlots button:has(canvas){border:none}
+.leafSlots canvas{position:absolute;inset:0;width:100%;height:100%;min-width:0;image-rendering:pixelated;pointer-events:none}
+.leafSlots button.receiving{outline:2px solid var(--ink);filter:drop-shadow(0 0 6px var(--ink))}
+#folio.civic .leafContent:has(.leafSlots){inset:46% 6% 18%;gap:1.2cqw;overflow:visible}
+.leafSlots{gap:4cqw}
+.leafSlots button{width:19cqw;height:25.8cqw;font-size:4.5cqw;white-space:normal}
+.rackSummary{font-size:4.6cqw;line-height:1.25;color:#dfd4b9}

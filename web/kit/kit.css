@@ -1,4 +1,4 @@
-/* 部件预览页（?kit）自己的排版；部件本身的样子都在 web/ui/*.css */
+/* 共用部件与预览页。物品牌框、底部导航沿用原像素素材。 */
 #kit { position:fixed; inset:0; z-index:9000; overflow:auto; background:var(--bg, #2b2e63); padding:16px; }
 .kit-page { max-width:960px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
 .kit-page h2 { margin:0 0 4px; }
@@ -6,3 +6,134 @@
 .kit-row.dk-grid { display:grid; }
 #kit .milestones.kit-sec { display:block; }
 #kit .kit-row.dk-grid { grid-template-columns:repeat(auto-fill, 64px); justify-content:start; }
+
+/* 切页与筛选不再使用和执行操作相同的石按钮。保留原框宽和触控面积。 */
+#app :is(.reserve-tabs,.wk-tabs,.tag-f,.seg:not(#hud *)) {
+  background:var(--well); box-shadow:none; gap:0; border-radius:0;
+}
+#app :is(.reserve-tabs,.wk-tabs,.tag-f,.seg:not(#hud *)) > button[aria-pressed] {
+  border-image:none !important; border-color:transparent !important;
+  border-radius:0; background:transparent; box-shadow:none; text-shadow:none;
+  color:var(--dim);
+  &:disabled { color:var(--line); }
+  &:enabled:hover { background:var(--panel); color:var(--ink); }
+  &[aria-pressed=true] { background:var(--panel) linear-gradient(to top,var(--gold) 3px,transparent 3px) border-box no-repeat; color:var(--gold); }
+}
+#app .tag-f button.tog[aria-pressed=true] { background:var(--strip); color:var(--gold); }
+#app :is(.bar-acts,.wk-btns,.row-btns) button:disabled, .refinery footer button:disabled {
+  color:var(--dim); background:var(--well); box-shadow:none; text-shadow:none; border-image:none !important;
+}
+#app .goal-page .milestones { gap:0; background:var(--panel); }
+#app .goal-page .milestones h3 { padding:9px 10px; margin:0; background:var(--well); }
+#app .goal-page .milestone {
+  background:transparent; box-shadow:none; border-radius:0; padding:9px 10px;
+  border:0; border-bottom:2px solid var(--panel2);
+}
+#app .goal-page .milestone.go:hover { background:var(--panel2); }
+#app .goal-page .milestone strong { color:var(--gold); }
+.readings { display:flex; background:var(--well); padding:10px 0; margin:8px 0; }
+.readings > div { flex:1; min-width:0; padding:0 10px; }
+.readings > div + div { border-left:2px solid var(--panel); }
+.readings small { display:block; color:var(--dim); font-size:12px; line-height:18px; }
+#app .readings b { display:block; color:var(--gold); font-size:24px; line-height:32px; }
+#app .readings b.warn { color:var(--or); }
+#page-body .fr .fr-l {
+  padding:6px 8px; margin:0; font-size:12px; line-height:20px;
+  background:transparent; border-radius:0; border-bottom:2px solid var(--panel2);
+}
+#page-body .fr .fr-l b { display:inline-block; min-width:48px; color:var(--dim); }
+#app .hunt-log { gap:0; margin-top:8px; }
+#app .hunt-event { border:0; background:transparent; padding:5px 8px; }
+#app .hunt-rate { border:0; background:var(--panel2); padding:8px; }
+@media(max-width:480px) {
+  .readings > div { padding:0 5px; }
+  .readings { text-align:center; }
+  #app .readings b { overflow-wrap:anywhere; }
+}
+
+/* 尚未掉落的物品只有类别，沿用物品名牌与选中态，不预先染品质色。 */
+#app .target-list .target {
+  border:2px solid var(--deep) !important; border-image:none !important;
+  background:var(--panel); color:var(--ink); border-radius:0;
+  box-shadow:inset 0 2px var(--stone); padding:2px 0 0;
+}
+#app .target-list .target > span:last-child {
+  width:100%; background:var(--socket); line-height:16px;
+}
+#app .target-list .target[aria-pressed=true] { border-color:var(--selected) !important; }
+#app .target-list .target[aria-pressed=true] > span:last-child {
+  background:var(--selected); color:var(--well); text-shadow:none;
+}
+#app .target-list .target[aria-pressed=true]::before { content:none; }
+#app .source-row.selected { color:var(--selected); }
+#app .hunt-event .rxmd { flex:none; width:18px; height:18px; margin:2px; }
+#app .hunt-event { min-height:28px; }
+
+@media(min-width:981px) {
+  #app #page-body .dk-side.report .dk-bar {
+    background:var(--panel2); padding:0;
+    display:flex; flex-direction:column; image-rendering:pixelated;
+  }
+  #app .dk-side.report .fr { flex:none; padding:0 16px 0 19px; }
+  #app .fr h3 {
+    display:flex; align-items:center; gap:12px; min-height:62px;
+    background:var(--strip);
+    padding:0 18px; margin:0 -16px 12px;
+    color:var(--warm); box-shadow:inset 0 -2px var(--brass);
+  }
+  #app .fr h3 small { margin-left:auto; color:var(--dim); }
+  #app .fr .readings { background:var(--deep); }
+  #app .fr .fr-l { border-color:var(--btn); }
+  #app .fr .hunt-rate { background:var(--deep); }
+  #app .fr .fr-tip { color:var(--dim); padding:6px 0; }
+}
+.gear-face { position:relative; }
+.gear-face::after {
+  content:""; pointer-events:none; position:absolute; inset:-2px;
+  background:var(--rim) center/100% 100% no-repeat;
+}
+#app :is(.wk-btns,.bar-acts):has([data-do="put"]:enabled) button.gold:not([data-do="put"]) {
+  border-image-source:var(--bf-stone) !important; color:var(--ink); text-shadow:none;
+}
+#app #page-body .dk-pair :is(.dc-head,.wk-head) {
+  min-height:68px; padding:8px 10px; gap:10px;
+  border:0; box-shadow:inset 0 -2px var(--brass);
+}
+#app #page-body .dk-pair .dp-col:last-child .cur-h { color:var(--selected); }
+
+/* 词条刻印。只有可点击的位置保留按钮样式。 */
+.g-rune {
+  display:inline-block; width:32px; height:32px; flex:none;
+  background:var(--sign) center/contain no-repeat;
+  image-rendering:pixelated; vertical-align:middle;
+}
+.cell.gl .g-rune {
+  position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
+}
+.cell.gl .c-nm small { margin-left:4px; font-size:12px; color:var(--warm); }
+.cell.gl.sel .c-nm small { color:inherit; }
+.qs-r .g-rune,.lc .g-rune,.refinery article .g-rune { width:16px; height:16px; }
+.refinery article .g-rune { margin-right:4px; }
+.tb[class*="rar"] { background:none; padding:0; font-style:normal; font-size:inherit; }
+#app .socket-row {
+  --action:36px;
+  display:grid; grid-template-columns:minmax(0,1fr) auto;
+  align-items:start; margin-bottom:3px;
+}
+#app .socket-title {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px;
+  padding-right:48px; min-height:var(--action);
+}
+#app .socket-row:has([data-refine]) .socket-title { padding-right:96px; }
+#app .socket-title b { font-weight:normal; color:var(--ink); }
+#app .socket-text { display:block; line-height:18px; text-align:left; }
+#app .socket-acts {
+  grid-area:1/2; display:flex; gap:4px; z-index:1;
+}
+#app .socket-acts button {
+  width:44px; min-height:var(--action); font-size:12px; padding:0; white-space:nowrap;
+}
+@media (max-width:760px), (pointer:coarse) {
+  #app .socket-row { --action:44px; }
+}
+.wk-head .gear-face:has(.g-rune) { display:grid; place-items:center; width:48px; height:48px; flex:none; background:var(--strip); }

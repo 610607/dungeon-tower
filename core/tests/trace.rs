@@ -74,6 +74,17 @@ fn tag_facts_replay_to_the_final_layers() {
     for _ in 0..1200 {
         g.step(fx(0.1));
     }
+    // 提速后两分钟整可能是两队之间。等在场者身上确实有可回放的层数。
+    for _ in 0..100 {
+        if g.s
+            .visitors
+            .iter()
+            .any(|v| (0..7).any(|t| v.st.bag.n(t) > 0))
+        {
+            break;
+        }
+        g.step(fx(0.1));
+    }
     let rows = g.drain_trace();
     assert_eq!(g.trace_lost(), 0);
     let mut bags: std::collections::BTreeMap<(u64, u32), i64> = Default::default();

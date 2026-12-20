@@ -1,4 +1,4 @@
-// 常规试玩页（dist/index.html）里纸娃娃点一遍：来客头像不跳、血和士气实时变、俘虏头像、收编、换装、
+// 常规试玩页（dist/classic.html，旧入口）里纸娃娃点一遍：来客头像不跳、血和士气实时变、俘虏头像、收编、换装、
 // 上阵、层主、导出再导入；还有常规开局、来客身份、旧式衣装存档、恢复原装、两个页面存档分开。
 // 手机 390 和桌面 1280 各一遍。原美术仓库的 party/test-web.cjs（进游戏那半）和 aurora/battle/live.cjs。
 //   node playtest/art-party.js [截图目录]
@@ -13,7 +13,7 @@ async function open(b, width, name, save) {
   p.on('pageerror', e => errors.push(e.message.slice(0, 140)));
   p.setDefaultTimeout(9000);
   const url = 'http://localhost:8243/' + width + '/' + name + '/';
-  const body = fs.readFileSync(page('index.html'), 'utf8');
+  const body = fs.readFileSync(page('classic.html'), 'utf8');
   await p.route(url, r => r.fulfill({ contentType: 'text/html', body }));
   await p.goto(url);
   // 核心是异步编的 WebAssembly：等 __T 挂上再动（自动检查的机器慢，12-15 PR 158 在这里没等到）
@@ -23,8 +23,9 @@ async function open(b, width, name, save) {
   const team = async () => {
     await p.evaluate(() => __T.edit(s => { s.feats = Object.assign(s.feats || {}, { tab_team: 1 }); }));
     await click('[data-w=team]');
-    await p.waitForSelector('[data-jailtog]');
-    if (await p.getAttribute('[data-jailtog]', 'aria-expanded') !== 'true') await click('[data-jailtog]');
+    // 牢里有人时这页直接落在那人的卡上（2026-12-19），没有收起的牢房栏
+    await p.waitForSelector('[data-jailtog], .pc-face');
+    if (await p.locator('[data-jailtog]').count() && await p.getAttribute('[data-jailtog]', 'aria-expanded') !== 'true') await click('[data-jailtog]');
   };
   return { p, errors, click, mobile, team };
 }
@@ -53,31 +54,44 @@ async function exercise(b, width, dir) {
   // 来客在画布上的点击框（stage.js 的 __people），点它的中间
   const id = await p.evaluate(() => __T.state.visitors[0].id);
   await p.waitForFunction(id => (window.__people() || []).some(h => h.id === id), id);
-  // 来客在走，点空了就再取一次位置
-  for (let i = 0; i < 5; i++) {
-    const hit = await p.evaluate(id => window.__people().find(h => h.id === id), id);
-    if (hit) await p.mouse.click(hit.cx, hit.cy);
-    if (await p.locator('#toast.on .art-icon').waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
-  }
-  const icon = p.locator('#toast.on .art-icon');
-  const art = await icon.getAttribute('style');
+  // 点来客现在开人物卡（2026-12-19，开着的时候战斗停表，卡是当时的局面）：看头像，关掉改血、改士气再开，头像不跳、数跟着变
+  const sheet = '#modal.on .visitor-sheet';
+  const look = async () => {
+    for (let i = 0; i < 5; i++) {
+      const hit = await p.evaluate(id => window.__people().find(h => h.id === id), id);
+      if (hit) await p.mouse.click(hit.cx, hit.cy);
+      if (await p.locator(sheet + ' .pc-face .art-icon').waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
+    }
+    return [await p.getAttribute(sheet + ' .pc-face .art-icon', 'style'), await p.locator(sheet + ' .pc-vitals').innerText()];
+  };
+  const shut = async () => { await click(sheet + ' [data-close]'); await p.waitForFunction(() => !document.querySelector('#modal.on')); };
+  const [art, full] = await look();
+  assert(art.includes('--party-'));
+  assert.match(full, /生命 \d+ \/ \d+/);
+  await shut();
   await p.evaluate(() => __T.edit(s => { s.visitors[0].hp = 1; }));
-  await p.waitForFunction(() => document.getElementById('toast').textContent.includes('生命 1 /'));
-  assert.equal(await icon.getAttribute('style'), art);
+  const [art1, hurt] = await look();
+  assert.match(hurt, /生命 1 \//);
+  assert.equal(art1, art);
+  await shut();
   await p.evaluate(() => __T.edit(s => { s.visitors[0].sp = 1; }));
-  await p.waitForFunction(() => document.getElementById('toast').textContent.includes('士气 1 /'));
-  assert.equal(await icon.getAttribute('style'), art);
+  const [art2, shaken] = await look();
+  assert.match(shaken, /士气 1 \//);
+  assert.equal(art2, art);
+  await shut();
   await p.evaluate(() => document.getElementById('pause').click());
   // 加快第一次交手，逼出同时打空，像 ten-minute.test 那样
   const first = await p.evaluate(() => {
     // 页面里局面最多 50 毫秒并一次，一口气推进时用 now() 拿最新的
     const g = __T, now = () => (g.edit(() => {}), g.state);
-    g.edit(s => { s.open.push('border', 'trade', 'outpost'); s.magic = 1e8; s.jail = []; });
+    // 降服、收编是天赋（2026-12-19）：点上才抓得到人
+    g.edit(s => { s.open.push('border', 'trade', 'outpost'); s.magic = 1e8; s.jail = []; s.runes = Object.assign(s.runes || {}, { capture: 1, recruit: 1 }); });
     for (let i = 0; i < 1200; i++) {
       g.step(.1);
       const v = now().visitors.find(x => !x.done && !x.leader && x.state === 'fight' && g.KINDS[x.kind] && !g.KINDS[x.kind].ransom_x);
       if (!v) continue;
       g.edit(s => { s.jail = []; });
+      g.watchVisitor(v.id);  // 降服要先标记（悬赏令，2026-12-19）
       g.edit(s => { const w = s.visitors.find(o => o.id === v.id); w.hp = w.sp = 0; });
       const mine = () => (now().jail || []).find(j => j.visitorId === v.id);
       for (let a = 0; a < 200 && !mine(); a++) g.step(.1);
@@ -91,12 +105,13 @@ async function exercise(b, width, dir) {
     await p.waitForFunction(s => document.querySelector(s)?.getAttribute('style')?.includes('--party-'), selector);
     return p.getAttribute(selector, 'style');
   };
-  const captive = await style('.jail-c .art-icon');
+  const captive = await style('.pc-face .art-icon');
   assert(captive.includes('-head'));
   const face = captive.match(/--party-([a-z0-9-]+)-captive/)[1];
   assert(face.startsWith('crew-'));
   const suit = face.includes('-vio-') ? 'ivan' : 'vio';
   await click('[data-recruit="' + first[2] + '"]');
+  await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   assert((await style('.team-pic .art-icon')).includes('--party-' + face + '-guard'));
   await click('.team-pic [data-dress]');
   await click('[data-choice=' + suit + ']');
@@ -112,7 +127,9 @@ async function exercise(b, width, dir) {
     g.edit(s => { jid = s.uidSeq++; s.jail = [{ id: jid, visitorId: 32, kind: 'knight', leader: true, rar: 3, bounty: 10, region: 'outpost', lv: 6 }]; });
     return [m.uid, jid];
   }, first[0]);
-  await click('[data-recruit="' + mob[1] + '"]');
+  // 头目有两条路（2026-12-19）：收编成部下，或转成层主（点两下：先问价再确认）
+  await click('[data-w=here]'); await team();
+  await click('[data-convert="' + mob[1] + '"]'); await click('[data-convert="' + mob[1] + '"]');
   const lord = await style('.team-pic .art-icon[style*="-lord-"]');
   await p.evaluate(() => {
     const g = __T, uid = g.state.bosses.find(o => o.visitorId === 32).uid;
@@ -154,11 +171,13 @@ async function release(b, width) {
   await p.evaluate(() => __T.edit(s => {
     s.open.push('border', 'trade');
     s.magic = 500;
+    // 降服、收编现在是天赋（2026-12-19）：点上才有牢房和收编按钮
+    s.runes = Object.assign(s.runes || {}, { capture: 1, recruit: 1 });
     s.jail = [{ id: s.uidSeq++, visitorId: 1, kind: 'novice', rar: 0, ilvl: 1, bounty: 12, region: 'village' }];
   }));
   await team();
-  await p.waitForSelector('.jail-c [style*="party-crew-0-ivan-none-captive"]');
-  await click('[data-recruit]');
+  await p.waitForSelector('.pc-face [style*="party-crew-0-ivan-none-captive"]');
+  await click('[data-recruit]'); await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   await p.waitForSelector('.team-pic [style*="party-crew-0-ivan-none-guard"]');
   const oldSave = await p.evaluate(() => {
     // 存档带校验（#180），不能手改存档文字：改局面后导出再导入

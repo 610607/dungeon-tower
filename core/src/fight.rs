@@ -65,6 +65,8 @@ pub struct Ctx {
     pub w: Fx,
     /// 条件区（1 + 各项之和）。
     pub cond: Fx,
+    /// 符文特性只影响命中，不改变标签层数或赏金。
+    pub hit_bonus: Fx,
     /// 赏金类的规模（金币不吃伤害的乘区）。
     pub gsc: Fx,
     pub src: Src,
@@ -86,6 +88,7 @@ impl Ctx {
             pow,
             w: Fx::ONE,
             cond: Fx::ONE,
+            hit_bonus: Fx::ONE,
             gsc: Fx::ONE,
             src,
             by: None,
@@ -137,6 +140,10 @@ pub fn at(v: &Option<Vec<Fx>>, i: Fx) -> Fx {
         .and_then(|v| v.get((i).to_usize()))
         .copied()
         .unwrap_or(Fx::NAN)
+}
+
+pub(crate) fn tag_stacks(n: Option<Fx>, weight: Fx, condition: Fx) -> Fx {
+    max(Fx::ONE, round(or(n, Fx::ONE) * weight * condition))
 }
 
 fn src_key(s: &Src) -> String {
@@ -826,8 +833,7 @@ impl Game {
         if n <= Fx::ZERO || n.is_nan() || v.done {
             return Fx::ZERO;
         }
-        let k =
-            or(self.persona(vi).fear_x, Fx::ONE) * self.vuln_k(Unit::V(vi), Some(id!("dark")), fi);
+        let k = self.vuln_k(Unit::V(vi), Some(id!("dark")), fi);
         let val = max(Fx::ONE, round(n * k));
         let now = self.s.visitors[vi].sp - val;
         self.put(vi, Pool::Sp, now);
@@ -1044,7 +1050,7 @@ impl Game {
         if !self.alive(u) {
             return;
         }
-        let amt = n * ctx.pow * ctx.w * ctx.cond;
+        let amt = n * ctx.pow * ctx.w * ctx.cond * ctx.hit_bonus;
         let p = ctx.pow;
         let fi = ctx.fi;
         if ctx.sunder {
@@ -1237,7 +1243,10 @@ impl Game {
             if v.done || v.fi != fi || !v.entered {
                 continue;
             }
-            for sy in &db.kind(v.kind).say {
+            if self.alive(Unit::V(vi)) {
+                self.lines_hear(&e, Who::V(vi));
+            }
+            for sy in &db.kind(self.s.visitors[vi].kind).say {
                 if self.say_fits(sy, &e, Who::V(vi)) {
                     self.run_say(sy, &e, Who::V(vi), None);
                 }
@@ -1589,7 +1598,7 @@ impl Game {
                     tid
                 };
                 if let Some(t) = tag::of(&tid) {
-                    let n = max(Fx::ONE, round(or(op.n, Fx::ONE) * ctx.w * ctx.cond));
+                    let n = tag_stacks(op.n, ctx.w, ctx.cond);
                     self.gain(u, t, n, ctx.pow, ctx.fi);
                     self.credit_to(u, &ctx.src);
                 }
@@ -1945,6 +1954,8 @@ impl Game {
             v.rx = Default::default();
             v.mult_got = Default::default();
             v.entered = true;
+            v.covered = false;
+            v.arrived = t;
             v.door = Fx::ZERO;
             v.sunder = false;
             if v.t0.is_none() {
@@ -1977,13 +1988,6 @@ impl Game {
                 json!({ "type": "unseal", "fi": fi, "vid": vid, "tag": sl.tag, "n": sl.n }),
             );
             self.gain(Unit::V(vi), t, sl.n, sl.dp, fi);
-        }
-        let strip = or(self.persona(vi).strip, Fx::ZERO);
-        if strip > Fx::ZERO {
-            let vid = self.s.visitors[vi].id;
-            for si in self.stripped(fi) {
-                self.push_fx(json!({ "type": "skip", "fi": fi, "si": si, "vid": vid }));
-            }
         }
         self.emit(
             id!("enter"),
@@ -2037,7 +2041,6 @@ impl Game {
             * (Fx::ONE + b.treasure_k * v.st.n(tag::LADEN))
             * (Fx::ONE + b.depth_k * Fx::from(v.fi))
             * (Fx::ONE + b.rx_k * v.rx_tot)
-            * or(Some(self.persona(vi).pay), Fx::ONE)
             * (Fx::ONE + self.goal_bonus(&v.region))
             * self.magic_mult()
     }
@@ -2070,7 +2073,10 @@ impl Game {
             "fled" => fled_k,
             _ => Fx::ZERO,
         };
-        if end == "dual" && self.capture(vi) {
+        if end == "dual"
+            && (!self.s.visitors[vi].contract || self.s.visitors[vi].target)
+            && self.capture(vi)
+        {
             end = "captured";
         }
         let pile = self.pile(vi);
@@ -2086,10 +2092,12 @@ impl Game {
         let t0 = or(self.s.visitors[vi].t0, t);
         self.st("life", t - t0);
         let mut gained = Fx::ZERO;
-        if end == "escaped" {
-            self.report_end(vi, fi, end, Fx::ZERO);
+        if self.s.watch == Some(self.s.visitors[vi].id) {
+            self.s.watch = None;
         }
-        if end != "escaped" {
+        if end == "escaped" || self.s.visitors[vi].contract {
+            self.report_end(vi, fi, end, Fx::ZERO);
+        } else if end != "escaped" {
             let v = &self.s.visitors[vi];
             gained = max(Fx::ONE, round(pile * fin));
             let (bounty, base) = (v.bounty, v.base);
@@ -2206,6 +2214,10 @@ impl Game {
             .capture_unlock
             .as_ref()
             .is_some_and(|r| !r.is_empty() && self.s.open.iter().any(|o| o == r))
+            && self.node_lv(id!("capture")) > Fx::ZERO
+    }
+    pub fn recruit_open(&self) -> bool {
+        self.capture_open() && self.node_lv(id!("recruit")) > Fx::ZERO
     }
     pub fn leader_open(&self) -> bool {
         self.b()
@@ -2232,8 +2244,12 @@ impl Game {
         if !self.capture_open() || (v.leader && !self.leader_open()) {
             return false;
         }
+        if !self.wants(v) {
+            return false;
+        }
         let n = Fx::from(self.s.jail.get_or_insert_with(Vec::new).len());
         if n >= self.jail_cap() {
+            self.s.missed += 1;
             self.st("jail_full", Fx::ONE);
             let v = &self.s.visitors[vi];
             let o = json!({ "type": "jail_full", "vid": v.id, "kind": v.kind });
@@ -2253,10 +2269,23 @@ impl Game {
         } else {
             Fx::ZERO
         };
-        let ilvl = self.ilvl_at(Some(&v.region), v.is_raid);
+        let ilvl = v.ilvl.max(Fx::ONE);
         let id = self.s.uid_seq;
         self.s.uid_seq += 1;
+        if !self.s.map_open && self.db.kind(v.kind).ransom_x.is_none() {
+            self.s.map_open = true;
+            self.s.maps += 1;
+            self.push_fx(json!({"type":"map_found"}));
+        }
+        let mut lines = v.lines;
+        for line in &mut lines {
+            line.n = None;
+        }
         let e = crate::state::Captive {
+            lines,
+            persona: v.persona,
+            last_line: v.last_line,
+            legacy: false,
             id,
             visitor_id: v.id,
             kind: v.kind,
@@ -2579,6 +2608,39 @@ impl Game {
         }
     }
     /// 部下打在场的冒险者（嘲讽的先挨打），挨打的人吃这只部下的攻击词条句。
+    // 普攻锁定携宝者时，可由同队骑士接手。嘲讽本已选中骑士时也标明保护对象。
+    fn intercept(&mut self, target: usize, fi: usize) -> usize {
+        let v = &self.s.visitors[target];
+        let party = v.party;
+        let shared = self.s.parties.iter().any(|p| p.id == party && p.stream);
+        let knight = v.kind == "knight";
+        if !knight && v.st.n(tag::LADEN) <= Fx::ZERO {
+            return target;
+        }
+        let Some(other) = self.fighters(fi).into_iter().find(|&i| {
+            let a = &self.s.visitors[i];
+            i != target
+                && (shared || a.party == party)
+                && if knight {
+                    a.st.n(tag::LADEN) > Fx::ZERO
+                } else {
+                    a.kind == "knight" && !a.covered
+                }
+        }) else {
+            return target;
+        };
+        let (guard, ally) = if knight {
+            (target, other)
+        } else {
+            (other, target)
+        };
+        if self.s.visitors[guard].covered {
+            return target;
+        }
+        self.s.visitors[guard].covered = true;
+        self.push_fx(json!({"type":"cover","fi":fi,"vid":self.s.visitors[guard].id,"ally":self.s.visitors[ally].id,"kind":self.s.visitors[ally].kind}));
+        guard
+    }
     fn mob_attack(&mut self, mu: Uid, fi: usize) {
         let db = self.db.clone();
         let m = self.mob_ref(mu).unwrap();
@@ -2595,6 +2657,7 @@ impl Game {
             self.front_visitor(fi)
         };
         let Some(vi) = v else { return };
+        let vi = self.intercept(vi, fi);
         self.mob_mut(mu).unwrap().hits += Fx::ONE;
         let ctx = self.speaker_ctx(Who::Mob(mu), fi, None);
         self.hit(&ctx, Unit::V(vi), elem, Fx::ONE);
@@ -2677,12 +2740,10 @@ impl Game {
         self.push_fx(json!({ "type": "boss_skill", "fi": fi, "uid": bu, "id": id }));
         true
     }
-    /// 冒险者出手：按性格选打部下、打层主，或者开门。
+    /// 职业与词条负责战斗，性格只在门前生效。
     fn visitor_act(&mut self, vi: usize, fi: usize) {
         let last = fi + 1 >= self.s.floors.len();
-        let p = self.persona(vi).clone();
-        let v = &self.s.visitors[vi];
-        let (hp, hp_max, aspd) = (v.hp, v.hp_max, v.aspd);
+        let aspd = self.s.visitors[vi].aspd;
         // 魅魔的领域：惊恐够了的人改打同层的冒险者
         if let Some(c) = self.dom(fi).and_then(|d| d.charm) {
             if self.layers(Unit::V(vi), tag::FEAR) >= c {
@@ -2694,15 +2755,10 @@ impl Game {
                 }
             }
         }
-        let door_mode = !last && (p.door_only || (p.door_hurt && hp * fx(2.0) < hp_max));
         let ms = self.live_mobs(fi);
         let bs = self.live_boss(fi).map(Unit::Boss);
         let k = self.db.kind(self.s.visitors[vi].kind);
-        let tgt = if door_mode {
-            None
-        } else if p.aim.as_deref() == Some("lord") && bs.is_some() {
-            bs
-        } else if k.aim.as_deref() == Some("top") {
+        let tgt = if k.aim.as_deref() == Some("top") {
             let mut l: Vec<Unit> = ms.iter().map(|&u| Unit::Mob(u)).collect();
             l.extend(bs);
             self.top_hp(&l)
@@ -2749,6 +2805,9 @@ impl Game {
                 ..Ev::at(fi)
             },
         );
+        if self.alive(Unit::V(vi)) {
+            self.lines_attack(Who::V(vi), t, fi);
+        }
         // 挨打：部下、层主受到普通攻击（它自己的句子听这个）
         if !matches!(t, Unit::V(_)) {
             self.emit(
@@ -2777,6 +2836,9 @@ impl Game {
             return;
         }
         let vid = v.id;
+        if self.wait_at_exit(vi, fi) {
+            return;
+        }
         self.push_fx(json!({ "type": "door", "fi": fi, "vid": vid }));
         self.st("door", Fx::ONE);
         let p = self.pw();
@@ -2796,9 +2858,10 @@ impl Game {
         }
         let flee = self.b().flee_at * or(per.flee_x, Fx::ONE);
         if !per.no_flee && v.sp < v.sp_max * flee {
-            self.settle(vi, fi, Some("fled"));
+            self.settle(vi, fi, Some("escaped"));
             return;
         }
+        self.s.visitors[vi].waiting = None;
         self.move_on(vi);
     }
     fn move_on(&mut self, vi: usize) {
@@ -2986,30 +3049,6 @@ impl Game {
                 if self.layers(Unit::V(vi), tag::HURT) > Fx::ZERO {
                     self.gain(Unit::V(vi), tag::POISON, k, p, fi);
                 }
-            }
-        }
-        // 牧师：治疗伤得最重、没中毒的人
-        for &vi in &here {
-            let Some(h) = self.persona(vi).heal.filter(|&x| x > Fx::ZERO) else {
-                continue;
-            };
-            if !self.alive(Unit::V(vi)) {
-                continue;
-            }
-            let mut best: Option<(usize, Fx)> = None;
-            for &o in &here {
-                let v = &self.s.visitors[o];
-                if v.done || v.st.n(tag::POISON) > Fx::ZERO || v.hp >= v.hp_max {
-                    continue;
-                }
-                let r = v.hp / v.hp_max;
-                if best.is_none_or(|(_, x)| r < x) {
-                    best = Some((o, r));
-                }
-            }
-            if let Some((o, _)) = best {
-                let amt = self.s.visitors[o].hp_max * h;
-                self.heal(Unit::V(o), false, amt, fi);
             }
         }
         // 门：守军站着时也每拍开一点；滑倒的这一拍不开

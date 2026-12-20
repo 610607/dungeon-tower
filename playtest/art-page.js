@@ -4,7 +4,7 @@ const path = require('node:path'), os = require('node:os'), fs = require('node:f
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 function build() {
-  for (const args of [[], ['--company']]) {
+  for (const args of [['--classic'], ['--company']]) {
     const r = spawnSync('python3', [path.join(root, 'web/build.py'), ...args], { stdio: ['ignore', 'ignore', 'inherit'] });
     if (r.status !== 0) throw new Error('python3 web/build.py ' + args.join(' ') + ' 失败');
   }

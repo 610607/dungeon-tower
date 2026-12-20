@@ -3,7 +3,7 @@
     if (g.kind === "item") { const it = G.findItem(g.uid); return { art: G.ITEMS[g.id].art, k: t("tab_item"), n: it ? nameOf("item",it) : t("item." + g.id), rar: g.rar, d: it ? itemText(it) : "", badge: `<span class="pb" style="background:#18131c"><span class="rar${g.rar}">${LOC.rar[g.rar]}</span></span>` }; }
     if (g.kind === "mob") { const m = G.findMob(g.uid); return { art: G.MOBS[g.id].art, k: t("tab_mob"), n: m ? nameOf("mob",m) : t("mob." + g.id), rar: g.rar || 0, d: m ? mobText(m).skill : "", badge: (() => { const tot = S().mobs.filter(x => x.id === g.id).length; return g.dup >= 3 ? `<span class="pb up">${t("dup_merge", { n: g.dup })}</span>` : `<span class="pb">${tot > 1 ? t("dup_n", { n: tot }) : t("new")}</span>`; })() }; }
     if (g.kind === "boss") { const b = G.findBoss(g.uid); return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: B.rar_unique ?? 3, d: b ? bossText(b).skill : "", badge: `<span class="pb ${g.dup ? "up" : ""}">${g.dup ? t("dup_feed") : t("new")}</span>` }; }
-    if (g.kind === "glyph") { const gl = findGlyph(g.uid); return { glyph: gl, k: t("tab_glyph"), n: (gl ? affixFace(gl) : t("affix_name." + g.id)) + " " + tierLab(g.t), rar: Math.min(3, Math.floor(((g.t || 1) - 1) / 2)), d: gl ? affixText(gl) : "", badge: "" }; }
+    if (g.kind === "glyph") { const gl = findGlyph(g.uid); return { glyph: gl, k: t("tab_glyph"), n: (gl ? affixFace(gl) : t("affix_name." + g.id)) + " " + runeRarity(g.t), rar: runeRank(g.t), d: gl ? affixText(gl)+"<br>"+runeTrait(gl) : "", badge: "" }; }
     if (g.kind === "soul") return { art: G.BOSSES[g.id].art, k: t("tab_boss"), n: t("boss." + g.id), rar: 2, d: "", badge: `<span class="pb up">${t("got_soul", { n: g.n })}</span>` };
     if (g.kind === "skill") return { art: G.SKILLS[g.id].art, k: t("skill_t"), n: t("skill." + g.id), rar: 2, d: skillText(g.id), badge: `<span class="pb">${t("got_skill")}</span>` };
     return { art: "upgrade", k: "", n: t("got_dust", { n: g.n }), rar: 0, d: "", badge: "" };
@@ -37,7 +37,7 @@
       const o = gear(g), delay = `style="animation-delay:${Math.min(180, i * 24)}ms"`;
       // 空位自动上阵已经放上去的，写在哪层；“新”只标以前没有过的
       const at = o && G.placeOf(g.kind, o.uid);
-      if (o) return cellHtml(g.kind, o, { mark: g.up && !g.done ? "up" : o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true, reward:i });
+      if (o) return cellHtml(g.kind, o, { mark: o.isNew ? "new" : "", tag: at ? t("floor", { n: S().floors[at.fi].depth }) : "", nodrag: true, reward:i });
       const c = gotCard(g);
       if (c.glyph) return glyphCell(c.glyph, { reward:i });
       return `<button class="cell r${c.rar}" data-gi="${i}" ${delay}><div class="art-icon c-art" style="${artStyle(c.art, 48)}"></div><span class="c-nm">${c.n}</span></button>`;
@@ -116,7 +116,7 @@
       }).join("");
       const sock = g && g.kind === "glyph" && findGlyph(g.uid) && openSock();
       el.innerHTML = `<div class="offer-panel${debut ? " debut" : ""}">
-        <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}</div><span class="live-tag">${t(ui.paused ? "pack_paused" : "pack_live_note")}</span></div>
+        <div class="offer-head"><canvas class="pk-anim" width="128" height="96"></canvas><div class="offer-title">${r.n ? t("pack_t_all", { n: r.n }) : LOC.tier[r.tier || 0] + " · " + t(r.raid ? "pack_t_raid" : "pack_t", { region: regionName(r.region) })}${!r.n && r.source ? " · "+t("kind."+r.source) : ""}</div><span class="live-tag">${t(ui.paused ? "pack_paused" : "pack_live_note")}</span></div>
         ${sumParts.length ? `<div class="offer-sum">${sumParts.join(" · ")}</div>` : ""}
         ${upRows ? `<div class="offer-ups">${upRows}</div>` : ""}
         <div class="offer-cells">${shown.map(cellOf).join("")}${goneShown.map(goneCell).join("")}</div>

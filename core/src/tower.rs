@@ -62,7 +62,7 @@ impl Game {
 
     // ---------- 来客 ----------
     #[allow(clippy::too_many_arguments)]
-    fn make_visitor(
+    pub(crate) fn make_visitor(
         &mut self,
         kind_id: &str,
         x: Fx,
@@ -84,6 +84,9 @@ impl Game {
         let elite = !is_raid && self.rand() < min(fx(0.45), b.elite_p * (Fx::ONE + bb));
         let rar = if leader {
             nn(b.rar_unique, fx(3.0))
+        } else if !is_raid && r.id != "village" {
+            let weights = [fx(60.), fx(30.), fx(8.), fx(1.7), fx(0.28), fx(0.02)];
+            Fx::from(self.wpick(&weights[..(4 + self.tier().to_usize()).min(6)]))
         } else if elite {
             let w = b
                 .elite_rar_w
@@ -94,11 +97,7 @@ impl Game {
             Fx::ZERO
         };
         let jit = b.visitor_jitter;
-        let rm = if elite {
-            at(&b.item_rarity_mult, rar)
-        } else {
-            Fx::ONE
-        };
+        let rm = crate::visitors::unit_scale(rar);
         let s = r.scale * or(Some(x), Fx::ONE) * self.step_mult(&r.id, h, false) * rm;
         let mut traits: Vec<Id> = if r.no_traits {
             vec![]
@@ -130,11 +129,13 @@ impl Game {
         let nm = if rar != Fx::ZERO {
             Some(Fx::from(self.below(10000)))
         } else {
-            None
+            Some(Fx::from(
+                id.wrapping_mul(7919).wrapping_add(self.s.seed) % 10000,
+            ))
         };
         let atk = max(
             Fx::ONE,
-            round(k.atk * s / rm * (Fx::ONE + (self.rand() * fx(2.0) - Fx::ONE) * jit)),
+            round(k.atk * s * (Fx::ONE + (self.rand() * fx(2.0) - Fx::ONE) * jit)),
         );
         let bounty = round(
             r.bounty
@@ -146,6 +147,9 @@ impl Game {
                 * (Fx::ONE + (self.rand() * fx(2.0) - Fx::ONE) * jit),
         );
         Visitor {
+            lines: self.individual_lines(id, rar),
+            ilvl: self.ilvl_at(Some(&r.id), is_raid),
+            persona: crate::visitors::persona(self.s.seed, id),
             id,
             kind: kind_id.into(),
             party,
@@ -182,7 +186,60 @@ impl Game {
             ..Default::default()
         }
     }
+    // 独立演示存档。只布置初始遭遇，之后走普通战斗和结算。
+    #[cfg(feature = "card-lab")]
+    pub fn seed_encounter(&mut self) -> bool {
+        if !self.s.visitors.is_empty() || self.capture_open() || self.s.kills != Fx::ZERO {
+            return false;
+        }
+        for region in [
+            self.b().capture_unlock.clone(),
+            self.b().leader_unlock.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if !self.s.open.iter().any(|r| r == &region) {
+                self.s.open.push(region.into());
+            }
+        }
+        for node in ["capture", "recruit"] {
+            self.s.runes.insert(node.into(), Fx::ONE);
+        }
+        self.s.jail_filter = 6;
+        self.s.magic += fx(5000.);
+        let pid = self.s.pid_seq;
+        self.s.pid_seq += 1;
+        let mut party = Party {
+            id: pid,
+            region: self.s.region,
+            defenders: self.garrison(),
+            contract: false,
+            stream: false,
+            treasure: false,
+            is_raid: false,
+            done: false,
+            vids: vec![],
+            spawn_at: self.s.time,
+            ev: Default::default(),
+        };
+        for (kind, leader) in [("novice", false), ("knight", true)] {
+            let mut v = self.make_visitor(kind, Fx::ONE, false, pid, leader, false);
+            v.sp = v.sp_max / fx(3.);
+            if leader {
+                v.progress = fx(-0.8);
+            }
+            party.vids.push(v.id);
+            self.s.visitors.push(v);
+        }
+        self.s.parties.push(party);
+        self.reband_all();
+        true
+    }
     pub fn spawn_party(&mut self, is_raid: bool) -> Uid {
+        self.spawn_group(is_raid, false)
+    }
+    fn spawn_group(&mut self, is_raid: bool, stream: bool) -> Uid {
         let db = self.db.clone();
         let b = &db.c.balance;
         let r = db.region(&self.s.region);
@@ -196,6 +253,26 @@ impl Game {
             let n = r.party[0]
                 + Fx::from(self.below(span))
                 + (self.heat_of(&r.id) / or(b.party_heat_step, fx(1e9))).floor();
+            let n = if stream {
+                // 以人数为口径，散客约占六成。固定小队只占一次生成机会。
+                let team = n.to_usize().clamp(2, 4);
+                let solo =
+                    self.rand() < fx(1.5) * Fx::from(team) / (Fx::ONE + fx(1.5) * Fx::from(team));
+                let free = 6usize
+                    .saturating_sub(
+                        self.s
+                            .visitors
+                            .iter()
+                            .filter(|v| !v.done && v.fi == 0)
+                            .count(),
+                    )
+                    .min(
+                        12usize.saturating_sub(self.s.visitors.iter().filter(|v| !v.done).count()),
+                    );
+                Fx::from(if solo { 1usize } else { team.min(free).max(1) })
+            } else {
+                n
+            };
             let kinds = self.kinds_of(&r.id);
             (0..(n).to_usize())
                 .map(|_| (kinds[self.below(kinds.len())], Fx::ONE, false))
@@ -206,6 +283,8 @@ impl Game {
         let pid = self.s.pid_seq;
         self.s.pid_seq += 1;
         let mut p = Party {
+            contract: false,
+            stream,
             id: pid,
             region: r.id.clone(),
             is_raid,
@@ -216,23 +295,19 @@ impl Game {
             spawn_at: self.s.time,
             ev: Default::default(),
         };
-        // 性格：一队里各不相同（人比性格多时再从头抽）
-        let mut deck: Vec<Id> = db.c.personas.iter().map(|x| x.id).collect();
-        let mut pick = Vec::with_capacity(members.len());
-        for _ in 0..members.len() {
-            if deck.is_empty() {
-                deck = db.c.personas.iter().map(|x| x.id).collect();
-            }
-            if deck.is_empty() {
-                pick.push(Id::default());
-                continue;
-            }
-            let j = self.below(deck.len());
-            pick.push(deck.swap_remove(j));
-        }
         for (i, (k, x, leader)) in members.iter().enumerate() {
             let mut v = self.make_visitor(k, *x, is_raid, pid, *leader, treasure);
-            v.persona = pick[i];
+            v.solo = members.len() == 1;
+            if !is_raid
+                && v.rar >= fx(3.)
+                && self
+                    .s
+                    .visitors
+                    .iter()
+                    .any(|other| other.party == pid && other.rar >= fx(3.))
+            {
+                self.set_quality(&mut v, fx(2.));
+            }
             self.st("spawn", Fx::ONE);
             self.st("spawnhp", v.hp_max);
             self.st("spawnsp", v.sp_max);
@@ -242,6 +317,9 @@ impl Game {
             self.reband(self.s.visitors.len() - 1);
         }
         let n = p.vids.len();
+        if stream {
+            self.register_people(&p);
+        }
         self.s.parties.push(p);
         self.push_fx(
             json!({ "type": "party", "id": pid, "raid": is_raid, "n": n, "treasure": treasure }),
@@ -251,6 +329,9 @@ impl Game {
 
     // ---------- 悬赏 ----------
     pub fn set_heat(&mut self, n: Fx, auto: bool) -> bool {
+        if self.contract_active() {
+            return false;
+        }
         self.s.heat.get_or_insert_with(Default::default);
         self.s.heat_max.get_or_insert_with(Default::default);
         let rid = self.s.region.clone();
@@ -330,6 +411,7 @@ impl Game {
                 match k.as_str() {
                     "chest" => {
                         self.s.packs.push(Pack {
+                            source: None,
                             region: rid.into(),
                             raid: None,
                             tier: fx(3.0),
@@ -360,6 +442,7 @@ impl Game {
                             got["id"] = json!(id);
                         } else {
                             self.s.packs.push(Pack {
+                                source: None,
                                 region: rid.into(),
                                 raid: None,
                                 tier: fx(3.0),
@@ -435,6 +518,7 @@ impl Game {
             .filter(|s| !s.is_empty())
             .unwrap_or_default();
         Pack {
+            source: None,
             region: rid.into(),
             raid: Some(false),
             tier,
@@ -560,7 +644,292 @@ impl Game {
             self.push_fx(json!({ "type": "levelup", "kind": "mob", "uid": uid, "lv": lv }));
         }
     }
+    fn defense_result(&mut self, p: &Party, total: usize, lost: usize, held: Fx, gained: Fx) {
+        let xp = if lost == 0 {
+            self.b().mob_xp_stop
+        } else {
+            self.b().mob_xp_defense
+        };
+        for &u in &p.defenders {
+            self.award_mob_xp(u, xp);
+        }
+        // 连续几队全员走出去：自动退一阶（01e）
+        if !p.is_raid {
+            if total > 0 && lost == total {
+                let n = or(self.s.lost_run, Fx::ZERO) + Fx::ONE;
+                self.s.lost_run = Some(n);
+                let need = self.b().lost_runs;
+                let rid = p.region.clone();
+                if need > Fx::ZERO && n >= need && rid == self.s.region {
+                    let h = self.heat_of(&rid);
+                    if h > Fx::ZERO {
+                        self.set_heat(h - Fx::ONE, false);
+                        self.push_fx(
+                            json!({ "type": "heat_back", "region": rid, "n": h - Fx::ONE }),
+                        );
+                    }
+                    self.s.lost_run = Some(Fx::ZERO);
+                }
+            } else {
+                self.s.lost_run = Some(Fx::ZERO);
+            }
+        }
+        if lost != 0 {
+            self.s.parties_lost += Fx::ONE;
+            if !p.is_raid {
+                self.s.streak = Some(Fx::ZERO);
+                self.s.heat_run = Some(Fx::ZERO);
+            }
+
+            self.push_fx(json!({ "type": "party_lost", "id": p.id, "raid": p.is_raid, "n":lost, "lost": held }));
+        } else {
+            self.s.parties_stopped += Fx::ONE;
+            self.push_fx(json!({ "type": "party_stop", "id": p.id, "raid": p.is_raid, "gained": gained, "held": held }));
+            if p.is_raid {
+                self.raid_won(&p.region);
+            } else {
+                self.s.streak = Some(or(self.s.streak, Fx::ZERO) + Fx::ONE);
+                let si = self.stops_in(&p.region) + Fx::ONE;
+                self.s
+                    .stops_in
+                    .get_or_insert_with(Default::default)
+                    .insert(p.region.clone(), si);
+                let rid = self.s.region.clone();
+                // 难度只手动调（设计者 12-13）：停在已开的最高一级连守几队，开下一级
+                if p.region == rid
+                    && self.heat_of(&rid) == self.heat_max_of(&rid)
+                    && self.heat_max_of(&rid) < self.heat_cap_of(&rid)
+                {
+                    self.s.heat_run = Some(or(self.s.heat_run, Fx::ZERO) + Fx::ONE);
+                    if self.s.heat_run.unwrap() >= self.b().heat_auto_run {
+                        let was = self.heat_max_of(&rid);
+                        self.s
+                            .heat_max
+                            .get_or_insert_with(Default::default)
+                            .insert(rid.clone(), was + Fx::ONE);
+                        self.s.heat_run = Some(Fx::ZERO);
+                        self.push_fx(
+                            json!({ "type": "heat_open", "region": rid, "n": was + Fx::ONE }),
+                        );
+                        self.heat_rewards(&rid, was, was + Fx::ONE);
+                    }
+                }
+            }
+        }
+    }
+    fn pay_hunt(&mut self, p: &Party, vs: Vec<usize>, esc: Vec<usize>, clear_s: Fx) {
+        let mut got_pack = Fx::ZERO;
+        let stopped = Fx::from(vs.len() - esc.len());
+        let rate = or(self.db.region(&p.region).flow_cap, fx(180.0));
+        // 沿用旧档剩余冷却作进度单位，只有真实结算能推进。
+        let credit = stopped * fx(60.0) / rate
+            * if esc.is_empty() {
+                Fx::ONE
+            } else {
+                self.b().partial_credit
+            };
+        let cd = self.pack_cd_of(&p.region);
+        let first = nn(self.b().pack_first_s, fx(20.0));
+        if self
+            .s
+            .pack_t
+            .as_ref()
+            .is_none_or(|m| !m.contains_key(&p.region))
+        {
+            self.s.short_boxes.push(p.region);
+        }
+        let left = self
+            .s
+            .pack_t
+            .get_or_insert_with(Default::default)
+            .entry(p.region)
+            .or_insert(first);
+        *left = max(Fx::ZERO, *left);
+        *left -= credit;
+        let ready = stopped > Fx::ZERO && *left <= Fx::ZERO;
+        let carry = if ready { -*left } else { Fx::ZERO };
+        if ready {
+            *left += cd;
+            self.s.short_boxes.retain(|r| *r != p.region);
+        }
+        if !p.stream && esc.is_empty() && p.treasure {
+            self.s.pack_up = Some(true);
+            self.push_fx(json!({"type":"pack_up","region":p.region}));
+        }
+        if !p.stream
+            && esc.is_empty()
+            && clear_s <= self.b().fast_clear_s.unwrap_or(fx(3.0))
+            && p.region == self.s.region
+        {
+            let delay = max(
+                self.b().party_gap_s,
+                Fx::from(vs.len()) * fx(60.0) / rate / self.b().flow_boost,
+            );
+            self.s.spawn_t = min(self.s.spawn_t, max(Fx::ZERO, delay - clear_s));
+        }
+        // 只按真实拦截记贡献。跨过箱线的这一队按比例保留余量。
+        let weights = self.s.contributions.entry(p.region).or_default();
+        for &i in &vs {
+            let v = &self.s.visitors[i];
+            if v.end.as_deref() != Some("escaped") {
+                *weights.entry(v.kind).or_default() += (credit - carry) / stopped;
+            }
+        }
+        if ready {
+            let (kinds, ws): (Vec<_>, Vec<_>) = weights.drain(..).unzip();
+            if carry > Fx::ZERO {
+                for &i in &vs {
+                    let v = &self.s.visitors[i];
+                    if v.end.as_deref() != Some("escaped") {
+                        *weights.entry(v.kind).or_default() += carry / stopped;
+                    }
+                }
+            }
+            let source = kinds.get(self.wpick(&ws)).copied();
+            let mut t = self.roll_tier(&vs);
+            if self.s.pack_up == Some(true) {
+                t = max(fx(2.0), t);
+                self.s.pack_up = Some(false);
+            }
+            let mut pk = self.make_hunt_pack(&p.region, t);
+            pk.source = source;
+            let cap = self.pack_cap();
+            if self.should_auto_open(&pk) {
+                self.s.packs_got += Fx::ONE;
+                got_pack = Fx::ONE;
+                let res = self.open_single_pack(&pk, true);
+                self.push_fx(json!({ "type": "pack_auto", "region": p.region, "tier": t, "treasure": p.treasure, "got": res["got"], "scrapped": res["scrapped"] }));
+            } else if Fx::from(self.s.packs.len())
+                < cap + if p.treasure { fx(4.0) } else { Fx::ZERO }
+            {
+                self.s.packs.push(pk);
+                self.s.packs_got += Fx::ONE;
+                got_pack = Fx::ONE;
+                self.push_fx(json!({ "type": "pack_drop", "region": p.region, "tier": t, "treasure": p.treasure }));
+            } else if self.away {
+                // 离线时装不下的不丢：记成待领
+                self.s.pack_pending.push(pk);
+                self.s.packs_got += Fx::ONE;
+                got_pack = Fx::ONE;
+            } else {
+                self.s.packs_lost = Some(or(self.s.packs_lost, Fx::ZERO) + Fx::ONE);
+                self.push_fx(json!({ "type": "pack_lost", "region": p.region, "tier": t, "treasure": p.treasure }));
+            }
+        }
+        let t = self.s.time;
+        self.s.recent_parties.push(RecentParty {
+            region: p.region,
+            stopped,
+            total: Fx::from(vs.len()),
+            credit,
+            t,
+            ok: esc.is_empty(),
+            packs: got_pack,
+            clear_s,
+        });
+    }
+
+    fn register_people(&mut self, p: &Party) {
+        let region = p.region;
+        let tier = self.tier();
+        let heat = self.heat_of(&region);
+        let sizes = &self.db.region(region).party;
+        let total = ((sizes[0] + sizes[1]) / fx(2.)).ceil().to_usize().max(1);
+        for &id in &p.vids {
+            let pos = self.s.windows.iter().position(|w| {
+                w.region == region && w.tier == tier && w.heat == heat && w.order.len() < w.total
+            });
+            let j = pos.unwrap_or_else(|| {
+                self.s.windows.push(crate::state::Defense {
+                    region,
+                    tier,
+                    heat,
+                    total,
+                    ..Default::default()
+                });
+                self.s.windows.len() - 1
+            });
+            let w = &mut self.s.windows[j];
+            w.order.push(id);
+            w.results.push(None);
+            for &u in &p.defenders {
+                if !w.defenders.contains(&u) {
+                    w.defenders.push(u)
+                }
+            }
+        }
+    }
+    fn pay_people(&mut self) {
+        for i in 0..self.s.visitors.len() {
+            let v = &self.s.visitors[i];
+            if !v.done || v.paid || v.contract || v.is_raid {
+                continue;
+            }
+            let Some(p) = self
+                .s
+                .parties
+                .iter()
+                .find(|p| p.stream && p.id == v.party)
+                .cloned()
+            else {
+                continue;
+            };
+            let stopped = v.end.as_deref() != Some("escaped");
+            for w in &mut self.s.windows {
+                if let Some(j) = w.order.iter().position(|&uid| uid == v.id) {
+                    w.results[j] = Some(stopped);
+                    break;
+                }
+            }
+            let elapsed = max(fx(0.5), self.s.time - p.spawn_at);
+            let held = or(v.held, Fx::ZERO);
+            self.s.visitors[i].paid = true;
+            if stopped {
+                if held > Fx::ZERO {
+                    self.s.magic += held;
+                    self.s.total_magic += held;
+                    self.s.recent.push(crate::state::Recent {
+                        t: self.s.time,
+                        m: held,
+                    });
+                }
+                if self.s.map_open && self.rand() < fx(0.0025) {
+                    self.s.maps += 1;
+                    self.push_fx(json!({"type":"map_found"}));
+                }
+            }
+            self.pay_hunt(&p, vec![i], if stopped { vec![] } else { vec![i] }, elapsed);
+        }
+        let tier = self.tier();
+        let rid = self.s.region;
+        while let Some(j) = self
+            .s
+            .windows
+            .iter()
+            .position(|w| w.region == rid && w.tier == tier && w.heat == self.heat_of(&rid))
+        {
+            let w = &self.s.windows[j];
+            if w.results.len() < w.total || w.results.contains(&None) {
+                break;
+            }
+            let w = self.s.windows.remove(j);
+            let lost = w.results.iter().filter(|x| **x == Some(false)).count();
+            self.defense_result(
+                &Party {
+                    id: w.order[0],
+                    region: rid,
+                    defenders: w.defenders,
+                    ..Default::default()
+                },
+                w.total,
+                lost,
+                Fx::ZERO,
+                Fx::ZERO,
+            );
+        }
+    }
     fn finish_parties(&mut self) {
+        self.pay_people();
         let b = self.b().clone_tier();
         let n = self.s.parties.len();
         for pi in 0..n {
@@ -569,6 +938,19 @@ impl Game {
                 .iter()
                 .filter_map(|id| self.s.visitors.iter().position(|v| v.id == *id))
                 .collect();
+            if self.s.parties[pi].contract {
+                if let Some(&i) = vs
+                    .iter()
+                    .find(|&&i| self.s.visitors[i].target && self.s.visitors[i].done)
+                {
+                    self.s.parties[pi].done = true;
+                    for j in vs {
+                        self.s.visitors[j].done = true;
+                    }
+                    self.end_contract(i);
+                }
+                continue;
+            }
             if vs.iter().any(|&i| !self.s.visitors[i].done) {
                 continue;
             }
@@ -580,151 +962,33 @@ impl Game {
                 .filter(|&i| self.s.visitors[i].end.as_deref() == Some("escaped"))
                 .collect();
             let clear_s = max(fx(0.5), self.s.time - or(Some(p.spawn_at), self.s.time));
-            let mut got_pack = Fx::ZERO;
-            let xp = if esc.is_empty() {
-                self.b().mob_xp_stop
-            } else {
-                self.b().mob_xp_defense
-            };
-            for &u in &p.defenders {
-                self.award_mob_xp(u, xp);
+            if p.stream {
+                if esc.is_empty() && p.treasure {
+                    self.s.pack_up = Some(true);
+                }
+                continue;
             }
-            // 连续几队全员走出去：自动退一阶（01e）
-            if !p.is_raid {
-                if !vs.is_empty() && esc.len() == vs.len() {
-                    let n = or(self.s.lost_run, Fx::ZERO) + Fx::ONE;
-                    self.s.lost_run = Some(n);
-                    let need = self.b().lost_runs;
-                    let rid = p.region.clone();
-                    if need > Fx::ZERO && n >= need && rid == self.s.region {
-                        let h = self.heat_of(&rid);
-                        if h > Fx::ZERO {
-                            self.set_heat(h - Fx::ONE, false);
-                            self.push_fx(
-                                json!({ "type": "heat_back", "region": rid, "n": h - Fx::ONE }),
-                            );
-                        }
-                        self.s.lost_run = Some(Fx::ZERO);
-                    }
-                } else {
-                    self.s.lost_run = Some(Fx::ZERO);
-                }
-            }
-            let held_sum = |g: &Game| {
-                vs.iter()
-                    .fold(Fx::ZERO, |a, &i| a + or(g.s.visitors[i].held, Fx::ZERO))
-            };
-            if !esc.is_empty() {
-                self.s.parties_lost += Fx::ONE;
-                if !p.is_raid {
-                    self.s.streak = Some(Fx::ZERO);
-                    self.s.heat_run = Some(Fx::ZERO);
-                }
-                let lost = held_sum(self);
-                self.push_fx(json!({ "type": "party_lost", "id": p.id, "raid": p.is_raid, "n": esc.len(), "lost": lost }));
-            } else {
-                self.s.parties_stopped += Fx::ONE;
-                let held = held_sum(self);
-                if held > Fx::ZERO {
-                    self.s.magic += held;
-                    self.s.total_magic += held;
-                    let t = self.s.time;
-                    self.s.recent.push(crate::state::Recent { t, m: held });
-                    for &i in &vs {
-                        let v = &mut self.s.visitors[i];
-                        v.gained = or(Some(v.gained), Fx::ZERO) + or(v.held, Fx::ZERO);
-                    }
-                }
-                let gained = vs
-                    .iter()
-                    .fold(Fx::ZERO, |a, &i| a + self.s.visitors[i].gained);
-                self.push_fx(json!({ "type": "party_stop", "id": p.id, "raid": p.is_raid, "gained": gained, "held": held }));
-                if p.is_raid {
-                    self.raid_won(&p.region);
-                } else {
-                    self.s.streak = Some(or(self.s.streak, Fx::ZERO) + Fx::ONE);
-                    let si = self.stops_in(&p.region) + Fx::ONE;
-                    self.s
-                        .stops_in
-                        .get_or_insert_with(Default::default)
-                        .insert(p.region.clone(), si);
-                    let rid = self.s.region.clone();
-                    // 难度只手动调（设计者 12-13）：停在已开的最高一级连守几队，开下一级
-                    if p.region == rid
-                        && self.heat_of(&rid) == self.heat_max_of(&rid)
-                        && self.heat_max_of(&rid) < self.heat_cap_of(&rid)
-                    {
-                        self.s.heat_run = Some(or(self.s.heat_run, Fx::ZERO) + Fx::ONE);
-                        if self.s.heat_run.unwrap() >= self.b().heat_auto_run {
-                            let was = self.heat_max_of(&rid);
-                            self.s
-                                .heat_max
-                                .get_or_insert_with(Default::default)
-                                .insert(rid.clone(), was + Fx::ONE);
-                            self.s.heat_run = Some(Fx::ZERO);
-                            self.push_fx(
-                                json!({ "type": "heat_open", "region": rid, "n": was + Fx::ONE }),
-                            );
-                            self.heat_rewards(&rid, was, was + Fx::ONE);
-                        }
-                    }
-                    let mut drop_tier: Option<Fx> = None;
-                    if p.treasure {
-                        self.s.pack_up = Some(true);
-                        self.push_fx(json!({ "type": "pack_up", "region": p.region }));
-                    }
-                    let pt = self
-                        .s
-                        .pack_t
-                        .get_or_insert_with(Default::default)
-                        .get(&p.region)
-                        .copied()
-                        .unwrap_or(Fx::ZERO);
-                    if pt <= Fx::ZERO {
-                        let mut t = self.roll_tier(&vs);
-                        if self.s.pack_up == Some(true) {
-                            t = max(fx(2.0), t);
-                            self.s.pack_up = Some(false);
-                        }
-                        drop_tier = Some(t);
-                        let cd = self.pack_cd_of(&p.region);
-                        self.s.pack_t.as_mut().unwrap().insert(p.region.clone(), cd);
-                    }
-                    if let Some(t) = drop_tier {
-                        let pk = self.make_hunt_pack(&p.region, t);
-                        let cap = self.pack_cap();
-                        if self.should_auto_open(&pk) {
-                            self.s.packs_got += Fx::ONE;
-                            got_pack = Fx::ONE;
-                            let res = self.open_single_pack(&pk, true);
-                            self.push_fx(json!({ "type": "pack_auto", "region": p.region, "tier": t, "treasure": p.treasure, "got": res["got"], "scrapped": res["scrapped"] }));
-                        } else if Fx::from(self.s.packs.len())
-                            < cap + if p.treasure { fx(4.0) } else { Fx::ZERO }
-                        {
-                            self.s.packs.push(pk);
-                            self.s.packs_got += Fx::ONE;
-                            got_pack = Fx::ONE;
-                            self.push_fx(json!({ "type": "pack_drop", "region": p.region, "tier": t, "treasure": p.treasure }));
-                        } else if self.away {
-                            // 离线时装不下的不丢：记成待领
-                            self.s.pack_pending.push(pk);
-                            self.s.packs_got += Fx::ONE;
-                            got_pack = Fx::ONE;
-                        } else {
-                            self.s.packs_lost = Some(or(self.s.packs_lost, Fx::ZERO) + Fx::ONE);
-                            self.push_fx(json!({ "type": "pack_lost", "region": p.region, "tier": t, "treasure": p.treasure }));
-                        }
-                    }
-                }
-            }
-            if !p.is_raid {
-                let t = self.s.time;
-                self.s.recent_parties.push(RecentParty {
-                    t,
-                    ok: esc.is_empty(),
-                    packs: got_pack,
-                    clear_s,
+            let held = vs
+                .iter()
+                .fold(Fx::ZERO, |a, &i| a + or(self.s.visitors[i].held, Fx::ZERO));
+            if esc.is_empty() && held > Fx::ZERO {
+                self.s.magic += held;
+                self.s.total_magic += held;
+                self.s.recent.push(crate::state::Recent {
+                    t: self.s.time,
+                    m: held,
                 });
+                for &i in &vs {
+                    let v = &mut self.s.visitors[i];
+                    v.gained = or(Some(v.gained), Fx::ZERO) + or(v.held, Fx::ZERO);
+                }
+            }
+            let gained = vs
+                .iter()
+                .fold(Fx::ZERO, |a, &i| a + self.s.visitors[i].gained);
+            self.defense_result(&p, vs.len(), esc.len(), held, gained);
+            if !p.is_raid {
+                self.pay_hunt(&p, vs, esc.clone(), clear_s);
             }
             if p.is_raid {
                 self.s.raid = None;
@@ -768,6 +1032,7 @@ impl Game {
         }
         if Fx::from(self.s.packs.len()) < self.pack_cap() + fx(4.0) {
             self.s.packs.push(Pack {
+                source: None,
                 region: rid.into(),
                 raid: Some(true),
                 tier: fx(2.0),
@@ -892,6 +1157,10 @@ impl Game {
             self.s.packs.push(pk);
         }
         let t = self.s.time + dt;
+        let beat = self.b().beat_s;
+        let before = (self.s.time / beat).floor().to_i64();
+        let after = (t / beat).floor().to_i64();
+        self.advance_reserve(before, after, dt);
         self.s.time = t;
         while self.s.recent.first().is_some_and(|x| t - x.t > fx(30.0)) {
             self.s.recent.remove(0);
@@ -918,17 +1187,12 @@ impl Game {
                 + ppm * (dt / fx(120.0))
         };
         let rid = self.s.region.clone();
-        let first = nn(self.b().pack_first_s, fx(20.0));
-        let pt = self.s.pack_t.get_or_insert_with(Default::default);
-        let cur = *pt.entry(rid.clone()).or_insert(first);
-        if cur > Fx::ZERO {
-            pt.insert(rid.clone(), cur - dt);
-        }
         for (_, v) in self.s.raid_cd.iter_mut() {
             if *v > Fx::ZERO {
                 *v -= dt;
             }
         }
+        self.begin_contract();
         // 等整塔换装：不放新队，放人的读秒也停着
         let hold = self.s.preset_wait.is_some();
         if !hold {
@@ -943,11 +1207,13 @@ impl Game {
             >= 6;
         if self.s.spawn_t <= Fx::ZERO
             && self.s.raid.is_none()
-            && Fx::from(self.s.parties.len()) < self.b().max_parties
+            && !self.s.contract.as_ref().is_some_and(|c| c.active)
+            && self.s.visitors.iter().filter(|v| !v.done).count() < 12
+            && self.s.parties.len() < 12
             && !crowded
             && !hold
         {
-            let pid = self.spawn_party(false);
+            let pid = self.spawn_group(false, true);
             let n = Fx::from(
                 self.s
                     .parties
@@ -958,7 +1224,15 @@ impl Game {
                     .len(),
             );
             let cap = or(self.db.region(&rid).flow_cap, fx(180.0));
-            self.s.spawn_t = max(self.b().party_gap_s, n * fx(60.0) / cap);
+            let quick = self.s.recent_parties.iter().rev().take(4).all(|r| {
+                r.region == rid && r.ok && r.clear_s <= self.b().fast_clear_s.unwrap_or(fx(3.))
+            });
+            let boost = if quick && self.s.recent_parties.len() >= 4 {
+                self.b().flow_boost
+            } else {
+                Fx::ONE
+            };
+            self.s.spawn_t = n * fx(60.) / cap / boost * (fx(0.85) + self.rand() * fx(0.3));
         }
         self.sync_bodies();
         for fi in (0..self.s.floors.len()).rev() {

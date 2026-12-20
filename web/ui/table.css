@@ -1,0 +1,36 @@
+/* 桌面常驻战场、牌库、操作区。窄屏按同一顺序纵向排布。 */
+#page-nav {
+  display:flex; flex:none; align-items:stretch; background:#101923;
+  padding:3px 2px calc(3px + env(safe-area-inset-bottom)); gap:2px;
+  border-top:2px solid #425261; z-index:3;
+}
+#page-nav .tab {
+  flex:1 1 0; position:relative; min-width:0; height:50px; padding:0;
+  display:flex; align-items:center; justify-content:center; flex-direction:column;
+  color:#bdc9d1; font-size:12px; gap:2px; text-shadow:0 2px #09101a;
+  border:0!important; border-image:none!important; background:none; box-shadow:none;
+}
+#page-nav .tab.locked { opacity:.4 }
+#page-nav .tab:hover { color:#fff2c9; background:#263849 }
+#page-nav .tab.on {
+  color:#ffda86; background:#35323a; box-shadow:inset 0 2px #cb9d5a,inset 0 -2px #805837;
+  clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 4px) calc(100% - 3px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 3px),0 calc(100% - 3px),0 3px,4px 3px);
+}
+#page-nav .tab:active:not(:disabled) { transform:none }
+@media(min-width:981px){
+  #app {
+    display:grid; max-width:1720px;
+    grid-template-columns:68px minmax(424px,1fr) minmax(482px,1.1fr);
+    grid-template-rows:auto 192px auto minmax(0,1fr);
+    grid-template-areas:"nav hud hud" "nav stage page" "nav floor page" "nav stash page";
+  }
+  #page-nav {
+    flex-direction:column; padding:6px 4px; border:0; border-right:2px solid #394655;
+    gap:4px; overflow:auto;
+  }
+  #page-nav .tab { flex:0 0 clamp(52px,9vh,76px); font-size:14px; gap:5px }
+  #page-nav .tab::before { width:32px; height:32px; background-size:32px }
+  #pagewrap { border-left:2px solid #374757 }
+  #stash, #floorpane { border-right:0 }
+}
+[data-shelf] .cell.swap-target { outline:2px solid var(--gold); outline-offset:2px; filter:brightness(1.25) }

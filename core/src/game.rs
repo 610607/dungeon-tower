@@ -461,7 +461,7 @@ impl Game {
     /// 部下的装备区（稀有度 × 装备等级）和养成区（1 + 等级加成 + 天赋，同区相加，01b）。
     pub fn mob_parts(&self, o: &Mob) -> (Fx, Fx) {
         let b = self.b();
-        let gear = rar_mult(b, Self::mob_rar(o)) * self.ilvl_mul(o.ilvl);
+        let gear = crate::visitors::unit_scale(Self::mob_rar(o)) * self.ilvl_mul(o.ilvl);
         let lv = (o.lv - Fx::ONE) * (b.mob_lv_step - Fx::ONE);
         (gear, Fx::ONE + lv)
     }
@@ -570,6 +570,7 @@ impl Game {
     pub fn new_mob(&mut self, id: &str, rar: Fx, lines: Vec<Line>) -> Mob {
         let uid = self.next_uid();
         Mob {
+            persona: crate::visitors::persona(self.s.seed, uid),
             uid,
             id: id.into(),
             lv: Fx::ONE,

@@ -198,37 +198,75 @@ impl Game {
             }
         }
     }
-    pub(crate) fn glyph_mergeable(&self, uid: Uid) -> Vec<Uid> {
-        let Some(gi) = self.find_glyph(uid) else {
-            return vec![];
-        };
-        let gl = &self.s.glyphs[gi];
-        if gl.t >= self.tier_max() {
-            return vec![];
-        }
-        self.s
-            .glyphs
-            .iter()
-            .filter(|x| x.uid != uid && x.id == gl.id && x.t == gl.t && x.lock != Some(true))
-            .take(2)
-            .map(|x| x.uid)
-            .collect()
+    pub(crate) fn protected_glyph(&self, g: &Glyph) -> bool {
+        g.lock == Some(true)
+            || self
+                .s
+                .presets
+                .iter()
+                .flatten()
+                .any(|p| p.runes.iter().any(|r| r.matches(g)))
     }
-    pub fn merge_glyph(&mut self, uid: Uid) -> bool {
-        let others = self.glyph_mergeable(uid);
-        if self.find_glyph(uid).is_none() || others.len() < 2 {
+
+    /// 先检查全部选材，再一次性扣费。传入孔位和原件编号，防止换装后误升别的符文。
+    pub fn refine(&mut self, uid: Uid, gear: Uid, k: usize, pick: &[Uid]) -> bool {
+        let slot = self.find_gear(gear);
+        let main = if let Some(g) = slot {
+            self.gear_lines(g)
+                .get(k / 3)
+                .and_then(|l| l.pos(k % 3).rune.as_ref())
+        } else if gear == 0 {
+            self.s.glyphs.iter().find(|x| x.uid == uid)
+        } else {
+            None
+        };
+        let Some(main) = main.filter(|x| x.uid == uid && x.t < self.tier_max()) else {
+            return false;
+        };
+        let cost = self.b().glyph_dust.unwrap_or(fx(5.0)) * main.t * main.t;
+        let need = self.b().glyph_points;
+        if self.s.dust < cost || pick.len() > need.to_usize() {
             return false;
         }
-        self.s.glyphs.retain(|x| !others.contains(&x.uid));
-        let gi = self.find_glyph(uid).unwrap();
-        let t = self.s.glyphs[gi].t + Fx::ONE;
-        let id = self.s.glyphs[gi].id.clone();
-        let v = t;
-        let _ = id;
-        let gl = &mut self.s.glyphs[gi];
-        gl.t = t;
-        gl.v = v;
-        self.push_fx(json!({ "type": "levelup", "kind": "glyph", "uid": uid }));
+        let mut points = Fx::ZERO;
+        for (i, u) in pick.iter().enumerate() {
+            if *u == uid || pick[..i].contains(u) || points >= need {
+                return false;
+            }
+            let Some(mat) = self.s.glyphs.iter().find(|x| x.uid == *u) else {
+                return false;
+            };
+            let diff = main.t - mat.t;
+            if self.protected_glyph(mat) || !(diff == Fx::ZERO || diff == Fx::ONE) {
+                return false;
+            }
+            points += fx(2.0) - diff + Fx::from((mat.id == main.id) as u8);
+        }
+        if points < need {
+            return false;
+        }
+        let next = main.t + Fx::ONE;
+        let gl = if let Some(g) = slot {
+            self.gear_lines_mut(g)[k / 3]
+                .pos_mut(k % 3)
+                .rune
+                .as_mut()
+                .unwrap()
+        } else {
+            self.s.glyphs.iter_mut().find(|x| x.uid == uid).unwrap()
+        };
+        gl.t = next;
+        gl.v = next;
+        self.s.glyphs.retain(|x| !pick.contains(&x.uid));
+        self.s.dust -= cost;
+        for p in self.s.presets.iter_mut().flatten() {
+            for r in &mut p.runes {
+                if r.glyph == Some(uid) {
+                    r.t = next;
+                }
+            }
+        }
+        self.push_fx(json!({"type":"levelup","kind":"glyph","uid":uid}));
         true
     }
     fn glyph_gate_ok(&self, a: &crate::data::Affix) -> bool {
@@ -236,7 +274,7 @@ impl Game {
             .as_ref()
             .is_none_or(|g| g.is_empty() || self.unlocked(g))
     }
-    fn roll_glyph(&mut self, rid: &str, raid: bool) -> Option<Uid> {
+    fn roll_glyph(&mut self, rid: &str, raid: bool, source: Option<Id>) -> Option<Uid> {
         if !self.feat_open("glyph") {
             return None;
         }
@@ -255,9 +293,20 @@ impl Game {
             .iter()
             .map(|a| w.get(&a.id).copied().unwrap_or(Fx::ONE))
             .collect();
-        let a = pool[self.wpick(&ws)];
+        let preferred: Vec<_> = source
+            .and_then(|k| db.c.balance.source_pool.get(k.as_str()))
+            .into_iter()
+            .flat_map(|p| &p[1])
+            .filter_map(|id| pool.iter().copied().find(|a| a.id == *id))
+            .collect();
+        let a = if !preferred.is_empty() && self.rand() < db.c.balance.glyph_focus {
+            preferred[self.below(preferred.len())]
+        } else {
+            pool[self.wpick(&ws)]
+        };
         let tier = self.tier_for(Some(rid), Fx::ONE, raid);
-        let gl = self.new_glyph(&a.id, tier);
+        let mut gl = self.new_glyph(&a.id, tier);
+        gl.talent = Some(self.below(3) as u8);
         let uid = gl.uid;
         self.s.glyphs.push(gl);
         Some(uid)
@@ -335,7 +384,7 @@ impl Game {
         let span = (sp[1] - sp[0]).to_usize() + 1;
         max(Fx::ONE, base + sp[0] + Fx::from(self.below(span)))
     }
-    fn roll_item(&mut self, id: &str, raid: bool, myth: bool, rid: &str) -> Item {
+    pub(crate) fn roll_item(&mut self, id: &str, raid: bool, myth: bool, rid: &str) -> Item {
         let uniq = self
             .db
             .item(id)
@@ -365,7 +414,12 @@ impl Game {
                 (m.id, m.rar, true)
             }
         };
-        let more = self.roll_lines(id, rar, mob);
+        let more = match g {
+            Gear::Mob(u) if self.mob_ref(u).unwrap().visitor_id.is_some() => {
+                self.individual_lines(self.mob_ref(u).unwrap().visitor_id.unwrap(), rar)
+            }
+            _ => self.roll_lines(id, rar, mob),
+        };
         let lines = self.gear_lines_mut(g);
         if more.len() > lines.len() {
             let extra: Vec<Line> = more[lines.len()..].to_vec();
@@ -488,7 +542,16 @@ impl Game {
         let db = self.db.clone();
         let b = &db.c.balance;
         let r = db.region(&pk.region);
-        let pool = self.pool_in(&pk.region, pk.camp);
+        let mut pool = self.pool_in(&pk.region, pk.camp);
+        if let Some(prefs) = pk.source.and_then(|k| b.source_pool.get(k.as_str())) {
+            for (kind, id, w) in &mut pool {
+                if (*kind == "item" || *kind == "mob")
+                    && id.is_some_and(|id| prefs[0].iter().any(|x| id == *x))
+                {
+                    *w *= b.source_weight;
+                }
+            }
+        }
         let raid = pk.raid == Some(true);
         let mut got: Vec<Value> = vec![];
         let tier = or(Some(pk.tier), Fx::ZERO);
@@ -524,22 +587,24 @@ impl Game {
         let scrap_max = self.auto_scrap_max();
         let (mut sn, mut sd, mut sm) = (Fx::ZERO, Fx::ZERO, Fx::ZERO);
         let glyph_here = |g: &mut Game, got: &mut Vec<Value>| {
-            if let Some(u) = g.roll_glyph(&pk.region, raid) {
+            if let Some(u) = g.roll_glyph(&pk.region, raid, pk.source) {
                 let gl = &g.s.glyphs[g.find_glyph(u).unwrap()];
                 got.push(json!({ "kind": "glyph", "uid": u, "id": gl.id, "t": gl.t }));
             }
         };
-        if raid {
-            glyph_here(self, &mut got);
+        // 一箱一次，符文不占装备位，自动开箱也走这里。
+        if self.feat_open("glyph") {
+            self.s.glyph_misses += Fx::ONE;
+            if self.s.glyph_misses >= b.glyph_pity || self.rand() < nn(b.glyph_p, fx(0.04)) {
+                glyph_here(self, &mut got);
+                if !got.is_empty() {
+                    self.s.glyph_misses = Fx::ZERO;
+                }
+            }
         }
         let mut i = Fx::ZERO;
         while i < picks {
             let last = i == picks - Fx::ONE;
-            if !raid && !(target.is_some() && last) && self.rand() < nn(b.glyph_p, fx(0.3)) {
-                glyph_here(self, &mut got);
-                i += Fx::ONE;
-                continue;
-            }
             // 没拿到过的种类（各区都没掉过）先出：权重乘 drop_new_w（复试：25 分钟只见四种）
             let new_w = nn(b.drop_new_w, Fx::ONE);
             let ws: Vec<Fx> = pool
@@ -723,7 +788,7 @@ impl Game {
                 .count();
             self.push_feed(json!({ "region": pk.region, "tier": tier, "highlights": highlights, "scrapped": scrapped, "kept": kept }));
         }
-        json!({ "ok": true, "got": got, "raid": raid, "region": pk.region, "tier": tier, "scrapped": scrapped })
+        json!({ "ok": true, "got": got, "source":pk.source, "raid": raid, "region": pk.region, "tier": tier, "scrapped": scrapped })
     }
     /// 开最前面的一箱；没有箱子时 None。结果和 JS 的 openPack 同形。
     pub fn open_pack(&mut self) -> Option<Value> {
@@ -739,6 +804,17 @@ impl Game {
     // ---------- 上阵 ----------
     /// 放上去：`{ ok, swapped }`（swapped 是原来那格的 uid），格子不对是 `{ ok: false, err: "slot_full" }`。
     pub fn install(&mut self, kind: &str, uid: Uid, fi: usize, si: Option<usize>) -> Value {
+        self.install_card(kind, uid, fi, si, true)
+    }
+
+    pub(crate) fn install_card(
+        &mut self,
+        kind: &str,
+        uid: Uid,
+        fi: usize,
+        si: Option<usize>,
+        inherit: bool,
+    ) -> Value {
         let have = match kind {
             "item" => self.item_ref(uid).is_some(),
             "mob" => self.mob_ref(uid).is_some(),
@@ -784,7 +860,7 @@ impl Game {
         self.push_fx(json!({ "type": "install", "kind": kind, "fi": fi, "si": si, "uid": uid }));
         // 从仓库装备、换下一件：旧装备上的符文随装备转移（设计者 12-13 #50）
         let (mut moved, mut back) = (0, 0);
-        if let (None, Some(o)) = (from, occ) {
+        if let (true, None, Some(o)) = (inherit, from, occ) {
             let mk = |u| {
                 if kind == "item" {
                     Gear::Item(u)
@@ -1377,10 +1453,16 @@ impl Game {
     /// 换档（普通/困难/噩梦）：本档的地区进度存起来，换上那一档的；那一档没玩过就从第一区开始。
     pub fn set_tier(&mut self, t: Fx) -> bool {
         let cur = self.tier();
-        if t == cur || t < Fx::ZERO || t > or(self.s.tier_max, Fx::ZERO) || self.s.raid.is_some() {
+        if self.contract_active()
+            || t == cur
+            || t < Fx::ZERO
+            || t > or(self.s.tier_max, Fx::ZERO)
+            || self.s.raid.is_some()
+        {
             return false;
         }
         let first = self.db.c.regions[0].id;
+        self.cancel_entries();
         let s = &mut self.s;
         let save = crate::state::TierSave {
             region: s.region,
@@ -1426,12 +1508,17 @@ impl Game {
         true
     }
     pub fn set_region(&mut self, id: &str) -> bool {
-        if !self.s.open.iter().any(|x| x == id) || self.s.raid.is_some() || id == self.s.region {
+        if self.contract_active()
+            || !self.s.open.iter().any(|x| x == id)
+            || self.s.raid.is_some()
+            || id == self.s.region
+        {
             return false;
         }
         if !self.s.visited.iter().any(|x| x == id) {
             self.s.visited.push(id.into());
         }
+        self.cancel_entries();
         self.s.region = id.into();
         let t = self.s.time;
         if let Some(a) = self.s.auto_reg.as_mut() {
@@ -1446,6 +1533,7 @@ impl Game {
     pub fn raid_ready(&self) -> bool {
         let rid = &self.s.region;
         self.s.raid.is_none()
+            && !self.contract_active()
             && self.s.preset_wait.is_none()
             && or(self.s.raid_cd.get(rid).copied(), Fx::ZERO) <= Fx::ZERO
             && self.heat_max_of(rid) >= self.b().raid_gate
@@ -1467,22 +1555,8 @@ impl Game {
     pub fn auto_run(&mut self) {
         if self.auto_on("auto_merge") {
             let n = self.merge_all().len();
-            let mut g = 0;
-            let uids: Vec<(Uid, bool)> = self
-                .s
-                .glyphs
-                .iter()
-                .map(|x| (x.uid, x.lock == Some(true)))
-                .collect();
-            for (u, lock) in uids {
-                if self.find_glyph(u).is_some() && !lock {
-                    while self.merge_glyph(u) {
-                        g += 1;
-                    }
-                }
-            }
-            if n + g > 0 {
-                self.push_fx(json!({ "type": "auto", "id": "auto_merge", "n": n + g }));
+            if n > 0 {
+                self.push_fx(json!({"type":"auto","id":"auto_merge","n":n}));
             }
         }
         if self.auto_on("auto_socket") && self.s.preset_wait.is_none() {
@@ -1559,6 +1633,12 @@ impl Game {
             let f = &self.s.floors[fi];
             let order: Vec<Option<Uid>> = f.items.iter().chain(f.mobs.iter()).copied().collect();
             for u in order.into_iter().flatten() {
+                if self
+                    .mob_ref(u)
+                    .is_some_and(|m| m.visitor_id.is_some() && m.lock == Some(true))
+                {
+                    continue;
+                }
                 let Some(g) = self.find_gear(u) else { continue };
                 let mut gls: Vec<(Uid, Fx)> = self.s.glyphs.iter().map(|x| (x.uid, x.t)).collect();
                 gls.sort_by(|a, b| jcmp(b.1 - a.1));

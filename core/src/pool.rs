@@ -158,25 +158,9 @@ impl Game {
         }
         bits
     }
-    /// 警觉的冒险者在场：拆掉本层前几件道具（这几格的下标）。
-    pub fn stripped(&self, fi: usize) -> Vec<usize> {
-        let n = self
-            .here(fi)
-            .into_iter()
-            .map(|vi| or(self.persona(vi).strip, Fx::ZERO))
-            .fold(Fx::ZERO, max)
-            .to_usize();
-        if n == 0 || fi >= self.s.floors.len() {
-            return vec![];
-        }
-        self.s.floors[fi]
-            .items
-            .iter()
-            .enumerate()
-            .filter(|(_, u)| u.is_some())
-            .map(|(i, _)| i)
-            .take(n)
-            .collect()
+    // 保留旧查询接口，性格不再封锁道具。
+    pub fn stripped(&self, _fi: usize) -> Vec<usize> {
+        vec![]
     }
     /// 道具的冷却（秒）。
     pub fn item_cd(&self, id: &str) -> Fx {

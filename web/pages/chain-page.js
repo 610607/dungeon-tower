@@ -20,16 +20,17 @@
     const fired = [], idle = [];
     for (const r of G.DATA.reactions) {
       const total = (st.stat || {})[`rxf:${fi}:${r.id}`] || 0, rate = total ? rxRate(fi, r.id) : 0;
-      if (total && rate > 0) { fired.push(html`<${Raw} class="ch-it ch-md" markup=${`${medal(r.id, rate)}<span>${kwRx(r.id)}<span class="ch-src">${rxNeed(r, false)}</span></span>`} />`); continue; }
+      if (total && rate > 0) { fired.push({ r,rate }); continue; }
       if (!rxFound(r.id)) continue;   // 未发现的不提示缺什么（配合由玩家自己发现）
       const miss = rxMissing(r, have, prevHave);
       idle.push(html`<${Raw} as="div" class="ch-miss" markup=${miss.length ? chMissMarkup(r, miss, fi) : `${kwRx(r.id)} ${t(total ? "ch_quiet" : "ch_ready")}`} />`);
     }
+    fired.sort((a,b)=>b.rate-a.rate);
     const carry = ["burn", "poison"].filter(k => gives.st.has(k)).map(kwSt);
     const roles = roleRows(fi);
     return html`<div class=${`ch-floor${fi === ui.activeFi ? " on" : ""}`}><div class="ch-head"><b class="flagx">${t("floor", { n: fl.depth })}</b> ${lb ? nameOf("boss", lb) : t("lm_none")}<span class="ch-dpm"><b>${nf(dmgRate(fi))}</b>${t("ch_per_min")}</span><button class="sm" data-chainfl=${fi}>${t("ch_open")}</button></div>
+      <${ChRow} lab=${t("ch_fired")}>${fired.length ? fired.map(({r,rate})=>html`<${Raw} class="ch-it ch-md" markup=${rateEntry(r,rate)} />`) : html`<${ChNone} />`}</${ChRow}>
       <${ChRow} lab=${t("ch_give")}>${give.length ? give.map(m => html`<${Raw} class="ch-it" markup=${m} />`) : html`<${ChNone} />`}</${ChRow}>
-      <${ChRow} lab=${t("ch_fired")}>${fired.length ? fired : html`<${ChNone} />`}</${ChRow}>
       ${idle.length ? html`<${ChRow} lab=${t("ch_idle")}>${idle}</${ChRow}>` : null}
       ${roles ? html`<${ChRow} lab=${t("ch_role")} markup=${roles} />` : null}
       ${fi < st.floors.length - 1 ? (carry.length ? html`<${ChRow} lab=${t("ch_carry")} markup=${carry.join(" ")} />` : html`<${ChRow} lab=${t("ch_carry")}><${ChNone} /></${ChRow}>`) : null}</div>`;

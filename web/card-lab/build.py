@@ -1,0 +1,126 @@
+"""独立单文件，无旧版脚本、样式或存档。运行 python3 web/card-lab/build.py。"""
+from pathlib import Path
+import json,sys,base64
+here=Path(__file__).resolve().parent
+web=here.parent
+sys.path.insert(0,str(web))
+import stoneart
+
+def data(name,mime):
+    return 'data:'+mime+';base64,'+base64.b64encode((web/name).read_bytes()).decode()
+
+tiles=json.loads((web/'portraits.json').read_text())
+assets=dict(at=tiles['tiles']['snow_wolf.base']['at'],cols=tiles['cols'],size=tiles['size'],
+            portrait=data('portraits.png','image/png'))
+assets['treasury']=data('treasury.png','image/png')
+assets['brazierAt']=json.loads((web/'company48/layout.json').read_text())['items'].index('brazier')
+for key in ('ice','burn','poison','fear','attack'):
+    assets[key]=stoneart.rune_sign(*stoneart.RUNE_SIGNS[key])[5:-2]
+# 只投影这些样例的基础形态，随机词条与战斗局面独立。
+sample=json.loads((here/'sample.json').read_text())
+content=json.loads((web.parent/'content/tower.json').read_text())
+wolf=next(m for m in content['mobs'] if m['id']=='snow_wolf')
+pot=next(i for i in content['items'] if i['id']=='brazier')
+for card in sample:
+    if card['id']=='fox':
+        fox=next(m for m in content['mobs'] if m['id']=='fox')
+        say,=fox['say']
+        op,=say['do']
+        if (say['at'],say['who'],say['if'],op['tag'])!=('attack','it','burn','burn'):
+            raise ValueError('火狐固有能力已变，请核对样机')
+        card['at']=tiles['tiles']['fox.base']['at']
+        card['base']=[['onAttack'],['burning'],['burnStack',op['n']]]
+    if card['id']=='wolf':
+        say,=wolf['say']
+        op,=say['do']
+        if (say['at'],say['self'],say['who'],op['tag'])!=('attack',True,'it','ice'):
+            raise ValueError('雪狼固有能力已变，请核对样机')
+        card['base']=[['onAttack'],['attacked'],['iceStack',op['n']]]
+    if card['id']=='brazier':
+        op,=pot['fx']
+        if op['hit']!='fire':
+            raise ValueError('火盆固有能力已变，请核对样机')
+        cd=pot.get('cd',content['balance']['item_cd_s'])
+        card['base']=[['every',cd],['floorAll'],['fireHit']]
+# 两个入口从同一份组件清单组装，组件不读取游戏局面。
+def bundle(*pages):
+    def join(*files):
+        return '\n'.join((here/f).read_text() for f in files)
+    # 物理实现只在组件闭包中可见，页面只能取得公开接口。
+    kit="const {CardKit,createCardSession,createCardStack,createSpread,createCardArt}=(()=>{\n"+join('../ui/card-physics.js','../ui/card-kit.js','../ui/card-spread-layout.js','../ui/card-stack.js','../ui/card-session.js')
+    art=join(*('../ui/card-kit/'+f+'.js' for f in ('marks','face','leaves','detail','sockets')))
+    return kit+'\nfunction createCardArt({txt,assets,images,reduced}){\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+art+'\nreturn {W,H,numberText,painter,unlockOrder,makeStack,advanceStack,leafRestY,leafWidth,leafHeight,spacing,rimX,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail};}\nreturn Object.freeze({CardKit,createCardSession,createCardStack,createSpread,createCardArt});})();\n'+join('templates.js',*pages)
+scripts=bundle('model.js','rims.js','lanes.js','glyphs.js','piles.js','table.js')
+out=web.parent/'dist/card-lab.html'
+out.parent.mkdir(exist_ok=True)
+txt=json.loads((web.parent/'locales/zh.json').read_text())['cardLab']
+balance=content['balance']
+assets['groups']=balance['line_n']
+assets['opened']=balance['line_open']
+locale=json.loads((web.parent/'locales/zh.json').read_text())
+txt['ranks']=locale['rar']
+txt['traits']=[locale['ui'][f'trait_name_{i}'] for i in range(3)]
+txt['affixes']={a['id']:a for a in content['affixes'] if a['id'] in ('ice','burn')}
+txt['tierStep']=balance['tier_step']
+html=(here/'index.html').read_text()
+for key in ('title','out','cancel'):
+    html=html.replace('@'+key,txt[key])
+embedded='--table' in sys.argv
+if not embedded:
+    out.write_text(html.replace('/*txt*/',json.dumps(txt)).replace('/*sample*/',json.dumps(sample))
+      .replace('@fontdata',data('fonts/fp12.woff2','font/woff2'))
+      .replace('/*assets*/',json.dumps(assets)).replace('/*scripts*/',scripts))
+    print(out)
+
+if '--warehouse' in sys.argv or embedded:
+    import subprocess
+    root=web.parent
+    # Pin the standalone engine module like the Cargo dependency. Use an
+    # explicit checkout only when testing a new engine revision.
+    import os
+    module=web/'vendor/engine-machine.rs'
+    if os.environ.get('TOWER_ENGINE_DIR'):
+        module=Path(os.environ['TOWER_ENGINE_DIR']).resolve()/'src/kernel/machine.rs'
+    bridge=out.parent/'interaction.wasm'
+    source='#[path='+json.dumps(str(module))+'] mod machine;'
+    subprocess.run(['rustc','--edition=2021','--crate-type=cdylib','--crate-name=interaction',
+                    '--target=wasm32-unknown-unknown','-Copt-level=s','-Cstrip=symbols',
+                    '-o',bridge,'-'],input=(here/'machine.rs').read_text()+source,text=True,check=True)
+    runtime="const graphBinary='"+base64.b64encode(bridge.read_bytes()).decode()+"';"
+    if not embedded:
+        subprocess.run(['cargo','build','--target','wasm32-unknown-unknown',
+                        '--profile','fast','--features','card-lab'],cwd=root/'core',check=True)
+        wasm=(root/'core/target/wasm32-unknown-unknown/fast/tower.wasm').read_bytes()
+    assets['spikesAt']=json.loads((web/'company48/layout.json').read_text())['items'].index('spikes')
+    assets['bossArt']={b['id']:tiles['tiles'][b['art']+'.base']['at'] for b in content['bosses'] if b['art']+'.base' in tiles['tiles']}
+    txt['domains']=locale['boss_domain']
+    assets['mobArt']={m['id']:tiles['tiles'][m['art']+'.base']['at'] for m in content['mobs'] if m.get('art','')+'.base' in tiles['tiles']}
+    assets['itemArt']=json.loads((web/'company48/layout.json').read_text())['items']
+    assets['skeletonAt']=tiles['tiles']['skeleton.base']['at']
+    assets['party']=data('party48.png','image/png')
+    assets['faces']=data('faces48.png','image/png')
+    assets['court']=data('wardrobe48.png','image/png')
+    assets['roster']=json.loads((web/'company48/people.json').read_text())
+    txt.update(kinds=locale['kind'],people=locale['adv_names'],persona=locale['persona'])
+    txt['labels']=locale['warehouseLab']
+    txt['names']={**locale['boss'],**locale['item'],**locale['mob'],**locale['affix_name'],**locale['rare_def']}
+    txt.update(areas=locale['region'],reaction=locale['reaction'],skills=locale['skill'])
+    txt['brief']=locale['brief']
+    txt['say']=locale['say']
+    txt['fx']=locale['fx']
+    txt['lineText']=locale['line']
+    txt['events']=locale['ev']
+    txt['elements']=locale['tag']
+    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','city-models.js','deck-models.js','deck-motion.js','folding-deck.js','encounter.js','battle.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js')
+    head=html.split('</style>')[0]
+    body=(here/'warehouse.html').read_text()
+    code='const host=parent.cardHost,DATA=host.game.DATA;' if embedded else 'const host=null;const DATA='+json.dumps(content)+';const binary="'+base64.b64encode(wasm).decode()+'";'
+    page=((head+(here/'warehouse.css').read_text()+(here/'catalog.css').read_text()+(here/'actions.css').read_text()+(here/'menu.css').read_text()+(here/'folding-deck.css').read_text()+'</style>'+body)
+        .replace('@title',txt['labels']['title']).replace('@fontdata',data('fonts/fp12.woff2','font/woff2'))
+        .replace('/*txt*/',json.dumps(txt))
+        .replace('/*sample*/',json.dumps(sample)).replace('/*assets*/',json.dumps(assets))
+        .replace('/*scripts*/',code+scripts))
+    if embedded:
+        sys.stdout.write(page)
+    else:
+        (out.parent/'warehouse.html').write_text(page)

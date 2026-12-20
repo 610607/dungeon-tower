@@ -11,7 +11,7 @@
       const ok = rxFound(r.id);
       return html`<div class=${`cx-c${ok ? "" : " off"}`}><${Raw} as="div" class="cx-t" markup=${`${ok ? kwRx(r.id) : `<b class="dim">${t("cx_unknown")}</b>`}<span class="small dim">${ok ? t("cx_rx_n", { n: nf(stat["rx:" + r.id] || 0) }) : ""}</span>`} /><${Raw} as="div" class="cx-f" markup=${rxNeed(r, !ok)} />${ok ? html`<${Raw} as="div" class="small" markup=${rxFx(r)} />` : null}</div>`;
     })}</div>
-      <div class="team-h">${t("cx_persona_h")}</div><div class="small dim">${t("cx_persona_tip")}</div><div class="cx-g">${P.map(p => html`<div class="cx-c"><div class="cx-t"><b>${t("persona." + p.id)}</b><span class="small dim">${t("cx_pay", { x: p.pay })}</span></div><div class="small">${t("persona_desc." + p.id, { n: p.leave_at || 2 })}</div></div>`)}</div></div>`;
+      <div class="team-h">${t("cx_persona_h")}</div><div class="small dim">${t("cx_persona_tip")}</div><div class="cx-g">${P.map(p => html`<div class="cx-c"><div class="cx-t"><b>${t("persona." + p.id)}</b></div><div class="small">${t("persona_desc." + p.id, { n: p.leave_at || 2 })}</div></div>`)}</div></div>`;
   }
   // 头像一格
   const TeamHead = ({ kind, id, art, name, on, dim, dot }) => html`<button class=${`team-head${on ? " on" : ""}${dim ? " off" : ""}`} aria-pressed=${String(on)} data-team=${`${kind}:${id}`}>${dot ? html`<span class="bd"></span>` : null}<${Sprite} k=${art} size=${48} /><span class="team-name">${name}</span></button>`;
@@ -20,18 +20,10 @@
   // 牢房（老的 jailHtml()）
   function Jail() {
     const st = S(), cap = G.jailCap(), list = st.jail || [];
-    if (!G.captureOpen()) return html`<div class="team-h">${t("jail_h", { n: 0, m: 0 })}</div><div class="small dim jail-note">${t("jail_locked")}</div>`;
+    if (!G.captureOpen()) return S().open.includes(B.capture_unlock) ? html`<button data-goto="rune" data-need="capture">${t("learn_capture")}</button>` : null;
     const face = (e, px) => artStyle(dolls.badge(dolls.member(e, e.kind, "captive", st.seed)) || (LIBM["mob." + e.kind] ? "mob." + e.kind : guyKey(e.kind)), px, 2);
     const bar = html`<button class=${`jail-bar${list.length ? " has" : ""}`} data-jailtog="1" aria-expanded=${String(jailOpen)}><b>${t("jail_h", { n: list.length, m: cap })}</b><span class="jail-faces">${list.length ? list.map(e => html`<span class="art-icon" style=${face(e, 28)}></span>`) : html`<span class="small dim">${t("jail_none_in")}</span>`}</span><span class="small">${t(jailOpen ? "jail_fold" : "jail_open")}</span></button>`;
-    if (!jailOpen) return bar;
-    const cards = list.map(e => {
-      const k = G.KINDS[e.kind], c = G.recruitCost(e), hero = e.leader && G.heroOf(e.kind), dup = hero && st.bosses.some(b => b.id === hero.id);
-      const name = advName(e), title = (name ? name + " · " : "") + t("kind." + e.kind);
-      const note = hero ? t(dup ? "jail_leader_dup" : "jail_leader") : c == null ? t("jail_ransom_only") : kindAbility(k, 0, e.rar);
-      return html`<div class="jail-c"><div class="art-icon" style=${face(e, 52)}></div><div class="jail-t"><b style=${`color:${RAR_COL[e.rar || 0]}`}>${title}</b> <span class="small">${LOC.rar[e.rar || 0]}</span><${Raw} as="div" class="small" markup=${note} /><div class="jail-b">${c == null ? null : html`<button class="sm gold" data-recruit=${e.id} disabled=${st.magic < c}>${t("jail_recruit", { c: nf(c) })}</button>`}<button class="sm" data-release=${e.id}>${t("jail_release", { g: nf(G.ransomOf(e)) })}</button></div></div></div>`;
-    });
-    for (let i = list.length; i < cap; i++) cards.push(html`<div class="jail-c empty"><div class="small dim">${t("jail_empty")}</div></div>`);
-    return html`${bar}<div class="jail">${cards}</div>${G.runeLv("jail") < G.statMax("jail") ? html`<div class="small dim jail-note">${t("jail_tip")}</div>` : null}`;
+    return bar;
   }
   // 换装按钮和同名几只里挑一只（老的 unitCloset()）
   function UnitCloset({ kind, unit }) {

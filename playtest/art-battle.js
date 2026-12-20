@@ -46,8 +46,8 @@ async function recruit(b, width, height, dir) {
   await shot('capture');
   const jail = await p.evaluate(() => __T.state.jail[0]);
   assert.equal(jail.visitorId, 1);
-  assert.match(await p.locator('.jail-c b').first().innerText(), /伊凡/);
-  await click('[data-recruit]');
+  assert.match(await p.locator('.pc-id strong').first().innerText(), /伊凡/);
+  await click('[data-recruit]'); await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   await shot('recruit');
   assert.equal((await look()).id, jail.kind);
   await click(dress);
@@ -75,6 +75,9 @@ async function recruit(b, width, height, dir) {
   await shot('demo');
   await click('[data-return]');
   await p.reload();
+  // 上阵以后停在布置页（2026-12-19），刷新回来也在布置页：切回同伴页，再选他
+  await click('[data-w=team]');
+  await click('[data-team="mob:' + jail.kind + '"]');
   await p.waitForSelector(dress);
   await click(dress);
   assert.equal(await face(), changed);
@@ -96,7 +99,7 @@ async function slots(b, width, height, dir) {
   await p.evaluate(() => __T.deployAll()); // 一键上阵按钮 12-13 去掉了，测试直接补位
   await click('[data-w=team]');
   await jail();
-  await click('[data-recruit]');
+  await click('[data-recruit]'); await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   await p.waitForSelector('[data-replace]');
   await snap('full');
   const unit = await p.evaluate(() => __T.state.mobs.find(m => m.visitorId === 1));
@@ -116,7 +119,7 @@ async function slots(b, width, height, dir) {
   }));
   await click('[data-w=team]');
   await jail();
-  await click('[data-recruit]');
+  await click('[data-recruit]'); await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   await p.waitForSelector('[data-buy="mob:0"]');
   await click('[data-buy="mob:0"]');
   await click('[data-field]');

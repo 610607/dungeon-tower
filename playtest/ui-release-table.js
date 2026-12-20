@@ -1,0 +1,97 @@
+// Run after python3 web/build.py. Each scenario gets a private browser profile.
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+const path=require("node:path");
+const url=process.env.TABLE_URL||"http://127.0.0.1:8713/";
+
+async function exercise(browser,phone){
+  const viewport=phone?{width:390,height:844}:{width:1280,height:800};
+  const p=await browser.newPage({viewport,isMobile:phone,hasTouch:phone});
+  const errors=[];
+  p.on("pageerror",e=>{errors.push(e.message);console.error(e.message.slice(0,180))});
+  p.setDefaultTimeout(9000);
+  const ready=async()=>{
+    const f=await (await p.waitForSelector("#card-table")).contentFrame();
+    await f.waitForSelector("#dock .tile");
+    return f;
+  };
+  await p.goto(url);
+  let f=await ready();
+  const tap=async (selector,page=f)=>{
+    await page.locator(selector).first()[phone?"tap":"click"]();
+    await p.waitForTimeout(300);
+  };
+  const back=()=>tap("#return-table",p);
+  const key=id=>'[data-tool="city:'+id+'"]';
+  const shot=async id=>{
+    if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,(phone?"mobile":"desktop")+id+".png")});
+  };
+  assert(await f.evaluate(()=>game.unguarded===parent.__T&&Object.keys(catalog).length===5));
+  await tap("#formation [data-tool=watch]");
+  const time=await p.evaluate(()=>__T.state.time);
+  await p.waitForTimeout(450);
+  assert.equal(await p.evaluate(()=>__T.state.time),time);
+  await tap("#formation [data-tool=watch]");
+  await tap("#dock "+key("guide"));
+  await tap("#review .active");
+  await p.waitForSelector("#return-table");assert((await p.locator("#page-body").innerText()).length);
+  await back();
+  await shot("table");
+  await tap("#formation [data-kind=boss]");
+  await tap(".inspectMore");
+  await tap("[data-id=growth]");
+  await shot("growth");
+  await tap("#review button:first-child");
+  await f.evaluate(()=>dismiss());
+  await tap('#trail button:text("城务")');
+  await shot("functions");
+  assert(await f.evaluate(()=>!formation.hidden&&city));
+  const geometry=()=>f.evaluate(()=>[shelfRange.position,...["#shelf","#plans .tile","#dock"].flatMap(s=>{
+    const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+  })]);
+  const before=await geometry();
+  await tap("#battleToggle");
+  assert.deepEqual(await geometry(),before);
+  assert(await f.evaluate(()=>formation.hidden&&city));
+  await tap("#battleToggle");
+  assert(await f.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const row=box(".defenders");
+    return city&&!formation.hidden&&box("#formation").top>=box("#trail").bottom&&box("#formation").bottom>box("#shelf").top&&
+      box(".encounters").bottom<=row.top&&box(".fieldItems").right<=row.left&&
+      box(".battleCards").left>=row.right;
+  }));
+  assert.deepEqual(await geometry(),before);
+  await tap("#battleToggle");
+  await tap("#plans "+key("chain"));
+  await back();
+  assert(await p.evaluate(t=>__T.state.time>t,time));
+  await tap("#plans "+key("expand"));
+  const n=await p.evaluate(()=>__T.state.magic);
+  await tap("#review button:first-child");
+  assert(await p.evaluate(t=>__T.state.magic>=t,n));
+  const saved=await f.evaluate(()=>{
+    const plan=makePlan(slotKeys(game.state.floors[0]));
+    savePlans();add(references.key(plan.id));library.put("A",{cards:plan.entries});save();
+    return {id:plan.id,hand:hand.entries};
+  });
+  await tap("#dock "+key("set"));
+  await f.waitForFunction(()=>foldingDeck.state==="open");
+  await tap('[data-section="set/saves"]');
+  const raw=await f.locator("#save-box").inputValue();
+  assert.equal(JSON.parse(raw).format,"tower-table-1");
+  assert(await p.evaluate(raw=>{localStorage.clear();return __import(raw)},raw));
+  await p.reload();f=await ready();
+  assert.deepEqual(await f.evaluate(()=>({id:book.plans.at(-1).id,hand:hand.entries})),saved);
+  assert(await f.evaluate(()=>library.list.some(e=>e.name==="A")));
+  await tap(".treasury button:last-child");
+  await p.waitForSelector("#modal.on");
+  await shot("summary");
+  assert.deepEqual(errors,[]);
+  console.log(phone?"touch":"desktop","ok");
+  await p.close();
+}
+(async()=>{
+  const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  try{for(const phone of [false,true])await exercise(b,phone)}finally{await b.close()}
+})().catch(e=>{console.error(e.stack.slice(0,700));process.exitCode=1});

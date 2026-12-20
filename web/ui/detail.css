@@ -1,0 +1,115 @@
+/* 统一的缺角圆孔。空心金属环和镶入的彩石保留相同轮廓。 */
+.gem-hole {
+  --circle:polygon(33% 0,67% 0,67% 14%,86% 14%,86% 33%,100% 33%,100% 67%,86% 67%,86% 86%,67% 86%,67% 100%,33% 100%,33% 86%,14% 86%,14% 67%,0 67%,0 33%,14% 33%,14% 14%,33% 14%);
+  width:12px;height:12px;display:inline-block;flex:none;position:relative;clip-path:var(--circle);
+  background:linear-gradient(#b59260 50%,#efd7a4 50%);
+}
+.gem-hole:before {content:"";position:absolute;inset:2px;clip-path:var(--circle);background:#0c0e1b}
+.gem-hole.filled {background:#170f23}
+.gem-hole.filled:before {background:linear-gradient(var(--gem) 60%,color-mix(in srgb,var(--gem),#000 40%) 60%)}
+.gem-hole.filled:after {content:"";position:absolute;left:27%;top:23%;width:24%;height:24%;background:#fff5dc}
+.c-sk {display:inline-flex;gap:3px;vertical-align:middle;margin-inline-start:4px}
+.cell .c-sk {position:absolute;top:15px;right:4px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows),6px);gap:1px;filter:drop-shadow(1px 1px #090814)}
+.cell .gem-hole {width:6px;height:6px}
+.cell .gem-hole:before {inset:1px}
+.cell:has(.c-sk) :is(.c-br,.c-lock) {right:12px}
+#app #page-body .wk-card.relic {
+  --paper:#191d2d;--rim:color-mix(in srgb,var(--rarity),#46383c 55%);
+  --cut:polygon(9px 0,calc(100% - 9px) 0,calc(100% - 9px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 9px,100% 9px,100% calc(100% - 9px),calc(100% - 4px) calc(100% - 9px),calc(100% - 4px) calc(100% - 4px),calc(100% - 9px) calc(100% - 4px),calc(100% - 9px) 100%,9px 100%,9px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 9px),0 calc(100% - 9px),0 9px,4px 9px,4px 4px,9px 4px);
+  container-type:inline-size;clip-path:var(--cut);padding:4px;background:var(--paper);
+  color:#f2e8d3;box-shadow:inset 0 0 0 2px var(--rim),inset 0 0 0 4px #0f0d1a;
+  font-size:12px;line-height:1.55;min-width:0;
+}
+#app .relic-top {
+  display:flex;position:relative;align-items:center;isolation:isolate;flex:none;
+  gap:14px;padding:4px 12px 0;min-height:110px;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--rarity),#131320 75%),#202136 72%);
+  box-shadow:inset 0 -2px var(--rim);
+}
+.relic-top:before,.relic-top:after {position:absolute;content:"";height:4px;width:26px;top:-2px;background:var(--rarity)}
+.relic-top:before {left:6px}.relic-top:after {right:6px}
+.relic-bust {width:100px;height:100px;display:grid;place-items:end center;isolation:isolate;position:relative;align-self:flex-end;flex:none}
+.relic-bust:before {content:"";position:absolute;inset:15%;z-index:-1;transform:rotate(45deg);border:2px solid var(--rim);box-shadow:0 0 0 4px #161423,0 0 0 5px var(--rim);background:#1a1629}
+.relic-bust .art-icon {filter:drop-shadow(0 3px #100e19);image-rendering:pixelated}
+.relic-name {flex:1;min-width:0;color:#c4bcc4;line-height:1.5;padding:6px 0}
+.relic-name>b {display:block;color:#fff1cb;text-shadow:0 3px #100f1c;font-size:32px;line-height:1.3;font-weight:400}
+.relic-name strong,.role-label {font-weight:400;color:var(--rarity);margin-right:6px}
+.role-label {color:#fff2c8}
+.relic-name small,.relic-traits {color:#b6b3bc;font-size:12px}
+.relic-tools {display:flex;flex-direction:column;gap:4px;align-self:flex-start;padding-block:4px}
+#app .relic-tools button {font-size:12px;min-width:36px;min-height:34px;padding:0 5px}
+.read-stats {display:flex;flex:none;text-align:center;padding:7px 0;background:#111422;box-shadow:0 2px #303349}
+.read-stats span {flex:1;display:grid;grid-template-columns:auto auto;gap:0 6px;justify-content:center;align-items:center}
+.read-stats small {color:#c8bec4;font-size:12px}
+.read-stats b {font-size:18px;font-weight:400;color:#ffdf95}
+.read-stats em {font-style:normal;grid-column:1/-1}
+#app #page-body .relic.wk-card .wk-rows {padding:10px 16px;background:none;color:inherit}
+#app #page-body .relic .relic-skill .wr {color:#f1e4cc;font-size:12px}
+.relic-skill,.relic-effect {padding:3px 2px 5px;line-height:1.7}
+.relic-traits:empty,.relic-tools:empty,.relic .wk-note:empty {display:none}
+.inscription {margin-top:10px;padding:0 0 3px;display:grid;gap:3px 6px;grid-template-columns:24px minmax(0,1fr);align-items:center}
+.verse-number {display:flex;gap:3px;justify-content:center;color:#ffd37b}
+#app .relic .lc {display:flex;align-items:center;gap:7px;min-height:30px;grid-column:2;line-height:1.5;color:#ece4d6;
+  width:100%;padding:4px 6px;font-size:12px;white-space:normal;text-align:left;border:0!important;border-image:none!important;box-shadow:none;background:transparent}
+#app .relic .lc small {font-size:12px;color:#aaa7ba;flex:none}
+#app .relic .lc-when {background:linear-gradient(90deg,#34334a,transparent);color:#ffdda1}
+#app .relic button.lc.open {background:#23293c;min-height:38px}
+#app .relic .lc.open.on,#app .relic button.lc.open:hover {background:#343650;box-shadow:inset 0 0 0 1px var(--rim)}
+#app .relic .socket-row {grid-column:2;min-width:0;margin:0}
+#app .relic .socket-row .lc {display:block;grid-area:1/1/2/-1;padding:2px 6px 6px}
+#app .relic .socket-title {gap:6px}
+#app .relic .socket-text {color:#f6eddc;overflow-wrap:anywhere;min-width:0}
+#app .relic .socket-acts {padding:2px}
+#app .relic .socket-acts button {background:none;box-shadow:none;border:0!important;border-image:none!important;color:#accad7}
+#app .relic .socket-acts button:hover {background:#364458;color:#fff}
+#app #page-body .relic .wk-btns {background:#10131f;box-shadow:inset 0 2px var(--rim);padding:10px;gap:6px;justify-content:center}
+#app #page-body .relic .wk-btns button {min-width:56px;padding:0 8px}
+#app #page-body .relic .wk-btns button.gold {min-width:88px}
+#app #page-body .relic .socket-acts button {background:transparent;box-shadow:none}
+#app #page-body .relic .socket-acts button:hover {background:#344053}
+#app #page-body .dk.compact .dk-sheet:has(.relic) {inset:0}
+#app #page-body .dk.compact:has(.dk-sheet .relic) .dk-bar {display:none}
+#app #page-body .relic .glyph-tray {background:#101422;padding:0 8px 6px;box-shadow:inset 0 2px var(--rim)}
+#app #page-body .relic .wk-pick-h {color:#f5da9e}
+#app #page-body .relic .wk-pick {scrollbar-width:thin}
+#app #page-body .relic .wk-btns button.main {flex:1 1 90px;max-width:165px}
+#app #page-body .relic .wk-btns button:not(.main):not(.gold):not(.arm) {
+  border-image:none!important;background:#252c40;box-shadow:inset 0 -2px #090d19; color:#ddd5c4;border:0!important
+}
+#app #page-body .relic .wk-btns button:not(:disabled):hover {filter:brightness(1.24)}
+@media(min-width:981px) {
+  #app #page-body .wk-detail:not(.none) {padding:10px 12px;background:var(--panel2)}
+  #app #page-body .wk-detail>.relic,#app #page-body .dk-card>.relic {max-width:530px;margin:auto}
+  #app .dk-pair .relic {height:100%;max-height:none}
+  #app .dk-pair .relic.compare .read-stats {padding-bottom:26px}
+}
+@container (max-width:420px) {
+  #app .relic-top {gap:6px;min-height:84px;padding:0 6px}
+  .relic-bust {width:68px;height:72px}
+  .relic-bust .art-icon {position:absolute;bottom:0;transform:scale(.72);transform-origin:50% 100%}
+  .relic-name>b {font-size:24px}
+  #app #page-body .relic.wk-card .wk-rows {padding:5px 8px}
+  #app .relic .inscription {grid-template-columns:16px minmax(0,1fr);column-gap:3px}
+  #app .relic .lc {gap:4px}
+  .read-stats b {font-size:14px}
+  .read-stats span {column-gap:3px}
+}
+@media(max-width:980px){
+  #app #page-body .relic .wk-btns {padding:6px;gap:4px}
+  #app #page-body .relic .wk-btns button {min-width:42px;padding-inline:4px}
+  #app .relic .socket-acts button {min-height:40px}
+  #app .relic .socket-title {min-height:40px}
+  #app .relic button.lc.open {min-height:42px}
+  #app .wk-detail:not(.expanded) .relic .read-stats {padding:3px 0}
+  #app .wk-detail:not(.expanded) .relic-name small {display:none}
+}
+.relic-bust card-face[mini] {place-self:center;width:56px;height:56px}
+.rune-reading>div:not(.recipients) {display:flex;align-items:center;gap:10px;min-height:42px;line-height:1.6}
+.rune-reading small {font-size:12px;color:#b7b5c9;flex:none}
+.rune-reading h4,.rune-reading p {font-size:12px;color:#e7cea0;font-weight:normal;margin:12px 0}
+.recipients,dialog.refinery article {display:grid;grid-template-columns:repeat(auto-fill,68px);gap:8px;align-content:start}
+dialog.refinery article {padding:10px;min-height:88px}
+dialog.refinery article .cell.gl {padding:0;background:transparent;border:2px solid transparent;box-shadow:none}
+dialog.refinery article .cell.gl::before {content:none}
+dialog.refinery article .cell.gl.sel {outline:2px solid var(--selected)}
+.rune-value {position:absolute;right:2px;top:3px;font-size:12px;background:#101422}

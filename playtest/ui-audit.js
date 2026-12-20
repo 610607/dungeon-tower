@@ -1,20 +1,22 @@
 // 界面巡检（#139 第 1 步）：四种宽度 × 七页（加几个选中状态），查出界、文字被截、整页横向滚动、页面报错，
+// 旧页面开旧入口 dist/classic.html，牌桌开 dist/index.html（三个分页）。两页都要先打：python3 web/build.py --classic && python3 web/build.py
 // 手机上再查点按目标小于 36 像素。和 playtest/ui-audit.json 的基线比，哪一项比基线多就失败。
 //   node playtest/ui-audit.js            检查（先 python3 web/build.py --dev）
 //   node playtest/ui-audit.js --bless    有意改了界面后重记基线，和改动一起提交，合并请求里写为什么变
 //   node playtest/ui-audit.js --shots 目录   顺便存截图（不进仓库）
 //   node playtest/ui-audit.js --dump 文件    把每屏查出的全部条目存下来（对照用）
 const fs = require('node:fs'), path = require('node:path');
-const { root, open, TABS } = require('./ui-page.js');
+const { root, open, TABS, VIEWPORTS } = require('./ui-page.js');
 const BASE = path.join(__dirname, 'ui-audit.json');
 const bless = process.argv.includes('--bless');
 const si = process.argv.indexOf('--shots'), shotDir = si > 0 ? process.argv[si + 1] : null;
 
 // 在页面里跑：数出界、截断、小目标。只看看得见的元素
-function audit(phone) {
+function audit(arg) {
+  const phone = arg === true || !!(arg && arg.phone), rootSel = (arg && arg.roots) || '#hud, #stage, #pagewrap, #page-nav, #floorpane, #stash, #modal.on, #offer.on, #sheet.on, dialog[open]';
   const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const desc = el => (el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
-  const roots = [...document.querySelectorAll('#hud, #stage, #pagewrap, #page-nav, #floorpane, #stash, #modal.on, #offer.on, #sheet.on, dialog[open]')];
+  const roots = [...document.querySelectorAll(rootSel)];
   const all = roots.flatMap(r => [r, ...r.querySelectorAll('*')]).filter(vis);
   const scrollsX = el => { for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return true; return false; };
   const out = { offscreen: [], clipped: [], small: [] };
@@ -86,6 +88,30 @@ const STATES = {
   'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#stash .wk-grid .cell[data-uid], #page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
 };
 
+// 牌桌入口（dist/index.html，2026-12-20 起的正式入口）：新开局停表，仓库、城务、预设三个分页各查一遍出界、截断、小目标。
+// 牌桌在 #card-table 这个内嵌文档里，颜色和字号有自己的一套，风格闸门先不查它。
+async function tableScreens(b, res) {
+  for (const vp of ['desktop', 'phone', 'tablet', 'wide']) {
+    const [width, height] = VIEWPORTS[vp], phone = vp === 'phone';
+    const ctx = await b.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+    const p = await ctx.newPage(), errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto('file://' + path.join(root, 'dist/index.html'));
+    const f = await (await p.waitForSelector('#card-table', { timeout: 30000 })).contentFrame();
+    await f.waitForSelector('#dock .tile', { timeout: 30000 });
+    const tap = async sel => { await f.locator(sel).first()[phone ? 'tap' : 'click']({ timeout: 5000 }); await p.waitForTimeout(400); };
+    await tap('#formation [data-tool=watch]');
+    const check = async name => {
+      if (shotDir) { fs.mkdirSync(shotDir, { recursive: true }); await p.screenshot({ path: path.join(shotDir, `${vp}-table-${name}.png`) }); }
+      res[`${vp}/table-${name}`] = await f.evaluate(audit, { phone, roots: 'body' });
+    };
+    await check('stock');
+    for (const [name, label] of [['city', '城务'], ['plans', '预设']]) { await tap(`#trail button:text("${label}")`); await check(name); }
+    res[`${vp}/table-errors`] = { errors: errs };
+    await ctx.close();
+  }
+}
+
 (async () => {
   const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--no-sandbox'] });
@@ -109,6 +135,7 @@ const STATES = {
       res[`${vp}/errors`] = { errors: errs };
       await ctx.close();
     }
+    await tableScreens(b, res);
   } finally { await b.close(); }
 
   // 颜色和字号随局面变（钱够不够决定按钮灰不灰），按屏计数不稳：改成和“已有的”比，全部画面里出现了已有清单外的才算。

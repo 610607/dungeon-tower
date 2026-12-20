@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>@title</title>
+<style>
+@font-face{font-family:pixel;src:url(@fontdata)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0c0916;color:#ffe6af;font:16px pixel,sans-serif;user-select:none;overflow:hidden}
+main{position:relative;height:100dvh;min-height:360px;overflow:hidden;isolation:isolate;touch-action:none}
+h1{position:absolute;left:50%;transform:translateX(-50%);margin:0;white-space:nowrap;letter-spacing:.25em;font-weight:400;font-size:24px;text-shadow:0 3px #0c061c,0 0 10px #341523}
+h1:before,h1:after{content:"";display:inline-block;width:64px;height:10px;background:linear-gradient(to right,transparent,#ffc36e);margin:0 12px;clip-path:polygon(0 40%,84% 40%,91% 0,100% 50%,91% 100%,84% 60%,0 60%)}
+h1:after{transform:scaleX(-1)}
+canvas{position:absolute;inset:0 auto auto 0;transform-origin:0 0;pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;padding:0}
+.hit{background:none;position:absolute;color:transparent}
+button:focus-visible{outline:2px dashed #ffe194;outline-offset:2px}
+footer{position:absolute;z-index:30;bottom:max(10px,env(safe-area-inset-bottom));left:0;width:100%;display:flex;align-items:center;justify-content:center;gap:12px;min-height:42px;text-align:center;text-shadow:1px 2px #0b0515;font-size:14px;pointer-events:none}
+footer button{pointer-events:auto;background:#402432;box-shadow:inset 0 2px #da9b60,inset 0 -3px #815044;min-height:40px;padding:0 14px;color:#ffdf95}
+[hidden]{display:none}
+@media(max-width:680px){footer{font-size:13px;gap:6px}footer button{padding:0 9px}h1{font-size:19px}}
+.lane,.cell{position:absolute;pointer-events:none;transition:opacity .15s}
+.lane{font-size:18px;font-weight:400;text-align:center;width:100%;margin:0;letter-spacing:.17em;color:#ffe1ae;text-shadow:0 2px #080419}
+.lane:before,.lane:after{content:"";display:inline-block;vertical-align:middle;margin:0 13px;height:2px;width:min(16vw,125px);background:linear-gradient(90deg,transparent,#b5815d)}
+.lane:after{transform:scaleX(-1)}
+.cell{background:#100d20b5;box-shadow:inset 0 0 0 2px #80685e,inset 0 0 0 6px #1e182b;clip-path:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px))}
+.cell:after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;clip-path:polygon(42% 0,58% 0,58% 42%,100% 42%,100% 58%,58% 58%,58% 100%,42% 100%,42% 58%,0 58%,0 42%,42% 42%);background:#967555}
+.cell.filled{opacity:.36}
+.cell.aim,.cell.origin{opacity:1;box-shadow:inset 0 0 0 3px #fcc46c,inset 0 0 32px #ffc04e44}
+.focused .lane,.focused .cell{opacity:0}
+.exit{position:absolute;display:none;left:50%;top:7px;transform:translateX(-50%);background:none;padding:7px 24px;z-index:25}
+.focused .exit{display:block}
+@media(max-width:689px){.lane{font-size:16px}}
+.rim-controls{position:absolute;bottom:max(4px,env(safe-area-inset-bottom));width:100%;display:flex;justify-content:center;z-index:25}
+.rim-controls button,.rim-gallery button{min-height:36px;padding:0 15px;background:#100e20;color:#c3b8cd;font-size:14px}
+.rim-controls [aria-pressed=true]{color:#ffe0a2;box-shadow:inset 0 -3px #e6ab55}
+main:has(#cancel:not([hidden])) .rim-controls{display:none}
+.rim-gallery{margin:auto;width:min(1050px,98vw);max-height:98dvh;text-align:center;background:#110f20;color:#ffe0a2;border:1px solid #685044;padding:10px;touch-action:pan-y}
+.rim-gallery::backdrop{background:#08061adb}
+.rim-gallery section{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.rim-gallery figure{margin:0}
+.rim-gallery canvas{position:static;max-width:100%;height:auto}
+.rim-gallery h3{font-weight:400;letter-spacing:.18em;margin:10px 0}
+.rim-gallery button{color:#ffda88;margin-top:8px}
+@media(max-width:690px){.rim-gallery section{grid-template-columns:repeat(3,1fr);gap:6px}.rim-gallery canvas{width:min(27vw,15dvh)}.rim-gallery{font-size:14px}.rim-gallery h3{margin:6px 0}}
+.peek{z-index:44;pointer-events:none;filter:drop-shadow(0 6px 5px #050212be)}
+</style>
+<main><h1>@title</h1><footer><span role="status"></span><button id="out" hidden>@out</button><button id="cancel" hidden>@cancel</button></footer></main>
+<script>const txt=/*txt*/,sample=/*sample*/;const assets=/*assets*/;
+/*scripts*/
+</script></html>

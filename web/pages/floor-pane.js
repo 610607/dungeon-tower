@@ -5,16 +5,6 @@
   // 换装按钮（老的 dressButton()）
   const DressBtn = ({ kind, o }) => o && defaultLook(kind, o) ? html`<button class="dress-open" data-dress=${`${kind}:${o.uid}`}>${t("dress_open")}</button>` : null;
 
-  // 层名一行：层号、本层状态、战力、换装、本层冒险者数
-  function FloorTitle({ fi }) {
-    const st = S(), fl = st.floors[fi], [cls, why] = floorWhy(fl);
-    const vs = st.visitors.filter(v => !v.done && v.fi === fi && v.progress >= 0).length;
-    const [sk, so] = floorSubject(fl.boss && G.findBoss(fl.boss));
-    return html`<div class="dk-title"><b>${t("floor", { n: fl.depth })}</b><span class=${cls}>${why}</span><span class="power"><${Sprite} k="icon.attack" size=${18} />${nf(G.floorPower(fi))}</span>${sk === "item" ? null : html`<${DressBtn} kind=${sk} o=${sk === "mob" ? G.ownMob(so) : so} />`}${vs ? html`<span class="dim">${t("fl_vis", { n: vs })}</span>` : null}</div>`;
-  }
-  // 本层连锁条：词条小卡还是拼字符串（连锁页换部件时一起换）
-  const ChainStrip = ({ fi }) => html`<div class="ch-line" data-goto="chain" dangerouslySetInnerHTML=${{ __html: chainStripInner(fi) }}></div>`;
-
   // 布置栏收成一行按钮（设计者 12-16 卡片“收成一行按钮”）：层主、部下、道具都画在战斗区的卡上，
   // 点卡选槽、拖到卡上换装；这里只留层主（点了选中层主槽）、专精点和两种解锁格位
   function LordBtn({ fi, b, selected }) {
@@ -35,8 +25,7 @@
     return html`<div class="dk-bar1"><${LordBtn} fi=${fi} b=${b} selected=${sel} />${pts ? html`<button class="sm gold" data-btree=${b.uid}>${t("lm_pt", { n: pts })}</button>` : null}<${BuySlot} k="mob" fi=${fi} /><${BuySlot} k="item" fi=${fi} /></div>`;
   }
 
-  // 层名、连锁条、布置按钮：桌面左栏和手机本层页共用
-  const FloorHead = ({ fi }) => html`<${FloorTitle} fi=${fi} /><${ChainStrip} fi=${fi} /><${FloorBar} fi=${fi} />`;
+  const FloorHead = ({ fi }) => html`<${FloorBar} fi=${fi} />`;
   // 整个左栏
   function FloorPane({ fi }) {
     const ready = ui.pick && !ui.slotSel ? ui.pick.kind : "";

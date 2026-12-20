@@ -66,6 +66,10 @@
     const made = JSON.parse(raw({ op: "new", data: JSON.stringify(DATA), seed, saved: saved == null ? null : typeof saved === "string" ? saved : JSON.stringify(saved), now: now0, defer: !!opts.defer }));
     if (!made.ok) throw new Error(made.err || "tower core");
     const gid = made.g;
+    if (opts.cardLab) {
+      const seeded = JSON.parse(raw({ op: "cmd", g: gid, name: "seedCardLab", args: [] }));
+      if (!seeded.ok) throw new Error("card-lab WASM");
+    }
     let lastLoadErr = made.loadErr || null;
     const call = req => raw(Object.assign(req, { g: gid }));
     // 推进攒着，到要读局面、查询或操作时一次推完
@@ -100,7 +104,9 @@
     }
     // 操作以后马上并一次局面：界面常常拿着操作前的对象接着读
     const changed = () => { stale = 2; memo.clear(); fxNew = true; if (S) state(); };
-    const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (r && r.err === "preset_wait" && opts.onBlocked) opts.onBlocked(r.err); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
+    // 写入守卫：牌桌把它设成“交易机不在写入中就拒绝”，页面绕过交易门改局面会当场报错
+    let guard = null;
+    const cmd = name => (...a) => { if (guard) guard(name, a); flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (r && r.err === "preset_wait" && opts.onBlocked) opts.onBlocked(r.err); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
     // 行为记录（#193）：opts.log 为真时记每次操作，另可记“回来”“翻页”这类记号（logMark），只在局面外面，不进存档。
     // 一行：t 局内秒，k 操作或记号，其余是参数；snap 是局面摘要（区、档、星、拦截率、金币）。
     const LOG = opts.log ? [] : null, LOG_MAX = opts.logMax || 5000;
@@ -196,7 +202,17 @@
     function huntInfo(rid) {
       const s = st(), options = (REGIONS[rid] ? poolIn(rid) : []).filter(([kind]) => kind === "item" || kind === "mob").map(([kind, id]) => kind + ":" + id);
       const key = s.huntTargets?.[rid] || "";
-      return { options, key, count: s.finds?.[rid]?.[key] || 0, misses: s.huntMisses?.[rid]?.[key] || 0 };
+      // 营地特色之外，列出本区来客偏好的公共掉落，仍受起始地区限制。
+      const kinds = [...new Set(REGIONS[rid] ? kindsIn(rid) : [])];
+      const preferred = id => kinds.filter(k => B.source_pool?.[k]?.[0].includes(id));
+      const regionIndex = id => DATA.regions.findIndex(r => r.id === id);
+      for (const [kind,id] of DATA.drop_common || []) {
+        if (!preferred(id).length || options.includes(kind+":"+id)) continue;
+        const def = kind === "item" ? ITEMS[id] : kind === "mob" ? MOBS[id] : null;
+        if (def && regionIndex(def.drop_from) <= regionIndex(rid)) options.push(kind+":"+id);
+      }
+      const sources = key ? preferred(key.split(":")[1]) : [];
+      return { options, key, sources, count: s.finds?.[rid]?.[key] || 0, misses: s.huntMisses?.[rid]?.[key] || 0 };
     }
     function regionInfo(id) {
       const R = REGIONS[id], s = st();
@@ -210,6 +226,12 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RARE, PERSONAS, RUNES, BT, TAGS, FEATS, SOCK, AUTO_FEATS,
       get state() { return state(); },
+      get commandGuard() { return guard; }, set commandGuard(f) { guard = f; },
+      cardCollection(spec = {}) { flush(); return JSON.parse(call({ op: "q", name: "cardCollection", args: [spec] })); },
+      warehouseProjection(request) { flush(); return JSON.parse(call({ op: "q", name: "warehouseProjection", args: [request] })); },
+      warehouseFacets() { flush(); return JSON.parse(call({ op: "q", name: "warehouseFacets", args: [] })); },
+      compareProjected(pair) { return JSON.parse(call({ op: "q", name: "compareProjected", args: [pair] })); },
+      moveHand(plan) { flush(); return JSON.parse(call({ op: "q", name: "moveHand", args: [plan] })); },
       // 传了存档却没读成（版本不对或档坏了），开的是新局
       loaded: !!made.loaded,
       // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
@@ -229,10 +251,10 @@
       autoOn: id => q("autoOn", id), featOpen: id => q("featOpen", id), autoScrapCap: () => q("autoScrapCap"), autoScrapMax: () => q("autoScrapMax"), tierMax: () => q("tierMax"), cubeNeed: k => q("cubeNeed", k), pw: () => q("pw"),
       awCost: b => b ? q("awCost", b.uid) : null, bossTalPoints: b => b ? q("bossTalPoints", b.uid) : 0, bossTalReqOk: (b, id) => q("bossTalReqOk", b && b.uid, id), canBossTal: (b, id) => !!b && q("canBossTal", b.uid, id),
       bossSoulsNeed: b => q("bossSoulsNeed", b), bossXpNeed: b => q("bossXpNeed", b), feedValue: b => q("feedValue", b),
-      captureOpen: () => q("captureOpen"), jailCap: () => q("jailCap"),
+      captureOpen: () => q("captureOpen"), recruitOpen: () => q("recruitOpen"), leaderOpen: () => q("leaderOpen"), leaderStats: id => q("leaderStats", id), recruitStats: id => q("recruitStats", id), jailCap: () => q("jailCap"),
       cubeMergeable: (r, k) => objs(k === "mob" ? findMob : findItem, q("cubeMergeable", r, k)), cubeOdds: (r, k) => q("cubeOdds", r, k),
       deployCount: () => q("deployCount"), digCost: () => q("digCost"), itemSlotCost: fl => q("itemSlotCost", floorIx(fl)), mobSlotCost: fl => q("mobSlotCost", floorIx(fl)),
-      bossFood: uid => objs(findBoss, q("bossFood", uid)), mergeable: uid => objs(findItem, q("mergeable", uid)), mobMergeable: uid => objs(findMob, q("mobMergeable", uid)), glyphMergeable: uid => objs(findGlyph, q("glyphMergeable", uid)),
+      bossFood: uid => objs(findBoss, q("bossFood", uid)), mergeable: uid => objs(findItem, q("mergeable", uid)), mobMergeable: uid => objs(findMob, q("mobMergeable", uid)),
       floorClear: fl => q("floorClear", floorIx(fl)), formOpen: (m, f) => q("formOpen", who(m), f && f.id),
       goalBonus: rid => q("goalBonus", rid), goalTier: (rid, k) => q("goalTier", rid, k), heatCapOf: rid => q("heatCapOf", rid), nextLadder: rid => q("nextLadder", rid),
       metrics: () => q("metrics"), heatTry: n => q("heatTry", n), floorStatus: fi => q("floorStatus", fi), floorReport: fi => q("floorReport", fi), presets: () => q("presets"), shelf: (fi, kind, si, better) => q("shelf", fi, kind, si, better), autoPick: fi => q("autoPick", fi), goals: (fi, only) => q("goals", fi, only), compare: (k, a, b) => q("compare", k, a, b), upTarget: (k, uid, fi) => q("upTarget", k, uid, fi), scrapPreview: (r, k) => q("scrapPreview", r, k), floorPower: fi => q("floorPower", fi), digLock: () => q("digLock"), runesAffordable: () => q("runesAffordable"), raidReady: () => q("raidReady"), ilvlTarget: () => q("ilvlTarget"), itemCd: it => q("itemCd", it),
@@ -240,7 +262,7 @@
       scrapMobValue: m => q("scrapMobValue", m), scrapMobMagic: m => q("scrapMobMagic", m), magicPerSec: () => q("magicPerSec"),
       // 操作（Rust 做）
       openPack: cmd("openPack"), buyRune: cmd("buyRune"), mergeAll: cmd("mergeAll"), cubeMerge: cmd("cubeMerge"), deployAll: cmd("deployAll"), autoFill: cmd("autoFill"),
-      install: cmd("install"), uninstall: cmd("uninstall"), mergeGlyph: cmd("mergeGlyph"), socketGlyph: cmd("socketGlyph"), unsocketGlyph: cmd("unsocketGlyph"), scrapGlyph: cmd("scrapGlyph"),
+      encounterLab: cmd("encounterLab"), cardWork: cmd("cardWork"), restLab: cmd("restLab"), placeCard: cmd("placeCard"), unitHealth: () => q("unitHealth"), install: cmd("install"), uninstall: cmd("uninstall"), refine: cmd("refine"), transferGlyph: cmd("transferGlyph"), socketGlyph: cmd("socketGlyph"), unsocketGlyph: cmd("unsocketGlyph"), scrapGlyph: cmd("scrapGlyph"),
       scrap: cmd("scrap"), scrapMob: cmd("scrapMob"), scrapAll: cmd("scrapAll"), merge: cmd("merge"), mergeMob: cmd("mergeMob"), raiseIlvl: cmd("raiseIlvl"),
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"),
@@ -248,6 +270,7 @@
       specAdd: cmd("specAdd"), specSub: cmd("specSub"), specClear: cmd("specClear"), specUndo: cmd("specUndo"), specCancel: cmd("specCancel"), specApply: cmd("specApply"), specSwap: cmd("specSwap"), specPick: cmd("specPick"),
       presetSave: cmd("presetSave"), presetName: cmd("presetName"), presetPlan: cmd("presetPlan"), presetSwitch: cmd("presetSwitch"), presetCancel: cmd("presetCancel"),
       specDraft: b => b ? q("specDraft", b.uid) : null, specSubPreview: (b, id) => b ? q("specSubPreview", b.uid, id) : null, setForm: (m, id) => cmd("setForm")(typeof m === "object" && m ? m.uid : m, id), awaken: cmd("awaken"),
+      watchVisitor: cmd("watchVisitor"), jailFilter: cmd("jailFilter"), convertLeader: cmd("convertLeader"), contract: cmd("contract"),
       recruit: cmd("recruit"), release: cmd("release"), setHeat: cmd("setHeat"), setTier: cmd("setTier"), setAutoOpen: cmd("setAutoOpen"), setAutoScrap: cmd("setAutoScrap"), setAutoFeat: cmd("setAutoFeat"),
       setHunt: cmd("setHunt"), lockItem: cmd("lockItem"), junkItem: cmd("junkItem"), markSeen: cmd("markSeen"), markAllSeen: cmd("markAllSeen"), setRegion: cmd("setRegion"), setCamp: cmd("setCamp"), startRaid: cmd("startRaid"),
       // 界面自己的记号（教学提示、离线弹窗、换装），存在局面里跟存档走

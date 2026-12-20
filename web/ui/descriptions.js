@@ -49,21 +49,26 @@
     }).join("。");
   }
   // 技能句子（冒险者和收编的部下通用）：给了 atk 写成数，没给写倍数
-  function actText(acts, atk, elem) {
+  function actText(acts, atk, elem, brief=false) {
+    const move=(key,args)=>t((brief && LOC.move[key]?"move.":"act.")+key,args);
     return (acts || []).map(a => {
-      const who = t("act.who_" + a.who);
-      return t("act.at_" + a.at, { s: rt(a.s || 0) }) + a.do.map(op => {
-        if (op.hit) { const e = op.hit === "own" ? elem : op.hit; return atk ? t("act.hit", { who, n: nf(Math.round(atk * (op.x || 1))), elem: kwDmg(e) }) : t("act.hit_x", { who, x: op.x || 1, elem: kwDmg(e) }); }
+      const who = move("who_" + a.who);
+      const at = move("at_" + a.at, { s: rt(a.s || 0) });
+      const effect = a.do.map(op => {
+        if (op.hit) { const e = op.hit === "own" ? elem : op.hit; return atk ? move("hit", { who, n: nf(Math.round(atk * (op.x || 1))), elem: kwDmg(e) }) : t("act.hit_x", { who, x: op.x || 1, elem: kwDmg(e) }); }
         if (op.heal) return t(op.heal === "sp" ? "act.heal_sp" : "act.heal_hp", { who, p: Math.round((op.n || 0.1) * 100) });
-        if (op.haste) return t("act.haste", { who, p: Math.round(op.haste * 100), s: rt(op.s || 6) });
+        if (op.haste) return move("haste", { who, p: Math.round(op.haste * 100), s: rt(op.s || 6) });
         if (op.self_burn) return t("act.self_burn", { n: op.self_burn });
         return "";
       }).filter(Boolean).join("，");
-    }).join("。");
+      return brief ? `<div class="pc-act"><span>${at}</span><span>${effect}</span></div>` : at+effect;
+    }).join(brief?"":"。");
   }
-  function kindAbility(k, atk, rar) {
+  function kindAbility(k, atk, rar, brief=false) {
     const inn = rar ? (k.innate || []).slice(0, rar).flat() : [];
-    return [k.taunt && t("act.taunt"), k.aim === "top" && t("act.aim_top"), actText((k.act || []).concat(inn), atk, k.elem || "blade")].filter(Boolean).join("。") || t("act.none");
+    const acts=(k.act || []).concat(inn);
+    const top=k.aim==="top" && !(brief && acts.some(a=>a.at==="strike" && a.who==="top"));
+    return [k.taunt && t("act.taunt"), top && t(brief?"move.aim_top":"act.aim_top"), actText(acts, atk, k.elem || "blade",brief)].filter(Boolean).join(brief?"":"。") || t("act.none");
   }
   const advName = o => {
     if (!companyPreview && o?.nm != null && LOC.adv_names) return LOC.adv_names[o.nm % LOC.adv_names.length];
@@ -82,13 +87,15 @@
   const tierK = v => 1 + ((v || 1) - 1) * (B.tier_step ?? 0.25);
   // 这件的出手规模：道具按装备，部下按攻击 × mob_glyph_k
   function linePow(o) {
+    if (o.kind && G.KINDS[o.kind]) return (o.atk || G.KINDS[o.kind].atk || 1) * (B.mob_glyph_k ?? 1);
     if (G.gearKind(o) === "mob") return G.mobMax(o).atk * (B.mob_glyph_k ?? 1);
     return G.pw() * G.itemSc(o) * (B.item_dmg_k ?? 1);
   }
   const EV_OF = id => t("ev." + id);
   // 一个位置读成一句短话（不带位置名）
-  function posText(p, e, o) {
-    if (!e.id) return p === 2 ? t(G.gearKind(o) === "mob" ? "line.when_none_mob" : "line.when_none_item") : t("line.empty");
+  function posText(p, e, o, brief=false) {
+    const prefix=brief?"brief.":"line.";
+    if (!e.id) return p === 2 ? t(o.kind || G.gearKind(o) === "mob" ? "line.when_none_mob" : "line.when_none_item") : t("line.empty");
     if (e.rare) {
       const R = (G.RARE || {})[e.id] || {};
       return t("line.rare_" + e.id, { n: p === 0 ? Math.round((R.n || 1) * tierK(e.v) * linePow(o)) : (R.nth || R.deep + 1 || ""), p: Math.round((R.k || 0) * 100) });
@@ -96,30 +103,34 @@
     const A = G.AFFIX[e.id]; if (!A) return e.id;
     const tag = kwSt(e.id);
     if (p === 0) {
-      if (A.fam === "event") return t("line.do_event", { ev: EV_OF(e.id) });
+      if (A.fam === "event") return t(prefix + "do_event", { ev: EV_OF(e.id) });
       const n = (A.n || 1) * tierK(e.v);
-      return A.elem ? t("line.do_hit", { n: Math.round(n * linePow(o)), elem: kwDmg(A.elem) }) : t("line.do_tag", { n: Math.max(1, Math.round(n)), tag });
+      return A.elem ? t(prefix + "do_hit", { n: Math.round(n * linePow(o)), elem: kwDmg(A.elem) }) : t(prefix + "do_tag", { n: Math.max(1, Math.round(n)), tag });
     }
-    if (p === 1) return A.fam === "event" ? t("line.cond_event", { ev: EV_OF(e.id), p: r2((A.k || 0.1) * tierK(e.v) * 100) }) : t("line.cond_state", { tag, p: r2((A.k || 0.1) * tierK(e.v) * 100) });
-    return A.fam === "event" ? t("line.when_event", { ev: EV_OF(e.id) }) : t("line.when_state", { tag });
+    if (p === 1) return A.fam === "event" ? t(prefix + "cond_event", { ev: EV_OF(e.id), p: r2((A.k || 0.1) * tierK(e.v) * 100) }) : t(prefix + "cond_state", { tag, p: r2((A.k || 0.1) * tierK(e.v) * 100) });
+    return A.fam === "event" ? t(prefix + "when_event", { ev: EV_OF(e.id) }) : t(prefix + "when_state", { tag });
   }
   // 一句词条句：时机，做什么；条件（条件是加成，放在后面读：“……时，造成 29 火伤害；目标生命低于一半时，效果翻倍”）
-  function lineText(o, ln) {
-    const e = POS.map((_, p) => slotEff(slotOf(ln, p)));
-    if (!e[0].id) return "";
-    const when = posText(2, e[2], o), cond = e[1].id ? posText(1, e[1], o) : "";
-    return when + "，" + posText(0, e[0], o) + (cond ? "；" + cond : "");
+  const slotHead = () => `<span class="slot-matrix slot-head"><span></span>${[2,0,1].map(p=>`<span>${t("line.pos_"+POS[p])}</span>`).join("")}</span>`;
+  function slotRow(o,ln,i,mark="") {
+    const cells=[2,0,1].map(p=>{
+      const e=slotEff(slotOf(ln,p));
+      return `<span${e.rune?' class="slot-rune"':""}>${p===1&&!e.id?"–":posText(p,e,o,true)}</span>`;
+    });
+    return `<span class="slot-matrix"><b>${["Ⅰ","Ⅱ","Ⅲ"][i]||i+1}</b>${cells.join("")}</span>${mark?`<small>${mark}</small>`:""}`;
   }
-  const linesText = o => (o.lines || []).map(ln => lineText(o, ln)).filter(Boolean);
   // 开着的位置数（按稀有度）
   const openN = o => Math.min(3, (B.line_open || [])[Math.min((B.line_open || []).length - 1, rarOf(G.gearKind(o), o))] || 0);
   // 符文本身：放进三个位置分别是什么
-  function runeText(gl) {
-    const A = G.AFFIX[gl.id]; if (!A) return gl.id;
+  function runeEffects(gl) {
+    const A = G.AFFIX[gl.id]; if (!A) return [];
     const fake = { id: gl.id, v: gl.v || gl.t || 1 };
     const o = { lines: [], rar: 0, id: "" };
-    const pw = A.elem ? t("line.do_hit", { n: Math.round((A.n || 1) * tierK(fake.v) * 10) / 10 + "×", elem: kwDmg(A.elem) }) : null;
-    return [t("line.pos_when") + "：" + posText(2, fake, o), t("line.pos_do") + "：" + (pw || posText(0, fake, o)), t("line.pos_cond") + "：" + posText(1, fake, o)].join("<br>");
+    const pw = A.elem ? t("brief.do_hit", { n: Math.round((A.n || 1) * tierK(fake.v) * 10) / 10 + "×", elem: kwDmg(A.elem) }) : null;
+    return [2,0,1].map(p=>({label:t("line.pos_"+LPOS[p]),text:p===0&&pw?pw:posText(p,fake,o,true)}));
+  }
+  function runeText(gl) {
+    return runeEffects(gl).map(e=>e.label+"："+e.text).join("<br>") || gl.id;
   }
   function itemText(it) {
     const d = G.ITEMS[it.id], role = d.role ? t("role." + d.role) + " · " : "";
@@ -150,7 +161,7 @@
   }
   // 旧名字留着：符文的说明和符文面
   const affixText = gl => runeText(gl);
-  const affixFace = gl => gl ? t("affix_name." + gl.id) : "";
+  const affixFace = gl => gl ? t("affix_name." + gl.id) + (gl.talent == null ? "" : "·" + t("trait_name_" + gl.talent)) : "";
   // 相性（12-16 甲）：单位身上的 aff_<标签> 特质，加上本层层主领域给我方的那一种。返回标签 id 的集合
   function affTags(kind, o, fi) {
     const s = new Set();
@@ -175,7 +186,7 @@
   const affNames = tr => (tr || []).filter(x => x.startsWith("aff_")).map(x => t("trait." + x)).join("、");
   function mobText(m) {
     const d = G.MOBS[m.id], mx = G.mobMax(m);
-    if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: (advName(o) ? advName(o) + " · " : "") + kwDmg(d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
+    if (d.from) { const o = G.ownMob(m), k = G.KINDS[d.from], r = rarOf("mob", o); return { stat: t("mob_stat", { hp: nf(mx.hp), atk: nf(mx.atk), aspd: rt(mx.aspd) }), skill: t("kind."+d.from) + " · " + kwDmg(d.elem) + " · " + kindAbility(k, mx.atk, 0), innate: r ? t("innate", { r: LOC.rar[r], d: actText((k.innate || []).slice(0, r).flat(), mx.atk, d.elem) }) : "" }; }
     const o = G.ownMob(m), f = G.formOf(o);
     const nm = (f ? t("form." + m.id + "_" + f.id) + " · " : "") + (d.role ? t("role." + d.role) + " · " : "");
     const inn = G.mobInnate(m), base = G.mobSays(m).slice(0, G.mobSays(m).length - inn.length);
@@ -220,15 +231,19 @@
   function drawAlly(look, o, now, x, y, attack, hurt, engaged) {
     return dolls.actor(ctx, look, o, now, x, y, attack, hurt, ui.speed * TS, RM, acc, engaged);
   }
-  const tierLab = n => t("tier_lab", { n: n || 1 });
+  // 符文沿用装备的六种稀有度，最高难度另有远古。存档仍从 1 编号。
+  const runeRank = n => (n || 1) - 1;
+  const runeRarity = n => LOC.rar[runeRank(n)] ?? t("rune_ancient");
+  const rarityText = n => `<i class="tb rar${runeRank(n)}">${runeRarity(n)}</i>`;
   const nameOf = (kind, o) => {
+    if (kind === "mob" && o.visitorId && advName(o)) return advName(o);
     if (kind === "mob") { const f = G.formIdOf(o); if (f) return t("form." + o.id + "_" + f); }
     return t((kind === "item" ? "item." : kind === "mob" ? "mob." : "boss.") + o.id);
   };
   const elemOf = (kind, o) => kind === "item" ? G.ITEMS[o.id].tag : kind === "mob" ? G.MOBS[o.id].elem : G.BOSSES[o.id].elem;
   const rarOf = (kind, o) => kind === "item" ? o.rar : kind === "mob" ? (o.rar ?? Math.min(LOC.rar.length - 1, (o.star || 1) - 1)) : (B.rar_unique ?? 3);
 
-  let watched = null, toastPlace = 0;
+  let toastPlace = 0;
   // 仓库可见时借楼层摘要显示提示，保留卡牌和装备按钮的操作区。
   function placeToast(el) {
     // 桌面固定在顶栏中间（theme.css，#260），不跟着楼层摘要走
@@ -260,8 +275,7 @@
     }
     el.style.bottom = Math.max(0, Math.round(innerHeight - top + 6)) + "px";
   }
-  function toast(msg, badge) {
-    watched = null;
+  function toast(msg, badge, captiveId) {
     const el = $("toast");
     el.classList.toggle("portrait", !!badge);
     el.textContent = msg;
@@ -271,6 +285,15 @@
       pic.style.cssText = dolls.style(badge,48);
       el.prepend(pic);
     }
+    if (captiveId) {
+      const go=document.createElement("button");
+      go.className="sm"; go.textContent=t("v_jail");
+      go.onclick=()=>{
+        el.classList.remove("on");
+        if(cardBridge)cardHost.open('jail',{vid:captiveId});else openJail(captiveId);
+      };
+      el.append(go);
+    }
     el.classList.add("on");
     placeToast(el);
     // 提示出来以后页面可能还在换（开层后跳到本层页、选中东西出详情条），在显示期间跟着挪
@@ -278,29 +301,35 @@
     toastPlace = setInterval(() => { if (!el.classList.contains("on")) clearInterval(toastPlace); else placeToast(el); }, 250);
     clearTimeout(toastTimer);
     // 字多就多停一会，试玩里长提示没读完就没了（#645）
-    toastTimer = setTimeout(() => { watched = null; el.classList.remove("on"); }, Math.min(5000, 2200 + Math.max(0, String(msg).length - 10) * 120));
+    toastTimer = setTimeout(() => { el.classList.remove("on"); }, Math.min(5000, 2200 + Math.max(0, String(msg).length - 10) * 120));
+  }
+  function visitorRole(v) {
+    if (v.contract) return t(v.target ? "v_target" : "v_escort");
+    if (v.solo) return t("v_solo");
+    return [t("v_paired", {n:S().parties.find(a=>a.id===v.party)?.vids.length||1}), v.detached ? t("v_split") : v.waiting != null ? t("v_wait") : ""].filter(Boolean).join(" · ");
+  }
+  function visitorLines(v) {
+    return v.lines?.length ? slotHead()+v.lines.map((ln,i)=>slotRow(v,ln,i,i===v.lastLine?t("v_recent"):"")).join("") : "";
+  }
+  function visitorBehavior(v) {
+    const p=G.DATA.personas.find(p=>p.id===v.persona);
+    if (!p) return "";
+    return v.solo && ["plain","brawler","cleric","wary"].includes(p.id) ? t("v_solo_hint") : t("persona_desc."+p.id,{n:p.leave_at||2});
   }
   function watchVisitor(v, look) {
-    toast("", dolls.badge(look));
-    const label = document.createElement("span");
-    $("toast").append(label);
-    watched = { v, label, next:0 };
-    updateWatch(performance.now());
-  }
-  function updateWatch(now) {
-    if (!watched || watched.next > now) return;
-    const { v, label } = watched;
-    if (v.done || v.fi !== ui.activeFi || !S().visitors.includes(v)) {
-      watched = null;
-      $("toast").classList.remove("on");
-      return;
-    }
-    watched.next = now + 150;
-    const name = [advName(v), t("kind." + v.kind), v.persona ? t("persona." + v.persona) : ""].filter(Boolean).join(" · ");
-    label.textContent = name + "\n" + t("hp") + " " + nf(v.hp) + " / " + nf(v.hpMax)
-      + "　" + t("sp") + " " + nf(v.sp) + " / " + nf(v.spMax)
-      + "\n" + t("watch_pile", { n: nf(Math.round(v.pile || 0)), d: Math.round(Math.min(1, (v.door || 0) / (B.door_need || 10)) * 100) })
-      + (v.persona ? "\n" + t("persona_desc." + v.persona, { n: (G.DATA.personas.find(p => p.id === v.persona) || {}).leave_at || 2 }) : "");
+    closeBp();
+    const st=S(), k=G.KINDS[v.kind], cap=G.jailCap(), n=st.jail?.length || 0;
+    const locked=v.leader && !st.open.includes(B.leader_unlock);
+    const open=G.captureOpen(), eligible=open && !v.done && !locked && (!v.contract || v.target);
+    const lowSp=v.sp*2<v.spMax, lowHp=v.hp*2<v.hpMax;
+    const key=n>=cap?"v_full":lowSp&&lowHp?"v_both":lowSp?"v_hp":lowHp?"v_sp":"v_cond";
+    const hint=eligible ? `<button class="sm pc-hint" data-kw="surrender:${k.ransom_x?"ransom":"unit"}">${t(key)} ?</button>` : "";
+    $("mbox").innerHTML=`<div class="visitor-sheet pc-page">
+      <article class="pc-card">${personCard(v,"wild",look,hint)}</article>
+      ${eligible ? `<footer class="pc-foot"><div class="pc-buttons"><button class="gold" data-watch="${st.watch===v.id?0:v.id}">${t(st.watch===v.id?"v_clear":"v_watch")}</button>
+      <button data-prison="1">${t("jail_h",{n,m:cap})}</button></div></footer>` : ""}</div>`;
+    $("mbox").scrollTop=0;
+    $("modal").classList.add("on");
   }
   const lastBump = new WeakMap();
   function bump(el, kind) {

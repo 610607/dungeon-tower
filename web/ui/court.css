@@ -1,6 +1,3 @@
-:root {
-  --hall:url(__HALL__);
-}
 #app { background:var(--panel); box-shadow:0 0 0 1px var(--line); }
 #hud,#page-nav,#pagewrap,#ltabs,#skillbar { border-image:none; background:#393d79; border-color:#696fb9; }
 #hud { border-bottom:2px solid var(--brass); box-shadow:inset 0 -3px #2c2f5d; }
@@ -40,9 +37,8 @@ button:disabled { opacity:.55; }
 .tree path { stroke:#7378bd; }
 #modal,#offer { background:#212346b8; }
 .mbox,.offer-panel,#sheet.on,.dk-sheet { border-color:#bb8d57; background:#3a3f7c; box-shadow:inset 0 0 0 3px #33366c,0 5px 0 #1e203f; }
-.intro-art { height:clamp(100px,16vh,170px); margin:-8px -8px 14px; background:var(--hall) center / cover; image-rendering:pixelated; border-bottom:2px solid #6e74bb; }
-.mbox:has(.intro-art) { max-width:510px; }
-.intro-art ~ button { width:100%; min-height:42px; }
+.mbox:has(.intro-heading) { max-width:510px; }
+.intro-heading ~ button { width:100%; min-height:42px; }
 .offer-panel.debut,.modal.on .mbox { animation:arrive .18s steps(5); }
 .debut .offer-cells .cell { animation:unseal .3s steps(6) both; }
 .debut .offer-cells .cell.r3::after, .debut .offer-cells .cell.r4::after, .debut .offer-cells .cell.r5::after { content:""; position:absolute; width:12px; height:120%; top:-10%; left:-30px; background:#fff8cd77; transform:skew(-20deg); animation:glint .65s ease-out .3s; pointer-events:none; }

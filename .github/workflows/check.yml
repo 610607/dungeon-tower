@@ -37,6 +37,9 @@ jobs:
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
       - run: TOWER_NO_BUILD=1 node --test playtest/late-save.test.js
+      # 牌桌：状态机登记表、判定表、交易门（不用浏览器）；状态机拷贝和引擎依赖的那份一致
+      - run: TOWER_NO_BUILD=1 node --test playtest/card-lab.test.js playtest/state-registry.test.js
+      - run: node playtest/engine-vendor.js
   # 美术成品包进游戏点一遍：常规页和六人试玩页，手机和桌面两个宽度；再跑界面巡检和流畅度。
   art:
     runs-on: ubuntu-latest
@@ -56,11 +59,31 @@ jobs:
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/art-party.js
       - run: node playtest/art-battle.js
+      # 上面两条只打了旧入口和六人试玩页；巡检还要正式入口（牌桌）
+      - run: python3 web/build.py
       # 界面巡检（出界、截断、小目标，和 playtest/ui-audit.json 比）和流畅度预算（CPU 降速 4 倍），#139
       - run: node playtest/ui-audit.js
       - run: node playtest/ui-perf.js
       # 部件库：部件和老的拼字符串函数画出来一致，预览页 ?kit 不报错
       - run: node playtest/kit-check.js
+  # 牌桌在浏览器里点一遍：自己打包、起本地服务，跑 playtest/table-suite.js 里列的脚本。
+  table:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - run: pip install pillow
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node playtest/table-suite.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest

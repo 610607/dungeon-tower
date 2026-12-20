@@ -23,40 +23,48 @@
     if (mark === "cut") return html`<span class="c-tr cut">${t("sc_mark")}</span>`;
     return null;
   }
-  // 同种品质和行数复用核心返回的孔数，已镶的符文仍按当前物品读取。
-  const socketCaps = new Map();
-  function socketCap(o) {
-    const key = rarOf(G.gearKind(o), o) + ":" + (o.lines?.length || 0);
-    if (!socketCaps.has(key)) socketCaps.set(key, G.socketsOf(o));
-    return socketCaps.get(key);
+  // 与详情按相同顺序逐孔投影，空孔留在原位置。
+  function SocketDot({rune}) {
+    return h("i",{class:"gem-hole"+(rune?" filled":""),style:rune?{"--gem":coinCol(rune)}:null});
   }
-  // 符文孔的小点
-  function SockPips({ o }) {
-    const nS = socketCap(o); if (!nS) return null;
-    const on = (o.lines || []).flatMap(ln => ["do", "cond", "when"].map(p => ln[p]?.rune)).filter(Boolean);
-    const used = on.length, free = used < nS && glyphs().length > 0;
-    if (nS > 4) return html`<span class=${`c-sk txt${free ? " free" : ""}`}>${used}/${nS}</span>`;
-    return html`<span class="c-sk">${Array.from({ length: nS }, (_, i) => i < used ? html`<i class="on" style=${`--c:${coinCol(on[i])}`}></i>` : html`<i class=${free ? "free" : ""}></i>`)}</span>`;
+  function SockPips({o}) {
+    const n=openN(o);
+    if(!n || !o.lines?.length) return null;
+    const sockets=o.lines.flatMap(line=>[2,0,1].filter(p=>p<n).map(p=>line[LPOS[p]]?.rune));
+    return h("span",{class:"c-sk",role:"img","aria-label":t("hole_count",{used:sockets.filter(Boolean).length,total:sockets.length}),
+      style:{"--rows":Math.min(6,sockets.length)}},sockets.map(rune=>h(SocketDot,{rune})));
   }
   // 开箱、镶嵌等上下文通过 props 传入，不改写序列化后的按钮 HTML。
   const rewardAttrs = index => index == null ? {} : {
     "data-gi": index, style: "animation-delay:" + Math.min(180, index * 24) + "ms"
   };
-  // 一件东西的格子（老的 cellHtml()）：kind = item / mob / boss
-  // extra：紧跟在 cell 后面的类名（合成台的产出格 cb-out）
-  function Cell({ kind, o, slot, sel, dim, mark, tag, sock, count, nodrag, extra, reward }) {
-    const cls = `cell ${extra ? extra + " " : ""}c-${kind} r${rarOf(kind, o)}${sel ? " sel" : ""}${dim ? " dim" : ""}${o.revive > 0 ? " dead" : ""}${o.junk ? " junk" : ""}`;
-    const lv = kind === "boss" ? o.lv : (o.ilvl || 1);
-    const at = slot ? { "data-slot": slot } : { "data-uid": o.uid, "data-k": kind };
-    return html`<button class=${cls} aria-pressed=${slot || sel != null ? String(!!sel) : undefined} ...${at} ...${rewardAttrs(reward)} data-drag=${nodrag ? undefined : "1"}>
-      <div class="art-icon c-art" style=${artStyle(artOf(kind, o, !!slot), 48)}></div><span class="c-lv">${lv}</span><${CellMark} mark=${mark} />${tag ? html`<span class="c-bl">${tag}</span>` : null}${sock && kind !== "boss" ? html`<${SockPips} o=${o} />` : null}${o.lock ? html`<span class="c-br c-lock">${t("lock_mark")}</span>` : o.junk ? html`<span class="c-br c-junk">${t("junk_mark")}</span>` : count > 1 ? html`<span class="c-br">×${count}</span>` : null}<span class="c-nm">${nameOf(kind, o)}</span>
+  // 同一张牌在库存、镶嵌候选、材料和接收者列表共用正面与角标。
+  function Cell({kind,o,slot,sel,dim,mark,tag,sock,count,nodrag,extra,reward,socket,gi,star,points,jump}) {
+    const face=CardFace.spec(kind,o,tag), glyph=kind==="glyph";
+    const cls=["cell",extra,glyph?"gl":"c-"+kind,"r"+face.rank,sel&&"sel",dim&&"dim",face.dead&&"dead",o.junk&&"junk"].filter(Boolean).join(" ");
+    const at=slot?{"data-slot":slot}:{"data-uid":glyph && reward!=null?undefined:o.uid,"data-k":kind};
+    return html`<button class=${cls} aria-pressed=${slot||sel!=null?String(!!sel):undefined}
+      ...${at} ...${rewardAttrs(reward)} data-drag=${nodrag||glyph?undefined:"1"}
+      data-gi=${gi??reward} data-sock=${socket} data-gjump=${jump} data-mat=${points?o.uid:null}>
+      <card-face aria-hidden="true" face=${JSON.stringify(face)}></card-face>
+      <span class="c-lv">${face.level}</span><${CellMark} mark=${mark} />
+      ${star&&html`<span class="c-star">★</span>`}
+      ${tag&&html`<span class="c-bl">${tag}</span>`}
+      ${sock&&!glyph&&kind!=="boss"?h(SockPips,{o}):null}
+      ${o.lock?html`<span class="c-br c-lock">${t("lock_mark")}</span>`:o.junk?html`<span class="c-br c-junk">${t("junk_mark")}</span>`:count>1?html`<span class="c-br">×${count}</span>`:null}
+      <span class="c-nm">${face.name}</span>
+      ${points?html`<b class="rune-value">+${points}</b>`:null}
     </button>`;
   }
+  // 与词条名称同源，特性单独写在底部，不截掉最后一个字。
+  const RuneSign = ({ gl }) => html`<span class="g-rune" aria-hidden="true" style=${"--sign:var(--sign-" + gl.id + ",var(--icon-glyph))"}></span>`;
+  const runeSigns = new Map();
+  function runeSign(gl) {
+    if (!runeSigns.has(gl.id)) runeSigns.set(gl.id, kitMarkup(RuneSign, { gl }));
+    return runeSigns.get(gl.id);
+  }
   // 符文格子
-  const GlyphCell = ({ gl, sel, gi, star, count, reward, socket }) => html`<button class=${`cell gl t${gl.t || 1}${sel ? " sel" : ""}`} data-uid=${reward == null ? gl.uid : undefined} data-k="glyph" data-gi=${gi} data-sock=${socket} ...${rewardAttrs(reward)}>
-    <span class="g-rune">${t("affix_name." + gl.id).slice(-1)}</span><span class="c-lv">${tierLab(gl.t)}</span>${star ? html`<span class="c-star">★</span>` : null}${count > 1 ? html`<span class="c-br">×${count}</span>` : null}<span class="c-nm">${affixFace(gl)}</span>
-  </button>`;
-
+  const GlyphCell=({gl,...props})=>h(Cell,{...props,kind:"glyph",o:gl});
   // 按钮：tone 是已有的样式（gold 金色主按钮、main 大按钮、wide 整行、sm 小号），可以叠
   const Btn = ({ tone = "", children, ...at }) => html`<button class=${tone} ...${at}>${children}</button>`;
   // 档位键（老的 tierBtn()）：一排里选一个
@@ -90,6 +98,11 @@
   const Chip = ({ rar, children }) => html`<span class=${`dc-chip${rar != null ? " rar" + rar : ""}`}>${children}</span>`;
   // 目标页的一行（老的 milestones 里的 add()）：图标、一句话、可选进度
   const Milestone = ({ icon, text, value, max, ...at }) => html`<div class=${`milestone${Object.keys(at).length ? " go" : ""}`} ...${at}><${Sprite} k=${icon} size=${32} /><span>${text}</span>${max ? html`<strong>${nf(value)} / ${nf(max)}</strong><${Meter} value=${value} max=${max} />` : null}</div>`;
+  // 战报与地区共用一行读数，单位跟随数值，说明另起一行。
+  function Readings({ items }) {
+    return html`<div class="readings">${items.map(([label, value, note, warn]) => html`
+      <div><small>${label}</small><b class=${warn ? "warn" : ""}>${value}</b>${note ? html`<small>${note}</small>` : null}</div>`)}</div>`;
+  }
   // 带标题的一块
   const Section = ({ cls = "milestones", title, children }) => html`<section class=${cls}><h3>${title}</h3>${children}</section>`;
   // “还没有……”
@@ -99,8 +112,8 @@
   const Raw = ({ as = "span", markup, ...at }) => h(as, { ...at, dangerouslySetInnerHTML: { __html: markup } });
 
 
-  function GlyphChoices({ fit, uid, slot }) {
-    return fit.map(gl => h(GlyphCell, { key:gl.uid, gl, socket:uid + ":" + gl.uid + ":" + slot }));
+  function GlyphChoices({ fit, uid, slot, preferred }) {
+    return fit.map(gl => h(GlyphCell, { key:gl.uid, gl, sel:preferred?gl.uid===preferred:null, socket:uid + ":" + gl.uid + ":" + slot }));
   }
 
   // 长列表只挂载可见行与上下缓冲。占位跨整行，沿用 CSS 列数、间距和卡高。
@@ -177,3 +190,4 @@
     }
     return h("div", { ...attrs, ref:root, ...(windowed && { onScroll:keyboard ? undefined : update, onKeyDown, onBlurCapture:onBlur }) }, body);
   }
+  const CardMini=({gl})=>html`<card-face mini="1" aria-hidden="true" face=${JSON.stringify(CardFace.spec("glyph",gl))}></card-face>`;
