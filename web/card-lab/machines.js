@@ -35,13 +35,18 @@ const desk=(()=>{
     cancel:()=>selection.state==="reviewing"?transact("cancelReview"):dispatch([trade,"cancel"],[trade,"ack"]),
     settled:()=>{if(selection.state==="reviewing")selection.send("resume")}
   });
+  // 更新许可：不在允许的状态里更新，当场报错。
+  function permit(machine,states,what){
+    if(!states.includes(machine.state))throw Error("状态外的更新："+what+"（"+machine.name+" "+machine.state+"）");
+  }
   function apply(id,source,t,run){
     if(gate.busy||!acceptTarget(id,source,t))return null;
     if(interactionGraph.deferred.includes(t.type))return run();
     return gate.write(run);
   }
   return {registry,input,carry,choice,target,trade,feedback,expected,end,gate,apply,stamp:targetStamp,accept:acceptTarget,write:gate.write,supports,registerCardType,
-    selection,actions:bind("actions"),browse,pile,inspect:event=>interactionGraph.inspect(registry,bindings,event),layout:bind("layout"),focus:bind("focus")};
+    selection,actions:bind("actions"),browse,pile,inspect:event=>interactionGraph.inspect(registry,bindings,event),layout:bind("layout"),focus:bind("focus"),
+    gauges:bind("gauges"),motion:bind("motion"),permit};
 })();
 
 // 保存相对首行的位置。负值表示主动下拉，原生滚动坐标仍供命中和摊牌使用。

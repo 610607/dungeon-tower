@@ -28,9 +28,12 @@ const campaign=(()=>{
         meters.set(key,next);textures.delete("long/"+key);n.motion?.refreshFace();
       }
     }
+  }
+  // 顶栏账面（金币、收益、下一箱）：在牌桌上就走，自己限到 0.4 秒一次。
+  function ledger(){
     if(performance.now()-last<400)return;
     last=performance.now();
-    const metrics=game.metrics(),p=L.play;
+    const s=game.state,metrics=game.metrics(),p=L.play;
     money.textContent=p.magic+" "+host.fmt(s.magic)+"  ·  "+p.dust+" "+host.fmt(s.dust||0);
     region.textContent=txt.areas[s.region]+"  B"+(floorIndex+1);
     rate.textContent="+"+host.fmt(metrics.magicPerMin*(DATA.balance.time_scale||1))+" "+p.per+"  ·  "+p.rates+" "+Math.round(metrics.stopRate)+"%  ·  "+p.next+" "+Math.ceil(host.seconds(metrics.packIn))+p.seconds;
@@ -42,7 +45,7 @@ const campaign=(()=>{
     rate=el("span",bar,null,"rates");
     bar.append($("#battleToggle"));
     report=btn(bar,L.play.report,()=>host.open("report",{floor:floorIndex}));
-    update([]);
+    update([]);ledger();
   }
   function reconcile(){
     // 外部消费先剔除失效引用，再更新手牌、详情与集合。
@@ -69,5 +72,5 @@ const campaign=(()=>{
     }
     multi.reconcile();
   }
-  return {mount,update,react,meters,meter,reconcile};
+  return {mount,update,ledger,react,meters,meter,reconcile};
 })();

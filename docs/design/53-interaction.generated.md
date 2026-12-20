@@ -574,6 +574,27 @@ stateDiagram-v2
   s_hidden --> s_dirty: show
 ```
 
+## gauges
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_hidden
+  s_hidden --> s_frozen: show
+  s_frozen --> s_live: resume
+  s_frozen --> s_hidden: hide
+  s_live --> s_frozen: freeze
+  s_live --> s_hidden: hide
+```
+
+## motion
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_rest
+  s_rest --> s_moving: wake
+  s_moving --> s_rest: settle
+```
+
 ## actions
 
 ```mermaid

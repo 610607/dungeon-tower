@@ -27,15 +27,28 @@ async function exercise(browser,phone){
     if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,(phone?"mobile":"desktop")+id+".png")});
   };
   assert(await f.evaluate(()=>game.unguarded===parent.__T&&Object.keys(catalog).length===5));
+  // 界面更新绑状态机：战场挂件走着时 live、暂停 frozen、进系统页 hidden；卡牌停稳以后物理回到 rest。
+  const gauges=()=>f.evaluate(()=>desk.gauges.state);
+  await p.waitForTimeout(300);
+  assert.equal(await gauges(),"live");
   await tap("#formation [data-tool=watch]");
   const time=await p.evaluate(()=>__T.state.time);
   await p.waitForTimeout(450);
   assert.equal(await p.evaluate(()=>__T.state.time),time);
+  assert.equal(await gauges(),"frozen");
+  // 暂停以后挂件不再重画，卡牌物理停稳
+  await f.waitForFunction(()=>desk.motion.state==="rest");
+  const paints=await f.evaluate(()=>{const n=formation.querySelector("[data-kind][data-key]");window.__face=n.motion.layers[0].canvas.toDataURL();return 1});
+  await p.waitForTimeout(600);
+  assert(await f.evaluate(()=>desk.motion.state==="rest"&&formation.querySelector("[data-kind][data-key]").motion.layers[0].canvas.toDataURL()===window.__face),paints);
   await tap("#formation [data-tool=watch]");
+  assert.equal(await gauges(),"live");
   await tap("#dock "+key("guide"));
   await tap("#review .active");
   await p.waitForSelector("#return-table");assert((await p.locator("#page-body").innerText()).length);
+  assert.equal(await gauges(),"hidden");
   await back();
+  assert.equal(await gauges(),"live");
   await shot("table");
   await tap("#formation [data-kind=boss]");
   await tap(".inspectMore");
@@ -53,6 +66,7 @@ async function exercise(browser,phone){
   await tap("#battleToggle");
   assert.deepEqual(await geometry(),before);
   assert(await f.evaluate(()=>formation.hidden&&city));
+  assert.equal(await gauges(),"hidden");
   await tap("#battleToggle");
   assert(await f.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect();
