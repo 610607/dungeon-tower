@@ -23,8 +23,9 @@ async function open(b, width, name, save) {
   const team = async () => {
     await p.evaluate(() => __T.edit(s => { s.feats = Object.assign(s.feats || {}, { tab_team: 1 }); }));
     await click('[data-w=team]');
-    await p.waitForSelector('[data-jailtog]');
-    if (await p.getAttribute('[data-jailtog]', 'aria-expanded') !== 'true') await click('[data-jailtog]');
+    // 牢里有人时这页直接落在那人的卡上（2026-12-19），没有收起的牢房栏
+    await p.waitForSelector('[data-jailtog], .pc-face');
+    if (await p.locator('[data-jailtog]').count() && await p.getAttribute('[data-jailtog]', 'aria-expanded') !== 'true') await click('[data-jailtog]');
   };
   return { p, errors, click, mobile, team };
 }
@@ -83,12 +84,14 @@ async function exercise(b, width, dir) {
   const first = await p.evaluate(() => {
     // 页面里局面最多 50 毫秒并一次，一口气推进时用 now() 拿最新的
     const g = __T, now = () => (g.edit(() => {}), g.state);
-    g.edit(s => { s.open.push('border', 'trade', 'outpost'); s.magic = 1e8; s.jail = []; });
+    // 降服、收编是天赋（2026-12-19）：点上才抓得到人
+    g.edit(s => { s.open.push('border', 'trade', 'outpost'); s.magic = 1e8; s.jail = []; s.runes = Object.assign(s.runes || {}, { capture: 1, recruit: 1 }); });
     for (let i = 0; i < 1200; i++) {
       g.step(.1);
       const v = now().visitors.find(x => !x.done && !x.leader && x.state === 'fight' && g.KINDS[x.kind] && !g.KINDS[x.kind].ransom_x);
       if (!v) continue;
       g.edit(s => { s.jail = []; });
+      g.watchVisitor(v.id);  // 降服要先标记（悬赏令，2026-12-19）
       g.edit(s => { const w = s.visitors.find(o => o.id === v.id); w.hp = w.sp = 0; });
       const mine = () => (now().jail || []).find(j => j.visitorId === v.id);
       for (let a = 0; a < 200 && !mine(); a++) g.step(.1);
@@ -108,6 +111,7 @@ async function exercise(b, width, dir) {
   assert(face.startsWith('crew-'));
   const suit = face.includes('-vio-') ? 'ivan' : 'vio';
   await click('[data-recruit="' + first[2] + '"]');
+  await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   assert((await style('.team-pic .art-icon')).includes('--party-' + face + '-guard'));
   await click('.team-pic [data-dress]');
   await click('[data-choice=' + suit + ']');
@@ -123,7 +127,9 @@ async function exercise(b, width, dir) {
     g.edit(s => { jid = s.uidSeq++; s.jail = [{ id: jid, visitorId: 32, kind: 'knight', leader: true, rar: 3, bounty: 10, region: 'outpost', lv: 6 }]; });
     return [m.uid, jid];
   }, first[0]);
-  await click('[data-recruit="' + mob[1] + '"]');
+  // 头目有两条路（2026-12-19）：收编成部下，或转成层主（点两下：先问价再确认）
+  await click('[data-w=here]'); await team();
+  await click('[data-convert="' + mob[1] + '"]'); await click('[data-convert="' + mob[1] + '"]');
   const lord = await style('.team-pic .art-icon[style*="-lord-"]');
   await p.evaluate(() => {
     const g = __T, uid = g.state.bosses.find(o => o.visitorId === 32).uid;
