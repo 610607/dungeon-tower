@@ -5084,6 +5084,137 @@
      "lord_cast"
     ]
    }
+  },
+  {
+   "id": "tower_shield",
+   "tag": "blade",
+   "art": "tower_shield",
+   "borrow": "banner",
+   "rar_min": 3,
+   "say": [
+    {
+     "at": "cover",
+     "who": "it",
+     "do": [
+      {
+       "hit": "blade",
+       "n": 3
+      },
+      {
+       "tag": "hurt",
+       "n": 1
+      }
+     ]
+    }
+   ],
+   "pool": {
+    "do": [
+     "hurt",
+     "poison"
+    ],
+    "cond": [
+     "hurt",
+     "poison",
+     "ice",
+     "enter"
+    ],
+    "when": [
+     "",
+     "hurt",
+     "attack",
+     "enter"
+    ],
+    "rare": [
+     "sunder",
+     "low_hp",
+     "nth3"
+    ]
+   }
+  },
+  {
+   "id": "censer",
+   "tag": "poison",
+   "art": "censer",
+   "borrow": "reliquary",
+   "rar_min": 3,
+   "say": [
+    {
+     "at": "heal",
+     "who": "it",
+     "on": "adv",
+     "do": [
+      {
+       "tag": "poison",
+       "n": 4
+      }
+     ]
+    }
+   ],
+   "pool": {
+    "do": [
+     "poison",
+     "oil"
+    ],
+    "cond": [
+     "poison",
+     "oil",
+     "hurt",
+     "down"
+    ],
+    "when": [
+     "",
+     "poison",
+     "heal",
+     "down"
+    ],
+    "rare": [
+     "poison2x",
+     "full",
+     "nth3"
+    ]
+   }
+  },
+  {
+   "id": "prism",
+   "tag": "ice",
+   "art": "prism",
+   "borrow": "bell",
+   "rar_min": 3,
+   "say": [
+    {
+     "at": "skill",
+     "who": "it",
+     "do": [
+      {
+       "tag": "ice",
+       "n": 2
+      }
+     ]
+    }
+   ],
+   "pool": {
+    "do": [
+     "ice",
+     "burn"
+    ],
+    "cond": [
+     "ice",
+     "burn",
+     "oil",
+     "attack"
+    ],
+    "when": [
+     "",
+     "ice",
+     "enter",
+     "attack"
+    ],
+    "rare": [
+     "ice_stun",
+     "per_down",
+     "lord_cast"
+    ]
+   }
   }
  ],
  "affixes": [

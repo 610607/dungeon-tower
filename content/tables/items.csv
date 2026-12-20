@@ -28,3 +28,6 @@ ice_coffin,冰棺,ice,ice_coffin,"[""ice"", ""burn""]","[""ice"", ""burn"", ""oi
 bog,毒沼,poison,bog,"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",,setup,,slime_t,,,
 miasma,瘴气罐,poison,miasma,"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",,,,barrel,,,
 wax_bottle,封蜡瓶,oil,wax_bottle,"[""oil"", ""burn""]","[""oil"", ""burn"", ""poison"", ""leave""]","["""", ""oil"", ""enter"", ""leave""]","[""oil_keep"", ""full"", ""lord_cast""]",,,,barrel,oil,3,outpost
+tower_shield,塔盾,blade,tower_shield,"[""hurt"", ""poison""]","[""hurt"", ""poison"", ""ice"", ""enter""]","["""", ""hurt"", ""attack"", ""enter""]","[""sunder"", ""low_hp"", ""nth3""]",,,,banner,,3,
+censer,香炉,poison,censer,"[""poison"", ""oil""]","[""poison"", ""oil"", ""hurt"", ""down""]","["""", ""poison"", ""heal"", ""down""]","[""poison2x"", ""full"", ""nth3""]",,,,reliquary,,3,
+prism,棱镜,ice,prism,"[""ice"", ""burn""]","[""ice"", ""burn"", ""oil"", ""attack""]","["""", ""ice"", ""enter"", ""attack""]","[""ice_stun"", ""per_down"", ""lord_cast""]",,,,bell,,3,
