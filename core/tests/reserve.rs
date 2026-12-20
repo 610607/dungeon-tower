@@ -278,3 +278,41 @@ fn offline_moves_the_warehouse_exactly_as_online_would() {
     b.drain_fx();
     assert_eq!(state(&a), state(&b));
 }
+
+#[test]
+fn unit_health_tells_how_long_until_a_downed_unit_gets_up() {
+    let mut g = new_game(3);
+    let (m, lord) = bench(&mut g);
+    let health =
+        |g: &mut Game, key: String| g.query("unitHealth", &[])["units"][key]["revive"].clone();
+    assert!(
+        health(&mut g, format!("mob:{m}")).is_null(),
+        "站着的没有这一项"
+    );
+    {
+        let x = g.s.mobs.iter_mut().find(|x| x.uid == m).unwrap();
+        x.hp = Fx::ZERO;
+        x.revive = Fx::ONE;
+        let b = g.s.bosses.iter_mut().find(|x| x.uid == lord).unwrap();
+        b.hp = Fx::ZERO;
+        b.revive = fx(9.0);
+        b.revive_max = Some(fx(15.0));
+    }
+    let total = g.b().mob_revive_s;
+    let r = health(&mut g, format!("mob:{m}"));
+    assert_eq!(
+        (r["left"].as_f64(), r["total"].as_f64()),
+        (Some(total.to_f64()), Some(total.to_f64()))
+    );
+    run(&mut g, 50);
+    let r = health(&mut g, format!("mob:{m}"));
+    assert!(
+        (r["left"].as_f64().unwrap() - (total.to_f64() - 5.0)).abs() < 0.01,
+        "{r}"
+    );
+    let r = health(&mut g, format!("boss:{lord}"));
+    assert!(
+        (r["left"].as_f64().unwrap() - 4.0).abs() < 0.01 && r["total"].as_f64() == Some(15.0),
+        "{r}"
+    );
+}

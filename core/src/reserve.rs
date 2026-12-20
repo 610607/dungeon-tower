@@ -115,14 +115,24 @@ impl Game {
             let resting =
                 self.place_of("mob", uid).is_none() && m.revive <= Fx::ZERO && m.hp > Fx::ZERO;
             let status = visible_status(&m.st);
-            results[format!("mob:{uid}")] = json!({"hp":m.hp,"max":cap,"status":status,"resting":resting,"down":m.revive>Fx::ZERO});
+            // 复活还剩几秒：仓库里按基础秒数倒数；在层上没有时间，等层主拉起来。
+            let total = self.b().mob_revive_s;
+            let revive = if m.revive <= Fx::ZERO {
+                Value::Null
+            } else if self.place_of("mob", uid).is_some() {
+                json!({ "wait": "lord" })
+            } else {
+                json!({ "left": m.revive_max.unwrap_or(total), "total": total })
+            };
+            results[format!("mob:{uid}")] = json!({"hp":m.hp,"max":cap,"status":status,"resting":resting,"down":m.revive>Fx::ZERO,"revive":revive});
         }
         for b in &self.s.bosses {
             let cap = self.boss_max(b).hp;
             let resting = self.place_of("boss", b.uid).is_none();
             results[format!("boss:{}", b.uid)] = json!({
                 "hp": b.hp, "max": cap, "status": visible_status(&b.st),
-                "resting": resting, "down": b.revive > Fx::ZERO
+                "resting": resting, "down": b.revive > Fx::ZERO,
+                "revive": if b.revive > Fx::ZERO { json!({ "left": b.revive, "total": b.revive_max.unwrap_or(b.revive) }) } else { Value::Null }
             });
         }
         json!({"ok":true,"units":results})
