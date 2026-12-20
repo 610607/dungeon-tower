@@ -108,7 +108,7 @@ function workPlan(op,input){
   const kept=keys.length-selected.length;
   const returned=selected.reduce((n,k)=>n+(catalog[k].pages?.flat().filter(s=>s.rune!=null).length||0),0);
   const title=workText[op]+" · "+selected.length+L.cards;
-  let summary=op==="merge"?workText.random+txt.ranks[rarity+1]+" × "+plan.batches+"\n"+plan.odds.map(([id])=>txt.names[id]).filter(Boolean).join(" · "):
+  let summary=op==="merge"?workText.random+rankName(rarity+1)+" × "+plan.batches+"\n"+plan.odds.map(([id])=>txt.names[id]).filter(Boolean).join(" · "):
     workText.dust+" +"+plan.dust+"   "+workText.magic+" +"+plan.magic;
   if(returned)summary+="\n"+workText.returned+returned;
   if(kept)summary+="\n"+workText.kept+kept+L.cards;
@@ -146,7 +146,7 @@ function processCards(op,keys){
         const dest=[...grid.querySelectorAll(".tile")].find(n=>n.dataset.key===key||n.group?.keys.includes(key));
         if(dest)PaperStack.returnFrom(key,{...centerRect(start),w:start.width},dest);
       }
-      notify(result.results.map(r=>txt.ranks[r.rar]+" · "+txt.names[r.id]).join("  "));
+      notify(result.results.map(r=>rankName(r.rar)+" · "+txt.names[r.id]).join("  "));
     }else notify(p.summary.split("\n")[0]);
   });
 }
