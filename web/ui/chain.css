@@ -27,3 +27,8 @@
 /* 美术包 stage.css 也定了手机 .dk.idle 的行，这里按它的数加一行连锁条（选择器加重一级盖过它） */
 @media(max-width:760px) { #page-body .dk.idle { grid-template-rows:36px auto auto 40px auto minmax(108px,1fr) 104px; } }
 @media(max-width:760px) and (max-height:780px) { #page-body .dk.idle { grid-template-rows:34px auto auto 36px auto minmax(108px,1fr) 70px; } }
+
+/* 同一行只用一次反应图标，频率单独对齐。 */
+#app .ch-body .ch-md {display:grid;grid-template-columns:minmax(54px,max-content) 60px minmax(0,1fr);align-items:center;width:100%;margin:0;min-height:28px}
+#app .ch-md > b {color:var(--warm);text-align:right;margin:0 8px 0 0}
+#app .ch-md .ch-src {white-space:normal;min-width:0}

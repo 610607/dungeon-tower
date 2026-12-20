@@ -57,7 +57,7 @@
       fx._at = at;
       at += rush ? 30 : Math.max(70, 320 * Math.pow(0.85, i)) * k;
       if (fx._parts) owe(fx._parts, 1);
-      if (fx.type === "settle") beatHold[fx.vid] = true;
+      if (fx.type === "settle" && fx.end !== "captured") beatHold[fx.vid] = true;
       beatQ.push(fx);
     });
     beatEnd = at;
@@ -80,6 +80,12 @@
   window.__beatHold = beatHold;
   window.__beatQ = () => beatQ.length;
 
+  const sessionEvents=new Set([
+    "spec","preset","raid_snapshot","feat","pack_drop","pack_open","pack_auto","map_found",
+    "contract_won","contract_lost","capture","jail_full","recruit","ransom","pack_up",
+    "pack_lost","ladder","heat_open","tier_open","party","party_lost","raid_win",
+    "region_open","goal","glyph_move"
+  ]);
   function ingestFx() {
     const now = performance.now();
     const st0 = S(), cc = st0.chainCut || 0;
@@ -91,10 +97,18 @@
       if (m.avgClearS > 0 && m.avgClearS < (B.fast_clear_s || 3) && m.stopsPerMin >= 3 && m.stopRate >= 100) { lastHeatTip = now; toast(t("heat_low_tip")); bump($("heat-chip"), "pulse"); }
     }
     const fxs = G.drainFx(), stat = S().stat || {}, rxN = {};
+    for (const fx of fxs) rememberFight(fx, now);
+    cardBridge?.events(fxs);
     for (const fx of fxs) if (fx.type === "react") rxN[fx.rid] = (rxN[fx.rid] || 0) + 1;
     // 第一次触发的反应提示一句（#50 P2）：本批次里的次数就是累计次数 = 刚发现
     for (const id in rxN) if ((stat["rx:" + id] || 0) <= rxN[id] && !rxTold["new:" + id]) { rxTold["new:" + id] = 1; toast(t("kw_new_rx", { name: t("reaction." + id), a: G.REACTIONS[id] ? rxPlainNeed(G.REACTIONS[id]) : "" })); }
     // 逐个结算（设计者 12-15 选甲）：选中层这一帧的命中、反应、消耗、结局不一帧全出，排队一个个演
+    if(cardBridge){
+      // The old stage is unmounted visually. Preserve rewards, reports and
+      // notifications without accumulating particles in its unpainted queues.
+      for(const fx of fxs)if(sessionEvents.has(fx.type))one(fx,now);
+      return;
+    }
     const live = [], batch = [];
     for (const fx of fxs) (queueable(fx) ? batch : live).push(fx);
     if (batch.length) enqueue(batch, now);
@@ -129,36 +143,42 @@
         }
         if (!tier0(fx.fi)) return;
         if (fx.src === "item") {
-          lunges["i" + fx.uid] = now;
+          CardSheet.attack("i"+fx.uid,now);
           const ip = ipos[fx.fi + ":" + fx.si], vp = vpos[fx.vid];
           if (ip && vp && vp[2] === fx.fi && beams.length < 16) beams.push({ fi: fx.fi, x0: ip[0], y0: ip[1], x1: vp[0], y1: vp[1] - 20, col: (G.DATA.hits[fx.elem]?.color) || "#ffe08a", t: now });
         }
         // 出手的卡冲向挨打的那张；挨打的卡抖、溅碎屑（道具的碎屑等光弹到了再溅）
         const tgt = cpos["v" + fx.vid];
-        if (fx.src === "mob") { lunges["m" + fx.uid] = now; lungeTo["m" + fx.uid] = tgt; }
-        if (fx.src === "boss") { lunges["b" + fx.uid] = now; lungeTo["b" + fx.uid] = tgt; }
-        const hitT = RM ? 0 : fx.src === "item" ? 200 : 110;
-        hurts["v" + fx.vid] = now + hitT;
+        if (fx.src === "mob") { CardSheet.attack("m"+fx.uid,now,tgt); }
+        if (fx.src === "boss") { CardSheet.attack("b"+fx.uid,now,tgt); }
+        const hitT = RM ? 0 : (CardMotion.impact[fx.src] ?? 0);
+        CardSheet.hit("v"+fx.vid,now+hitT,cpos[fx.src?.[0]+fx.uid]);
         if (fx.src !== "item" && tgt && fx.fi === ui.activeFi) spawnSparks(tgt[0], tgt[1] - 10, (G.DATA.hits[fx.elem]?.color) || "#ffd0a0", 7, hitT);
         const vp = vpos[fx.vid];
         if (vp && vp[2] === fx.fi && fx.fi === ui.activeFi) {
           const cue = fx.elem === "blade" && fx.src === "mob" ? "fx.claw" : ELEM_FX[fx.elem] || "fx.impact";
-          spawnFx(cue,vp[0],vp[1]-22,{flip:true});
+          spawnFx(cue,vp[0],vp[1]-22,{flip:true,delay:hitT});
         }
       } else if (fx.type === "mob_atk" || fx.type === "boss_atk") {
-        if (!RM && ui.speed < 10) lunges[(fx.type === "mob_atk" ? "m" : "b") + fx.uid] = now;
-        // The hit event already paints the strike. Keep the lunge at 3x.
+        // 普通速度由排队的命中事件驱动，避免同一击先后冲两次。
+        if (!RM && ui.speed>=3 && ui.speed<10) {
+          const key=(fx.type==="mob_atk"?"m":"b")+fx.uid;
+          CardSheet.attack(key,now,cpos["v"+fx.vid]);
+        }
       } else if (fx.type === "v_atk") {
         const tk = (fx.boss ? "b" : "m") + fx.uid;
         const dash = !RM && ui.speed < 10;
-        if (dash) { lunges["v" + fx.vid] = now; lungeTo["v" + fx.vid] = cpos[tk]; }
-        if (tier0(fx.fi)) { hurts[tk] = now + (dash ? 120 : 0); if (cpos[tk] && fx.fi === ui.activeFi) spawnSparks(cpos[tk][0], cpos[tk][1] - 10, "#ff9a7a", 7, dash ? 120 : 0); const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20 }); }
+        if (dash) { CardSheet.attack("v"+fx.vid,now,cpos[tk]); }
+        if (tier0(fx.fi)) { CardSheet.hit(tk,now+(dash?CardMotion.impact.visitor:0),cpos["v"+fx.vid]); if (cpos[tk] && fx.fi === ui.activeFi) spawnSparks(cpos[tk][0], cpos[tk][1] - 10, "#ff9a7a", 7, dash ? CardMotion.impact.visitor : 0); const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.impact", mp[0] - 4, mp[1], { fps: 20, delay:CardMotion.impact.visitor }); }
+      } else if (fx.type === "mob_down") {
+        CardSheet.life("m"+fx.uid,true,now);
       } else if (fx.type === "boss_down") {
+        CardSheet.life("b"+fx.uid,true,now);
         // 层主倒下：提示条写哪层、多久复活，那层闪红
         const b = G.findBoss(fx.uid), fl = S().floors[fx.fi];
         if (b && fl) { toast(t("boss_fell", { n: fl.depth, name: nameOf("boss", b), s: reviveTime(b.revive) })); flashes.push({ fi: fx.fi, t: now, rgb: "255,90,70" }); }
       } else if (fx.type === "revive") {
-        if (!RM) riseAt[fx.uid] = now;
+        CardSheet.life((fx.boss?"b":"m")+fx.uid,false,now);
         const mp = mpos[fx.uid]; if (mp && fx.fi === ui.activeFi) spawnFx("fx.heal", mp[0], mp[1] + 12, { fps: 18 });
       } else if (fx.type === "second" || fx.type === "ward_on" || fx.type === "recite" || (fx.type === "ward" && fx.broke)) {
         // 免死、骨盾、骨盾碎裂、重演：部下头顶写一个词
@@ -202,10 +222,11 @@
         if (p && fx.fi === ui.activeFi && !shown) spawnFx("fx.ring", p[0], p[1] - 22, { delay: at - now, fps: 18 });
       } else if (fx.type === "settle") {
         const pos = vpos[fx.vid];
-        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "captured" || fx.end === "fled") && ghosts.length < 12 && ui.speed < 10) {
-          const v = { kind: fx.kind };
-          ghosts.push({ kind: v.kind, look: pos[3], x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 900, mode: fx.end === "fled" ? "run" : "fall" });
-          if (fx.end !== "fled" && fx.fi === ui.activeFi) { spawnFx("fx.skull", pos[0], pos[1] - 30, { fps: 12 }); spawnFx("fx.spark", pos[0], pos[1] - 20, { fps: 14, delay: 120 }); }
+        if (pos && !RM && (fx.end === "dead" || fx.end === "dual" || fx.end === "fled" || fx.end === "escaped") && ghosts.length < 12 && ui.speed < 10) {
+          const key="v"+fx.vid;
+          if(fx.end==="dead" || fx.end==="dual") CardSheet.life(key,true,now,true);
+          ghosts.push({key,origin:cpos[key],kind: fx.kind, fi:fx.fi, rank:pos[4] || 0, look: pos[3], x: pos[0], y: pos[1], t: now, dur: fx.end === "fled" ? 700 : 900, mode: fx.end === "escaped" ? "exit" : fx.end === "fled" ? "run" : "fall" });
+          if (fx.end !== "fled" && fx.end !== "escaped" && fx.fi === ui.activeFi) { spawnFx("fx.skull", pos[0], pos[1] - 30, { fps: 12 }); spawnFx("fx.spark", pos[0], pos[1] - 20, { fps: 14, delay: 120 }); }
         }
         if (fx.end !== "escaped") {
           const batch = ui.speed >= 10 && bursts.find(b => b.fi === fx.fi && b.fast && now - b.t < 550);
@@ -226,14 +247,14 @@
           banners.push({ fi: fx.fi, txt: t("wave_clear"), col: "#ffd36a", t: now });
           if (!RM && $("tower").animate) $("tower").animate([{ transform: "translate(0,0)" }, { transform: "translate(-3px,1px)" }, { transform: "translate(3px,-1px)" }, { transform: "translate(0,0)" }], { duration: 220 });
         }
-        delete vpos[fx.vid]; delete lunges["v" + fx.vid]; delete hurts["v" + fx.vid]; delete chains[fx.vid];
+        delete vpos[fx.vid]; delete chains[fx.vid];
       } else if (fx.type === "cast") {
         flashes.push({ fi: fx.fi, t: now, rgb: "175,150,255" });
         if (fx.fi === ui.activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.bolt", vp[0], vp[1] - 26, { delay: 60 * k++, fps: 18 }); } }
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("skill." + fx.id), col: "#dfd2ff", t: now });
         bump($("skillbar").children[fx.slot], "fire");
       } else if (fx.type === "boss_skill") {
-        if (!RM) lunges["b" + fx.uid] = now;
+        CardSheet.attack("b"+fx.uid,now);
         if (fx.fi === ui.activeFi) { let k = 0; for (const id in vpos) { const vp = vpos[id]; if (vp[2] === fx.fi && k < 5) spawnFx("fx.boom", vp[0], vp[1] - 22, { delay: 70 * k++, fps: 16 }); } }
         if (!banners.some(b => b.fi === fx.fi && now - b.t < 900)) banners.push({ fi: fx.fi, txt: t("boss_skill." + fx.id).split("：")[0], col: "#ffb08a", t: now });
       } else if (fx.type === "boss_enter") {
@@ -243,22 +264,30 @@
       } else if (fx.type === "vskill") {
         pop(fx.fi, vpos[fx.vid], t("vskill." + fx.id), "#9fd0ff", true);
       } else if (fx.type === "pack_drop" || fx.type === "pack_auto") {
-        if (!RM && chests.length < 6) {
+        if (!cardBridge && !RM && chests.length < 6) {
           const br = cvGet(), pk = pkGet();
           const x0 = br.left + br.width * 0.55, y0 = br.top + br.height * 0.5;
           chests.push({ x0, y0, tx: pk.left + pk.width / 2, ty: pk.top + pk.height / 2, cx: (x0 + pk.left) / 2, cy: Math.min(y0, pk.top) - 26, tier: fx.tier || 0, t0: now, dur: 580 });
         }
         if (fx.type === "pack_drop" && fx.tier >= 2) toast(t("toast_pack_t", { tier: LOC.tier[fx.tier] }));
         dirty = true;
+      } else if (fx.type === "map_found" || fx.type === "contract_won" || fx.type === "contract_lost") {
+        toast(fx.type==="map_found"?t("v_found"):fx.type==="contract_won"?t("v_won",{item:t("item."+fx.item)}):t("v_lost")); dirty=true;
       } else if (fx.type === "capture") {
+        // 入牢提示即时出现。收牌与它同步，不等连锁队列里的结算飘字。
+        const pos=vpos[fx.vid];
+        if (pos && pos[2]===ui.activeFi && !RM && ui.speed<10 && ghosts.length<12) {
+          ghosts.push({kind:fx.kind,fi:pos[2],rank:fx.rar||0,look:pos[3],x:pos[0],y:pos[1],t:now,dur:900,mode:"capture"});
+        }
+        if(ui.tab!=="team" && !placing) jailOpen=true;
         const inmate = S().jail?.find(e => e.visitorId === fx.vid);
-        const face = inmate && dolls.badge(dolls.member(inmate,fx.kind,"captive",S().seed));
-        toast(t("cap_t", { name: advName(fx) || t("kind." + fx.kind) }),face); bump($("page-nav").querySelector('[data-w="team"]'), "pulse"); dirty = true;
+        const face = dolls.badge(dolls.member(inmate || {...fx, visitorId:fx.vid},fx.kind,"captive",S().seed));
+        toast(t("cap_t", { name: advName(fx) || t("kind." + fx.kind) }),face,fx.vid); bump($("page-nav").querySelector('[data-w="team"]'), "pulse"); dirty = true;
       } else if (fx.type === "jail_full") {
         if (now - lastJailToast > 30000) { lastJailToast = now; toast(t("cap_full_t")); }
       } else if (fx.type === "recruit") {
         const o = fx.kind === "boss" ? G.findBoss(fx.uid) : fx.kind === "mob" ? G.findMob(fx.uid) : null;
-        toast(fx.kind === "soul" ? t("recruit_soul_t") : t(fx.kind === "boss" ? "recruit_boss_t" : "recruit_mob_t", { name: advName(o) || nameOf(fx.kind, o) }), o && dolls.badge(allyLook(fx.kind,o))); dirty = true;
+        if (fx.uid!==lastRecruit) toast(fx.kind === "soul" ? t("recruit_soul_t") : t(fx.kind === "boss" ? "recruit_boss_t" : "recruit_mob_t", { name: advName(o) || nameOf(fx.kind, o) }), o && dolls.badge(allyLook(fx.kind,o))); dirty = true;
       } else if (fx.type === "ransom") {
         toast(t("ransom_t", { g: nf(fx.n) })); dirty = true;
       } else if (fx.type === "pack_up") {
@@ -290,9 +319,74 @@
         dirty = true;
       } else if (fx.type === "install" || fx.type === "uninstall" || fx.type === "levelup" || fx.type === "slot" || fx.type === "dig" || fx.type === "rune") {
         if (fx.fi != null) flashes.push({ fi: fx.fi, t: now, rgb: "255,224,138" });
-        if (fx.fi === ui.activeFi && fx.uid) { const mp = mpos[fx.uid] || (fx.si != null && ipos[fx.fi + ":" + fx.si]); if (mp) spawnFx("fx.stars", mp[0], mp[1], { fps: 20 }); }
+        if (fx.fi === ui.activeFi && fx.uid) { const mp = mpos[fx.uid] || (fx.si != null && ipos[fx.fi + ":" + fx.si]); if (mp) spawnFx("fx.stars", mp[0], mp[1], { fps: 20, delay:CardMotion.impact.visitor }); }
         if (fx.uid) glowUids.add(fx.uid);
         dirty = true;
       }
     }
+  }
+
+  const floorNews = new Map();
+  function rememberFight(fx, now) {
+    if (fx.fi == null) return;
+    let label, art;
+    if (fx.type === "cover") {
+      label = t("cover_note",{who:t("kind."+fx.kind)}); art = "icon.shield";
+      const dir = Math.sign((vpos[fx.ally]?.[0] || 0) - (vpos[fx.vid]?.[0] || 0));
+      CardSheet.cover("v"+fx.vid,now,dir);
+      if (fx.fi === ui.activeFi) tags.push({vid:fx.vid,txt:t("cover"),col:"#92defa",t:now,dur:900});
+    } else if (fx.type === "pickup") {
+      label = t("take_note"); art = "icon.sack";
+    } else if (fx.type === "react") {
+      art = fx.rid === "drop_loot" ? "icon.sack" : fx.rid === "burden" ? "item.barrel" : null;
+      const result = fx.rid === "drop_loot" ? t("bag_note") : fx.rid === "burden" ? t("slow_note") : G.REACTIONS[fx.rid] ? rxPlainNeed(G.REACTIONS[fx.rid]) : "";
+      label = t("reaction."+fx.rid)+" · "+result;
+    } else return;
+    const rows = floorNews.get(fx.fi) || [];
+    const personal = fx.type !== "react" || ["burden","drop_loot"].includes(fx.rid);
+    // 同一反应只占一行。给最近的掩护、负重和捡包留位置。
+    const i = rows.findIndex(r => r.label === label);
+    const previous = i < 0 ? null : rows.splice(i, 1)[0];
+    const n = previous && now - previous.at < 15000 ? previous.n + 1 : 1;
+    rows.unshift({ label, art, rid:fx.rid, n, personal, at:now });
+    if (rows.length > 5) {
+      const old = rows.findLastIndex(r => !r.personal || now - r.at > 15000);
+      rows.splice(old > 0 ? old : 5, 1);
+    }
+    floorNews.set(fx.fi, rows);
+  }
+  function recentNews(fi) {
+    const now = performance.now();
+    return (floorNews.get(fi) || []).filter(r => now - r.at < 15000)
+      .sort((a, b) => Number(b.personal) - Number(a.personal));
+  }
+  function newsRow(r) {
+    return `<div class="hunt-event">${r.art ? sprite(r.art,22) : medal(r.rid)}${r.label}${r.n>1 ? " ×"+r.n : ""}</div>`;
+  }
+  function battleLine(fi) {
+    const r = recentNews(fi)[0];
+    return r ? newsRow(r) : "";
+  }
+  function battleLog(fi) {
+    const last = S().recentParties?.at(-1);
+    const events = recentNews(fi).slice(0,4).map(newsRow).join("");
+    return `<div class="hunt-log">${events}</div>
+      ${last?.total && last.region === S().region ? '<div class="small">'+t("trial_team",{n:last.stopped,m:last.total})+'</div>' : ""}
+      ${huntRates()}`;
+  }
+
+  // 只列出当前营地及本区能掉的装备。符文还未开放时隐藏符文列。
+  function sourceGuide(rid, info) {
+    const rows = [];
+    for (const kind of new Set(G.kindsIn(rid))) {
+      const pref = B.source_pool[kind];
+      if (!pref) continue;
+      const gear = info.options.filter(key => pref[0].includes(key.split(":")[1])).map(huntName);
+      const runes = G.featOpen("glyph") ? pref[1].map(k => t("affix_name."+k)) : [];
+      if (!gear.length && !runes.length) continue;
+      const pic = dolls.badge(dolls.appearance({id:0,kind},S().seed),false) || guyKey(kind);
+      rows.push(`<div class="source-row${info.sources.includes(kind) ? " selected" : ""}">${sprite(pic,36)}<b>${t("kind."+kind)}</b>
+        <span>${gear.join("、") || "—"}</span>${runes.length ? '<span>'+runes.join("、")+'</span>' : ""}</div>`);
+    }
+    return rows.length ? `<div class="source-list"><div class="source-row"><b>${t("source_who")}</b><span>${t("source_gear")}</span>${G.featOpen("glyph") ? '<span>'+t("source_rune")+'</span>' : ""}</div>${rows.join("")}</div>` : "";
   }

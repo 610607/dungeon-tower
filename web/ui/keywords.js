@@ -41,6 +41,8 @@
   }
   // 小卡内容：{ name, kind, h }；没有可说的返回 null
   function kwCard(k, id) {
+    if (k==="surrender" && G.captureOpen()) return {name:t("v_cond"),kind:t("jail_h",{n:S().jail.length,m:G.jailCap()}),
+      h:`<div>${t("v_rule")}</div><div>${t("v_hint")}</div>${id==="ransom"?t("jail_ransom_only"):""}`};
     const fi = ui.activeFi, rows = [];
     const srcRow = () => { const s = kwSources(k, id, fi); rows.push(`<div class="kw-src">${t("kw_src", { n: S().floors[fi] ? S().floors[fi].depth : 1 })}${s.length ? s.join("、") : t("kw_src_none")}</div>`); };
     const rxRows = list => { if (!list.length) return; rows.push(`<div class="kw-h">${t("kw_can")}</div>` + list.map(r => `<div class="kw-ln">${kwRx(r.id)} ${rxNeed(r, !rxFound(r.id))}</div>`).join("")); };
@@ -73,7 +75,7 @@
     return null;
   }
   function kwCardHtml(b) {
-    return `<div class="tth"><b style="border-left:5px solid ${b.c || "var(--c, #e0b02a)"};padding-left:5px">${b.name}</b><span class="tmk">${b.kind}</span></div><div class="ttb">${b.h}</div>`;
+    return `<div class="tth"><b style="color:${b.c || "var(--c, #e0b02a)"}">${b.name}</b><span class="tmk">${b.kind}</span></div><div class="ttb">${b.h}</div>`;
   }
 
   // 桌面：悬停小卡（照旧仓库 dungeon 版的 htip 栈）

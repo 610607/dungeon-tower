@@ -1,0 +1,198 @@
+[
+  {
+    "id": "wolf",
+    "uid": 11,
+    "art": "portrait",
+    "level": 38,
+    "hp": 13300,
+    "atk": 576,
+    "delay": 2,
+    "ink": "#ff8567",
+    "glow": "#8bbaff",
+    "slots": [
+      "when",
+      "effect",
+      "bonus"
+    ],
+    "abilities": [
+      "store",
+      "deploy"
+    ],
+    "values": [
+      null,
+      1,
+      10
+    ],
+    "kind": "unit",
+    "pages": [
+      {
+        "key": "wolfB",
+        "values": [
+          null,
+          5,
+          10
+        ]
+      },
+      {
+        "key": "wolfC",
+        "values": [
+          null,
+          12,
+          5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ice",
+    "art": "ice",
+    "ink": "#c096ff",
+    "glow": "#86e6ff",
+    "abilities": [
+      "store",
+      "socket"
+    ],
+    "values": [
+      null,
+      1.75,
+      17.5
+    ],
+    "kind": "rune"
+  },
+  {
+    "id": "burn",
+    "art": "burn",
+    "ink": "#72bcff",
+    "glow": "#ff794d",
+    "abilities": [
+      "store",
+      "socket"
+    ],
+    "values": [
+      null,
+      1.5,
+      15.0
+    ],
+    "kind": "rune"
+  },
+  {
+    "id": "poison",
+    "art": "poison",
+    "ink": "#6bd9a2",
+    "glow": "#7beb87",
+    "abilities": [
+      "store",
+      "socket"
+    ],
+    "values": [
+      null,
+      2.0,
+      12.5
+    ],
+    "kind": "rune"
+  },
+  {
+    "id": "fear",
+    "art": "fear",
+    "ink": "#c096ff",
+    "glow": "#bd93ff",
+    "abilities": [
+      "store",
+      "socket"
+    ],
+    "values": [
+      null,
+      1.75,
+      17.5
+    ],
+    "kind": "rune"
+  },
+  {
+    "id": "attack",
+    "art": "attack",
+    "ink": "#72bcff",
+    "glow": "#e4eaff",
+    "abilities": [
+      "store",
+      "socket"
+    ],
+    "values": [
+      null,
+      null,
+      7.5
+    ],
+    "kind": "rune"
+  },
+  {
+    "id": "brazier",
+    "kind": "item",
+    "art": "treasury",
+    "level": 24,
+    "delay": 3,
+    "ink": "#6bd9a2",
+    "glow": "#ff9651",
+    "abilities": [
+      "store"
+    ],
+    "slots": [
+      "when",
+      "effect",
+      "bonus"
+    ],
+    "opened": [
+      "effect"
+    ],
+    "values": [
+      null,
+      1,
+      10
+    ]
+  },
+  {
+    "id": "fox",
+    "kind": "unit",
+    "art": "portrait",
+    "level": 40,
+    "hp": 11720,
+    "atk": 621,
+    "delay": 1.8,
+    "ink": "#ffc162",
+    "glow": "#ff915c",
+    "slots": [
+      "when",
+      "effect",
+      "bonus"
+    ],
+    "abilities": [
+      "store",
+      "deploy"
+    ],
+    "values": [
+      null,
+      1,
+      15
+    ],
+    "opened": [
+      "effect",
+      "bonus"
+    ],
+    "pages": [
+      {
+        "key": "foxB",
+        "values": [
+          null,
+          2,
+          10
+        ]
+      },
+      {
+        "key": "foxC",
+        "values": [
+          null,
+          15,
+          5
+        ]
+      }
+    ]
+  }
+]

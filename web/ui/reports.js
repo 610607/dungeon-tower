@@ -8,7 +8,7 @@
       const aff = Object.entries(R.affix_w || {}).sort((a, b) => b[1] - a[1]).map(([id]) => t("affix_name." + id));
       if (!info.open) { h += `<div class="rg locked"><div class="rh"><b>${regionName(R.id)}</b><span class="chip">${t("region_locked", { prev })}</span><span class="small">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })}</span></div></div>`; continue; }
       h += `<div class="rg ${cur ? "cur" : ""}"><div class="rh"><b>${regionName(R.id)}</b>${cur ? `<span class="chip">${t("region_cur")}</span>` : `<button class="sm gold" data-go="${R.id}" ${st.raid ? "disabled" : ""}>${t("region_go")}</button>`}</div>
-        <div class="rs">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })} · ${t("region_pack_p", { p: Math.round(info.packP * 100) })}</div>
+        <div class="rs">${t("region_scale", { n: R.scale })} · ${t("region_bounty", { n: R.bounty })} · ${t("box_rule")}</div>
         <div class="rs">${t("region_kinds")}：${info.kinds.map(k => { const a = (G.KINDS[k] || {}).armor || 0; return t("kind." + k) + (a ? `（${t("armor_tag", { name: LOC.armor_name[a], p: Math.round((B.armor_pct[a] || 0) * 100) })}）` : ""); }).join("、")}</div>
         <div class="rs">${info.traits.map(x => `<span class="chip">${t("trait." + x)}：${traitDesc(x)}</span>`).join("")}${info.kinds.map(k => G.KINDS[k]).filter(k => (k.act || []).length || k.taunt || k.aim).map(k => `<span class="chip vsk">${t("kind." + k.id)}：${kindAbility(k)}</span>`).join("")}</div>
         <div class="rs">${t("region_drops")}：${drops.join("、")}</div>
@@ -21,6 +21,11 @@
   $("modal").addEventListener("click", e => {
     const b = e.target.closest("button");
     if (e.target === $("modal") || (b && b.dataset.close)) { closeModal(); return; }
+    if (b?.dataset.watch != null) { const id=+b.dataset.watch, v=S().visitors.find(o=>o.id===id);
+      const result=G.watchVisitor(id); closeModal();
+      if (result.ok) { save(); toast(id?t("pc_seen",{name:advName(v)}):t("pc_watchoff")); }
+      dirty=true; return; }
+    if (b?.dataset.prison) { closeModal(); openJail(); return; }
     if (b && b.hasAttribute("data-review-floor")) {
       closeModal();
       ui.tab = "here";

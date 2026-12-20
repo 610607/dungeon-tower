@@ -119,10 +119,9 @@
 .insp-box .sk { font-size:12px; line-height:16px; height:18px; align-self:center; padding:0 3px; border:1px solid #5258ad; color:#aeb2e8; }
 .insp-box .sk-if { color:#d8b048; } .insp-box .sk-mod { color:#5fb6c9; } .insp-box .sk-do { color:#e07a6a; }
 .tb { flex:none; white-space:nowrap; font-style:normal; font-size:12px; font-weight:700; padding:0 3px; color:#fff; background:#656ab6; }
-.tb.t2 { background:#6a70b9; } .tb.t3 { background:#2f62b8; } .tb.t4 { background:#c46a1a; } .tb.t5 { background:#c42a2a; } .tb.t6 { background:#8a3ac0; } .tb.t7 { background:#d02a9a; }
 .insp-box .st { margin-top:5px; color:var(--dim); font-size:12px; }
 .insp-box .acts { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
-.rar0 { color:var(--r0); } .rar1 { color:var(--r1); } .rar2 { color:var(--r2); } .rar3 { color:var(--r3); } .rar4 { color:var(--r4); } .rar5 { color:var(--r5); }
+.rar0 { color:var(--r0); } .rar1 { color:var(--r1); } .rar2 { color:var(--r2); } .rar3 { color:var(--r3); } .rar4 { color:var(--r4); } .rar5 { color:var(--r5); } .rar6 { color:var(--r6); }
 
 /* 页面 D：地区与刷图效率（双栏仪表盘） */
 .reg-split { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:12px; align-items:start; }

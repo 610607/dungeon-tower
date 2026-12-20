@@ -1,8 +1,8 @@
   // 状态筹码（设计者 12-16：一层一枚）：筹码侧着叠成一摞立在卡左边，每沾上一层就往顶上放一枚，
-  // 少一层从最早那枚拿掉，所以颜色从下到上就是沾上的先后。同一种满 5 层换一枚金边大面值；一摞最多画 12 枚，再多压在底下，
-  // 有大面值或压住了就在顶上那枚右边写总层数。
+  // 少一层从最早那枚拿掉，所以颜色从下到上就是沾上的先后。同一种满 5 层换一枚金边大面值；一摞最多画 6 枚，再多压在底下，
+  // 有大面值或压住了就在筹码正上方写总层数。
   // 悬停（手机点按）看详情。先后由界面记（核心只给每种状态的层数）
-  const chipCache = {}, STACK_MAX = 60, STACK_SHOW = 12, CHIP_BIG = 5;
+  const chipCache = {}, STACK_MAX = 60, STACK_SHOW = 6, CHIP_BIG = 5;
   const shade = (hex, k) => { const n = parseInt(hex.slice(1, 7), 16), f = c => Math.max(0, Math.min(255, Math.round(c * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   function chipImg(id, big, good) {
     const ck = id + (big ? "+" : "") + (good ? "!" : "");
@@ -115,9 +115,19 @@
         }
       });
     }
-    // 筹码在卡的左边（叠着排时右边的卡压住左边的，左边露在外面，设计者 12-16）；总层数写在这一摞顶上那枚的右边，垫一块暗底
-    if (total > shown.length) battleBadge(String(total), Math.round(x + 9 * fan) + 9, top - Math.round(6 * fan));
-    hitList.push({ kind: "chips", key, unit, ukind: kind, fi, st, x: x - 9, y: top - 7, w: 19 + Math.round(fan * 8), h: yBottom - top + 10 });
+    // 合并后的总层数沿筹码中线向上排，给脸让出中间的位置。
+    const counted = total > shown.length;
+    const badgeY = Math.round(top - 8 - 6 * fan);
+    if (counted) {
+      const label = battleLabel(String(total), "#fff2e0", 9);
+      const center = Math.round(x + 9 * fan);
+      ctx.fillStyle = "#0b0912da";
+      ctx.fillRect(center - Math.ceil(label.width/2) - 2, badgeY - 5, Math.ceil(label.width) + 4, 11);
+      paintLabel(label, center, badgeY, "center");
+    }
+    const hitY = counted ? badgeY - 6 : top - 7;
+    hitList.push({ kind:"chips", key, unit, ukind:kind, fi, st, x:x - 9, y:hitY,
+      w:19 + Math.round(fan * 8), h:yBottom - hitY + 3 });
   }
 
   // 详情中的筹码使用战场同一像素图，仅在首次查看时生成 CSS 图片。

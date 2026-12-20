@@ -1,26 +1,23 @@
   // ---------- 合成页（#139 第 5 步）：仓库、合成、分解三个分页 ----------
-  // 格子用部件库的 Cell、GlyphCell；详情卡（wkCard、glyphCard）和看一眼的小卡里的效果句还是字符串，用 Raw 包着。
+  // 牌库和完整详情均由实体编号驱动。
   // 换成组件以后同页重画只改变了的节点，格子列表、抽屉的滚动位置自己留着。和老的 pageBag() 逐个一致（kit-check 比）。
   function StoreShelf() {
     const st = S(), counts = { item: st.items.length, mob: st.mobs.length, boss: st.bosses.length, glyph: glyphs().length };
     counts.all = counts.item + counts.mob + counts.boss;
     const list = wkList();
-    if (wkAuto) { wkAuto = false; if (!ui.sel && list.length && !PHONE()) { const e = list[0]; ui.sel = { kind: e.k, uid: e.o.uid }; } }
-    const isSel = (o, selIn) => ui.sel && (ui.sel.uid === o.uid || selIn);
-    const cells = list.length ? list.map(({ k, o, pl, n, selIn }) =>
-      stockCell(k, o, n, isSel(o, selIn), pl?.fi, { nodrag:true, sock:true, mark:wkNew.has(o.uid) ? "new" : "" }))
-      : html`<div class="dk-none">${t("dk_none")}${st.packs.length ? html`<button class="sm gold" data-td="pack">${t("cap_open", { n: st.packs.length })}</button>` : null}</div>`;
+    if (wkAuto) { wkAuto = false; if (!ui.sel && list.length && !PHONE()) { const e = list[0]; ui.sel = { kind: e.k, uid: e.o.uid, auto:true }; } }
+    const cells = list.map(e=>({...e,mark:wkNew.has(e.o.uid)?"new":""}));
     const fOpts = html`${[["unl", wkUnl, "wk_unl"], ["idle", wkIdle, "wk_idle"], ["open", wkOpen, "wk_open"], ["junk", wkJunk, "wk_junk"]].map(([k, on, l]) => html`<${Toggle} on=${on} data-wf=${k}>${t(l)}</${Toggle}>`)}<${Tabs} small cls="seg" attr="data-wsort" value=${wkSort} items=${["rar","lv"].map(id => ({ id, label:t("wk_sort_" + id) }))} />`;
-    const options = ["all","item","mob","boss","glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph);
+    const options = ["all","mob","item","boss","glyph"].filter(k => k !== "glyph" || G.featOpen("glyph") || counts.glyph);
     const kinds = html`<${Tabs} small cls="seg" attr="data-bk" value=${ui.bagKind} items=${options.map(id => ({ id, label:t(id === "all" ? "f_all" : "tab_" + id) + " " + counts[id] }))} />`;
     // 桌面不收进“筛选”弹层，直接摆在分类后面（设计者 12-14：页签里不要下拉）
     const fbar = !PHONE() ? html`<div class="wk-filter">${kinds}<div class="wk-finline">${fOpts}</div></div>`
       : html`<div class="wk-filter">${kinds}<button class=${`sm wk-fbtn ${wkUnl || wkIdle || wkOpen || wkJunk || wkSort !== "rar" ? "on" : ""}`} data-fpop="1">${t("wk_filter")}</button>${wkFpop ? html`<div class="wk-fpop">${fOpts}</div>` : null}</div>`;
-    return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : html`<${TagFilters} available=${wkTags} value=${ui.tagF} />`}<${CardGrid} class="wk-grid" id="wk-grid" key=${ui.bagKind} cards=${cells} />`;
+    return html`${fbar}${ui.bagKind === "glyph" ? html`<div class="wk-how small">${t("wk_glyph_how")}</div>` : html`<${TagFilters} available=${wkTags} value=${ui.tagF} />`}<${StockGrid} scope="store" key=${ui.bagKind} entries=${cells} />`;
   }
   function StoreTab() {
-    const det = ui.sel ? (ui.sel.kind === "glyph" ? glyphCard(findGlyph(ui.sel.uid)) : wkCard(ui.sel.kind, findAny(ui.sel.kind, ui.sel.uid))) : `<div class="wk-empty">${t("wk_none")}</div>`;
-    return html`${!WIDE() && html`<${StoreShelf} />`}<${Raw} as="div" class=${`wk-detail ${ui.sel ? "" : "none"}`} markup=${det} />`;
+    const det = ui.sel ? (ui.sel.kind === "glyph" ? glyphCard(findGlyph(ui.sel.uid)) : wkCard(ui.sel.kind, findAny(ui.sel.kind, ui.sel.uid))) : html`<div class="wk-empty">${t("wk_none")}</div>`;
+    return html`${!WIDE() && html`<${StoreShelf} />`}<div class=${`wk-detail ${ui.sel ? (wkExpanded?"expanded":"") : "none"}`}>${det}</div>`;
   }
   // 合成、分解页里点格子出的小卡：看一眼、锁定
   function PeekCard() {
@@ -28,16 +25,23 @@
     const k = ui.peek.kind, o = findAny(k, ui.peek.uid), pl = G.placeOf(k, o.uid);
     const base = k === "item" ? itemText(o) : mobText(o).stat;
     return html`<div class="wk-peek"><div class="wk-head"><${Icon} k=${artOf(k, o)} /><div><b class=${`rar${gradeOf(k, o)}`}>${nameOf(k, o)}</b><div class="rr">${LOC.rar[rarOf(k, o)]} · ${ilvl(o)}${pl ? " · " + t("floor", { n: S().floors[pl.fi].depth }) : ""}</div></div><button class="sm x" data-peekx="1">✕</button></div>
-      <div class="pk-body"><${Raw} as="div" markup=${base} />${linesText(o).map(x => html`<${Raw} as="div" class="pk-af" markup=${x} />`)}</div>
+      <div class="pk-body"><${Raw} as="div" markup=${base} /><${Raw} as="div" class="pk-af" markup=${sockInline(o)} /></div>
       <div class="pk-btns"><button class=${o.lock ? "" : "gold"} data-lock=${o.uid}>${o.lock ? t("unlock") : t("lock")}</button><button data-info=${`${k}:${o.uid}`}>${t("wk_open_store")}</button></div></div>`;
   }
   function CubeGlyph() {
-    // 符文：同名同阶三块合一块高一阶
-    const groups = new Map();
-    for (const gl of glyphs()) { if (gl.lock || (gl.t || 1) >= G.tierMax()) continue; const key = gl.id + ":" + (gl.t || 1); (groups.get(key) || groups.set(key, []).get(key)).push(gl); }
-    const rows = [...groups.values()].sort((a, b) => b.length - a.length || (b[0].t || 1) - (a[0].t || 1));
-    return html`<div class="cb-glist">${rows.length ? rows.map(g => { const gl = g[0], ok = g.length >= 3;
-      return html`<div class="cb-grow"><${GlyphCell} gl=${gl} count=${g.length} /><${Raw} markup=${`${affixFace(gl)} ${tierLab(gl.t)} → ${tierLab((gl.t || 1) + 1)}<br><small>${t("cb_have", { n: g.length, m: 3 })}</small>`} /><button class=${ok ? "gold" : ""} data-gmerge=${gl.uid} disabled=${!ok}>${ok ? t("cb_go") : t("cb_short", { n: 3 - g.length })}</button></div>`; }) : html`<div class="small">${t("gl_none")}</div>`}</div>`;
+    const cap = G.tierMax();
+    const rows = glyphGroups().map(([gl]) => {
+      const next = gl.t < cap ? gl.t + 1 : null;
+      return html`<div class="cb-grow" key=${gl.uid}>
+        <${GlyphCell} gl=${gl} />
+        <div class="cb-rune-info">
+          ${next ? html`<span class=${"rar" + runeRank(next)}>${t("gl_merge", { t:runeRarity(next) })}</span>` : html`<span class="dim">${t("gl_top")}</span>`}
+          <small>${runeTrait(gl)}</small>
+        </div>
+        ${next ? html`<${Raw} markup=${refineButton(gl)} />` : null}
+      </div>`;
+    });
+    return html`<div class="cb-glyphs">${rows.length ? rows : t("gl_none")}</div>`;
   }
   // 合成台的状态（选档、台上的料、候选），台子和候选格（手机在页里，桌面在左下仓库）共用
   function cubeState() {

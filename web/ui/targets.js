@@ -1,5 +1,5 @@
 // Render only from the public region view. Same command as the region page.
-function targetShelf(region, info, t, artStyle) {
+function targetShelf(region, info, t, artStyle, rates = "") {
   const tiles = info.options.map(key => {
     const [kind,id] = key.split(":"), active = info.key === key;
     const target = t(kind + "." + id);
@@ -11,5 +11,6 @@ function targetShelf(region, info, t, artStyle) {
   });
   return `<section class="targets"><div class="shelf-title">${t("hunt.ground",{region:t("region."+region)})}
     ${info.key ? `<strong>${t("hunt.selected")} · ${t(info.key.replace(":", "."))}</strong><button class="sm" data-huntset="${region}|">${t("hunt.none")}</button>` : ""}</div>
-    <div class="target-list">${tiles.join("")}</div></section>`;
+    ${info.sources?.length ? `<div class="hunt-event">${t("source_hint",{who:info.sources.map(k=>t("kind."+k)).join("、")})}</div>` : ""}
+    <div class="target-list">${tiles.join("")}</div>${rates}</section>`;
 }

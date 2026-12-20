@@ -106,6 +106,10 @@
     const seen = new Set();
     return out.filter(x => { const k = x.kind + x.o.id; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
   }
+  // 频率沿用最近一分钟的实测值。只在连锁页展开条件和来源。
+  function rateEntry(r,rate) {
+    return `${kwRx(r.id)}<b>${t("ch_rate",{n:rate})}</b><span class="ch-src">${rxNeed(r,false)}</span>`;
+  }
   function chainFloor(fi) {
     const st = S(), fl = st.floors[fi], gives = floorGives(fi);
     const prevG = fi > 0 ? floorGives(fi - 1) : null, prevPrev = fi > 1 ? floorHave(fi - 1, floorGives(fi - 2), null) : null;
@@ -117,7 +121,7 @@
     const fired = [], idle = [];
     for (const r of G.DATA.reactions) {
       const total = (st.stat || {})[`rxf:${fi}:${r.id}`] || 0, rate = total ? rxRate(fi, r.id) : 0;
-      if (total && rate > 0) { fired.push(`<span class="ch-it ch-md">${medal(r.id, rate)}<span>${kwRx(r.id)}<span class="ch-src">${rxNeed(r, false)}</span></span></span>`); continue; }
+      if (total && rate > 0) { fired.push({ r,rate }); continue; }
       if (!rxFound(r.id)) continue;   // 未发现的不提示缺什么（配合由玩家自己发现）
       const miss = rxMissing(r, have, prevHave);
       if (!miss.length) { idle.push(`<div class="ch-miss">${kwRx(r.id)} ${t(total ? "ch_quiet" : "ch_ready")}</div>`); continue; }
@@ -127,11 +131,12 @@
       const glh = Object.entries(gl).map(([id, n]) => `<button class="sm" data-chainfl="${fi}">${t("ch_glyph", { name: t("affix_name." + id), n })}</button>`).join("");
       idle.push(`<div class="ch-miss">${kwRx(r.id)} ${t("ch_miss", { what: miss.map(kwAny).join(" ") })}${fix.length || glh ? `<div class="ch-fix">${t("ch_bag")}${goes}${glh}</div>` : `<div class="ch-fix dim">${t("ch_bag_none")}</div>`}</div>`);
     }
+    fired.sort((a,b)=>b.rate-a.rate);
     const carry = ["burn", "poison"].filter(k => gives.st.has(k)).map(kwSt);
     const row = (lab, body) => `<div class="ch-row"><div class="ch-lab">${lab}</div><div class="ch-body">${body}</div></div>`;
     return `<div class="ch-floor${fi === ui.activeFi ? " on" : ""}"><div class="ch-head"><b class="flagx">${t("floor", { n: fl.depth })}</b> ${lb ? nameOf("boss", lb) : t("lm_none")}<span class="ch-dpm"><b>${nf(dmgRate(fi))}</b>${t("ch_per_min")}</span><button class="sm" data-chainfl="${fi}">${t("ch_open")}</button></div>`
+      + row(t("ch_fired"), fired.map(({r,rate})=>`<span class="ch-it ch-md">${rateEntry(r,rate)}</span>`).join("") || `<span class="dim">${t("ch_none")}</span>`)
       + row(t("ch_give"), giveRow.join("") || `<span class="dim">${t("ch_none")}</span>`)
-      + row(t("ch_fired"), fired.join("") || `<span class="dim">${t("ch_none")}</span>`)
       + (idle.length ? row(t("ch_idle"), idle.join("")) : "")
       + (roleRows(fi) ? row(t("ch_role"), roleRows(fi)) : "")
       + (fi < st.floors.length - 1 ? row(t("ch_carry"), carry.join(" ") || `<span class="dim">${t("ch_none")}</span>`) : "")
@@ -146,18 +151,7 @@
     if (!PHONE()) return `<div class="chain chain-wide"><div class="ch-side">${top}<div class="ch-tip dim">${t("ch_tip_wide")}</div>${dmgSources()}</div><div class="ch-floors">${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▶</div>`)}</div></div>`;
     return `<div class="chain">${top}<div class="ch-tip dim">${t("ch_tip")}</div>${st.floors.map((_, fi) => chainFloor(fi)).join(`<div class="ch-down">▼</div>`)}${dmgSources()}</div>`;
   }
-  // 层主页标题下的本层连锁条：最近一分钟触发的反应、缺一个条件的反应、垫场 → 预备 → 收尾；点了进连锁页
-  function chainStripInner(fi) {
-    const stat = S().stat || {};
-    const on = G.DATA.reactions.map(r => [r, stat[`rxf:${fi}:${r.id}`] ? rxRate(fi, r.id) : 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const can = floorCan(fi), miss = G.DATA.reactions.filter(r => rxFound(r.id) && !can.has(r.id) && !(fi === 0 && r.need === "hurt_prev")).slice(0, on.length ? 1 : 2);
-    const prevHave = fi > 0 ? floorHave(fi - 1, floorGives(fi - 1), null) : null, have = floorHave(fi, floorGives(fi), prevHave);
-    const items = on.map(([r, n]) => `${kwRx(r.id)}<b>${t("ch_rate", { n })}</b>`).concat(miss.map(r => `${kwRx(r.id)}<span class="dim">${t("ch_miss", { what: rxMissing(r, have, prevHave).map(kwAny).join(" ") })}</span>`));
-    return `${items.length ? items.join(`<span class="ch-sep"></span>`) : `<span class="dim">${t("ch_strip_none")}</span>`}${PHONE() ? "" : roleRows(fi)}`;
-  }
-  const chainStrip = fi => `<div class="ch-line" data-goto="chain">${chainStripInner(fi)}</div>`;
-
-  // 一层现在能触发的反应（已发现、条件都有）：预览和连锁条用
+  // 一层现在能触发的反应（已发现、条件都有）：换牌预览用
   function floorCan(fi, sw) {
     const prevG = fi > 0 ? floorGives(fi - 1) : null, prevHave = prevG ? floorHave(fi - 1, prevG, fi > 1 ? floorHave(fi - 2, floorGives(fi - 2), null) : null) : null;
     const have = floorHave(fi, floorGives(fi, sw), prevHave);

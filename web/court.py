@@ -14,7 +14,7 @@ TALENTS = {
     "slot_cap": 62, "dig_b2": skills["pick"], "dig_b3": skills["stair"], "skill_slot": 55, "drop_rate": skills["search"], "pack_luck": skills["luck"],
     "pack_stash": 70, "auto_open": skills["open"], "auto_scrap": skills["break"], "greed_magic": 59, "greed_bounty": 66,
     "greed_alch": 60, "greed_offline": skills["hourglass"], "legion_atk": 74, "legion_hp": skills["heart"], "legion_trap": 0,
-    "legion_xp": 53, "root": 52, "chain": skills["chain"], "sock_item": skills["ring"], "sock_mob": 63, "jail": skills["jail"],
+    "legion_xp": 53, "root": 52, "chain": skills["chain"], "sock_item": skills["ring"], "sock_mob": 63, "jail": skills["jail"], "capture": skills["chain"], "recruit": skills["cards"],
 }
 # 12-12 新解锁节点的图标，美术 12-14 补齐（宝库图集 157–167，layout.json 的 extra）
 TALENTS.update({k[2:]: i for k, i in layout["extra"].items() if k.startswith("t.")})

@@ -65,24 +65,47 @@
   function EffBox() {
     const m = G.metrics();
     return html`<${Box} head=${t("eff_h")}>
-      <div class="eff-grid">
-        <div class="eff-card"><b>${nf(m.magicPerMin * TS)}</b><span>${t("eff_magic", { n: t("magic") })}</span></div>
-        <div class="eff-card"><b>${r2(m.packsPerMin * TS)}</b><span>${t("eff_packs", { n: "" }).trim()}</span></div>
-        <div class="eff-card"><b style=${`color:${m.stopRate >= 90 ? "var(--ink)" : "#ff8a3c"}`}>${m.stopRate}%</b><span>${t("stop_label")} · ${t("eff_clear", { s: m.avgClearS ? rt(m.avgClearS) : "—" })}</span></div>
-      </div>
-      <div class="small">${t("eff_cd", { cd: rt(m.packCd) })} · ${m.packIn > 0 ? t("cap_next", { s: secs(m.packIn) }) : t("cap_wait")}</div></${Box}>`;
+      <${Raw} as="div" markup=${huntRates()} />
+      <${Readings} items=${[
+        [t("eff_magic", { n:t("magic") }), nf(m.magicPerMin * TS)],
+        [t("eff_packs", { n:"" }).trim(), r2(m.packsPerMin * TS)],
+        [t("stop_label"), m.stopRate+"%", t("eff_clear", { s:m.avgClearS ? rt(m.avgClearS) : "—" }), m.stopRate < 90]
+      ]} />
+      <div class="small">${boxProgress(m)} · ${t("box_rule")}</div></${Box}>`;
   }
   // 追踪掉落（老的 targetShelf()，地城页的仓库也还用老的）
-  function TargetShelf({ rid, info }) {
+  function TargetShelf({ rid, info, compact }) {
     return html`<section class="targets"><div class="shelf-title">${t("hunt.ground", { region: t("region." + rid) })}
       ${info.key ? html`<strong>${t("hunt.selected")} · ${t(info.key.replace(":", "."))}</strong><button class="sm" data-huntset=${`${rid}|`}>${t("hunt.none")}</button>` : null}</div>
+      ${info.sources?.length ? html`<div class="hunt-event">${t("source_hint",{who:info.sources.map(k=>t("kind."+k)).join("、")})}</div>` : null}
       <div class="target-list">${info.options.map(key => {
         const [kind, id] = key.split(":"), active = info.key === key, target = t(kind + "." + id);
         const label = active ? t("hunt.cancel", { target }) : t("hunt.focus", { target });
         return html`<button class="target" aria-label=${label} aria-pressed=${String(active)} title=${label} data-huntset=${`${rid}|${active ? "" : key}`}>
           <span class="art-icon" style=${artStyle(kind + "." + id, 48)}></span>
           <span>${target}</span>
-        </button>`; })}</div></section>`;
+        </button>`; })}</div>${compact ? html`<${Raw} as="div" markup=${huntRates()} />` : null}</section>`;
+  }
+  let quarry = "knight", runs = 1;
+  function Contracts() {
+    if (!G.captureOpen()) return null;
+    const st=S(), c=st.contract, n=st.maps||0, choices={knight:"banner",priest:"reliquary",mage:"frost"};
+    const target=c?.crew[0], kind=target?.kind||quarry;
+    return html`<${Box} head=${t("v_map",{n})}>
+      ${!st.mapOpen ? html`<div class="small dim">${t("v_map_tip")}</div>` : html`
+        ${c ? html`<div class="visitor-head"><${Sprite} k=${guyKey(kind)} size=${40} /><b style=${"color:"+RAR_COL[target.rar]}>${advName(target)} · ${t("kind."+kind)}</b></div>
+          <div class="small">${c.active ? t(c.running?"v_run":"v_busy",{n:c.left}) : (c.attempted?t("v_lost"):t("v_hold"))+" · "+regionName(c.region)+" / "+LOC.tier_name[c.tier]+" / "+starN(c.heat)}</div>` :
+          html`<div class="visitor-tools">${Object.keys(choices).map(k=>html`<button class=${"sm"+(k===kind?" gold":"")} aria-pressed=${String(k===kind)} data-quarry=${k}><${Sprite} k=${guyKey(k)} size=${28} />${t("kind."+k)}</button>`)}</div>`}
+        <div class="small">${t("v_drop",{item:t("item."+choices[kind])})}</div>
+        <div class="visitor-tools">
+        ${!c ? html`<button class="sm gold" disabled=${!n||!!st.raid} data-contract=${kind}>${t("v_contract")}</button><button class="sm" data-runs=${runs===1?3:runs===3?10:1}>${t("v_batch",{n:runs})}</button>` :
+          c.active ? (!c.running ? html`<button class="sm" data-contract="cancel">${t("v_cancel")}</button>` : c.left>1?html`<button class="sm" data-contract="stop">${t("v_stop")}</button>`:null) :
+          html`<button class="sm gold" data-contract="retry">${t(c.attempted?"v_again":"v_contract")}</button><button class="sm" data-contract="abandon">${t(armed("abandon")?(c.attempted?"v_abandon2":"v_forfeit"):"v_abandon")}</button>`}
+        </div>
+        ${!c && runs>1?html`<div class="small dim">${t("v_cost")}</div>`:null}
+        ${st.jailFilter===6?html`<div class="small">${t("v_away")}</div>`:null}
+        ${(st.jail?.length||0)>=G.jailCap()?html`<div class="small">${t("v_full")}</div>`:null}`}
+    </${Box}>`;
   }
   function HuntBox({ rid }) {
     const st = S(), hunt = G.huntInfo(rid), trail = [];
@@ -116,7 +139,7 @@
   // 桌面分三栏：难度和讨伐 | 营地和效率 | 目标掉落、地区、目标；手机两段
   function RegionPage() {
     const rid = S().region;
-    const right = html`<${HuntBox} rid=${rid} /><${RegionList} rid=${rid} /><${KillGoals} rid=${rid} />`;
+    const right = html`<${HuntBox} rid=${rid} /><${Contracts} /><${RegionList} rid=${rid} /><${KillGoals} rid=${rid} />`;
     if (!PHONE()) return html`<div class="reg-split reg3"><div class="col"><${HeatBox} rid=${rid} /><${RaidBox} rid=${rid} /></div><div class="col"><${CampMap} rid=${rid} /><${EffBox} /></div><div class="col">${right}</div></div>`;
     return html`<div class="reg-split"><div><${HeatBox} rid=${rid} /><${CampMap} rid=${rid} /><${EffBox} /><${RaidBox} rid=${rid} /></div><div>${right}</div></div>`;
   }

@@ -1,0 +1,179 @@
+// Single source for the WASM registry, input routing and generated diagrams.
+const interactionGraph=(()=>{
+  const machines={};
+  function define(name,edges){
+    if(Object.hasOwn(machines,name))throw Error(name);
+    machines[name]=edges;
+  }
+  define("browse",{idle:{peek:"peek",pin:"single"},peek:{leave:"idle",pin:"single"},
+    single:{compare:"pair",clear:"idle"},pair:{anchor:"pair",replace:"pair",drop:"single",clear:"idle"}});
+  define("face",{front:{flip:"back"},back:{flip:"front"}});
+  define("fold",{closed:{open:"open"},open:{close:"closed"}});
+  // 展开来自桌面，借用后归还。临时候选随浏览会话释放。
+  define("pile",{
+    closed:{hover:"warm",open:"open",project:"projected"},
+    warm:{close:"closed",open:"open",project:"projected"},
+    open:{close:"closed",borrow:"borrowed",project:"projected"},
+    borrowed:{release:"open",close:"closed"},
+    projected:{release:"closed",close:"closed"}
+  });
+  // Keep the source ownership separate from the currently hovered destination.
+  define("carry",{idle:{take:"plain",open:"open",projected:"projected",borrowed:"borrowed"},
+    plain:{cancel:"idle",commit:"idle"},open:{cancel:"idle",commit:"idle"},
+    projected:{cancel:"idle",commit:"idle"},borrowed:{cancel:"idle",commit:"idle"}});
+  define("choice",{idle:{select:"selected"},selected:{select:"selected",clear:"idle",park:"parked"},
+    parked:{restore:"selected",clear:"idle"}});
+  define("input",{idle:{press:"pressed"},pressed:{arm:"armed",lift:"held",pan:"pan",end:"ending"},armed:{lift:"held",end:"ending"},
+    held:{end:"ending"},pan:{end:"ending"},ending:{release:"idle"}});
+  define("target",{none:{reject:"blocked",accept:"ready",confirm:"confirm"},
+    blocked:{leave:"none"},ready:{leave:"none"},confirm:{leave:"none"}});
+  define("trade",{idle:{submit:"writing",ask:"confirm"},confirm:{submit:"writing",cancel:"result"},
+    writing:{finish:"result",fail:"failed"},failed:{ack:"idle"},result:{ack:"idle"}});
+  define("deck",{closed:{open:"opening"},opening:{arrive:"open",close:"closing"},
+    carrying:{release:"open"},open:{lift:"carrying",choose:"open",ask:"confirm",close:"closing"},confirm:{resolve:"open"},closing:{arrive:"closed"}});
+  define("surface",{table:{open:"system"},system:{back:"table"}});
+  define("battle",{paused:{start:"running"},running:{stop:"paused"}});
+  define("position",{idle:{choose:"awaiting"},awaiting:{choose:"awaiting",clear:"idle"}});
+  define("focus",{out:{enter:"in"},in:{leave:"out"}});
+  define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
+    measuring:{publish:"stable",hide:"hidden",invalidate:"dirty"},hidden:{show:"dirty"}});
+  define("actions",{closed:{hold:"pressed",open:"open"},pressed:{release:"open",close:"closed"},
+    open:{more:"more",close:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed"},
+    choosing:{back:"open",close:"closed"}});
+  define("selection",{idle:{select:"picking"},picking:{edit:"picking",lift:"carrying",clear:"idle"},
+    carrying:{resume:"picking",ask:"reviewing",edit:"picking",clear:"idle"},
+    reviewing:{resume:"picking",edit:"picking",clear:"idle"}});
+  // Ordered, first match wins. The adapter supplies facts, never routing policy.
+  const routes={
+    folio:["leafSocket","collection"],
+    socket:["socket"],
+    field:["work","formation"],
+    hand:["work","socket","shelf","formation","unselect","return","collection"],
+    inventory:["work","socket","shelf","formation","unselect","collection"]
+  };
+  const extensions={favorites:["inventory","hand","field"],selection:["inventory","hand"]};
+  const capabilities={
+    visitor:["inspect","mark"],captive:["inspect","release","recruit"],
+    boss:["lead"],mob:["host","fight","lock","junk","merge","scrap"],
+    item:["host","equip","lock","junk","merge","scrap"],glyph:["attach","lock","scrap"]
+  };
+  const lanes={mob:"fight",item:"equip",boss:"lead"};
+  const timing={arm:195,menu:500,scrub:190,aim:155,reveal:520,slop:7,pull:16,cycle:38,floorSwipe:28,pinch:32};
+  const tables={
+    encounter:[["live marked","unmark"],["live !open","inspect"],["live !allowed","closed"],["live full","full"],
+      ["live","mark"],["!priced","release"],["!unlocked","locked"],["!enough","poor"],["duplicate leader","soul"],["leader","boss"],["*","mob"]],
+    source:[["folio","folio"],["pull","socket"],["field","field"],["path","hand"],["*","inventory"]],
+    background:[["cancelled","pass"],["detail","dismiss"],["pile","back"],["*","pass"]],
+    anchor:[["pair body !grab","anchor"],["*","pass"]],
+    unselect:[["background single","subtract"],["background batch","empty"],["*","pass"]],
+    hold:[["folio","none"],["!touch","none"],["rim !rows","scrub"],["!full !rail","arm"],["*","none"]],
+    context:[["folio","none"],["touch !batch !extract !temporary !rim","menu"],["touch pull","menu"],["*","none"]],
+    material:[["!supported","blocked"],["locked","blocked"],["protected","blocked"],["!stored","blocked"],["*","eligible"]],
+    hover:[["rim","socket"],["row","preview"],["temporary","ignore"],["pile","spread"],["*","preview"]],
+    floorSwipe:[["short","ignore"],["vertical","floor"],["*","stage"]],
+    layoutGesture:[["held","ignore"],["small","pending"],["apart","grid"],["*","stacks"]],
+    workTap:[["reference","pass"],["field","pass"],["single fits","deploy"],["working","process"],["*","pass"]],
+    gesture:[
+      ["folio touch strip horizontal","strip"],["folio","lift"],
+      ["armed","lift"],["rim !pull !full","rim"],["rail !pull","rail"],
+      ["full !pull !horizontal bottom pages !back","fold"],["full !pull horizontal body !back","cycle"],
+      ["pull","lift"],["full","lift"],["field","lift"],["temporary","lift"],
+      ["row touch horizontal !pile track","track"],["row touch pannable","row"],
+      ["touch !indexed !horizontal verticalScroll","shelf"],["touch indexed horizontal horizontalScroll","dock"],
+      ["*","lift"]
+    ],
+    detail:[["full back","flip"],["full corner","flip"],["full bottom !grab expanded","collapse"],
+      ["full bottom !grab","dismiss"],["*","normal"]],
+    socketTap:[["!hit !glyph","normal"],["hit !open","blocked"],["same","clear"],["complement","attach"],["*","select"]],
+    leafSocket:[["compatible","insert"],["*","blocked"]],
+    socket:[["!attach","pass"],["!open","blocked"],["same","blocked"],["*","socket"]],
+    formation:[["slot fits","deploy"],["slot","blocked"],["!field","pass"],["bag","withdraw"],
+      ["!shelf","pass"],["same","withdraw"],["peer compatible","swap"],["peer","blocked"],["*","withdraw"]],
+    collection:[["rim","blocked"],["other !batch !path !same","compose"],["!dock","pass"],
+      ["center selected","blocked"],["center single","pair"],["center pile","inside"],["*","place"]],
+    work:[["peer other","reorder"],["peer","blocked"],["parent back","extractPlan"],
+      ["excluded","pass"],["plan usable","appendPlan"],["plan","blocked"],["ref create live","snapshot"],
+      ["create usable","allocate"],["ref battle !create saved","applyPlan"],["ref battle !create floor","visit"],
+      ["ref battle !create","blocked"],["ref path shelf","pass"],
+      ["ref target","blocked"],["!target","pass"],
+      ["operation","check"],["*","blocked"]],
+    favorites:[["batch","blocked"],["!inside !origin","pass"],["!inside rim","blocked"],["!inside","unfavorite"],
+      ["duplicate","blocked"],["*","favorite"]],
+    selection:[["available !batch !extract eligible !selected","collect"],["*","pass"]],
+    shelf:[["manual entity !duplicate","bookmark"],["*","blocked"]],
+    return:[["!path","pass"],["!title !shelf","pass"],["rim","blocked"],["*","remove"]]
+  };
+  // Unlisted actions are refused on both pointer and command paths.
+  const accepts={
+    leafSocket:["insert"],unselect:["subtract","empty"],socket:["socket","release"],formation:["deploy","withdraw","swap"],collection:["compose","pair","inside","place"],
+    work:["appendPlan","extractPlan","reorder","visit","applyPlan","snapshot","consume","allocate"],
+    shelf:["bookmark"],return:["remove"],favorites:["favorite","unfavorite"],selection:["collect"]
+  };
+  const targetStates={direct:"ready",review:"confirm"};
+  const deferred=["applyPlan","snapshot","consume","allocate"];
+  const back=["drag","socket","face","fold","detail","spread","seat","work","plans","battle","favorites","branch","collection","selection"];
+  const tap=[
+    ["socket","normal"],["temporary","open"],["member","open"],["outside","normal"],
+    ["shortcut","toggle"],["idle","normal"],["corner","toggle"],["pile","open"],["otherwise","toggle"]
+  ];
+  const drop=[
+    ["rejected","resume"],["review","ask"],["processed","complete"],["single","remove"],["otherwise","clear"]
+  ];
+  const transactions={
+    inspectProjection:[["browse","pin"],["pile","project"]],
+    inspectPile:[["browse","pin"],["pile","borrow"]],
+    leaveInspection:[["browse","clear"],["pile","release"]],
+    liftSelection:[["input","lift"],["selection","lift"]],
+    askReview:[["trade","ask"],["selection","ask"]],
+    cancelReview:[["trade","cancel"],["trade","ack"],["selection","resume"]]
+  };
+  function transact(registry,bindings,id){
+    return registry.dispatch(...transactions[id].map(([key,event])=>[bindings[key],event]));
+  }
+  // Opening/closing a view and acquiring/releasing its candidates are one
+  // registry commit. Cutting a pair down to one never releases the row.
+  function inspect(registry,bindings,event){
+    const {browse,pile}=bindings;
+    if(event==="project")return transact(registry,bindings,"inspectProjection");
+    if(event==="pin"&&pile.state==="open")return transact(registry,bindings,"inspectPile");
+    if(event==="remove")event=browse.state==="pair"?"drop":"clear";
+    if(event==="clear"&&["projected","borrowed"].includes(pile.state))
+      return transact(registry,bindings,"leaveInspection");
+    return browse.send(event);
+  }
+  function take(registry,m,multiple){
+    const source=["open","projected","borrowed"].includes(m.pile.state)?m.pile.state:"take";
+    const steps=[[m.input,"lift"],[m.carry,source]];
+    if(multiple)steps.push([m.selection,"lift"]);
+    if(m.choice.state==="selected")steps.push([m.choice,"park"]);
+    return registry.dispatch(...steps);
+  }
+  function settleCarry(registry,m,committed,canRestore,canSelect){
+    const source=m.carry.state;
+    const steps=[[m.carry,committed?"commit":"cancel"]];
+    if(m.choice.state==="parked")steps.push([m.choice,!committed&&canSelect?"restore":"clear"]);
+    const restore=!committed&&canRestore&&source!=="plain"&&source!=="idle"&&m.pile.state==="closed";
+    if(restore){
+      steps.push([m.pile,source==="projected"?"project":"open"]);
+      if(source==="borrowed")steps.push([m.pile,"borrow"]);
+    }
+    if(!registry.dispatch(...steps))return null;
+    return {restore,selected:m.choice.state==="selected"};
+  }
+  const reviewTargets=["allocate","consume"];
+  function decide(rules,facts){
+    return rules.find(([key])=>key==="otherwise"||facts[key])[1];
+  }
+  function registerBack(layers){
+    for(const id of back)if(!layers[id])throw Error("Missing back handler "+id);
+    return ()=>{
+      const id=back.find(key=>layers[key][0]());
+      if(id)layers[id][1]();
+      return id;
+    };
+  }
+  return {take,settleCarry,inspect,targetStates,routes,extensions,capabilities,lanes,timing,tables,accepts,deferred,machines,back,tap,drop,reviewTargets,registerBack,transactions,transact,
+    onTap:facts=>decide(tap,facts),
+    onDrop:(type,single,processed)=>decide(drop,{processed,rejected:!type,review:reviewTargets.includes(type),single})};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=interactionGraph;

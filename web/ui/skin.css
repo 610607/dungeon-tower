@@ -2,21 +2,18 @@
 /* 圆角由 theme.css 按风格规格（#59）给，这里不再一律清零 */
 .rnode.can, .fc.r2, .fc.r3, .fc.r4, .fc.r5, #pack-chip.ready { box-shadow:none !important; }
 
-#page-nav { height:62px; }
 #hud { height:50px; }
-#page-nav .tab { height:56px; flex-direction:column; gap:1px; font-size:12px; color:#d4d7ff; text-shadow:0 1px 0 #101223, 0 0 3px #101223; }
 #page-nav .tab::before { content:""; width:28px; height:28px; background:center / 28px no-repeat; image-rendering:pixelated; filter:drop-shadow(0 1px 0 #101223); }
 #page-nav .tab[data-w="here"]::before { background-image:var(--icon-here); }
 #page-nav .tab[data-w="bag"]::before { background-image:var(--icon-bag); }
 #page-nav .tab[data-w="rune"]::before { background-image:var(--icon-rune); }
 #page-nav .tab[data-w="region"]::before { background-image:var(--icon-region); }
 #page-nav .tab[data-w="team"]::before { background-image:var(--icon-team); }
-#page-nav .tab[data-w="chain"]::before { background-image:var(--icon-glyph); }
+#page-nav .tab[data-w="chain"]::before { background-image:var(--icon-chain); }
 #set-btn { width:34px; padding:0; justify-content:center; }
 #set-btn::before { content:""; width:20px; height:20px; background:var(--icon-gear) center / 20px no-repeat; image-rendering:pixelated; }
 #set-btn.on { border-color:#ffd25a; }
 .prog { height:6px; background:#43488d; margin:2px 0 6px; } .prog span { display:block; height:100%; background:#7fd47f; }
-#page-nav .tab.on { background:#10122399; color:#ffe08a; border-top-color:#ffd25a; }
 #page-nav .tab:not(.on)::before { filter:grayscale(.5) brightness(.8) drop-shadow(0 1px 0 #101223); }
 .pill, .chip2, .seg button, .tog { background:#24274dd9; border-color:#6369b6; }
 .pill.res { background:#24274dd9; border-color:#8a6a32; }
@@ -30,9 +27,6 @@
 .lt.on { background:#3f4487e6; }
 button.gold, .bar-acts .main.gold { background:linear-gradient(#e0b058, #b07a30); border:2px solid #34386e; box-shadow:inset 0 2px 0 #ffe2a0, inset 0 -3px 0 #7a4a18; color:#34386e; text-shadow:0 1px 0 #f6dc9a; border-radius:2px; }
 button.gold:hover:not(:disabled) { filter:brightness(1.1); }
-.cell.gl .g-rune, .cell.gl[class*=" t"] .g-rune, .g-rune.hd { background:var(--icon-glyph) center / 100% no-repeat; image-rendering:pixelated; box-shadow:none; border-radius:0; color:#3e4384; text-shadow:0 1px 0 #dadcff; }
-.cell.gl.t3 .g-rune, .cell.gl.t4 .g-rune, .g-rune.hd.t3, .g-rune.hd.t4 { filter:drop-shadow(0 0 3px #5fb0ff); }
-.cell.gl.t5 .g-rune, .cell.gl.t6 .g-rune, .cell.gl.t7 .g-rune, .g-rune.hd.t5, .g-rune.hd.t6, .g-rune.hd.t7 { filter:drop-shadow(0 0 4px #ffb040); }
 .sk { background:#24274de6; border-color:#6369b6; }
 
 .cell.empty, .cell.void, .cell.locked { background:#33376c; }
@@ -42,7 +36,6 @@ button.gold:hover:not(:disabled) { filter:brightness(1.1); }
 #pack-chip.none .pk-bar { background:#ffd56a; }
 @media (max-width: 760px) {
   #hud { height:70px; }
-  #page-nav { height:calc(62px + env(safe-area-inset-bottom)); }
 }
 /* 条件不够的金色按钮灰掉，看得出点不了 */
 button.gold:disabled, .bar-acts .main.gold:disabled { background:#4d53a4; border-color:#404589; box-shadow:none; color:#b8bbea; text-shadow:none; filter:none; opacity:1; }

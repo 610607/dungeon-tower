@@ -1,7 +1,7 @@
 /* 编队和仓库共享选中状态。只有仓库接收拖放卸装。 */
 .dk {
   display:grid; height:100%; position:relative; grid-template-columns:minmax(0,1fr) clamp(286px,31%,360px);
-  grid-template-rows:39px auto auto 42px auto minmax(96px,1fr);
+  grid-template-rows:0 auto auto 42px auto minmax(96px,1fr);
   grid-template-areas:"title bar" "chain bar" "slots bar" "filter bar" "tags bar" "grid bar";
   overflow-y:auto; font-size:12px; background:#363a72;
 }
@@ -28,7 +28,7 @@
 }
 .cell.lm {
   width:auto; height:auto; min-height:220px; border-color:#7c83d9; image-rendering:pixelated;
-  background:var(--hall) center / cover no-repeat;
+  background:#211e39;
   box-shadow:inset 0 0 0 2px #34386e,inset 0 -39px #2d3060d9;
 }
 .cell.lm.sel { border-color:#ffee94; outline:2px solid #a96830; }
@@ -66,7 +66,7 @@
 .dk.idle.dk-side .dk-bar { display:flex; overflow:hidden; }
 .milestones { display:grid; gap:8px; }
 .milestones h3 { color:#ffda95; letter-spacing:2px; margin:0; }
-.milestone { display:grid; gap:6px 10px; align-items:center; grid-template-columns:auto 1fr auto; padding:12px 10px; background:#464c96; box-shadow:inset 2px 0 #6970d3; }
+.milestone { display:grid; gap:6px 10px; align-items:center; grid-template-columns:auto 1fr auto; padding:12px 10px; background:#464c96;  }
 .milestone .art-icon { grid-row:1/3; }
 .milestone strong { color:#ffe1a4; font-variant-numeric:tabular-nums; font-size:12px; }
 .milestone .xp-line { grid-column:2/-1; }
@@ -129,7 +129,6 @@
 @media(hover:hover) { .stand:hover .art-icon { translate:0 -3px; } }
 @container (width < 306px) { .flank { --doll-scale:.8; } }
 @container (width < 230px) { .flank { --doll-scale:.65; } }
-.flank.mob .art-icon:not([style*="--party-"]) { scale:-1 1; }
 
 /* 标题行固定顺序：会变长短的状态字放到按钮后面占剩下的宽度，解锁格位、换人后按钮不挪位（#6167b5） */
 .dk-title > b, .dk-title > .power, .dk-title > .dress-open, .dk-title > .dim { flex:none; }
@@ -165,7 +164,7 @@
   :is(.dk:not(.idle), .dk.compact) .cell.lm { box-shadow:inset 0 0 0 2px #34386e,inset 0 -22px #2d3060d9; }
 }
 /* 主线那条点了去地区页 */
-.milestone.go { grid-column:1/-1; cursor:pointer; box-shadow:inset 3px 0 var(--gold); }
+.milestone.go { grid-column:1/-1; cursor:pointer;  }
 .milestone.go:hover { background:#4d53a4; }
 
 /* 详情卡卡头：写明在哪一件上（#50） */
@@ -182,3 +181,15 @@
 .dk-bar1 .lm-nm { position:static; font-weight:800; }
 .dk-bar1 .lm-lv { position:static; font-size:12px; opacity:.8; }
 .dk-bar1 .lm-q { width:32px; text-align:center; font-weight:800; }
+
+.hunt-event { display:flex;align-items:center;gap:6px;background:var(--well);font-size:12px;padding:3px 7px;color:var(--ink); }
+.hunt-rate { background:var(--well);padding:7px 9px;border:2px solid var(--line);font-size:12px;margin:4px 0;line-height:1.55 }
+.hunt-log { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:5px;max-height:100%;overflow:auto;flex:none }
+.hunt-log>b,.hunt-log>p,.hunt-log>.hunt-rate { grid-column:1/-1;margin:2px 0 }
+.hunt-log b,.hunt-rate b { color:var(--gold) }
+.dk.idle.dk-side .dk-bar:has(.hunt-log) { overflow:auto;display:block }
+.source-list { margin-top:8px;display:grid;gap:3px;font-size:12px }
+.source-row { display:grid;grid-template-columns:40px minmax(55px,.8fr) 1.4fr 1.2fr;align-items:center;gap:5px;background:var(--panel2);padding:4px 6px }
+.source-row:first-child { background:var(--strip);color:var(--dim) }
+.source-row:first-child b { grid-column:span 2 }
+.source-row.selected { background:var(--panel);color:var(--selected) }

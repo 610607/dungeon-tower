@@ -89,8 +89,8 @@ def bundle(names, ext):
 # Plain script fragments share the closure in template.html. Keep relative script order explicit.
 styles = bundle("shell pages dialogs inventory responsive skin court formation collection wardrobe keywords chain", ".css")
 scripts = bundle(
-    "atlas wardrobe cells surfaces keywords descriptions chain chips stage inspect feedback hud talents court-panels formation workshop "
-    "collection settings region navigation actions drag rewards reports", ".js")
+    "table atlas wardrobe cells surfaces keywords descriptions muster chain chips card-physics card-motion stage card-face card-sheet inspect feedback hud talents court-panels formation detail workshop "
+    "collection settings region navigation card-transfer actions drag rewards reports", ".js")
 styles += "\n" + read(runtime["stage.css"])
 # 风格规格（#59）放最后，盖过美术包的 stage.css；像素字内嵌进来
 font_path = os.path.join(ROOT, "web", "fonts", "fp12.woff2")
@@ -98,7 +98,7 @@ import pxframe
 import stoneart
 styles += "\n" + pxframe.css() + stoneart.css()
 styles += "\n" + component("theme.css").replace("__FONT__", "data:font/woff2;base64," + base64.b64encode(open(font_path, "rb").read()).decode())
-styles += "\n" + component("surfaces.css")
+styles += "\n" + component("surfaces.css") + "\n" + component("muster.css") + "\n" + component("folio.css")
 # 美术包的 stage.js（六人试玩页的钩子）还按旧的全局变量名读写界面状态；界面状态收进 ui 以后（#139），
 # 打包时把这些名字改写成 ui.xxx。美术仓库改成直接写 ui.xxx 以后删掉这段。
 import re
@@ -123,13 +123,19 @@ scripts += "\n" + kit("kit.js") + "\n" + kit("preview.js")
 for name in ("floor-pane.js", "goal-page.js", "region-page.js", "team-page.js", "chain-page.js", "rune-page.js", "bag-page.js", "here-page.js"):
     with open(os.path.join(ROOT, "web", "pages", name), encoding="utf-8") as f:
         scripts += "\n" + f.read()
-styles += "\n" + kit("kit.css")
+styles += "\n" + kit("kit.css") + "\n" + component("table.css") + "\n" + component("detail.css")
 with open(os.path.join(ROOT, "web", "vendor", "htm-preact.umd.js"), encoding="utf-8") as f:
     htm_preact = f.read()
 if company:
     scripts = read(preview / "start.js") + scripts
 height = max(y + h for group in libm.values() for x, y, w, h in group)
 
+table = None
+if not company and "--classic" not in sys.argv:
+    table = subprocess.check_output(
+        [sys.executable, os.path.join(ROOT,"web/card-lab/build.py"),"--table"], encoding="utf-8"
+    )
+    styles += component("table-host.css")
 out = (
     tpl.replace("__PAGES__", scripts)
        .replace("__COMPANY_PREVIEW__", "true" if company else "false")
@@ -153,10 +159,10 @@ out = (
        .replace("__FACE_IMG__", json.dumps(data_uri(os.path.join(ROOT, "web", "faces48.png"))))
        .replace("__DATA__", json.dumps(data, ensure_ascii=False))
        .replace("__LOCALE__", json.dumps(loc, ensure_ascii=False))
-       .replace("__HALL__", data_uri(os.path.join(ROOT, "web", "hall.png")))
-       .replace("__BATTLE__", data_uri(os.path.join(ROOT, "web", "battle.png")))
        .replace("__LIBA__", json.dumps(liba))
        .replace("__LIBM__", json.dumps(libm))
+       .replace("__TABLE_HOST__",component("table-host.js") if table else "const cardBridge=null;")
+       .replace("__TABLE_SOURCE__",json.dumps(table,ensure_ascii=False).replace("<","\\u003c"))
 )
 
 os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)

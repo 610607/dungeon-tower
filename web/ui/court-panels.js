@@ -8,10 +8,6 @@
     return spriteCache.get(key);
   }
   // The miniature and its slot share click, drag and drop handling.
-  function formationCell(target) {
-    const stand = target.closest("[data-stand]");
-    return stand ? document.querySelector(`#floorpane [data-slot="${stand.dataset.stand}"], #page-body [data-slot="${stand.dataset.stand}"]`) : target.closest(".cell");
-  }
   function entourage(kind, fi, slots) {
     const actors = [];
     slots.forEach((uid, si) => {
@@ -85,6 +81,6 @@
     const st = S();
     return `<div class="goal-page">${milestones(st.floors[ui.activeFi])}${st.floors.map((fl, fi) => fi === ui.activeFi ? "" : milestones(fl, true)).join("")}</div>`;
   }
-  function reserveTabs(active, counts, filter, better) {
-    return kitMarkup(ReserveTabs, { active, counts, filter, better });
+  function reserveTabs(active, counts) {
+    return kitMarkup(ReserveTabs, { active, counts });
   }

@@ -21,8 +21,6 @@
   #spd button { width:32px; min-height:28px; padding:0; }
   #ltabs { width:36px; }
   .lt b { font-size:12px; }
-  #page-nav { padding-bottom:env(safe-area-inset-bottom); height:calc(56px + env(safe-area-inset-bottom)); }
-  #page-nav .tab { flex:1 1 0; }
   #page-body { padding:10px; }
   .rune-cols { grid-template-columns:minmax(0, 1fr); }
   .slot { width:70px; min-height:60px; }
@@ -44,8 +42,8 @@
   .bar-acts { margin:0; padding:0; flex:none; }
   .bar-acts button { flex:none; width:72px; }
   .bar-acts button.sub { width:44px; padding:0; font-size:12px; }
-  .pair-mini, .dk-bar > .dk-card { display:none; }
-  .dk-sheet { display:block; position:absolute; left:0; right:0; bottom:76px; height:284px; z-index:5; overflow-y:auto; padding:8px 10px; background:#353971; border-top:2px solid var(--gold); box-shadow:0 -8px 20px #101223aa; }
+  .dk-bar > .dk-card { display:none; }
+  .dk-sheet { display:block; position:absolute; left:0; right:0; bottom:76px; height:min(420px, calc(100% - 80px)); z-index:5; overflow-y:auto; padding:8px 10px; background:#353971; border-top:2px solid var(--gold); box-shadow:0 -8px 20px #101223aa; }
   .dk-sheet .insp-box { position:static; }
   .tag-f { flex-wrap:nowrap; overflow-x:auto; padding:4px 9px; }
   .tag-f button { flex:none; min-height:40px; min-width:44px; }
@@ -106,15 +104,11 @@
   #page-body .team-det { grid-template-columns:150px minmax(190px, 1fr) minmax(0, 1.25fr); align-content:start; }
   #page-body .team-det > div:first-child { grid-column:2; grid-row:1; }
   #page-body .team-det .team-ab { grid-column:3; grid-row:1; }
-  /* 整页两栏（设计者 12-14）：左边战斗画面 + 本层布置常驻，右边其余页面和底栏 */
-  #app { display:grid; max-width:1680px; grid-template-columns:minmax(440px, 1fr) minmax(520px, 1.1fr);
-    grid-template-rows:auto 192px auto minmax(0, 1fr) auto; grid-template-areas:"hud hud" "stage page" "floor page" "stash page" "stash nav"; }
   #hud { grid-area:hud; }
   #stage { grid-area:stage; min-width:0; }
   #floorpane { grid-area:floor; display:block; min-height:0; overflow-y:auto; overscroll-behavior:contain; background:#363a72; border-right:2px solid var(--line); }
   #pagewrap { grid-area:page; min-width:0; }
   #page-nav { grid-area:nav; }
-  #page-nav .tab { flex:1 1 0; max-width:120px; }
   /* 左下仓库（方案甲，设计者 12-16）：分类条 + 格子，各页签下都在 */
   #stash { grid-area:stash; display:block; min-height:0; overflow:hidden; background:#363a72; border-right:2px solid var(--line); border-top:2px solid var(--line); }
   #stash .dk-stash { display:flex; flex-direction:column; height:100%; }
@@ -130,15 +124,7 @@
   #stash .dk-stash:not(.wk-mode):not(.store-shelf) > .dk-filter { grid-column:1; grid-row:1; }
   #stash .dk-stash:not(.wk-mode):not(.store-shelf) > .tag-f { grid-column:2; grid-row:1; align-self:center; justify-content:flex-end; flex-wrap:nowrap; overflow-x:auto; padding:0 8px 0 0; gap:2px; }
   #stash .dk-stash:not(.wk-mode):not(.store-shelf) > .dk-grid { grid-column:1 / -1; grid-row:2; min-height:0; }
-  #stash .dk-filter [data-better] { display:none; }
-  /* 仓库页对调（#260，设计者 12-17 方案一）：格子进右栏，选中件、合成台、分解进左下 */
-  #app[data-tab=bag] { grid-template-areas:"hud hud" "stage stash" "floor stash" "page stash" "page nav"; }
-  #app[data-tab=bag] #stash { border-right:0; border-top:0; border-left:2px solid var(--line); }
-  #app[data-tab=bag] #pagewrap { border-top:2px solid var(--line); border-right:2px solid var(--line); }
-  #app[data-tab=bag] #page-body .wk-card { display:grid; grid-template-columns:250px minmax(0, 1fr); grid-template-rows:auto auto auto minmax(0, 1fr); height:100%; column-gap:8px; }
-  #app[data-tab=bag] #page-body .wk-card > :is(.wk-head, .wk-base, .wk-note, .wk-extra) { grid-column:1; width:auto; min-width:0; }
-  #app[data-tab=bag] #page-body .wk-card > .wk-btns { grid-column:1; align-self:end; width:auto; }
-  #app[data-tab=bag] #page-body .wk-card > .wk-rows { grid-column:2; grid-row:1 / -1; overflow-y:auto; height:auto; max-height:none; min-height:0; }
+  /* 仓库浏览和布置同侧，合成、分解的材料放在右边。 */
   /* 卡底按钮（设计者 12-18：按钮过大、不要单独一块）：一排普通大小，不铺底色；布置页的装备也在这一排 */
   #app #page-body .wk-btns { background:none; border-top:0; padding:8px 0 0; gap:6px; flex-wrap:wrap; align-items:center; }
   #app #page-body .wk-btns button, #app #page-body .wk-btns button.wide, #app #page-body .wk-btns button.n3, #app #page-body .wk-btns .right button { flex:none; width:auto; min-width:76px; height:34px; padding:0 12px; }
@@ -162,22 +148,17 @@
   /* 布置页空闲时右栏的本层战报 */
   #page-body .dk-side.report .dk-bar { display:block; overflow-y:auto; padding:14px 16px; }
   #page-body .fr { color:var(--ink); font-size:14px; line-height:24px; }
-  #page-body .fr h3 { margin:0 0 8px; font-size:20px; color:#ffe299; }
+  #page-body .fr h3 { margin:0 0 8px; font-size:24px; color:var(--warm); }
   #page-body .fr h3 small, #page-body .fr .dim, #page-body .fr-tip { color:#a9a6c9; font-size:12px; }
-  #page-body .fr-row { display:flex; gap:10px; margin:8px 0; }
-  #page-body .fr-box { flex:1; background:#22254c; border-radius:8px; padding:10px 12px; }
-  #page-body .fr-box small { display:block; color:#a9a6c9; font-size:12px; }
-  #page-body .fr-box b { display:block; font-size:26px; line-height:32px; color:#fff; }
   #page-body .fr-l { background:#22254c; border-radius:8px; padding:8px 12px; margin:8px 0; }
   #page-body .fr-l b { color:#e9d9b9; margin-right:4px; }
   #page-body .fr-tip { margin-top:12px; }
   /* 对比逐条标升降（#269） */
   #page-body .drag-h { background:var(--panel); color:var(--gain); border:1px solid var(--gain); font-weight:800; padding:6px 10px; border-radius:6px; margin-bottom:6px; }
-  #page-body .dk-pair .ln.ln-lose { box-shadow:inset 3px 0 var(--loss); }
-  #page-body .dk-pair .ln.ln-gain { box-shadow:inset 3px 0 var(--gain); }
-  #page-body .dk-pair .ln-d { display:block; font-style:normal; font-size:12px; line-height:12px; }
-  #page-body .dk-pair .ln-up .ln-d { color:var(--gain); } #page-body .dk-pair .ln-dn .ln-d { color:var(--loss); }
-  #page-body .cmp-tag { margin-left:8px; padding:0 6px; border-radius:4px; background:var(--crimd); color:var(--loss); font-size:12px; font-weight:800; }
+  #page-body .dk-pair .ln-d { font-style:normal; font-size:12px; line-height:14px; }
+  #page-body .dk-pair :is(.ln-lose,.ln-dn) .ln-d, #page-body .dc-sock .cmp-tag { color:var(--loss); }
+  #page-body .dk-pair :is(.ln-gain,.ln-up) .ln-d, #page-body .wk-rows .cmp-tag { color:var(--gain); }
+  #page-body .cmp-tag { margin-left:10px; font-size:12px; white-space:nowrap; }
   #page-body .lf { margin-top:12px; background:#22254c; border-radius:8px; padding:8px 12px; }
   #page-body .lf h4 { margin:0 0 4px; font-size:14px; color:#ffe299; }
   #page-body .lf-r { font-size:13px; line-height:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -187,7 +168,7 @@
   #page-body .wk-body { grid-template-columns:minmax(0, 1fr); grid-template-areas:"bench" "foot"; grid-template-rows:auto minmax(0, 1fr); }
   #page-body .wk-body > .cb-side { display:none; }
   #page-body .wk-body > .cb-foot { border-top:0; }
-  #floorpane .dk { height:auto; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:39px auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
+  #floorpane .dk { height:auto; overflow:visible; grid-template-columns:minmax(0, 1fr); grid-template-rows:0 auto auto; grid-template-areas:"title" "chain" "slots"; align-content:start; }
   /* 右边层主页：上面筛选，左仓库右详情 */
   #page-body[data-page=here] { overflow:hidden; }
   /* 右栏窄了：地区三块改成左两块叠、右边选地区；图鉴详情的技能放到名字下面 */
@@ -231,4 +212,16 @@
   #page-body .dk .bar-l { white-space:normal; overflow:visible; text-overflow:clip; }
   #page-body .dk .bar-l .sock-in { display:inline-flex; flex-wrap:wrap; gap:2px 4px; max-width:100%; }
   #page-body .dk .bar-l .kw-sock { white-space:normal; }
+}
+
+/* 战报和仓库同一套底色，战况、战利品优先并排。 */
+#page-body .fr .hunt-log { margin-block:6px }
+#page-body .fr .hunt-rate { display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap }
+#page-body .fr .hunt-event { padding-block:4px }
+#page-body .fr .hunt-rate b { color:var(--gold) }
+.targets .hunt-event { margin:4px 0 6px }
+.cb-glyphs { overflow:auto;min-height:0;display:grid;gap:6px;align-content:start }
+@media (min-width:370px) and (max-width:760px) {
+  .dk-grid.shelf .target-list { grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .source-row { padding-block:2px }
 }

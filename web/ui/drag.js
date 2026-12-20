@@ -1,42 +1,56 @@
   // ---------- 拖拽：照地城原型。移动 6px 才算拖，触屏按住 0.3 秒；幽灵跟手；松手出结果字；松手后吞掉这一次点击 ----------
   let drag = null, swallowUntil = 0;
   const DRAG_PX = 6, DRAG_MOUSE_PX = 10, HOLD_MS = 300;
-  function cellInfo(c) {
-    if (c.dataset.slot) { const [k, fi, si] = c.dataset.slot.split(":"); const u = slotOcc(k, +fi, +si); return u ? { kind: k, uid: u, from: { fi: +fi, si: +si } } : null; }
-    if (c.dataset.uid) return { kind: c.dataset.k, uid: +c.dataset.uid, from: null };
-    return null;
+  function sourceAt(e) {
+    if(e.target===cv) {
+      const hit=hitAt(e,true);
+      if(hit?.si==null || !Cards.field(hit.kind).accepts || musterState()?.mode==="pick") return;
+      const card=Cards.occupant(Cards.field(hit.kind,hit.fi,hit.si));
+      if(!card) return;
+      const r=cv.getBoundingClientRect();
+      const box={left:r.left+hit.x*ZK,top:r.top+(hit.y-ui.activeFi*FH)*ZK,width:hit.w*ZK,height:hit.h*ZK};
+      return {card,el:cv,key:hit.kind[0]+card.uid,box};
+    }
+    if(e.target.closest(".lm-pt")) return;
+    const el=e.target.closest("[data-socket],[data-lsock],[data-stand],[data-slot],.cell[data-uid]");
+    if(!el) return;
+    const src=Cards.container(el);
+    let card;
+    if(src===Cards.warehouse && el.dataset.uid) card=Cards.card(el.dataset.k,+el.dataset.uid);
+    else if(el.dataset.lsock) card=Cards.card("glyph",+el.dataset.lsock.split(":")[1]);
+    else if(src && src!==Cards.warehouse) card=Cards.occupant(src);
+    if(!card) return;
+    const face=el.querySelector("card-face");
+    const box=(face||el).getBoundingClientRect();
+    return {el,card,src,box,mini:face?.hasAttribute("mini")};
   }
-  const onFloor = e => e.target.closest && e.target.closest("#floorpane");
-  const dragStart = e => {
-    // 桌面合成页的仓库也能拖：左栏一直是本层布置（设计者 12-15：仓库无法直接拖到本层）
-    const fromStore = ui.tab === "bag" && ui.wkTab === "store" && !PHONE() && e.target.closest("#wk-grid .cell[data-uid]");
-    if ((ui.tab !== "here" && !onFloor(e) && !fromStore) || drag || e.button > 0) return;
-    if (e.target.closest(".lm-pt")) return;
-    const c = formationCell(e.target); if (!c || !(c.hasAttribute("data-drag") || (fromStore && ["mob", "item", "boss"].includes(c.dataset.k)))) return;
-    const info = cellInfo(c); if (!info) return;
-    drag = Object.assign(info, { el: c, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false, timer: 0 });
-    if (drag.touch) drag.timer = setTimeout(() => { if (drag && !drag.on) startDrag(); }, HOLD_MS);
-  };
-  $("page-body").addEventListener("pointerdown", dragStart);
-  $("floorpane").addEventListener("pointerdown", dragStart);
-  $("stash").addEventListener("pointerdown", dragStart);
+  document.addEventListener("pointerdown",e=>{
+    if(drag || e.button>0 || !e.isPrimary) return;
+    swallowUntil=0;
+    const src=sourceAt(e);
+    if(!src) return;
+    drag={...src,...src.card,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,id:e.pointerId,touch:e.pointerType!=="mouse",on:false,timer:0};
+    if(drag.touch) drag.timer=setTimeout(()=>{
+      if(!drag || drag.on) return;
+      if(drag.key) drag.ready=true;
+      else startDrag();
+    },HOLD_MS);
+  });
   function startDrag() {
-    const d = drag; d.on = true; closeBp();
-    const r = d.el.getBoundingClientRect(), g = d.el.cloneNode(true);
-    g.classList.add("ghost"); g.classList.remove("sel", "dim"); g.style.width = r.width + "px"; g.style.height = r.height + "px";
-    document.body.appendChild(g); d.ghost = g;
-    d.el.classList.add("src");
+    const d = drag; d.on = true; clearTimeout(pressT); closeBp(); closeReserve();
+    d.motion=CardSheet.hold(d);
+    if(!d.key) d.el.classList.add("src");
     markDrop();
     try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
-    moveGhost();
   }
   // 拖着时高亮能放的槽；层签也能放：停在层签上一会儿就切到那层
   function markDrop() {
     const d = drag; if (!d || !d.on) return;
-    for (const c of document.querySelectorAll("#page-body .cell[data-slot], #floorpane .cell[data-slot]")) c.classList.add(c.dataset.slot.startsWith(d.kind + ":") ? "drop-ok" : "drop-no");
-    if (d.from && $("dk-grid")?.dataset.list === d.kind) $("dk-grid").classList.add("drop-ok");
-    for (const c of document.querySelectorAll("#page-body .cell[data-uid], #floorpane .cell[data-uid]")) if (+c.dataset.uid === d.uid) c.classList.add("src");
-    for (const c of document.querySelectorAll(".lt")) c.classList.add("drop-ok");
+    for(const el of document.querySelectorAll(Cards.selector)) {
+      const dest=Cards.container(el);
+      if(dest && dest!==d.src && Cards.accepts(d.card,dest)) el.classList.add("drop-ok");
+    }
+    if(Cards.battlefield(d.card)) for(const el of document.querySelectorAll(".lt")) el.classList.add("drop-ok");
   }
   function hoverTab(x, y) {
     const el = document.elementFromPoint(x, y), lt = el && el.closest(".lt"), fi = lt ? +lt.dataset.fi : -1;
@@ -45,20 +59,17 @@
     if (fi >= 0 && fi !== ui.activeFi) drag.tabT = setTimeout(() => { if (drag && drag.on) { setFloor(fi); ui.slotSel = null; renderPage(); renderStrip(); } }, 350);
   }
   const ghostXY = () => [drag.lx, drag.ly - (drag.touch ? 40 : 0)];
-  function moveGhost() { const [x, y] = ghostXY(); drag.ghost.style.transform = `translate(${x - 34}px,${y - 34}px)`; }
   // 桌面拖到格位上时，右栏先出那一格的对比（#269），松手或拖走就恢复
-  function dragTarget() {
-    const [x, y] = ghostXY(), el = document.elementFromPoint(x, y);
-    if (!el) return null;
-    const hit = el === cv ? hitAt({ clientX: x, clientY: y }, false, true) : null;
-    const tg = hit && ["boss", "mob", "item"].includes(hit.kind) ? [hit.kind, hit.fi, hit.si] : formationCell(el)?.dataset.slot?.split(":");
-    if (!tg || tg[0] !== drag.kind || +tg[1] !== ui.activeFi) return null;
-    if (drag.from && drag.from.fi === +tg[1] && drag.from.si === +tg[2]) return null;
-    return { kind: tg[0], fi: +tg[1], si: +tg[2] };
+  function destination(x,y) {
+    const el=document.elementFromPoint(x,y);
+    if(el!==cv) return Cards.container(el,drag.src===Cards.warehouse?null:drag.card);
+    const hit=hitAt({clientX:x,clientY:y},false,true);
+    return hit && {...Cards.field(hit.kind,hit.fi,hit.si),hit};
   }
   function dragPeek() {
-    if (!WIDE() || ui.tab !== "here") return;
-    const tg = dragTarget(), cur = ui.dragOver;
+    if (!WIDE() || ui.tab !== "here" || !Cards.battlefield(drag.card)) return;
+    const to=destination(...ghostXY());
+    const tg=to?.type==="field" && Cards.accepts(drag.card,to)?to:null, cur=ui.dragOver;
     if (tg ? cur && cur.fi === tg.fi && cur.si === tg.si && cur.kind === tg.kind : !cur) return;
     if (!drag.prev) drag.prev = { slotSel: ui.slotSel, pick: ui.pick };
     ui.dragOver = tg;
@@ -70,9 +81,9 @@
     if (d.prev) { ui.slotSel = d.prev.slotSel; ui.pick = d.prev.pick; }
     ui.dragOver = null;
     clearTimeout(d.timer); clearTimeout(d.tabT);
-    if (d.ghost) d.ghost.remove();
-    for (const c of document.querySelectorAll(".drop-ok,.drop-no,.src")) c.classList.remove("drop-ok", "drop-no", "src");
-    drag = null; dirty = true;
+    d.motion?.stop();
+    for (const c of document.querySelectorAll(".drop-ok,.drop-no,.src,.swap-target")) c.classList.remove("drop-ok", "drop-no", "src","swap-target");
+    drag = null; if(d.on) dirty = true;
   }
   function dropText(x, y, txt, bad) {
     const el = document.createElement("div"); el.className = "drop-txt" + (bad ? " no" : ""); el.textContent = txt;
@@ -80,35 +91,50 @@
     if (el.animate && !RM) el.animate([{ transform: "translate(-50%,-50%)", opacity: 1 }, { transform: "translate(-50%,calc(-50% - 24px))", opacity: 0 }], { duration: 600, easing: "ease-out", fill: "forwards" });
     setTimeout(() => el.remove(), 650);
   }
+  function retractDrag(d) {
+    if (!RM) {
+      d.motion.dock(null);
+    }
+    endDrag();
+  }
   function dropAt() {
     const d = drag, [x, y] = ghostXY();
     if (d.prev) { ui.slotSel = d.prev.slotSel; ui.pick = d.prev.pick; d.prev = null; }
     ui.dragOver = null;
-    d.ghost.style.display = "none";
-    const el = document.elementFromPoint(x, y), slot = el && formationCell(el), toGrid = el && el.closest("#dk-grid");
-    // 松手还在原来那张卡上：是手抖着点了一下，不是拖。照点击算，不吞（设计者 12-14：网页上经常要点几次才生效）
-    if (el && d.el.isConnected && d.el.contains(el)) { endDrag(); return; }
-    swallowUntil = performance.now() + 400;
-    const hit = el === cv ? hitAt({ clientX: x, clientY: y }, false, true) : null;
-    const target = hit && ["boss", "mob", "item"].includes(hit.kind)
-      ? [hit.kind, hit.fi, hit.si] : slot?.dataset.slot?.split(":");
-    if (target) {
-      const [k, fi, si] = target;
-      if (k === d.kind && d.from && d.from.fi === +fi && d.from.si === +si) { endDrag(); return; }
-      if (k !== d.kind) { dropText(x, y, t("drop_no"), true); endDrag(); return; }
-      const wasPlaced = !!G.placeOf(k, d.uid), r = G.install(k, d.uid, +fi, +si);
-      if (!r.ok) dropText(x, y, t("drop_no"), true);
-      else {
-        dropText(x, y, t(d.from ? (r.swapped ? "drop_swap" : "drop_move") : wasPlaced ? "drop_move" : "drop_put"));
-        G.markSeen(d.uid); ui.slotSel = null; ui.pick = null; save();
-      }
-    } else if (toGrid && d.from && toGrid.dataset.list === d.kind) {
-      G.uninstall(d.kind, d.uid); ui.pick = ui.slotSel = null;
-      dropText(x, y, t("drop_off")); save();
+    const to=destination(x,y);
+    swallowUntil=performance.now()+400;
+    if(to && to===d.src) return retractDrag(d);
+    const op=Cards.plan(d.card,to);
+    if(!op) {
+      if(to && Cards.occupant(to)?.uid!==d.uid) dropText(x,y,t("drop_no"),true);
+      return retractDrag(d);
     }
-    else if (d.ghost.animate && !RM) {
-      const r0 = d.el.getBoundingClientRect(), g = d.ghost; d.ghost = null; g.style.display = "";
-      g.animate([{ transform: g.style.transform }, { transform: `translate(${r0.left}px,${r0.top}px)` }], { duration: 120 }).onfinish = () => g.remove();
+    const pair=RM?null:CardSheet.exchange(op,d,to);
+    const r=Cards.commit(op);
+    if(!r.ok) {dropText(x,y,t("drop_no"),true);return retractDrag(d);}
+    if(op.reverse) {
+      G.markSeen(op.incoming.uid);
+      dropText(x,y,t("drop_swap"));
+    } else if(to.type==="field") {
+      dropText(x,Math.max(20,y-48),t(d.from.type==="field"?(r.swapped?"drop_swap":"drop_move"):"drop_put"));
+      G.markSeen(d.uid);
+    } else if(to.type==="socket") {
+      affSel=to.pos;
+      flash={uid:to.gear,ai:to.pos,until:performance.now()+900,up:""};
+      dropText(x,y,t("qs_done",{name:affixFace(slotAt(G.findGear(to.gear),to.pos).rune)}));
+    } else dropText(x,y,t("drop_off"));
+    if(Cards.battlefield(d.card)) {
+      ui.pick=null;ui.slotSel=null;
+      if(WIDE() && ui.tab==="bag" && ui.wkTab==="store") {
+        const {kind,uid}=op.incoming;
+        if(ui.bagKind===kind || ui.bagKind==="all") setSel({kind,uid});
+      }
+    }
+    else if(ui.pick?.uid===d.uid) ui.pick=null;
+    save();
+    if(!RM) {
+      d.motion.dock(pair?.primary||to);
+      pair?.launch();
     }
     endDrag();
   }
@@ -117,28 +143,38 @@
     drag.lx = e.clientX; drag.ly = e.clientY;
     if (!drag.on) {
       const far = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > (drag.touch ? DRAG_PX : DRAG_MOUSE_PX);
-      if (drag.touch) { if (far) endDrag(); return; }
+      if (drag.touch && !drag.ready) { if (far) endDrag(); return; }
       if (!far) return;
       startDrag();
     }
-    moveGhost(); hoverTab(...ghostXY()); dragPeek();
+    const to=destination(...ghostXY());
+    if(drag.target?.cell!==to?.cell) drag.target?.cell?.classList.remove("swap-target");
+    drag.target=Cards.accepts(drag.card,to)?to:null;
+    drag.target?.cell?.classList.add("swap-target");
+    if(Cards.battlefield(drag.card)) hoverTab(...ghostXY());
+    dragPeek();
   });
-  addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) dropAt(); else endDrag(); });
+  addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) { drag.lx=e.clientX;drag.ly=e.clientY;dropAt(); } else endDrag(); });
   addEventListener("pointercancel", e => { if (drag && e.pointerId === drag.id) endDrag(); });
   document.addEventListener("touchmove", e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".cell,[data-rune]")) e.preventDefault(); });
   function quickPut(c) {
-    if (c.dataset.slot) { const [k, fi, si] = c.dataset.slot.split(":"), u = slotOcc(k, +fi, +si); if (u) { G.uninstall(k, u); toast(t("drop_off")); save(); dirty = true; } return; }
+    if (c.dataset.slot) {
+      const [kind, fi, si] = c.dataset.slot.split(":");
+      return removeSlot(kind, +fi, +si);
+    }
     const k = c.dataset.k, u = +c.dataset.uid, fi = ui.activeFi, fl = S().floors[fi];
     let to = ui.slotSel && ui.slotSel.kind === k && ui.slotSel.fi === fi ? ui.slotSel : firstEmpty(k, fi);
     if (!to) { const row = k === "boss" ? [fl.boss] : k === "item" ? fl.items : fl.mobs; let mi = -1, mp = Infinity; row.forEach((x, si) => { const q = power(k, findAny(k, x)); if (q < mp) { mp = q; mi = si; } }); if (mi >= 0) to = { fi, si: mi }; }
     if (to) { place(k, u, to.fi, to.si); ui.pick = null; }
   }
-  // 桌面左下候选也能双击、右键直接装上（#260；仓库页的格子不算）
-  const quickOk = (host, e) => !quickOff && (ui.tab === "here" || onFloor(e) || (host === "stash" && ui.tab !== "bag"));
-  for (const host of ["page-body", "floorpane", "stash"]) {
-    $(host).addEventListener("contextmenu", e => { const c = quickOk(host, e) && e.target.closest(".cell[data-drag]"); if (!c) return; e.preventDefault(); quickPut(c); });
-    $(host).addEventListener("dblclick", e => { const c = quickOk(host, e) && e.target.closest(".cell[data-drag]"); if (!c) return; quickPut(c); });
+  function quickAction(e) {
+    if(quickOff) return;
+    const el=e.target.closest("[data-shelf] .cell[data-drag],.cell[data-slot][data-drag]");
+    if(!el || !Cards.container(el)) return;
+    e.preventDefault();
+    quickPut(el);
   }
+  for(const event of ["contextmenu","dblclick"]) $("app").addEventListener(event,quickAction);
   document.addEventListener("click", e => { if (performance.now() < swallowUntil) { swallowUntil = 0; e.stopPropagation(); e.preventDefault(); } }, true);
-  addEventListener("keydown", e => { if (e.key === "Escape" && drag) endDrag(); });
+  addEventListener("keydown", e => { if (e.key === "Escape" && drag) { e.preventDefault(); endDrag(); } });
