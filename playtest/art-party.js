@@ -53,20 +53,31 @@ async function exercise(b, width, dir) {
   // 来客在画布上的点击框（stage.js 的 __people），点它的中间
   const id = await p.evaluate(() => __T.state.visitors[0].id);
   await p.waitForFunction(id => (window.__people() || []).some(h => h.id === id), id);
-  // 来客在走，点空了就再取一次位置
-  for (let i = 0; i < 5; i++) {
-    const hit = await p.evaluate(id => window.__people().find(h => h.id === id), id);
-    if (hit) await p.mouse.click(hit.cx, hit.cy);
-    if (await p.locator('#toast.on .art-icon').waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
-  }
-  const icon = p.locator('#toast.on .art-icon');
-  const art = await icon.getAttribute('style');
+  // 点来客现在开人物卡（2026-12-19，开着的时候战斗停表，卡是当时的局面）：看头像，关掉改血、改士气再开，头像不跳、数跟着变
+  const sheet = '#modal.on .visitor-sheet';
+  const look = async () => {
+    for (let i = 0; i < 5; i++) {
+      const hit = await p.evaluate(id => window.__people().find(h => h.id === id), id);
+      if (hit) await p.mouse.click(hit.cx, hit.cy);
+      if (await p.locator(sheet + ' .pc-face .art-icon').waitFor({ timeout: 2000 }).then(() => true, () => false)) break;
+    }
+    return [await p.getAttribute(sheet + ' .pc-face .art-icon', 'style'), await p.locator(sheet + ' .pc-vitals').innerText()];
+  };
+  const shut = async () => { await click(sheet + ' [data-close]'); await p.waitForFunction(() => !document.querySelector('#modal.on')); };
+  const [art, full] = await look();
+  assert(art.includes('--party-'));
+  assert.match(full, /生命 \d+ \/ \d+/);
+  await shut();
   await p.evaluate(() => __T.edit(s => { s.visitors[0].hp = 1; }));
-  await p.waitForFunction(() => document.getElementById('toast').textContent.includes('生命 1 /'));
-  assert.equal(await icon.getAttribute('style'), art);
+  const [art1, hurt] = await look();
+  assert.match(hurt, /生命 1 \//);
+  assert.equal(art1, art);
+  await shut();
   await p.evaluate(() => __T.edit(s => { s.visitors[0].sp = 1; }));
-  await p.waitForFunction(() => document.getElementById('toast').textContent.includes('士气 1 /'));
-  assert.equal(await icon.getAttribute('style'), art);
+  const [art2, shaken] = await look();
+  assert.match(shaken, /士气 1 \//);
+  assert.equal(art2, art);
+  await shut();
   await p.evaluate(() => document.getElementById('pause').click());
   // 加快第一次交手，逼出同时打空，像 ten-minute.test 那样
   const first = await p.evaluate(() => {
@@ -91,7 +102,7 @@ async function exercise(b, width, dir) {
     await p.waitForFunction(s => document.querySelector(s)?.getAttribute('style')?.includes('--party-'), selector);
     return p.getAttribute(selector, 'style');
   };
-  const captive = await style('.jail-c .art-icon');
+  const captive = await style('.pc-face .art-icon');
   assert(captive.includes('-head'));
   const face = captive.match(/--party-([a-z0-9-]+)-captive/)[1];
   assert(face.startsWith('crew-'));

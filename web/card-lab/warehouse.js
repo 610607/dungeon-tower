@@ -424,7 +424,7 @@ async function startWarehouse(){
   const toggle=btn($(".treasury"),txt.field,toggleBattle);
   toggle.id="battleToggle";toggle.setAttribute("aria-controls","formation");
   encounters.init();
-  game=host?.game||TowerEngine.createGame(DATA,null,{seed:45,cardLab:true});
+  game=guardGame(host?.game||TowerEngine.createGame(DATA,null,{seed:45,cardLab:true}));
   if(host){
     formation.hidden=false;
     hand.entries=["guide","goal","expand","rune","region","set"].map(id=>references.key("city:"+id));

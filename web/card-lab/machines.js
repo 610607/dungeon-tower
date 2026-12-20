@@ -103,3 +103,24 @@ function observeTable(){
   document.addEventListener("focusin",()=>desk.focus.send("enter"));
   document.addEventListener("focusout",()=>desk.focus.send("leave"));
 }
+// 牌桌拿到的局面接口：改局面的命令只在交易机“写入中”放行，别处调用当场报错。
+// 实验入口的摆场命令（造一批来客、快进养伤）不是玩家操作，列在 lab 里。
+function guardGame(raw){
+  const lab=new Set(["encounterLab","restLab"]),cache=new Map();
+  const check=(name,args)=>{
+    // 预览只算不写：cardWork 带 preview 时核心不改局面。
+    if(lab.has(name)||args[0]?.preview||desk.trade.state==="writing")return;
+    throw Error("交易门外的写入："+name+"（交易机 "+desk.trade.state+"）");
+  };
+  return new Proxy(raw,{get(target,prop){
+    if(prop==="unguarded")return target;
+    const value=target[prop];
+    if(typeof value!=="function")return value;
+    if(!cache.has(prop))cache.set(prop,(...args)=>{
+      const before=target.commandGuard;
+      target.commandGuard=check;
+      try{return value.apply(target,args)}finally{target.commandGuard=before}
+    });
+    return cache.get(prop);
+  }});
+}

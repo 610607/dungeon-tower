@@ -26,7 +26,7 @@ async function exercise(browser,phone){
   const shot=async id=>{
     if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,(phone?"mobile":"desktop")+id+".png")});
   };
-  assert(await f.evaluate(()=>game===parent.__T&&Object.keys(catalog).length===5));
+  assert(await f.evaluate(()=>game.unguarded===parent.__T&&Object.keys(catalog).length===5));
   await tap("#formation [data-tool=watch]");
   const time=await p.evaluate(()=>__T.state.time);
   await p.waitForTimeout(450);

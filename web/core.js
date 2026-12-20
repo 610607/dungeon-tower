@@ -104,7 +104,9 @@
     }
     // 操作以后马上并一次局面：界面常常拿着操作前的对象接着读
     const changed = () => { stale = 2; memo.clear(); fxNew = true; if (S) state(); };
-    const cmd = name => (...a) => { flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (r && r.err === "preset_wait" && opts.onBlocked) opts.onBlocked(r.err); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
+    // 写入守卫：牌桌把它设成“交易机不在写入中就拒绝”，页面绕过交易门改局面会当场报错
+    let guard = null;
+    const cmd = name => (...a) => { if (guard) guard(name, a); flush(); const r = JSON.parse(call({ op: "cmd", name, args: a.map(arg) }), revive); changed(); if (r && r.err === "preset_wait" && opts.onBlocked) opts.onBlocked(r.err); if (LOG && !QUIET[name]) note(name, { ok: !(r && r.ok === false), a: a.filter(x => x == null || typeof x !== "object") }); return r; };
     // 行为记录（#193）：opts.log 为真时记每次操作，另可记“回来”“翻页”这类记号（logMark），只在局面外面，不进存档。
     // 一行：t 局内秒，k 操作或记号，其余是参数；snap 是局面摘要（区、档、星、拦截率、金币）。
     const LOG = opts.log ? [] : null, LOG_MAX = opts.logMax || 5000;
@@ -224,6 +226,7 @@
     return {
       DATA, ITEMS, MOBS, BOSSES, KINDS, REGIONS, SKILLS, AFFIX, REACTIONS, RARE, PERSONAS, RUNES, BT, TAGS, FEATS, SOCK, AUTO_FEATS,
       get state() { return state(); },
+      get commandGuard() { return guard; }, set commandGuard(f) { guard = f; },
       cardCollection(spec = {}) { flush(); return JSON.parse(call({ op: "q", name: "cardCollection", args: [spec] })); },
       warehouseProjection(request) { flush(); return JSON.parse(call({ op: "q", name: "warehouseProjection", args: [request] })); },
       warehouseFacets() { flush(); return JSON.parse(call({ op: "q", name: "warehouseFacets", args: [] })); },
