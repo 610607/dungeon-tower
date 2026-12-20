@@ -4,6 +4,25 @@ const numberText=(format,n)=>format.replace("{n}",n);
 const W=320,H=448, rows=[298,348,398];
 const mixColor=(a,b,u)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-u)+parseInt(b.slice(i,i+2),16)*u).toString(16).padStart(2,"0")).join("");
 const nameSize=width=>width*20/112;
+// 站位卡的底图缓存：键是底图用到的全部内容，同样内容的卡共用一张，最多留 240 张。
+const stationBases=new Map(),stationIds=new WeakMap();
+let stationSerial=0;
+function stationBase(c,state){
+  let portrait="";
+  if(c.portrait){
+    if(!stationIds.has(c.portrait))stationIds.set(c.portrait,++stationSerial);
+    portrait=stationIds.get(c.portrait);
+  }
+  const key=[c.ink,c.glow,c.kind,+!!c.captain,c.art,c.at,c.sprite,c.itemAt,portrait,c.badge??c.level,c.name,
+    state.height,+!!state.battle,+!!state.background,+!!state.formation].join("|");
+  let plane=stationBases.get(key);
+  if(plane){stationBases.delete(key);stationBases.set(key,plane);return plane}
+  plane=document.createElement("canvas");
+  painter(plane)(c,"station",false,{height:state.height,battle:state.battle,background:state.background,formation:state.formation,baseOnly:true});
+  stationBases.set(key,plane);
+  if(stationBases.size>240)stationBases.delete(stationBases.keys().next().value);
+  return plane;
+}
 function painter(canvas) {
   const g=canvas.getContext("2d");
   g.imageSmoothingEnabled=false;
@@ -189,38 +208,43 @@ function painter(canvas) {
     if(mode==="station"){
       const h=state.height,stretch=state.battle?1:0;
       canvas.width=144;canvas.height=h;g.imageSmoothingEnabled=false;
-      frame(c,144,h,1);
-      const sky=g.createRadialGradient(72,69,5,72,69,80);
-      sky.addColorStop(0,mixColor(c.glow,"#18122b",.42));sky.addColorStop(1,"#121022");
-      panel(7,8,130,h-16,sky,6);
-      for(let i=0;i<24;i++)rect(13+(i*71)%118,15+(i*47)%96*(h-50)/96,2,2,mixColor(c.glow,"#241b33",.45));
-      if(!state.background)art(c,72,state.battle?80:91,106+28*stretch);
-      {
-        const size=state.battle?18:25,x=state.battle?24:30,y=state.battle?21:24;
-        g.font=size+"px pixel,sans-serif";g.textAlign="center";g.textBaseline="middle";
-        g.lineJoin="round";g.lineWidth=state.battle?3:4;g.strokeStyle="#110e1b";
-        g.strokeText(c.badge??c.level,x,y,45);g.fillStyle="#ffe2a0";g.fillText(c.badge??c.level,x,y,45);
+      // 卡面分两层：底图（框、头像、等级、名牌）只在内容变了才重画，按内容缓存；
+      // 挂件（血条、士气条、冷却条、状态字）画在底图上面，各按自己的节奏变，不带着底图重画。
+      if(!state.baseOnly)g.drawImage(stationBase(c,state),0,0);
+      else{
+        frame(c,144,h,1);
+        const sky=g.createRadialGradient(72,69,5,72,69,80);
+        sky.addColorStop(0,mixColor(c.glow,"#18122b",.42));sky.addColorStop(1,"#121022");
+        panel(7,8,130,h-16,sky,6);
+        for(let i=0;i<24;i++)rect(13+(i*71)%118,15+(i*47)%96*(h-50)/96,2,2,mixColor(c.glow,"#241b33",.45));
+        if(!state.background)art(c,72,state.battle?80:91,106+28*stretch);
+        {
+          const size=state.battle?18:25,x=state.battle?24:30,y=state.battle?21:24;
+          g.font=size+"px pixel,sans-serif";g.textAlign="center";g.textBaseline="middle";
+          g.lineJoin="round";g.lineWidth=state.battle?3:4;g.strokeStyle="#110e1b";
+          g.strokeText(c.badge??c.level,x,y,45);g.fillStyle="#ffe2a0";g.fillText(c.badge??c.level,x,y,45);
+        }
+        crest(c,144,1);
+        panel(7,h-36,130,28,"#151126",3);if(!state.background)text(c.name,72,h-24,nameSize(144));
+        if(!state.formation&&stretch>0){
+          g.save();g.beginPath();g.rect(8,0,128,h-36);g.clip();
+          g.globalAlpha=stretch;
+          g.translate(0,Math.round((stretch-1)*24));
+          panel(9,138,126,20,"#0d0a16",4);
+          panel(12,141,120,8,"#76d78e",2);rect(14,141,116,2,"#c6ffb0");
+          panel(12,152,120,3,c.glow,1);g.restore();
+        }
+        return;
       }
-      crest(c,144,1);
       if(c.condition&&!state.battle){
         if(c.sp!=null){rect(10,h-54,124,7,"#0d0916");rect(11,h-53,Math.round(122*c.sp),5,"#91b4ff")}
         rect(10,h-46,124,7,"#0d0916");
         rect(11,h-45,Math.round(122*c.condition.ratio),5,"#77de99");
       }
-      panel(7,h-36,130,28,"#151126",3);if(!state.background)text(c.name,72,h-24,nameSize(144));
-      if(state.formation){
-        if(wolf){
-          panel(10,159,124,12,"#0d0a16",3);
-          const hp=Math.round(118*(c.condition?.ratio??1));
-          if(hp>3)panel(13,162,hp,6,"#76d78e",2);
-        }
-      }else if(stretch>0){
-        g.save();g.beginPath();g.rect(8,0,128,h-36);g.clip();
-        g.globalAlpha=stretch;
-        g.translate(0,Math.round((stretch-1)*24));
-        panel(9,138,126,20,"#0d0a16",4);
-        panel(12,141,120,8,"#76d78e",2);rect(14,141,116,2,"#c6ffb0");
-        panel(12,152,120,3,c.glow,1);g.restore();
+      if(state.formation&&wolf){
+        panel(10,159,124,12,"#0d0a16",3);
+        const hp=Math.round(118*(c.condition?.ratio??1));
+        if(hp>3)panel(13,162,hp,6,"#76d78e",2);
       }
       const meter=state.meter;
       if(meter){
