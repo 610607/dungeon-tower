@@ -288,7 +288,7 @@
   ],
   "start_mob_ilvl": 15,
   "pack_first_s": 20,
-  "glyph_p": 0.2,
+  "glyph_p": 0.04,
   "time_scale": 0.5,
   "item_cd_s": 3,
   "party_heat_step": 3,
@@ -431,7 +431,105 @@
   ],
   "rare_def_p": 0.1,
   "event_cap": 10,
-  "cmp_up": 1.02
+  "cmp_up": 1.02,
+  "glyph_pity": 24,
+  "glyph_points": 4,
+  "glyph_bonus": 0.12,
+  "glyph_window": 2,
+  "partial_credit": 0.6,
+  "flow_boost": 1.5,
+  "source_pool": {
+   "novice": [
+    [
+     "spikes",
+     "skeleton"
+    ],
+    [
+     "hurt",
+     "attack"
+    ]
+   ],
+   "hunter": [
+    [
+     "spikes",
+     "skeleton"
+    ],
+    [
+     "hurt",
+     "attack"
+    ]
+   ],
+   "merchant": [
+    [
+     "chest",
+     "wisp_t"
+    ],
+    [
+     "laden",
+     "leave"
+    ]
+   ],
+   "torchbearer": [
+    [
+     "brazier",
+     "barrel"
+    ],
+    [
+     "burn",
+     "oil"
+    ]
+   ],
+   "priest": [
+    [
+     "shroom",
+     "slime"
+    ],
+    [
+     "heal",
+     "poison"
+    ]
+   ],
+   "exorcist": [
+    [
+     "bell",
+     "bannerman"
+    ],
+    [
+     "fear",
+     "flee"
+    ]
+   ],
+   "templar": [
+    [
+     "cold_spring",
+     "icicle"
+    ],
+    [
+     "ice",
+     "enter"
+    ]
+   ],
+   "mage": [
+    [],
+    [
+     "cast"
+    ]
+   ],
+   "bounty": [
+    [],
+    [
+     "down"
+    ]
+   ],
+   "noble": [
+    [],
+    [
+     "rise"
+    ]
+   ]
+  },
+  "source_weight": 3,
+  "glyph_focus": 0.6
  },
  "runes": [
   {
@@ -931,6 +1029,42 @@
    }
   },
   {
+   "id": "capture",
+   "stat": "capture",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    3000000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    2
+   ],
+   "req": {
+    "legion_hp_1": 1
+   },
+   "open": "trade"
+  },
+  {
+   "id": "recruit",
+   "stat": "recruit",
+   "branch": "legion",
+   "max": 1,
+   "costs": [
+    12000000
+   ],
+   "step": 1,
+   "pos": [
+    1,
+    3
+   ],
+   "req": {
+    "capture": 1
+   },
+   "open": "trade"
+  },
+  {
    "id": "jail_1",
    "stat": "jail",
    "branch": "legion",
@@ -940,11 +1074,11 @@
    ],
    "step": 1,
    "pos": [
-    1,
+    2,
     2
    ],
    "req": {
-    "legion_hp_1": 1
+    "capture": 1
    },
    "open": "trade"
   },
@@ -958,7 +1092,7 @@
    ],
    "step": 1,
    "pos": [
-    2,
+    3,
     2
    ],
    "req": {
@@ -2649,14 +2783,14 @@
    "a": "laden",
    "b": "oil",
    "keep": "door_half",
-   "color": "#c79a4a"
+   "color": "#ffcf79"
   },
   {
    "id": "seal",
    "a": "ice",
    "b": "poison",
    "keep": "seal",
-   "color": "#6fb7a8"
+   "color": "#87f4ed"
   },
   {
    "id": "fright_fire",
@@ -2672,7 +2806,7 @@
    "b": "hurt",
    "keep": "fear_lost",
    "k": 0.3,
-   "color": "#b36be8"
+   "color": "#a77bf5"
   },
   {
    "id": "drop_loot",
@@ -3591,6 +3725,7 @@
    "kinds": [
     "merchant",
     "merchant",
+    "knight",
     "mage",
     "bounty",
     "priest"

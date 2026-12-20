@@ -32,8 +32,6 @@ module.exports = function makeBot(g, DATA, opts = {}) {
         const n = g.bossTree(b).find(x => g.canBossTal(b, x.id)); if (!n || !g.buyBossTal(b.uid, n.id).ok) break;
       }
     }
-    // 符文：同名同档三合一，再按档位从高到低插进上阵装备的空孔
-    for (const gl of (st.glyphs || []).slice()) if (g.findGlyph(gl.uid)) while (g.mergeGlyph(gl.uid).ok) {}
     for (const f of st.floors) for (const [kind, arr] of [["item", f.items], ["mob", f.mobs]]) for (const uid of arr) {
       const gear = uid && g.findGear(uid); if (!gear) continue;
       for (const gl of (st.glyphs || []).slice().sort((a, b) => b.t - a.t)) {

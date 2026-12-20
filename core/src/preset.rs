@@ -13,6 +13,12 @@ use std::collections::HashSet;
 /// 一共几份。
 pub const PRESETS: usize = 3;
 
+impl PresetRune {
+    pub(crate) fn matches(&self, r: &crate::state::Glyph) -> bool {
+        self.glyph
+            .map_or(self.id == r.id && self.t == r.t, |uid| uid == r.uid)
+    }
+}
 impl Game {
     fn presets_mut(&mut self) -> &mut Vec<Preset> {
         let v = self.s.presets.get_or_insert_with(Vec::new);
@@ -55,6 +61,7 @@ impl Game {
                 for p in 0..3 {
                     if let Some(r) = &l.pos(p).rune {
                         runes.push(PresetRune {
+                            glyph: Some(r.uid),
                             uid: u,
                             k: li * 3 + p,
                             id: r.id,
@@ -165,7 +172,7 @@ impl Game {
             for k in 0..n {
                 let t = p.runes.iter().find(|r| r.uid == u && r.k == k);
                 let cur = self.gear_lines(g)[k / 3].pos(k % 3).rune.as_ref();
-                if cur.map(|r| (r.id, r.t)) == t.map(|r| (r.id, r.t)) {
+                if t.map_or(cur.is_none(), |want| cur.is_some_and(|r| want.matches(r))) {
                     continue;
                 }
                 if let Some(r) = self.take_rune(g, k) {
@@ -182,12 +189,7 @@ impl Game {
             let mut gl = None;
             if self.open_slots(g).contains(&t.k) {
                 // 先用符文栏里的，再从没上阵的装备上取
-                if let Some(gi) = self
-                    .s
-                    .glyphs
-                    .iter()
-                    .position(|x| x.id == t.id && x.t == t.t)
-                {
+                if let Some(gi) = self.s.glyphs.iter().position(|x| t.matches(x)) {
                     gl = Some(self.s.glyphs.remove(gi));
                 } else {
                     let spare: Vec<Uid> = self
@@ -205,7 +207,7 @@ impl Game {
                                 .pos(k % 3)
                                 .rune
                                 .as_ref()
-                                .is_some_and(|r| r.id == t.id && r.t == t.t);
+                                .is_some_and(|r| t.matches(r));
                             if hit {
                                 gl = self.take_rune(o, k);
                                 break 'find;
@@ -368,6 +370,7 @@ impl Game {
                 | "deployAll"
                 | "autoFill"
                 | "socketGlyph"
+                | "transferGlyph"
                 | "unsocketGlyph"
                 | "specApply"
                 | "specSwap"

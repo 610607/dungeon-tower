@@ -1,8 +1,8 @@
 id,名字,pay,aim,leave_at,heal,door_hurt,flee_x,fear_x,strip,door_only,no_flee
-plain,普通,1.0,,,,,,,,,
-brawler,好斗,1.5,lord,,,,,,,,
+plain,随和,1.0,,,,,,,,,
+brawler,急进,1.5,lord,,,,,,,,
 content,知足,1.5,,2,,,,,,,
-cleric,牧师,1.3,,,0.04,,,,,,
+cleric,重情,1.3,,,0.04,,,,,,
 timid,胆小,1.0,,,,true,2,1.5,,,
 wary,警觉,1.0,,,,,,,1,,
 greedy,贪财,0.8,,,,,,,,true,true

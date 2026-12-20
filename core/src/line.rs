@@ -40,6 +40,7 @@ impl Game {
     }
     pub(crate) fn lines_of(&self, w: Who) -> Vec<Line> {
         match w {
+            Who::V(i) => self.s.visitors[i].lines.clone(),
             Who::Item(u) => self
                 .item_ref(u)
                 .map(|x| x.lines.clone())
@@ -54,7 +55,7 @@ impl Game {
     /// 词条句的规模：道具按装备，部下按攻击 × `mob_glyph_k`。
     fn line_ctx(&self, w: Who, fi: usize) -> Ctx {
         let mut c = self.speaker_ctx(w, fi, None);
-        if let Who::Mob(_) = w {
+        if matches!(w, Who::Mob(_) | Who::V(_)) {
             c.pow *= self.b().mob_glyph_k;
         }
         c
@@ -124,10 +125,30 @@ impl Game {
         if !self.alive(c) {
             return;
         }
+        if let Who::V(i) = w {
+            self.s.visitors[i].last_line = self.s.visitors[i].lines.iter().position(|l| l == line);
+        }
         let mut ctx = self.line_ctx(w, fi);
         ctx.w = wt;
         ctx.cond = Fx::ONE + self.cond_bonus(&line.cond, c, fi);
         let db = self.db.clone();
+        // 同一句的特性只加成直接命中，模拟事件和状态层数不翻倍。
+        let mut bonus = Fx::ZERO;
+        if let Unit::V(i) = c {
+            let v = &self.s.visitors[i];
+            for slot in [&line.when, &line.cond, &line.do_] {
+                let active = match slot.rune.as_ref().and_then(|r| r.talent) {
+                    Some(0) => self.s.time - v.arrived < self.b().glyph_window,
+                    Some(1) => v.st.n(tag::LADEN) >= fx(2.0),
+                    Some(2) => self.hp_of(c) * fx(2.0) < self.hp_max_of(c),
+                    _ => false,
+                };
+                if active {
+                    bonus += self.b().glyph_bonus;
+                }
+            }
+        }
+        ctx.hit_bonus = Fx::ONE + bonus;
         match self.read(&line.do_) {
             Read::None => return,
             Read::Rune(a, v) => {
@@ -266,6 +287,7 @@ impl Game {
     }
     fn set_line_n(&mut self, w: Who, li: usize, n: Fx) {
         let l = match w {
+            Who::V(i) => self.s.visitors[i].lines.get_mut(li),
             Who::Item(u) => self.item_mut(u).and_then(|x| x.lines.get_mut(li)),
             Who::Mob(u) => {
                 let own = self.own_uid(u);

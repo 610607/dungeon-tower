@@ -674,6 +674,10 @@ fn shadow_fires_the_first_item_at_the_door_when_a_minion_rises() {
 fn encore_shortens_the_cooldown_when_the_replay_caused_a_reaction() {
     let run = |nodes: &[&str], oil: bool| {
         let (mut g, h, uid) = lord("doppel", nodes);
+        // 隔离重放：来客现在也可能响应施法，独立触发反应。
+        for v in &mut g.s.visitors {
+            v.lines.clear();
+        }
         two_items(&mut g);
         if oil {
             g.s.visitors[h[0]].st.set(tag::OIL, Fx::ONE);

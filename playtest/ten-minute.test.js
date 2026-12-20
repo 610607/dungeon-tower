@@ -171,12 +171,17 @@ function breakOne(game, pickV) {
   }
   return null;
 }
-test("降服：商道开放前只给赏金，开放后进牢房；收编成部下、放掉换赎金", () => {
+test("降服：开商道后学习降服才进牢房；收编成部下、放掉换赎金", () => {
   const game = createGame(content, null, { seed: 5 });
   const v0 = breakOne(game, () => true);
   assert.equal(v0.end, "dual");
   assert.equal(game.jailCap(), 0);
   game.edit(s => s.open.push("trade"));
+  assert.equal(game.jailCap(), 0);
+  assert.equal(breakOne(game, () => true).end, "dual");
+  game.edit(s => { s.magic = 1e9; s.runes.legion_hp_1 = 1; });
+  assert.equal(game.buyRune("recruit").ok, false);
+  assert.ok(game.buyRune("capture").ok);
   assert.equal(game.jailCap(), 1);
   const v1 = breakOne(game, () => true);
   assert.equal(v1.end, "captured");
@@ -185,6 +190,11 @@ test("降服：商道开放前只给赏金，开放后进牢房；收编成部�
   assert.equal(v2.end, "dual", "满了只给赏金");
   const e = game.state.jail[0];
   game.edit(s => { s.magic = 1e9; });
+  const gold = game.state.magic;
+  assert.equal(game.recruit(e.id).ok, false);
+  assert.equal(game.state.magic, gold);
+  assert.equal(game.state.jail.length, 1);
+  assert.ok(game.buyRune("recruit").ok);
   const r = game.recruit(e.id);
   assert.ok(r.ok);
   const m = game.findMob(r.uid);
@@ -208,6 +218,7 @@ test("技能句子两边通用：牧师在冒险者队里奶冒险者，收编�
   const st = game.state;
   game.edit(s => {
     s.open.push("trade");
+    s.runes.capture = s.runes.recruit = 1;
     s.jail = [{ id: 1, kind: "priest", rar: 0, bounty: 10, region: "trade", ilvl: 1 }];
     s.magic = 1e9;
   });
@@ -225,7 +236,7 @@ test("技能句子两边通用：牧师在冒险者队里奶冒险者，收编�
   assert.ok(healed);
   assert.ok((st.stat["act:o:every"] || 0) > 0);
 });
-test("勇者队长：开前哨后降服的队长收编成层主，已有同名就变觉醒石", () => {
+test("勇者队长：开前哨后降服的队长可选择转化为层主，已有同名就变觉醒石", () => {
   const game = createGame(content, null, { seed: 4 });
   const st = game.state;
   game.edit(s => {
@@ -233,14 +244,17 @@ test("勇者队长：开前哨后降服的队长收编成层主，已有同名�
     s.magic = 1e9;
     s.jail = [{ id: 1, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }, { id: 2, kind: "knight", rar: 3, bounty: 10, region: "outpost", leader: true, lv: 6 }];
   });
-  const r = game.recruit(1);
+  game.edit(s => { s.runes.capture = 1; });
+  assert.equal(game.convertLeader(1).ok, false);
+  game.edit(s => { s.runes.recruit = 1; });
+  const r = game.convertLeader(1);
   assert.equal(r.kind, "boss");
   const b = game.findBoss(r.uid);
   assert.equal(b.id, "hero_knight");
   assert.equal(b.visitorId, 1, "旧牢房记录沿用牢房编号");
   assert.equal(b.lv, 6);
   const souls = st.souls || 0;
-  assert.equal(game.recruit(2).kind, "soul");
+  assert.equal(game.convertLeader(2).kind, "soul");
   assert.ok(st.souls > souls);
 });
 
@@ -265,4 +279,59 @@ test("火狐和月蛾可以追踪、开箱、上阵、化形并打出对应属�
     if (event.type === "hit" && event.src === "mob") elements.add(event.elem);
   });
   assert.ok(elements.has("fire") && elements.has("dark"));
+});
+
+test("普通宝箱按真实拦截结算，空等没有进度", () => {
+  const g = createGame(content,null,{seed:7});
+  g.edit(s=>{ s.spawnT=100; s.parties=[]; s.visitors=[]; });
+  const before=g.metrics().packIn;
+  simulate(g,8);
+  assert.equal(g.metrics().packIn,before);
+  g.edit(s=>{s.spawnT=0;});
+  simulate(g,14);
+  assert.ok(g.state.recentParties.some(p=>p.stopped>0));
+  for(const p of g.state.recentParties) {
+    assert.equal(p.ok, p.stopped===p.total);
+    const flow=content.regions.find(r=>r.id===p.region).flow_cap;
+    assert.ok(Math.abs(p.credit-p.stopped*60/flow*(p.ok?1:content.balance.partial_credit))<0.01);
+  }
+});
+
+test("每箱最多一枚符文，保底不占装备位",()=>{
+  const g=createGame(content,null,{seed:7});
+  g.edit(s=>{(s.feats??={}).glyph=1;s.glyphMisses=content.balance.glyph_pity-1;s.packs=[{region:"village",tier:2,source:"novice"}];});
+  const result=g.openPack();
+  assert.equal(result.source,"novice");
+  assert.equal(result.got.filter(x=>x.kind==="glyph").length,1);
+  assert.ok(result.got.some(x=>x.kind!=="glyph"));
+  assert.equal(g.state.glyphMisses,0);
+  assert.ok([0,1,2].includes(g.state.glyphs.at(-1).talent));
+});
+
+test("原孔升阶保留特性，拒绝重复、锁定与预设材料",()=>{
+  const g=withGlyphs(9,3);
+  const gear=g.state.items.find(o=>g.openSlots(o).length);
+  const slot=g.openSlots(gear)[0];
+  const [main,a,b]=g.state.glyphs.map(x=>x.uid);
+  g.edit(s=>{
+    s.dust=20;
+    Object.assign(s.glyphs[0],{id:"laden",t:2,v:2,talent:0});
+    Object.assign(s.glyphs[1],{id:"laden",t:2,v:2,lock:true});
+    Object.assign(s.glyphs[2],{id:"poison",t:1,v:1});
+  });
+  assert.equal(g.socketGlyph(gear.uid,main,slot).ok,true);
+  const apply=ids=>g.refine(main,gear.uid,slot,ids).ok;
+  assert.equal(apply([a,b]),false);
+  g.edit(s=>{s.glyphs.find(x=>x.uid===a).lock=false;s.presets=[{runes:[{uid:gear.uid,glyph:a,k:slot,id:"laden",t:2}]}];});
+  assert.equal(apply([a,b]),false);
+  g.edit(s=>{s.presets[0].runes[0].glyph=main;});
+  assert.equal(apply([a,a]),false);
+  assert.equal(apply([b]),false);
+  assert.equal(g.state.dust,20);
+  assert.equal(apply([a,b]),true);
+  assert.equal(g.state.dust,0);
+  assert.equal(g.state.presets[0].runes[0].t,3);
+  const gl=g.findItem(gear.uid).lines[Math.floor(slot/3)][["do","cond","when"][slot%3]].rune;
+  assert.deepEqual([gl.uid,gl.t,gl.talent],[main,3,0]);
+  assert.ok(!g.findGlyph(a)&&!g.findGlyph(b));
 });

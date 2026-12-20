@@ -227,7 +227,7 @@ impl Game {
     /// 分解一块符文，返回得到的魔尘。
     pub fn scrap_glyph(&mut self, uid: Uid) -> Option<Fx> {
         let gi = self.find_glyph(uid)?;
-        if self.s.glyphs[gi].lock == Some(true) {
+        if self.protected_glyph(&self.s.glyphs[gi]) {
             return None;
         }
         let t = self.s.glyphs[gi].t;
@@ -815,6 +815,22 @@ impl Game {
         }
     }
     pub fn recruit(&mut self, id: Uid) -> Value {
+        self.enlist(id, false)
+    }
+    pub fn enlist(&mut self, id: Uid, convert: bool) -> Value {
+        if !self.recruit_open() {
+            return json!({"ok":false});
+        }
+        if convert
+            && !self
+                .s
+                .jail
+                .iter()
+                .flatten()
+                .any(|e| e.id == id && e.leader && self.hero_of(&e.kind).is_some())
+        {
+            return json!({"ok":false});
+        }
         let Some(c) = self.recruit_cost(id) else {
             return json!({ "ok": false });
         };
@@ -830,7 +846,7 @@ impl Game {
         } else {
             e.id
         };
-        if e.leader {
+        if convert {
             let h = self
                 .hero_of(&e.kind)
                 .map(|h| h.id.clone())
@@ -852,7 +868,10 @@ impl Game {
             self.push_fx(json!({ "type": "recruit", "kind": "boss", "id": h, "uid": u }));
             return json!({ "ok": true, "kind": "boss", "uid": u });
         }
-        let mut m = self.new_mob(&e.kind, e.rar, vec![]);
+        let mut m = self.new_mob(&e.kind, e.rar, e.lines);
+        m.persona = e.persona;
+        m.last_line = e.last_line;
+        m.lock = Some(true);
         m.ilvl = or(Some(e.ilvl), Fx::ONE);
         m.nm = e.nm;
         m.visitor_id = Some(vid);
@@ -864,6 +883,9 @@ impl Game {
         json!({ "ok": true, "kind": "mob", "uid": u })
     }
     pub fn release(&mut self, id: Uid) -> bool {
+        if !self.capture_open() {
+            return false;
+        }
         let Some(i) = self.jail_ix(id) else {
             return false;
         };
@@ -922,6 +944,7 @@ impl Game {
             m.ilvl = or(Some(m.ilvl), Fx::ONE);
         }
         self.s = s;
+        self.restore_people();
         self.reband_all();
         if self.s.feats.is_none() {
             self.check_feats(true);
@@ -1007,6 +1030,11 @@ impl Game {
             return json!({ "ok": false, "err": "preset_wait" });
         }
         match name {
+            #[cfg(feature = "card-lab")]
+            "seedCardLab" => {
+                self.seed_card_lab();
+                ok(true)
+            }
             "openPack" => self.open_pack().unwrap_or_else(|| ok(false)),
             "buyRune" | "dig" | "buySkillSlot" => {
                 let id = match name {
@@ -1059,6 +1087,14 @@ impl Game {
                 let k = self.apply_fill(&plan);
                 json!({ "ok": k > 0, "n": k, "floors": Self::plan_floors(&[&plan]) })
             }
+            #[cfg(feature = "card-lab")]
+            "encounterLab" => ok(self.seed_encounter()),
+            #[cfg(feature = "card-lab")]
+            "restLab" => self.rest_lab(u(0).min(3600) as usize),
+            "cardWork" => self.card_work(args.first().unwrap_or(&Value::Null)),
+            "placeCard" => {
+                self.install_card(&s(0), u(1), u(3) as usize, Some(u(2) as usize), false)
+            }
             "install" => {
                 let si = match args.get(3) {
                     Some(Value::Number(x)) if x.as_f64().unwrap_or(-1.0) >= 0.0 => {
@@ -1073,7 +1109,13 @@ impl Game {
                 self.install(&s(0), u(1), fi.to_usize(), si)
             }
             "uninstall" => ok(self.uninstall(&s(0), u(1))),
-            "mergeGlyph" => ok(self.merge_glyph(u(0))),
+            "refine" => {
+                let ids = args
+                    .get(3)
+                    .and_then(|v| serde_json::from_value::<Vec<Uid>>(v.clone()).ok());
+                ok(ids.is_some_and(|p| self.refine(u(0), u(1), u(2) as usize, &p)))
+            }
+            "transferGlyph" => ok(args.first().is_some_and(|v| self.transfer_glyph(v.clone()))),
             "socketGlyph" => {
                 // 第三个参数是位置（句号 × 3 + 位置号），不给就镶到第一个空位
                 let done = match args.get(2).and_then(|v| v.as_u64()) {
@@ -1157,6 +1199,23 @@ impl Game {
             }
             "awaken" => ok(self.awaken(u(0))),
             "recruit" => self.recruit(u(0)),
+            "contract" => ok(self.contract_cmd(&s(0), u(1))),
+            "convertLeader" => self.enlist(u(0), true),
+            "jailFilter" => {
+                self.s.jail_filter = u(0).min(7);
+                json!({"ok":true})
+            }
+            "watchVisitor" => {
+                let id = u(0);
+                if id != 0
+                    && (!self.capture_open()
+                        || !self.s.visitors.iter().any(|v| v.id == id && !v.done))
+                {
+                    return json!({"ok":false});
+                }
+                self.s.watch = (id != 0).then_some(id);
+                json!({"ok":true})
+            }
             "release" => {
                 let g = self.ransom_of(u(0));
                 if self.release(u(0)) {

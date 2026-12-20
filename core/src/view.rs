@@ -97,8 +97,7 @@ impl Game {
                 .as_ref()
                 .and_then(|p| p.get(rid))
                 .copied()
-                .unwrap_or(Fx::ZERO)
-                .ceil(),
+                .unwrap_or(self.b().pack_first_s.unwrap_or(fx(20.0))),
         );
         json!({
             "magicPerMin": num(round(self.magic_per_sec() * fx(60.0))),
@@ -107,7 +106,7 @@ impl Game {
             "stopRate": num(if total > Fx::ZERO { round(n / total * fx(100.0)) } else { fx(100.0) }),
             "avgClearS": num(avg),
             "packIn": num(pack_in),
-            "packCd": num(self.pack_cd_of(rid)),
+            "packCd": num(self.pack_cd_of(rid)), "packGoal":num(if self.s.short_boxes.iter().any(|r| r==rid) || self.s.pack_t.as_ref().and_then(|p|p.get(rid)).is_none(){self.b().pack_first_s.unwrap_or(fx(20.0))}else{self.pack_cd_of(rid)}),
             "packCap": num(self.pack_cap()),
         })
     }
@@ -242,6 +241,11 @@ impl Game {
         };
         let uids = |l: Vec<Uid>| json!(l);
         match name {
+            "cardCollection" => self.card_collection(a(0)),
+            "warehouseProjection" => self.warehouse_projection(a(0)),
+            "warehouseFacets" => self.warehouse_facets(),
+            "compareProjected" => crate::collections::compare_projected(a(0)),
+            "moveHand" => self.move_hand(a(0)),
             "itemSc" => num(self.item_sc(&item(0))),
             "mobMax" => {
                 let m = self.mob_max(&mob(0));
@@ -290,7 +294,48 @@ impl Game {
             "bossSoulsNeed" => num(self.boss_souls_need(&boss(0))),
             "bossXpNeed" => num(self.boss_xp_need(&boss(0))),
             "feedValue" => num(self.feed_value(boss(0).lv)),
+            "unitHealth" => self.unit_health(),
             "captureOpen" => json!(self.capture_open()),
+            "recruitOpen" => json!(self.recruit_open()),
+            "leaderStats" => {
+                let Some(e) = self
+                    .s
+                    .jail
+                    .iter()
+                    .flatten()
+                    .find(|e| e.id == u(0) && e.leader)
+                else {
+                    return Value::Null;
+                };
+                let Some(h) = self.hero_of(&e.kind) else {
+                    return Value::Null;
+                };
+                if self.s.bosses.iter().any(|b| b.id == h.id) || self.recruit_cost(e.id).is_none() {
+                    return Value::Null;
+                }
+                let mx = self.boss_max(&Boss {
+                    id: h.id,
+                    lv: or(Some(e.lv), Fx::ONE),
+                    ..Default::default()
+                });
+                json!({"hp":mx.hp,"atk":mx.atk,"aspd":mx.aspd,"id":h.id,"level":e.lv})
+            }
+            "recruitStats" => {
+                let Some(e) = self.s.jail.iter().flatten().find(|e| e.id == u(0)) else {
+                    return Value::Null;
+                };
+                if self.recruit_cost(e.id).is_none() {
+                    return Value::Null;
+                }
+                let mx = self.mob_max(&Mob {
+                    id: e.kind,
+                    lv: Fx::ONE,
+                    ilvl: or(Some(e.ilvl), Fx::ONE),
+                    rar: e.rar,
+                    ..Default::default()
+                });
+                json!({"hp":mx.hp,"atk":mx.atk,"aspd":mx.aspd})
+            }
             "jailCap" => num(self.jail_cap()),
             "cubeMergeable" => {
                 let k = if s(1).is_empty() {
@@ -347,7 +392,7 @@ impl Game {
             }
             "mergeable" => uids(self.mergeable(u(0))),
             "mobMergeable" => uids(self.mob_mergeable(u(0))),
-            "glyphMergeable" => uids(self.glyph_mergeable(u(0))),
+
             "floorClear" => json!(self.floor_clear(f(0).to_usize())),
             "formOpen" => {
                 // 参数：部下（对象或 uid）或种类 id，形态 id

@@ -42,13 +42,6 @@ impl Bot {
             while g.cube_merge(Fx::from(r), "item").is_some() {}
         }
         g.deploy_all();
-        // 符文：同名同档三合一，再按档位从高到低插进上阵装备的空孔
-        let gls: Vec<Uid> = g.s.glyphs.iter().map(|x| x.uid).collect();
-        for u in gls {
-            if g.find_glyph(u).is_some() {
-                while g.merge_glyph(u) {}
-            }
-        }
         g.socket_all();
         // 同名道具换上底数更高的
         for fi in 0..g.s.floors.len() {

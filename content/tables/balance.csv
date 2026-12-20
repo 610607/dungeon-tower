@@ -2,15 +2,19 @@
 其他,cmp_up,1.02,界面：比现役强多少倍才算更强（仓库 ↑、自动选中）
 其他,dig_costs,"[650, 18000]",
 其他,fast_clear_s,3,
+其他,flow_boost,1.5,快速全拦入口上限
 其他,form_step,0.5,
 其他,gold_k,0.25,
 其他,innate_stack,true,
 其他,ladder_souls,2,
 其他,n_mob_say,false,
+其他,partial_credit,0.6,未全拦的单人进度
 其他,ransom_k,4,
 其他,revive_lord_step,0.96,
 其他,side_x,1,
 其他,skill_slot_costs,"[0, 700, 3500]",
+其他,source_pool,"{""novice"": [[""spikes"", ""skeleton""], [""hurt"", ""attack""]], ""hunter"": [[""spikes"", ""skeleton""], [""hurt"", ""attack""]], ""merchant"": [[""chest"", ""wisp_t""], [""laden"", ""leave""]], ""torchbearer"": [[""brazier"", ""barrel""], [""burn"", ""oil""]], ""priest"": [[""shroom"", ""slime""], [""heal"", ""poison""]], ""exorcist"": [[""bell"", ""bannerman""], [""fear"", ""flee""]], ""templar"": [[""cold_spring"", ""icicle""], [""ice"", ""enter""]], ""mage"": [[], [""cast""]], ""bounty"": [[], [""down""]], ""noble"": [[], [""rise""]]}",职业偏好的装备和符文
+其他,source_weight,3,偏好装备权重倍率
 冒险者,armor_pct,"[0, 0.2, 0.3, 0.5]",护甲 0–3 档的物理减免
 冒险者,brave_sp,2,勇敢：士气倍数
 冒险者,elite_gold,3,精英赏金倍数
@@ -106,8 +110,13 @@
 稀有度,rarity_w_tier,"[[], [35, 38, 20, 5, 2, 0], [10, 35, 32, 15, 6, 2]]",
 稀有度,step_rar_k,0.08,每星稀有度权重上移多少
 符文,carve_dust,20,
+符文,glyph_bonus,0.12,特性伤害加成
 符文,glyph_dust,5,
-符文,glyph_p,0.2,掉落是符文的概率
+符文,glyph_focus,0.6,从已开放职业偏好中抽取的概率
+符文,glyph_p,0.04,解锁后每箱独立判定一次
+符文,glyph_pity,24,符文保底箱数
+符文,glyph_points,4,升阶点数
+符文,glyph_window,2,伏击持续时间
 符文,tier_step,0.25,符文每阶 +多少
 结算,chain_cap,3,连锁上限
 结算,cross_floor_mult,1.25,跨层反应倍率

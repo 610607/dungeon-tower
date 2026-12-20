@@ -35,6 +35,8 @@ pub struct Affix {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Glyph {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub talent: Option<u8>,
     pub uid: Uid,
     pub id: Id,
     pub v: Fx,
@@ -137,6 +139,8 @@ pub struct Item {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Mob {
+    pub persona: Id,
+    pub last_line: Option<usize>,
     pub uid: Uid,
     pub id: Id,
     pub lv: Fx,
@@ -463,9 +467,20 @@ pub struct Purse {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Visitor {
+    pub lines: Vec<Line>,
+    pub ilvl: Fx,
+    pub last_line: Option<usize>,
+    pub paid: bool,
+    pub solo: bool,
+    pub detached: bool,
+    pub waiting: Option<Fx>,
+    pub target: bool,
+    pub contract: bool,
+    pub covered: bool,
+    pub arrived: Fx,
     pub id: Uid,
     pub kind: Id,
-    /// 性格：先打谁、什么时候走、报酬系数。
+    /// 性格只影响过门时的行动。
     pub persona: Id,
     /// 自己这道门开到哪（到 `door_need` 开）。
     pub door: Fx,
@@ -556,6 +571,8 @@ pub struct Visitor {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Party {
+    pub contract: bool,
+    pub stream: bool,
     pub id: Uid,
     pub region: Id,
     pub is_raid: bool,
@@ -572,6 +589,8 @@ pub struct Party {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Pack {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<Id>,
     pub region: Id,
     /// 掉这个宝箱时所在的营地，开箱按它的掉落池
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -593,6 +612,10 @@ pub struct Recent {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct RecentParty {
+    pub region: Id,
+    pub stopped: Fx,
+    pub total: Fx,
+    pub credit: Fx,
     pub t: Fx,
     pub ok: bool,
     pub packs: Fx,
@@ -610,6 +633,10 @@ pub struct Raid {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Captive {
+    pub persona: Id,
+    pub lines: Vec<Line>,
+    pub last_line: Option<usize>,
+    pub legacy: bool,
     pub id: Uid,
     pub visitor_id: Uid,
     pub kind: Id,
@@ -627,6 +654,30 @@ pub struct Captive {
 pub struct AutoReg {
     pub t: Fx,
     pub retry: IdMap<Fx>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Defense {
+    pub region: Id,
+    pub tier: Fx,
+    pub heat: Fx,
+    pub total: usize,
+    pub order: Vec<Uid>,
+    pub results: Vec<Option<bool>>,
+    pub defenders: Vec<Uid>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Contract {
+    pub attempted: bool,
+    pub region: Id,
+    pub tier: Fx,
+    pub heat: Fx,
+    pub crew: Vec<Visitor>,
+    pub active: bool,
+    pub running: bool,
+    pub left: u32,
 }
 
 /// 存档版本：局面的结构变了就加一，旧存档作废（不写迁移，设计者 12-15）。
@@ -652,6 +703,16 @@ impl engine::kernel::save::Saved for State {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct State {
+    pub windows: Vec<Defense>,
+    pub jail_filter: u32,
+    pub watch: Option<Uid>,
+    pub missed: u32,
+    pub maps: u32,
+    pub map_open: bool,
+    pub contract: Option<Contract>,
+    pub glyph_misses: Fx,
+    pub short_boxes: Vec<Id>,
+    pub contributions: IdMap<IdMap<Fx>>,
     pub version: Fx,
     pub seed: u32,
     pub time: Fx,
@@ -817,6 +878,8 @@ pub struct PresetFloor {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PresetRune {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glyph: Option<Uid>,
     pub uid: Uid,
     pub k: usize,
     pub id: Id,
