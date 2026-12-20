@@ -147,8 +147,30 @@ fn lord_revival_keeps_counting_across_the_warehouse() {
 }
 
 #[test]
-fn a_downed_mob_stays_down_in_the_warehouse() {
-    // 部下自己不复活，要层主拉起来；撤进仓库不会站起来，也不回血。
+fn a_downed_mob_gets_up_in_the_warehouse_after_the_base_time() {
+    // 设计者 2026-12-20：仓库里会复活，按基础秒数（mob_revive_s），不吃层主加成。
+    let mut g = new_game(3);
+    let (m, _) = bench(&mut g);
+    {
+        let x = g.s.mobs.iter_mut().find(|x| x.uid == m).unwrap();
+        x.hp = Fx::ZERO;
+        x.revive = Fx::ONE;
+        x.st.set(tower::state::tag::BURN, fx(3.0));
+    }
+    let need = g.b().mob_revive_s.to_i64() as u32 * 10;
+    run(&mut g, need - 20);
+    let x = g.s.mobs.iter().find(|x| x.uid == m).unwrap();
+    assert_eq!((x.hp, x.revive), (Fx::ZERO, Fx::ONE), "时间没到还倒着");
+    run(&mut g, 40);
+    let x = g.s.mobs.iter().find(|x| x.uid == m).unwrap();
+    assert_eq!(x.revive, Fx::ZERO);
+    assert_eq!(x.hp, g.mob_max(x).hp, "满血站起来");
+    assert_eq!(x.st.n(tower::state::tag::BURN), Fx::ZERO, "身上的状态清掉");
+    assert!(x.revive_max.is_none());
+}
+
+#[test]
+fn warehouse_revive_does_not_restart_when_moved_in_and_out() {
     let mut g = new_game(3);
     let (m, _) = bench(&mut g);
     {
@@ -156,9 +178,25 @@ fn a_downed_mob_stays_down_in_the_warehouse() {
         x.hp = Fx::ZERO;
         x.revive = Fx::ONE;
     }
-    run(&mut g, 600);
-    let x = g.s.mobs.iter().find(|x| x.uid == m).unwrap();
-    assert_eq!((x.hp, x.revive), (Fx::ZERO, Fx::ONE));
+    let need = g.b().mob_revive_s.to_i64() as u32 * 10;
+    run(&mut g, need - 40);
+    let left = g.s.mobs.iter().find(|x| x.uid == m).unwrap().revive_max;
+    assert!(
+        left.is_some_and(|l| l > Fx::ZERO && l < fx(5.0)),
+        "记着还剩几秒：{left:?}"
+    );
+    // 存读档接着算
+    g.s.last_seen = Fx::from_f64(T0);
+    let mut h = new_game(103);
+    assert_eq!(
+        h.try_load_save_with(&g.export_save(), Fx::from_f64(T0), false),
+        Ok(())
+    );
+    run(&mut h, 60);
+    assert_eq!(
+        h.s.mobs.iter().find(|x| x.uid == m).unwrap().revive,
+        Fx::ZERO
+    );
 }
 
 #[test]

@@ -58,7 +58,29 @@ impl Game {
         for i in 0..self.s.mobs.len() {
             let m = &self.s.mobs[i];
             let uid = m.uid;
-            if self.place_of("mob", uid).is_some() || m.revive > Fx::ZERO || m.hp <= Fx::ZERO {
+            if self.place_of("mob", uid).is_some() {
+                continue;
+            }
+            // 倒下的部下在仓库里自己复活（设计者 2026-12-20）：按基础秒数，不吃层主的加成；撤下再放回不重计。
+            if m.revive > Fx::ZERO {
+                let left = m.revive_max.unwrap_or(self.b().mob_revive_s) - dt;
+                let cap = self.mob_max(m).hp;
+                let m = &mut self.s.mobs[i];
+                if left > Fx::ZERO {
+                    m.revive_max = Some(left);
+                } else {
+                    m.revive = Fx::ZERO;
+                    m.revive_max = None;
+                    m.hp = cap;
+                    m.half = None;
+                    m.ward = None;
+                    m.hold = None;
+                    m.fell = None;
+                    m.st = Default::default();
+                }
+                continue;
+            }
+            if m.hp <= Fx::ZERO {
                 continue;
             }
             let cap = self.mob_max(m).hp;
