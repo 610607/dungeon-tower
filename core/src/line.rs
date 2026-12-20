@@ -121,7 +121,12 @@ impl Game {
         }
     }
     /// 一句词条句在载体 c 上发生一次。
-    fn fire_line(&mut self, w: Who, line: &Line, c: Unit, fi: usize, wt: Fx) {
+    fn fire_line(&mut self, w: Who, line: &Line, li: usize, c: Unit, fi: usize, wt: Fx) {
+        self.fact_begin(|g| json!({ "type": "say", "via": "line", "fi": fi, "from": g.speaker(w), "k": li, "who": crate::trace::who(g, c) }));
+        self.fire_line_in(w, line, c, fi, wt);
+        self.fact_close_or_drop();
+    }
+    fn fire_line_in(&mut self, w: Who, line: &Line, c: Unit, fi: usize, wt: Fx) {
         if !self.alive(c) {
             return;
         }
@@ -224,7 +229,7 @@ impl Game {
         if lines.is_empty() {
             return;
         }
-        for line in &lines {
+        for (li, line) in lines.iter().enumerate() {
             let (hit, wt) = match self.read(&line.when) {
                 Read::None => continue,
                 Read::Rune(a, _) => {
@@ -256,7 +261,7 @@ impl Game {
                 None => self.units_on(e.fi),
             };
             for c in carriers {
-                self.fire_line(w, line, c, e.fi, wt);
+                self.fire_line(w, line, li, c, e.fi, wt);
             }
         }
     }
@@ -281,7 +286,7 @@ impl Game {
                 }
             };
             for &c in targets {
-                self.fire_line(w, line, c, fi, wt);
+                self.fire_line(w, line, li, c, fi, wt);
             }
         }
     }
@@ -337,6 +342,13 @@ impl Game {
     }
     /// 一件道具出手一次：固有效果和时机位空着的词条句，打给 targets 里的每个单位。
     pub(crate) fn pulse_item(&mut self, fi: usize, si: usize, u: Uid, targets: &[Unit]) {
+        self.fact_begin(
+            |_| json!({ "type": "say", "via": "pulse", "fi": fi, "from": { "item": u }, "si": si }),
+        );
+        self.pulse_item_in(fi, si, u, targets);
+        self.fact_close_or_drop();
+    }
+    fn pulse_item_in(&mut self, fi: usize, si: usize, u: Uid, targets: &[Unit]) {
         let db = self.db.clone();
         let Some(it) = self.item_ref(u) else { return };
         let d = db.item(it.id);

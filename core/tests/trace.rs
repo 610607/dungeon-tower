@@ -266,3 +266,54 @@ fn dropped_loot_can_be_followed_to_who_picks_it_up() {
     assert_eq!(p["n"].as_f64(), Some(2.0));
     assert_ne!(p["vid"], drop["vid"]);
 }
+
+/// 逐事件溯源：每次命中、每次因句子获得的标签，顺着 `by` 都走得到一条 `say`，上面写着谁、哪个槽。
+#[test]
+fn every_hit_can_be_followed_to_the_sentence_behind_it() {
+    let mut g = new_game(7);
+    g.set_trace(true);
+    let mut rows = vec![];
+    for _ in 0..3000 {
+        g.step(fx(0.1));
+        rows.extend(g.drain_trace());
+    }
+    let by: std::collections::HashMap<u64, &Value> = rows
+        .iter()
+        .map(|r| (r["seq"].as_u64().unwrap(), r))
+        .collect();
+    let say_of = |r: &Value| -> Option<Value> {
+        let mut seq = r["by"].as_u64();
+        while let Some(up) = seq.and_then(|s| by.get(&s)) {
+            if up["type"] == "say" {
+                return Some((*up).clone());
+            }
+            seq = up["by"].as_u64();
+        }
+        None
+    };
+    let says = of(&rows, "say");
+    let hits = of(&rows, "hit");
+    assert!(hits.len() > 100 && !says.is_empty());
+    for h in &hits {
+        let s = say_of(h).unwrap_or_else(|| panic!("这次命中没有来源：{h}"));
+        // 玩家技能没有“谁”，写的是技能名
+        assert!(s["from"].is_object() || s["via"] == "skill");
+    }
+    // 没引出任何事的句子不留
+    for s in &says {
+        let seq = s["seq"].as_u64().unwrap();
+        assert!(
+            rows.iter().any(|r| r["by"].as_u64() == Some(seq)),
+            "空的 say：{s}"
+        );
+    }
+    // 五种来源都出现过：道具固有效果、普通攻击、词条句、固定句、技能
+    for via in ["pulse", "attack", "line", "say", "skill"] {
+        assert!(says.iter().any(|s| s["via"] == via), "没见到 {via}");
+    }
+    // 词条句写着第几句
+    assert!(says
+        .iter()
+        .filter(|s| s["via"] == "line")
+        .all(|s| s["k"].is_u64()));
+}
