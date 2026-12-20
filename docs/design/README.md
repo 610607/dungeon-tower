@@ -4,6 +4,8 @@
 
 [悬赏专属装备（建议）](71-bounty-gear.md)
 
+[职业固有槽（建议）](72-innate-slots.md)
+
 [牌桌返回路径与城务交互样机](69-card-return-city.md)
 
 [独立战场](65-battle-layout.md)
