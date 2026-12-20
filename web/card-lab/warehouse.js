@@ -25,7 +25,7 @@ function btn(parent,label,action,cls){
 function title(f,v){
   if(v==null)return L.none;
   switch(f){
-    case "rarity":return txt.ranks[v]||String(v);
+    case "rarity":return rankName(v)||String(v);
     case "talent":return txt.traits[v]||L.none;
     case "kind":case "location":return L[v];
     case "id":case "tags":return L.tagNames[v]||txt.names[v]||txt.events[v]||txt.elements[v]||txt.lineText["rare_"+v]||String(v);
@@ -69,6 +69,8 @@ function invalidateInventory(){
   }
 }
 const displayCards=new Map();
+// 符文比装备多一档“远古”。
+function rankName(r){return txt.ranks[r]??txt.runeAncient}
 function displayCard(k){
   if(displayCards.has(k))return displayCards.get(k);
   const r=catalog[k],unit=r.kind!=="glyph";
@@ -84,8 +86,9 @@ function displayCard(k){
     const item={card,pages:[]};displayCards.set(k,item);return item;
   }
   const t=templates.find(t=>t.id===(r.id==="snow_wolf"?"wolf":r.id))||
-    templates.find(t=>t.id===(r.kind==="mob"?"wolf":"brazier"));
-  const card={...t,condition:health.get(k),uid:r.uid,ink:ranks[r.rarity],name:txt.names[r.id],rank:txt.ranks[r.rarity],level:r.level};
+    (unit?templates.find(t=>t.id===(r.kind==="mob"?"wolf":"brazier")):
+      {...templates.find(t=>t.kind==="rune"),id:r.id,art:r.id,glow:assets.runeGlow[r.id]});
+  const card={...t,condition:health.get(k),uid:r.uid,ink:ranks[r.rarity],name:txt.names[r.id],rank:rankName(r.rarity),level:r.level};
   if(r.kind==="mob"){card.at=assets.mobArt[r.id]??card.at;encounters.dress(card,r,r.id)}
   if(r.kind==="item"&&assets.itemArt.includes(r.id))card.itemAt=assets.itemArt.indexOf(r.id);
   const pages=(r.pages||[]).map(page=>page.map(slot=>({

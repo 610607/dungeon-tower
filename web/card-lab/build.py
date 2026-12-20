@@ -14,8 +14,10 @@ assets=dict(at=tiles['tiles']['snow_wolf.base']['at'],cols=tiles['cols'],size=ti
             portrait=data('portraits.png','image/png'))
 assets['treasury']=data('treasury.png','image/png')
 assets['brazierAt']=json.loads((web/'company48/layout.json').read_text())['items'].index('brazier')
-for key in ('ice','burn','poison','fear','attack'):
-    assets[key]=stoneart.rune_sign(*stoneart.RUNE_SIGNS[key])[5:-2]
+# 符文卡的图：十五个符文各一张，光晕用图标自己的颜色。
+for key,sign in stoneart.RUNE_SIGNS.items():
+    assets[key]=stoneart.rune_sign(*sign)[5:-2]
+assets['runeGlow']={key:'#'+sign[0] for key,sign in stoneart.RUNE_SIGNS.items()}
 # 只投影这些样例的基础形态，随机词条与战斗局面独立。
 sample=json.loads((here/'sample.json').read_text())
 content=json.loads((web.parent/'content/tower.json').read_text())
@@ -59,6 +61,7 @@ assets['groups']=balance['line_n']
 assets['opened']=balance['line_open']
 locale=json.loads((web.parent/'locales/zh.json').read_text())
 txt['ranks']=locale['rar']
+txt['runeAncient']=locale['ui']['rune_ancient']
 txt['traits']=[locale['ui'][f'trait_name_{i}'] for i in range(3)]
 txt['affixes']={a['id']:a for a in content['affixes'] if a['id'] in ('ice','burn')}
 txt['tierStep']=balance['tier_step']
