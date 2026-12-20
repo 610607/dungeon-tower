@@ -59,6 +59,9 @@
         if (op.heal) return t(op.heal === "sp" ? "act.heal_sp" : "act.heal_hp", { who, p: Math.round((op.n || 0.1) * 100) });
         if (op.haste) return move("haste", { who, p: Math.round(op.haste * 100), s: rt(op.s || 6) });
         if (op.self_burn) return t("act.self_burn", { n: op.self_burn });
+        if (op.cover) return move("cover");
+        if (op.taunt) return move("taunt");
+        if (op.aim) return move("aim_" + op.aim);
         return "";
       }).filter(Boolean).join("，");
       return brief ? `<div class="pc-act"><span>${at}</span><span>${effect}</span></div>` : at+effect;
@@ -66,9 +69,11 @@
   }
   function kindAbility(k, atk, rar, brief=false) {
     const inn = rar ? (k.innate || []).slice(0, rar).flat() : [];
-    const acts=(k.act || []).concat(inn);
-    const top=k.aim==="top" && !(brief && acts.some(a=>a.at==="strike" && a.who==="top"));
-    return [k.taunt && t("act.taunt"), top && t(brief?"move.aim_top":"act.aim_top"), actText(acts, atk, k.elem || "blade",brief)].filter(Boolean).join(brief?"":"。") || t("act.none");
+    let acts=(k.act || []).concat(inn);
+    // 常驻槽（72-innate-slots）排前面；简版里和“攻击时打最高生命”重复的那条不再写一遍
+    const dup=brief && acts.some(a=>a.at==="strike" && a.who==="top");
+    acts=acts.filter(a=>a.at==="passive" && !(dup && a.do.some(op=>op.aim))).concat(acts.filter(a=>a.at!=="passive"));
+    return actText(acts, atk, k.elem || "blade",brief) || t("act.none");
   }
   const advName = o => {
     if (!companyPreview && o?.nm != null && LOC.adv_names) return LOC.adv_names[o.nm % LOC.adv_names.length];

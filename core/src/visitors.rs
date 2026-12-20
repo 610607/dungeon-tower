@@ -134,11 +134,7 @@ impl Game {
         if !behind {
             return false;
         }
-        let delay = match v.persona.as_str() {
-            "wary" | "cleric" => fx(2.),
-            "plain" => fx(1.),
-            _ => Fx::ZERO,
-        };
+        let delay = self.persona(i).wait.unwrap_or(Fx::ZERO);
         let now = self.s.time;
         let v = &mut self.s.visitors[i];
         if now - *v.waiting.get_or_insert(now) < delay {
