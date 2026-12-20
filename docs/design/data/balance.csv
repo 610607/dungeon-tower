@@ -49,9 +49,15 @@ finish_fled_mult,1.6
 first_item_slots,2
 first_mob_slots,2
 flee_at,0.15
+flow_boost,1.5
 form_step,0.5
+glyph_bonus,0.12
 glyph_dust,5
-glyph_p,0.2
+glyph_focus,0.6
+glyph_p,0.04
+glyph_pity,24
+glyph_points,4
+glyph_window,2
 goal_bonus,0.05
 goal_tiers,"[25, 100, 400, 1600, 6400]"
 gold_k,0.25
@@ -129,6 +135,7 @@ pack_tier_boost_cap,3
 pack_tier_dust,"[0, 0, 10, 30]"
 pack_tier_picks,"[1, 1, 2, 3]"
 pack_tier_w,"[60, 28, 10, 2]"
+partial_credit,0.6
 party_gap_s,1
 party_heat_step,3
 party_hold_k,1
@@ -158,6 +165,8 @@ say_w,"{""enter"": 0.7, ""attack"": 0.6, ""attack_self"": 1.15, ""cast"": 3.7, "
 side_x,1
 skill_slot_costs,"[0, 700, 3500]"
 soul_cap,3
+source_pool,"{""novice"": [[""spikes"", ""skeleton""], [""hurt"", ""attack""]], ""hunter"": [[""spikes"", ""skeleton""], [""hurt"", ""attack""]], ""merchant"": [[""chest"", ""wisp_t""], [""laden"", ""leave""]], ""torchbearer"": [[""brazier"", ""barrel""], [""burn"", ""oil""]], ""priest"": [[""shroom"", ""slime""], [""heal"", ""poison""]], ""exorcist"": [[""bell"", ""bannerman""], [""fear"", ""flee""]], ""templar"": [[""cold_spring"", ""icicle""], [""ice"", ""enter""]], ""mage"": [[], [""cast""]], ""bounty"": [[], [""down""]], ""noble"": [[], [""rise""]]}"
+source_weight,3
 spec_w,4
 start_magic,60
 start_mob_ilvl,15
