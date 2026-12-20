@@ -19,7 +19,7 @@
 | 规则，已做进试玩版 | [40b 首轮试玩](40b-hunt.md)、[41 非对称背包乱斗](41-asymmetric.md)（“试玩版实现记录”一节是现状，其余按篇内标注）、[60 从入侵到上阵](60-visitor-cards.md) |
 | 牌桌，现行约定 | [44 交互规范](44-card-api.md)、[45 仓库摊牌](45-warehouse-overlay.md)、[47 操作流](47-card-flows.md)、[52 手牌引用](52-reference-cards.md)、[53 运行图](53-interaction.generated.md)（脚本生成）、[54 接收规则](54-routing.md)、[55 布阵](55-formation.md)、[56 有序预设](56-ordered-plans.md)、[59 从战利品到换防](59-card-play.md)、[61 正式牌桌](61-release-table.md)、[62 城务牌](62-folding-decks.md)、[65 独立战场](65-battle-layout.md) |
 | 样机，没接正式数据 | [69 城务交互样机](69-card-return-city.md)、[51 附属操作栏](51-card-actions.md)（多窗口同步没接） |
-| 评审稿和提案 | [48 状态清单](48-card-states.md)、[48b 全游戏操作流](48b-game-flows.md)、[49 状态机与注册接口](49-card-machines.md)（篇内写明接口均为提案）、[50 预设操作流](50-preset-piles.md)、[53b 跨页选牌](53b-selection.md) |
+| 评审稿和提案 | [71 悬赏专属装备](71-bounty-gear.md)（等设计者定）、[48 状态清单](48-card-states.md)、[48b 全游戏操作流](48b-game-flows.md)、[49 状态机与注册接口](49-card-machines.md)（篇内写明接口均为提案）、[50 预设操作流](50-preset-piles.md)、[53b 跨页选牌](53b-selection.md) |
 | 历史记录，只作对照 | [43 卡牌驱动的 UI 重构](43-card-table.md)、[44b Lab 核对](44b-card-audit.md)、[46 仓库路线](46-warehouse.md)、[57 查看与比较](57-focus-selection.md)、[58 全局操作流](58-table-flow.md) |
 | 讨论稿 | [42 美术方向](42-art-direction.md) |
 

@@ -2,6 +2,8 @@
 
 **先看** [牌桌和收编：哪些算数](70-status.md)
 
+[悬赏专属装备（建议）](71-bounty-gear.md)
+
 [牌桌返回路径与城务交互样机](69-card-return-city.md)
 
 [独立战场](65-battle-layout.md)
