@@ -38,7 +38,7 @@ async function open(browser, vp, { pause = true, dev = true, mobile } = {}) {
     sessionStorage.setItem('ui-check', '1');
     localStorage.setItem(k, s); localStorage.setItem(k + '-intro', '1');
   }, [SAVE_KEY, save, seen]);
-  await p.goto('file://' + path.join(root, 'dist/index.html') + (dev ? '?dev' : ''));
+  await p.goto('file://' + path.join(root, 'dist', process.env.UI_PAGE || 'classic.html') + (dev ? '?dev' : ''));
   await p.waitForFunction(() => window.__T && document.querySelector('#page-nav .tab'), null, { timeout: 30000 });
   await p.waitForTimeout(800);
   // 开场的离线收益等弹窗：关掉再暂停（暂停走 DOM 点击，不被弹层挡）

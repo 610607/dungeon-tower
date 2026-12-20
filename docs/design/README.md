@@ -1,5 +1,7 @@
 # tower 玩法策划案
 
+**先看** [牌桌和收编：哪些算数](70-status.md)
+
 [牌桌返回路径与城务交互样机](69-card-return-city.md)
 
 [独立战场](65-battle-layout.md)
@@ -18,11 +20,11 @@
 
 [卡牌状态机与注册接口](49-card-machines.md)
 
-[卡牌状态清单与注册边界](48-card-states.md) · [全游戏操作流与交互矩阵](48-game-flows.md)
+[卡牌状态清单与注册边界](48-card-states.md) · [全游戏操作流与交互矩阵](48b-game-flows.md)
 
 [操作流程、系统复盘与改动检查](47-card-flows.md) · [仓库路线](46-warehouse.md)
 
-[卡牌交互规范与 API 手册](44-card-api.md) · [Lab 功能核对与回归记录](44-card-audit.md)
+[卡牌交互规范与 API 手册](44-card-api.md) · [Lab 功能核对与回归记录](44b-card-audit.md)
 
 [卡牌驱动的 UI 重构](43-card-table.md)
 
@@ -30,7 +32,7 @@
 
 [整体美术方向讨论稿 · 地下城的宝藏](42-art-direction.md)
 
-[来客、刷宝与符文 · 首轮试玩](40-hunt.md)
+[来客、刷宝与符文 · 首轮试玩](40b-hunt.md)
 改玩法先改这里，再写代码。总览（给设计者看的一页）在 Claude 文档 [tower 玩法策划案](https://claude.ai/artifact/RMukKoB2sc1QAB2nB8BBVL)；这个目录是分系统的正文、数值表和画曲线的脚本。
 
 玩法实现交接见 [完整文档](32-handoff.md) 与 [Issue #235](https://github.com/610607/dungeon-tower/issues/235)。

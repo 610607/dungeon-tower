@@ -169,6 +169,9 @@ os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
 out_path = os.path.join(ROOT, "dist/index.html")
 if company:
     out_path = os.path.join(ROOT, "dist/company.html")
+elif "--classic" in sys.argv:
+    # 旧入口单独一页，和牌桌入口并存到牌桌补齐为止（设计者 2026-12-20）；旧页面的巡检和美术检查都开这页
+    out_path = os.path.join(ROOT, "dist/classic.html")
 with open(out_path, "w", encoding="utf-8") as f:
     f.write(out)
 print(f"Built {out_path} ({os.path.getsize(out_path)} bytes)")

@@ -1,4 +1,4 @@
-// 常规试玩页（dist/index.html）里纸娃娃点一遍：来客头像不跳、血和士气实时变、俘虏头像、收编、换装、
+// 常规试玩页（dist/classic.html，旧入口）里纸娃娃点一遍：来客头像不跳、血和士气实时变、俘虏头像、收编、换装、
 // 上阵、层主、导出再导入；还有常规开局、来客身份、旧式衣装存档、恢复原装、两个页面存档分开。
 // 手机 390 和桌面 1280 各一遍。原美术仓库的 party/test-web.cjs（进游戏那半）和 aurora/battle/live.cjs。
 //   node playtest/art-party.js [截图目录]
@@ -13,7 +13,7 @@ async function open(b, width, name, save) {
   p.on('pageerror', e => errors.push(e.message.slice(0, 140)));
   p.setDefaultTimeout(9000);
   const url = 'http://localhost:8243/' + width + '/' + name + '/';
-  const body = fs.readFileSync(page('index.html'), 'utf8');
+  const body = fs.readFileSync(page('classic.html'), 'utf8');
   await p.route(url, r => r.fulfill({ contentType: 'text/html', body }));
   await p.goto(url);
   // 核心是异步编的 WebAssembly：等 __T 挂上再动（自动检查的机器慢，12-15 PR 158 在这里没等到）
@@ -154,11 +154,13 @@ async function release(b, width) {
   await p.evaluate(() => __T.edit(s => {
     s.open.push('border', 'trade');
     s.magic = 500;
+    // 降服、收编现在是天赋（2026-12-19）：点上才有牢房和收编按钮
+    s.runes = Object.assign(s.runes || {}, { capture: 1, recruit: 1 });
     s.jail = [{ id: s.uidSeq++, visitorId: 1, kind: 'novice', rar: 0, ilvl: 1, bounty: 12, region: 'village' }];
   }));
   await team();
-  await p.waitForSelector('.jail-c [style*="party-crew-0-ivan-none-captive"]');
-  await click('[data-recruit]');
+  await p.waitForSelector('.pc-face [style*="party-crew-0-ivan-none-captive"]');
+  await click('[data-recruit]'); await click('[data-exitperson]');  // 收编后先落在本人的卡上（2026-12-19），退回同伴页
   await p.waitForSelector('.team-pic [style*="party-crew-0-ivan-none-guard"]');
   const oldSave = await p.evaluate(() => {
     // 存档带校验（#180），不能手改存档文字：改局面后导出再导入

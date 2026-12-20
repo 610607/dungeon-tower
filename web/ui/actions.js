@@ -346,7 +346,7 @@
   });
   function goTab(w) {
     if (TAB_FEAT[w] && !G.featOpen(TAB_FEAT[w])) { toast(featNeedText(TAB_FEAT[w])); return; }
-    if(cardBridge.route(w,ui.runeSel))return;
+    if(cardBridge?.route(w,ui.runeSel))return;
     if (ui.tab==="here" && placing && w!=="here") clearCandidate();
     if(w!=="here") stationed=null;
     armKey = null; ui.tab = w; ui.filter = "all"; lastTab = null; ui.peek = null; wkBack = false; wkFpop = false; $("set-btn").classList.remove("on");

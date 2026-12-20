@@ -52,7 +52,7 @@ async function offline(browser, vp) {
     const real = Date.now, d = real() - (seen + 8 * 3600e3); Date.now = () => real() - d;
     localStorage.setItem(k, s); localStorage.setItem(k + "-intro", "1");
   }, ["dicheng-tower-idle-v5", save, seen]);
-  await p.goto("file://" + path.join(root, "dist/index.html") + "?dev");
+  await p.goto("file://" + path.join(root, "dist/classic.html") + "?dev");
   await p.waitForFunction(() => window.__T && document.querySelector("#page-nav .tab"), null, { timeout: 30000 });
   // 页面先出来，弹窗里走进度
   await p.locator("#offline-bar").waitFor({ timeout: 5000 });

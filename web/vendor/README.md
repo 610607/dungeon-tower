@@ -10,4 +10,4 @@
 
 ## 交互状态机
 
-`engine-machine.rs` 是引擎提交 `0540c4d` 中 `src/kernel/machine.rs` 的源码快照。当前游戏锁定的引擎版本尚未带此模块。牌桌与 Lab 共用这一份，避免构建依赖同级目录。联调时设置 `TOWER_ENGINE_DIR` 使用指定引擎源码。更新快照后运行状态机及牌桌用例。
+`engine-machine.rs` 是引擎 `src/kernel/machine.rs` 的拷贝，和 `core/Cargo.toml` 依赖的那版引擎（0.12.0 起带这个模块）逐字相同；`node playtest/engine-vendor.js` 核对，自动检查也跑，引擎升版本后用 `--write` 重拷。牌桌与 Lab 共用这一份，单独编成一个小的 WebAssembly，避免构建依赖同级目录。联调时设置 `TOWER_ENGINE_DIR` 使用指定引擎源码。更新快照后运行状态机及牌桌用例。

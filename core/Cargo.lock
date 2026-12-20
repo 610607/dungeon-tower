@@ -12,8 +12,8 @@ dependencies = [
 
 [[package]]
 name = "engine"
-version = "0.11.0"
-source = "git+https://github.com/610607/engine?rev=8fdc935#8fdc935402af2965c4764ed1b627a37a04940330"
+version = "0.12.0"
+source = "git+https://github.com/610607/engine?rev=afef99d#afef99d98af3cf53f462591f9749c2222be3ef24"
 dependencies = [
  "serde",
  "serde_json",
