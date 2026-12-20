@@ -2552,6 +2552,16 @@ impl Game {
                 if let (Some(id), Unit::V(i)) = (&a.id, o) {
                     let vid = self.s.visitors[i].id;
                     self.push_fx(json!({ "type": "vskill", "fi": fi, "vid": vid, "id": id }));
+                    // 冒险者放职业技能：和层主的“施放”分开，是另一件事。
+                    if at == "every" {
+                        self.emit(
+                            id!("skill"),
+                            Ev {
+                                u: Some(o),
+                                ..Ev::at(fi)
+                            },
+                        );
+                    }
                 }
             }
         }
@@ -2609,13 +2619,13 @@ impl Game {
     }
     /// 部下打在场的冒险者（嘲讽的先挨打），挨打的人吃这只部下的攻击词条句。
     // 普攻锁定携宝者时，可由同队骑士接手。嘲讽本已选中骑士时也标明保护对象。
-    fn intercept(&mut self, target: usize, fi: usize) -> usize {
+    fn intercept(&mut self, target: usize, fi: usize) -> (usize, bool) {
         let v = &self.s.visitors[target];
         let party = v.party;
         let shared = self.s.parties.iter().any(|p| p.id == party && p.stream);
         let knight = v.kind == "knight";
         if !knight && v.st.n(tag::LADEN) <= Fx::ZERO {
-            return target;
+            return (target, false);
         }
         let Some(other) = self.fighters(fi).into_iter().find(|&i| {
             let a = &self.s.visitors[i];
@@ -2627,7 +2637,7 @@ impl Game {
                     a.kind == "knight" && !a.covered
                 }
         }) else {
-            return target;
+            return (target, false);
         };
         let (guard, ally) = if knight {
             (target, other)
@@ -2635,11 +2645,11 @@ impl Game {
             (other, target)
         };
         if self.s.visitors[guard].covered {
-            return target;
+            return (target, false);
         }
         self.s.visitors[guard].covered = true;
         self.push_fx(json!({"type":"cover","fi":fi,"vid":self.s.visitors[guard].id,"ally":self.s.visitors[ally].id,"kind":self.s.visitors[ally].kind}));
-        guard
+        (guard, true)
     }
     fn mob_attack(&mut self, mu: Uid, fi: usize) {
         let db = self.db.clone();
@@ -2657,7 +2667,7 @@ impl Game {
             self.front_visitor(fi)
         };
         let Some(vi) = v else { return };
-        let vi = self.intercept(vi, fi);
+        let (vi, covered) = self.intercept(vi, fi);
         self.mob_mut(mu).unwrap().hits += Fx::ONE;
         let ctx = self.speaker_ctx(Who::Mob(mu), fi, None);
         self.hit(&ctx, Unit::V(vi), elem, Fx::ONE);
@@ -2666,6 +2676,17 @@ impl Game {
         }
         let vid = self.s.visitors[vi].id;
         self.push_fx(json!({ "type": "mob_atk", "fi": fi, "uid": mu, "vid": vid }));
+        // 掩护是一件事：这一击结算完，掩护的人还在场才发。
+        if covered && self.alive(Unit::V(vi)) {
+            self.emit(
+                id!("cover"),
+                Ev {
+                    u: Some(Unit::V(vi)),
+                    by: Some(Unit::Mob(mu)),
+                    ..Ev::at(fi)
+                },
+            );
+        }
         self.emit(
             id!("attack"),
             Ev {

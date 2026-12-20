@@ -302,9 +302,9 @@ impl Game {
         }
         // 首领奖励只在目标结算后发放，随从不掉票、不推进关底。
         let id = match kind.as_str() {
-            "knight" => "banner",
-            "mage" => "frost",
-            _ => "reliquary",
+            "knight" => "tower_shield",
+            "mage" => "prism",
+            _ => "censer",
         };
         // 装备属性和词条由委托本人决定，重试间隔和日常随机数不会改变结果。
         let seed = ((self.s.seed as u64) << 32 | v.id as u64) ^ 0x96e3_b29c;

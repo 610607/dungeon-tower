@@ -1669,7 +1669,10 @@
     "reliquary": "圣遗物",
     "bell": "丧钟",
     "banner": "战旗",
-    "wax_bottle": "封蜡瓶"
+    "wax_bottle": "封蜡瓶",
+    "tower_shield": "塔盾",
+    "censer": "香炉",
+    "prism": "棱镜"
   },
   "mob": {
     "snow_wolf": "雪狼",
@@ -1866,7 +1869,9 @@
     "at_drop": "有人丢下财宝时，",
     "who_adv": "对在场冒险者",
     "at_struck": "部下受到攻击时，",
-    "at_struck_self": "受到攻击时，"
+    "at_struck_self": "受到攻击时，",
+    "at_cover": "冒险者掩护同伴时，",
+    "at_skill": "冒险者施放技能时，"
   },
   "form": {
     "snow_wolf_pack": "雪狼群",
@@ -2104,7 +2109,9 @@
     "react": "反应",
     "drop": "丢下财宝",
     "apply": "施加状态",
-    "struck": "受击"
+    "struck": "受击",
+    "cover": "掩护",
+    "skill": "技能"
   },
   "persona": {
     "plain": "随和",

@@ -131,7 +131,7 @@ fn retry_reuses_the_crew_and_only_target_pays_once() {
     g.step(fx(0.1));
     assert!(g.s.contract.is_none());
     assert_eq!(g.s.items.len(), n + 1);
-    assert_eq!(g.s.items.last().unwrap().id, "frost");
+    assert_eq!(g.s.items.last().unwrap().id, "prism");
     assert_eq!(g.s.jail.as_ref().unwrap()[0].visitor_id, crew[0].id);
     assert!(!g.contract_cmd("retry", 1));
 }
