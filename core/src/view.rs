@@ -297,6 +297,7 @@ impl Game {
             "unitHealth" => self.unit_health(),
             "captureOpen" => json!(self.capture_open()),
             "recruitOpen" => json!(self.recruit_open()),
+            "leaderOpen" => json!(self.leader_open()),
             "leaderStats" => {
                 let Some(e) = self
                     .s

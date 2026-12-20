@@ -251,7 +251,7 @@
       autoOn: id => q("autoOn", id), featOpen: id => q("featOpen", id), autoScrapCap: () => q("autoScrapCap"), autoScrapMax: () => q("autoScrapMax"), tierMax: () => q("tierMax"), cubeNeed: k => q("cubeNeed", k), pw: () => q("pw"),
       awCost: b => b ? q("awCost", b.uid) : null, bossTalPoints: b => b ? q("bossTalPoints", b.uid) : 0, bossTalReqOk: (b, id) => q("bossTalReqOk", b && b.uid, id), canBossTal: (b, id) => !!b && q("canBossTal", b.uid, id),
       bossSoulsNeed: b => q("bossSoulsNeed", b), bossXpNeed: b => q("bossXpNeed", b), feedValue: b => q("feedValue", b),
-      captureOpen: () => q("captureOpen"), recruitOpen: () => q("recruitOpen"), leaderStats: id => q("leaderStats", id), recruitStats: id => q("recruitStats", id), jailCap: () => q("jailCap"),
+      captureOpen: () => q("captureOpen"), recruitOpen: () => q("recruitOpen"), leaderOpen: () => q("leaderOpen"), leaderStats: id => q("leaderStats", id), recruitStats: id => q("recruitStats", id), jailCap: () => q("jailCap"),
       cubeMergeable: (r, k) => objs(k === "mob" ? findMob : findItem, q("cubeMergeable", r, k)), cubeOdds: (r, k) => q("cubeOdds", r, k),
       deployCount: () => q("deployCount"), digCost: () => q("digCost"), itemSlotCost: fl => q("itemSlotCost", floorIx(fl)), mobSlotCost: fl => q("mobSlotCost", floorIx(fl)),
       bossFood: uid => objs(findBoss, q("bossFood", uid)), mergeable: uid => objs(findItem, q("mergeable", uid)), mobMergeable: uid => objs(findMob, q("mobMergeable", uid)),

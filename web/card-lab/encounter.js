@@ -93,7 +93,7 @@ const encounters=(()=>{
     const s=game.state,live=desk.supports(role,"mark"),hero=game.heroOf(v.kind);
     const cost=live?null:game.recruitCost(v.id),full=(s.jail?.length||0)>=game.jailCap();
     const action=decideInput("encounter",{live,marked:s.watch===v.id&&live,open:game.captureOpen(),
-      allowed:!v.leader||s.open.includes(DATA.balance.leader_unlock),full,
+      allowed:!v.leader||game.leaderOpen(),full,
       priced:cost!=null,unlocked:game.recruitOpen(),enough:s.magic>=cost,leader:v.leader&&hero,
       duplicate:hero&&s.bosses.some(b=>b.id===hero.id)});
     return {action,cost,ransom:live?null:game.ransomOf(v.id)};
