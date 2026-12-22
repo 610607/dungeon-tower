@@ -141,6 +141,7 @@ function switchPage(next,town=false){
   city=town;
   if(focusCards.length)dismiss();
   menu.close();spread.close(true);hidePreview();selectCard(null);
+  desk.page.send(town?"city":next?"plans":"store");
   $("#plans").hidden=!next;grid.hidden=next;
   $("main").classList.toggle("planPage",next);
   if(next){
