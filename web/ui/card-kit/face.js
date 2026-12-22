@@ -153,9 +153,11 @@ function painter(canvas) {
     if(badge!=null){
       const ref=c.kind==="reference",size=Math.round(at(ref?16:19,ref?17:25));
       g.font=size+"px pixel,sans-serif";g.textAlign="center";g.textBaseline="middle";
-      const bx=at(10+Math.min(45,g.measureText(badge).width)/2,ref?33:30),by=at(19,ref?19:24);
+      const wide=g.measureText(badge).width,bx=at(10+Math.min(45,wide)/2,ref?33:30),by=at(19,ref?19:24);
+      // 长的字（未解锁）会盖住小图，名签上不写，长高时再出来。
+      if(wide>45)g.globalAlpha=clamp(grow*3-.8,0,1);
       g.lineJoin="round";g.lineWidth=4;g.strokeStyle="#110e1b";
-      g.strokeText(badge,bx,by,45);g.fillStyle="#ffe2a0";g.fillText(badge,bx,by,45);
+      g.strokeText(badge,bx,by,45);g.fillStyle="#ffe2a0";g.fillText(badge,bx,by,45);g.globalAlpha=1;
     }
     if(plate){
       g.globalAlpha=plate;panel(7,h-36,130,28,"#151126",3);
