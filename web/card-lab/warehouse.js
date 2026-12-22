@@ -42,7 +42,7 @@ function params(){
   return {...query,scope:library.active?.cards,filters,groups:mode==="grid"?[]:query.groups};
 }
 function save(){
-  try{localStorage.setItem(saveKey,JSON.stringify({query,mode,kind,hand,searchText}))}catch{}
+  try{localStorage.setItem(saveKey,JSON.stringify({query,mode,kind,hand,searchText,handFree:true}))}catch{}
 }
 // 业务变更只读取一个一致的投影。普通查询保留已缓存的实例和纹理。
 function project(includeRows=false){
@@ -433,7 +433,6 @@ async function startWarehouse(){
   game=guardGame(host?.game||TowerEngine.createGame(DATA,null,{seed:45,cardLab:true}));
   if(host){
     formation.hidden=false;
-    hand.entries=["guide","goal","expand","rune","region","set"].map(id=>references.key("city:"+id));
   }
   if(!host&&new URLSearchParams(location.search).has("sample")){
     saveKey+=".sample";
@@ -451,7 +450,14 @@ async function startWarehouse(){
   try{
     const saved=JSON.parse(localStorage.getItem(saveKey));
     if(saved&&projectCards({query:saved.query,hand:saved.hand}).ok)
+      {
       ({query,mode,kind,hand,searchText=""}=saved);
+      // 老存档手牌里默认放着的六张城务牌拿掉一次。之后自己放进去的不动。
+      if(host&&!saved.handFree){
+        const old=cityLinks.map(id=>references.key("city:"+id));
+        if(old.every(k=>hand.entries.includes(k)))hand.entries=hand.entries.filter(e=>!old.includes(e));
+      }
+    }
   }catch{}
   const migrating=book.pins||book.stars;
   migrateRefs(hand.entries,book.pins);delete book.pins;

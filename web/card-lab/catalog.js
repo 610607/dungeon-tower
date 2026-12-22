@@ -32,6 +32,7 @@ function controls(){
   toggle.classList.toggle("active",!formation.hidden);
   toggle.setAttribute("aria-expanded",String(!formation.hidden));
 }
+const cityLinks=["guide","goal","expand","rune","region","set"];
 function crumbs(){
   const bar=$("#trail");bar.replaceChildren();
   btn(bar,L.root,()=>{if(focusCards.length){dismiss();return}if(working){startWork(working);return}if(onPlans()){switchPage(false);return}openShelf(null)},library.active||onPlans()?"":"active");
@@ -42,6 +43,8 @@ function crumbs(){
     const b=btn(bar,entry.name,()=>openShelf(entry),entry===library.active&&!onPlans()?"active":"");
     b.dataset.shelf=entry.id;b.classList.add(entry.cards?"manual":"dynamic");
   }
+  // 城务六项不再占手牌：“入门”一直在这一行，其余窗口够宽才列出，窄的从“城务”进。
+  if(host)cityLinks.forEach((id,i)=>btn(bar,systems.title(id),e=>systems.open(id,e.currentTarget),i?"cityQuick wideOnly":"cityQuick"));
   if(onPlans())return;
   if(library.active)btn(bar,L.edit,()=>shelfDialog(library.active));
   btn(bar,"＋ "+L.favourite,()=>shelfDialog(),"newShelf");

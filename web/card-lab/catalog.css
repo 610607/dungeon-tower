@@ -65,7 +65,8 @@ aside.touchPeek .fullCard{width:190px;pointer-events:none}
 #config .options button{border:none;min-height:34px}
 #config .options .active{box-shadow:inset 0 -2px #ebb269}
 @media(max-width:720px){
- main:has(#read:not([hidden])) header{visibility:hidden}
+ main:has(#read:not([hidden])) header{visibility:hidden;filter:none}
+ main:has(#read:not([hidden])) #trail button:first-child{visibility:visible}
  #difference:not([hidden]){font-size:12px;gap:6px}
 }
 #trail .traySwitch{color:#f6ce82}
@@ -75,3 +76,41 @@ aside.touchPeek .fullCard{width:190px;pointer-events:none}
 .favorites .spreadRow .tile{position:absolute;width:var(--card);margin:0;touch-action:none}
 .favorites .tile span{top:100%;font-size:12px}
 @media(max-width:720px){.favorites{min-height:109px}.favorites>.tile{width:60px}}
+
+/* 顶部两行：状态一行，页签、类别、搜索、筛选合成一行。窄屏放不下，类别另起一行。 */
+header{display:flex;padding:0;gap:10px;min-height:42px;flex-wrap:nowrap}
+header #trail{width:auto;margin:0;flex:1 1 0;min-width:0;min-height:0;border:0;padding:0;gap:4px;font-size:14px}
+header button,#trail button{min-height:38px;padding:4px 8px;font-size:14px}
+#types,#layouts{flex:none}
+#types{border-inline:1px solid #49354d;padding-inline:6px}
+#types canvas{display:none}
+.lookup{margin:0;width:clamp(96px,14vw,190px);flex:none}
+#search{min-height:32px;font-size:14px}
+.lookup:before{top:8px}
+#trail .cityQuick{color:#b9adc9}
+#trail .cityQuick.wideOnly{display:none}
+#trail .total{margin-left:8px}
+main.planPage #trail .cityQuick:first-of-type{margin-left:0}
+@media(min-width:1360px){
+  main{--bar:min(1320px,94vw)}
+  header,.treasury{width:var(--bar)}
+  #trail .cityQuick.wideOnly{display:flex}
+}
+@media(max-width:1359px){#trail .total{display:none}}
+@media(max-width:1100px){
+  header{gap:6px}
+  header button,#trail button{padding-inline:6px}
+  header #trail{gap:2px}
+  .lookup{width:clamp(96px,13vw,190px)}
+}
+@media(max-width:860px){
+  header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 6px}
+  header #trail{grid-area:1/1/2/-1;max-width:100%}
+  #types{grid-area:2/1;border:0;padding:0}
+  .lookup{grid-area:2/2;width:100%;max-width:200px;justify-self:end}
+  #layouts{grid-area:2/3}
+  header button,#trail button{min-height:36px}
+  /* 输入时类别让开，搜索框拉长。 */
+  header:has(#search:focus) #types{display:none}
+  header:has(#search:focus) .lookup{grid-column:1/3;max-width:none}
+}

@@ -399,6 +399,7 @@ function bind(node,entry,click,index=null,folio=null){
       const stopped=d.axis==="track"?browse.finish():null;
       finishDrag(true);
       if(folio){if(!d.held&&!d.axis)click();return}
+      if(!d.held&&!d.axis&&handRest.peeked&&dock.contains(node))return;
       if(!d.held&&!d.axis&&!d.grab){
         if(multi.tap(node,d,click))return;
       }

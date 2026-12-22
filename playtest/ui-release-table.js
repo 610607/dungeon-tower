@@ -12,7 +12,7 @@ async function exercise(browser,phone){
   p.setDefaultTimeout(9000);
   const ready=async()=>{
     const f=await (await p.waitForSelector("#card-table")).contentFrame();
-    await f.waitForSelector("#dock .tile");
+    await f.waitForSelector("#grid .tile");
     return f;
   };
   await p.goto(url);
@@ -43,7 +43,9 @@ async function exercise(browser,phone){
   assert(await f.evaluate(()=>desk.motion.state==="rest"&&formation.querySelector("[data-kind][data-key]").motion.layers[0].canvas.toDataURL()===window.__face),paints);
   await tap("#formation [data-tool=watch]");
   assert.equal(await gauges(),"live");
-  await tap("#dock "+key("guide"));
+  // 手牌开局是空的、不占高；入门在页签一行
+  assert(await f.evaluate(()=>!hand.entries.length&&!document.querySelector("#bench").offsetHeight&&desk.dock.state==="away"));
+  await tap('#trail button:text("入门")');
   await tap("#review .active");
   await p.waitForSelector("#return-table");assert((await p.locator("#page-body").innerText()).length);
   assert.equal(await gauges(),"hidden");
@@ -89,7 +91,7 @@ async function exercise(browser,phone){
     savePlans();add(references.key(plan.id));library.put("A",{cards:plan.entries});save();
     return {id:plan.id,hand:hand.entries};
   });
-  await tap("#dock "+key("set"));
+  await tap("#plans "+key("set"));
   await f.waitForFunction(()=>foldingDeck.state==="open");
   await tap('[data-section="set/saves"]');
   const raw=await f.locator("#save-box").inputValue();

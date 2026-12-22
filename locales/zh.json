@@ -188,7 +188,7 @@
     "saveView": "收藏当前分类",
     "rows": "词条",
     "close": "关闭",
-    "handEmpty": "手牌为空",
+    "handHint": "放进手牌", "handEmpty": "手牌为空",
     "more": "更多",
     "moveBack": "移到上层",
     "compare": "对照",

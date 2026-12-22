@@ -32,7 +32,7 @@ async function run(browser,phone){
     assert.equal(await p.evaluate(()=>desk.actions.state),"closed");
   };
   await p.goto((process.env.WAREHOUSE_URL||"http://127.0.0.1:8713/warehouse.html")+"?sample=1");
-  await loc("#dock [data-entry]").waitFor();
+  await loc("#dock [data-entry]").waitFor();await require("./hand-open")(p);
   const count=()=>p.evaluate(()=>Object.keys(catalog).length);
   const initial=await count();
   const before=await p.evaluate(()=>game.state.floors.map((_,i)=>snapshotFloor(i)));
@@ -88,7 +88,7 @@ async function run(browser,phone){
   await tap("#grid .pile");
   await tap("#review .active");
   assert.equal(await count(),initial-2);
-  await p.reload();await loc("#dock .tile").waitFor();
+  await p.reload();await loc("#dock .tile").waitFor();await require("./hand-open")(p);
   assert.equal(await count(),initial-2);
   assert.equal((await entries(2)).length,2);
   await drag('#dock [data-entry="2"]','#grid [data-tool=scrap]');
