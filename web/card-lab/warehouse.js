@@ -206,15 +206,35 @@ function enterDetail(projection=null){
   if(project)spread.present(projection.base,projection.branch);
   return true;
 }
+// 换装候选：同类、没上场的，战力高的在前，最多 40 张。
+const powerOf=k=>game.power(catalog[k].kind,catalog[k]);
+function candidates(k){
+  const {kind}=catalog[k];
+  if(!lanes[kind])return [];
+  return Object.keys(catalog).filter(x=>x!==k&&catalog[x].kind===kind&&!isPlaced(x)&&!loot.holds(x))
+    .map(x=>[x,powerOf(x)]).sort((a,b)=>b[1]-a[1]).slice(0,40).map(x=>x[0]);
+}
+// “换上”：能不能换看决策表 exchange，换的时候走拖上去那条路（formation 的 deploy）。
+function exchange([placed,next]){
+  const act=decideInput("exchange",{pair:!!next,placed:isPlaced(placed.key),stored:!!next&&!isPlaced(next.key)&&!loot.holds(next.key),
+    kind:!!next&&!!lanes[catalog[placed.key].kind]&&catalog[placed.key].kind===catalog[next.key].kind});
+  if(act!=="deploy")return null;
+  return ()=>{
+    const old=placed.key,{key}=next,fi=catalog[old].place[0];
+    dismiss();
+    if(formation.hidden||fi!==floorIndex)locateFloor(fi);
+    const slot=formation.querySelector('[data-key="'+old+'"]');
+    if(slot)activatePosition(slot,key,{type:"deploy",node:slot});
+  };
+}
 function focusCard(node,keys=[node.dataset.key]){
   let projection=null;
   const k=node.dataset.key;
   if(!focusCards.length&&(formation.contains(node)||node.parentNode===grid||loot.owns(node))){
-    // 看战利品时，候选先列这一批，再列手上同类的牌。
-    const all=formation.contains(node)||loot.owns(node);
-    const pool=all?(loot.owns(node)?keys:[]).concat(Object.keys(catalog).filter(x=>catalog[x].kind===catalog[k].kind&&!loot.holds(x))):keys;
-    if(pool.length>1){
-      keys=[k,...pool.filter(x=>x!==k)];
+    // 看战场上的牌，候选是能换上的；看战利品，先列这一批，再列能换上的。
+    const pool=loot.owns(node)?keys.concat(candidates(k)):formation.contains(node)?candidates(k):keys;
+    if(pool.some(x=>x!==k)){
+      keys=[...new Set([k,...pool])];
       projection={base:node,branch:{group:{keys},entry:{}}};
     }
   }
@@ -264,6 +284,13 @@ function details(refresh=false){
     const n=+val.toFixed(2),sign=comparison.cards[1].stats[field];
     if(!n)continue;
     el("span",info,({hp:L.diffHp,atk:L.diffAtk,delay:L.diffTime})[field]+" "+(n>0?"+":"")+n+(field==="delay"?L.sec:""),sign>0?"better":"worse");
+  }
+  if(comparison&&order.every(c=>lanes[catalog[c.key].kind])&&catalog[order[0].key].kind===catalog[order[1].key].kind){
+    // 战力差放最前。道具没有生命和攻击，只看这一项。
+    const gap=Math.round(powerOf(order[1].key))-Math.round(powerOf(order[0].key)),n=Math.abs(gap);
+    info.prepend(el("span",null,L.power+" "+(gap>0?"+":gap<0?"−":"")+(host?host.fmt(n):n),gap<0?"worse":gap?"better":""));
+    const run=exchange(order);
+    if(run)btn(info,L.swapIn,run,"swapIn");
   }
   info.hidden=!info.children.length;
   readout.hidden=!focusCards.length;

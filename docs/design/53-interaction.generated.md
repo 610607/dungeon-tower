@@ -134,6 +134,13 @@ flowchart TD
 | `loot` | review |
 | `*` | empty |
 
+### exchange
+
+| 条件 | 动作 |
+|---|---|
+| `pair kind placed stored` | deploy |
+| `*` | none |
+
 ### letGo
 
 | 条件 | 动作 |
