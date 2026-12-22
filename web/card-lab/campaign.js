@@ -1,7 +1,7 @@
 // Read the running battle without creating a second clock or moving ownership.
 const campaign=(()=>{
   const meters=new Map();
-  let bar,money,rate,region,report,last=0;
+  let bar,money,rate,region,report,chest,last=0;
   function meter(v,period){
     const down=v.revive>0,walking=v.state==="walk";
     const tags=Object.entries(v.st||{}).filter(([k,n])=>n>0&&k!=="hurt"&&txt.elements[k]).slice(0,2);
@@ -35,6 +35,8 @@ const campaign=(()=>{
     last=performance.now();
     const s=game.state,metrics=game.metrics(),p=L.play;
     money.textContent=p.magic+" "+host.fmt(s.magic)+"  ·  "+p.dust+" "+host.fmt(s.dust||0);
+    chest.hidden=!formation.hidden||!s.packs.length;
+    chest.textContent=txt.labels.chest.bar.replace("{n}",s.packs.length);
     region.textContent=txt.areas[s.region]+"  B"+(floorIndex+1);
     rate.textContent="+"+host.fmt(metrics.magicPerMin*(DATA.balance.time_scale||1))+" "+p.per+"  ·  "+p.rates+" "+Math.round(metrics.stopRate)+"%  ·  "+p.next+" "+Math.ceil(host.seconds(metrics.packIn))+p.seconds;
   }
@@ -43,6 +45,8 @@ const campaign=(()=>{
     region=btn(bar,"",()=>host.open("goal",{floor:floorIndex}));
     money=el("span",bar);
     rate=el("span",bar,null,"rates");
+    // 战场收着时看不到宝箱牌，顶栏给一个入口：展开战场并开箱。
+    chest=btn(bar,"",()=>{toggleBattle();loot.tap()},"chestCount");
     bar.append($("#battleToggle"));
     report=btn(bar,L.play.report,()=>host.open("report",{floor:floorIndex}));
     update([]);ledger();

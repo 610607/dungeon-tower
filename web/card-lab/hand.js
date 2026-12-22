@@ -114,7 +114,7 @@ function collectionTarget(d,over){
   const r=b?.getBoundingClientRect();
   const type=decideInput("collection",{
     rim:socketHit(over.closest(".tile"),d.x,d.pointerY,d.touch),
-    other:other&&other!==d.node&&!spread.owns(other),batch:d.batch,path:d.path,
+    other:other&&other!==d.node&&!spread.owns(other),batch:d.batch,path:d.path,chest:d.node.dataset.tool==="pack",
     same:other&&same(other.entry,d.entry),dock:dock.contains(over),
     center:r&&b!==d.node&&Math.abs(d.x-r.left-r.width/2)<r.width*.26&&d.pointerY<r.bottom-17,
     selected:d.batch&&b&&multi.contains(b),single:typeof b?.entry==="string",pile:b?.dataset.accept!=null
@@ -242,6 +242,7 @@ function finishDrag(commit=false){
   if(d.axis==="fold")d.node.expand(commit===true?d.node.progress>.5:foldGroup.expanded);
   const outcome=commit===true&&d.held?session.commit(d,document.elementFromPoint(d.x,d.pointerY)):null;
   if(!outcome)session.cancel(d);
+  d.outcome=outcome;
   const target=outcome?.target;clearFloatingTools();
   sockets.show(null);markTarget(null);drag=null;showReceivers(false);
   dock.classList.remove("carrying");
@@ -399,6 +400,13 @@ function bind(node,entry,click,index=null,folio=null){
       const stopped=d.axis==="track"?browse.finish():null;
       finishDrag(true);
       if(folio){if(!d.held&&!d.axis)click();return}
+      if(d.held&&!d.outcome&&!d.batch&&!d.pull&&node.dataset.tool){
+        const over=document.elementFromPoint(d.x,d.pointerY);
+        const act=decideInput("letGo",{self:over?.closest(".tile")===node,near:Math.hypot(d.x-d.start,d.pointerY-d.y)<interactionGraph.timing.pull,
+          chest:node.dataset.tool==="pack",shelf:!!over?.closest("#shelf")&&!over.closest("#formation")});
+        if(act==="tap")click();
+        return;
+      }
       if(!d.held&&!d.axis&&handRest.peeked&&dock.contains(node))return;
       if(!d.held&&!d.axis&&!d.grab){
         if(multi.tap(node,d,click))return;
@@ -414,7 +422,7 @@ const spread=createSpread({
   machine:desk.pile,
   topInset:()=>readout.hidden?shelfRange.covered:0,
   bottomInset:base=>readout.hidden&&!dock.contains(base)?shelfRange.fade:0,
-  hostFor:(parent,single)=>parent.id==="multi"||formation.contains(parent)?shelf:single?parent:parent.parentElement,
+  hostFor:(parent,single)=>parent.id==="multi"||formation.contains(parent)||loot.owns(parent)?shelf:single?parent:parent.parentElement,
   singleRow:parent=>parent===dock||parent.dataset.row==="single",inset:()=>readout.hidden?0:Math.max(1,readout.getBoundingClientRect().bottom-shelf.getBoundingClientRect().top),
   blocked:()=>!!drag||menu.active,hidePreview,
   render(row,base,branch){

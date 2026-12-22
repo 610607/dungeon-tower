@@ -209,8 +209,10 @@ function enterDetail(projection=null){
 function focusCard(node,keys=[node.dataset.key]){
   let projection=null;
   const k=node.dataset.key;
-  if(!focusCards.length&&(formation.contains(node)||node.parentNode===grid)){
-    const pool=formation.contains(node)?Object.keys(catalog).filter(x=>catalog[x].kind===catalog[k].kind):keys;
+  if(!focusCards.length&&(formation.contains(node)||node.parentNode===grid||loot.owns(node))){
+    // 看战利品时，候选先列这一批，再列手上同类的牌。
+    const all=formation.contains(node)||loot.owns(node);
+    const pool=all?(loot.owns(node)?keys:[]).concat(Object.keys(catalog).filter(x=>catalog[x].kind===catalog[k].kind&&!loot.holds(x))):keys;
     if(pool.length>1){
       keys=[k,...pool.filter(x=>x!==k)];
       projection={base:node,branch:{group:{keys},entry:{}}};
@@ -344,7 +346,7 @@ function tile(parent,k,pile){
   if(parent!==grid)new PaperStack(node,pile?pile.keys.slice(0,4):[k],!!pile);
   {
     function hover(e){
-      if(focusCards.length&&parent===grid)return;
+      if((focusCards.length||loot.still(e))&&parent===grid)return;
       if(menu.active||!session.canHover(e)||!node.motion)return;
       const row=parent.classList.contains("spreadRow");
       if((row||multi.active)&&e.type==="pointerenter")return;
@@ -388,11 +390,16 @@ const viewport=createCardViewport({
   mount:n=>new PaperStack(n,n.group?n.group.keys.slice(0,4):[n.dataset.key],!!n.group),
   protectedView:n=>spread.owns(n)||drag?.node===n||n.classList.contains("arriving")
 });
+// 还摊在桌上的战利品不算进仓库，收下那一刻才出现。
+function stored(node){
+  if(!node.keys.some(loot.holds))return node;
+  return {...node,keys:node.keys.filter(k=>!loot.holds(k)),children:(node.children||[]).map(stored).filter(c=>c.keys.length)};
+}
 function renderStore(){
   if(grid.contains(spread.snapshot()?.base))spread.close(true);
   hidePreview();crumbs();
   const old=viewport.snapshot();
-  const here=trail.at(-1),rows=[...book.order,"new"].filter(id=>!host||id!=="merge"||game.featOpen("merge")).map(tool=>({id:tool,tool,key:references.key(tool)}));
+  const here=trail.at(-1),held=stored(here.node),rows=[...book.order,"new"].filter(id=>!host||id!=="merge"||game.featOpen("merge")).map(tool=>({id:tool,tool,key:references.key(tool)}));
   const heading=text=>rows.push({id:"title/"+text,text});
   function list(node,prefix){
     if(node.children.length){
@@ -409,9 +416,9 @@ function renderStore(){
       for(const key of node.keys)rows.push({id:key,key,keys:node.keys});
     }
   }
-  if(working){workRows(rows,here.node.keys);if(rows.length===3)heading(L.nodata)}
-  else if(!here.node.keys.length)heading(L.nodata);
-  else list(here.node,[]);
+  if(working){workRows(rows,held.keys);if(rows.length===3)heading(L.nodata)}
+  else if(!held.keys.length)heading(L.nodata);
+  else list(held,[]);
   grid.className=working?"stacks":mode;
   viewport.reconcile(rows,({key,pile,text,tool,selection})=>{
     if(selection)return selectionBar();
@@ -489,16 +496,17 @@ async function startWarehouse(){
   const cancelPress=()=>{press=null};
   addEventListener("pointerdown",e=>{
     cancelPress();
-    if(drag||menu.active||e.button||!e.isPrimary||e.target.closest(".fullCard,#choice,dialog,.actLayer,.inspectMore"))return;
+    if(drag||menu.active||e.button||!e.isPrimary||e.target.closest(".fullCard,#choice,dialog,.actLayer,.inspectMore,.lootTray"))return;
     const tile=e.target.closest(".tile");
-    const dim=focusCards.length&&e.target.closest("#grid,#plans,#formation");
+    // 战利品摊着时仓库是背景：点它只收下，不会顺手打开底下那张。
+    const dim=e.target.closest(focusCards.length?"#grid,#plans,#formation":loot.active?"#grid,#plans":".none");
     if(!dim&&e.target.closest("button,input,select,.tile,.spreadRow")){
       if(!focusCards.length&&!e.target.closest(".spreadRow")&&!spread.owns(tile))spread.close();
       return;
     }
-    if(!focusCards.length&&!spread.active)return;
+    if(!focusCards.length&&!spread.active&&!loot.active)return;
     if(dim){e.preventDefault();e.stopPropagation()}
-    press={time:e.timeStamp,id:e.pointerId,x:e.clientX,y:e.clientY,detail:!!focusCards.length,pile:spread.active};
+    press={time:e.timeStamp,id:e.pointerId,x:e.clientX,y:e.clientY,detail:!!focusCards.length,loot:loot.active,pile:spread.active};
   },true);
   addEventListener("pointermove",e=>{
     if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>interactionGraph.timing.slop)cancelPress();
@@ -508,6 +516,7 @@ async function startWarehouse(){
     if(!p||p.id!==e.pointerId)return;
     const action=decideInput("background",{...p,cancelled:drag||menu.active||e.timeStamp-p.time>=interactionGraph.timing.menu||Math.hypot(e.clientX-p.x,e.clientY-p.y)>interactionGraph.timing.slop});
     if(action==="dismiss")dismiss();
+    if(action==="collect")loot.collect();
     if(action==="back")spread.back();
   },true);
   for(const event of ["pointercancel","lostpointercapture","resize"])addEventListener(event,cancelPress,true);
@@ -569,6 +578,7 @@ const backOneLevel=interactionGraph.registerBack({
   face:[()=>focusCards.some(c=>c.node?.back),()=>focusCards.findLast(c=>c.node?.back)?.node.flip()],
   fold:[()=>foldGroup.expanded,()=>foldGroup.set(false)],
   detail:[()=>["single","pair"].includes(desk.browse.state),()=>dismiss(focusCards.at(-1).key)],
+  loot:[()=>loot.active,()=>loot.collect()],
   spread:[()=>spread.active,()=>spread.back()],
   seat:[()=>position.state==="awaiting",()=>{clearPosition();renderFormation()}],
   work:[()=>working,()=>startWork(working)],
