@@ -75,14 +75,15 @@ main:has(#read:not([hidden])) #formation{visibility:hidden}
 @keyframes dealIn{from{opacity:.3;transform:translateY(16px)}}
 #bench:has(#multi:not([hidden])){display:flex;align-items:center}
 #bench:has(#multi:not([hidden])) #dock{flex:1;min-width:0}
-#multi:not([hidden]){position:relative;display:block;flex:none;margin:0 32px 6px 8px;width:84px;z-index:71}
+#multi:not([hidden]){position:relative;display:block;flex:none;margin:0 8px 6px 8px;width:84px;z-index:71}
 #multi>.tile{touch-action:none}
-#multi .pickCancel{position:absolute;right:-30px;top:-15px;font:22px pixel;min-width:34px;height:36px;color:#ffe3b9;text-shadow:1px 2px #100920}
+.pickActions .pickCancel{color:#ffb8a0}
 .pickActions{position:absolute;right:0;bottom:calc(100% + 12px);white-space:nowrap;display:flex;background:#191326;box-shadow:0 2px #996e47}
-.pickActions button{font-size:14px;padding:7px}
+.pickActions button{font-size:14px;padding:7px 9px}
+@media(max-width:720px){.pickActions button{min-height:40px}}
 .tile:is([data-pick="all"],[aria-pressed="true"])>canvas{filter:drop-shadow(0 0 4px #ffca54)}
 @media(max-width:720px){
- #multi:not([hidden]){width:60px;margin-right:27px}
+ #multi:not([hidden]){width:60px}
  #bench:has(#multi:not([hidden])) #dock{padding-inline:10px}
 }
 
