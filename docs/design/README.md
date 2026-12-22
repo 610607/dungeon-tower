@@ -6,7 +6,7 @@
 
 [职业固有槽（建议）](72-innate-slots.md)
 
-[符文：一枚就是一句（建议）](73-target-slot.md)
+[词条句：时机和效果自己拼，目标随机（建议）](73-target-slot.md)
 
 [牌桌返回路径与城务交互样机](69-card-return-city.md)
 
