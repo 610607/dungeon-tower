@@ -32,7 +32,7 @@ async function run(browser,phone){
     assert.equal(await p.evaluate(()=>desk.actions.state),"closed");
   };
   await p.goto((process.env.WAREHOUSE_URL||"http://127.0.0.1:8713/warehouse.html")+"?sample=1&rescue=1");
-  await loc("#dock [data-entry]").waitFor();
+  await loc("#dock [data-entry]").waitFor();await require("./hand-open")(p);
   const shot=async name=>{
     await wait(560);
     if(process.env.CARD_SHOTS)await p.screenshot({path:process.env.CARD_SHOTS+"/"+(phone?"phone":"desktop")+"-"+name+".png"});

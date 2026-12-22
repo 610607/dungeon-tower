@@ -16,7 +16,7 @@ async function run(browser,phone){
     if(phone)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);
     await p.waitForTimeout(150);
   };
-  await source.waitFor();
+  await source.waitFor();await require("./hand-open")(p);
   const owner=()=>p.evaluate(()=>catalog[hand.entries[0]].owner);
   const uid=await p.evaluate(()=>catalog[hand.entries[1]].uid);
   await tap(fox,true);await tap(source);

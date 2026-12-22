@@ -9,7 +9,9 @@ async function exercise(browser,m){
  p.on("pageerror",e=>{console.log(e.message.slice(0,160));errors.push(e.message)});
  await p.goto(process.env.TABLE_URL||"http://127.0.0.1:8713/");
  const f=await (await p.waitForSelector("#card-table")).contentFrame();
- await f.waitForSelector("#dock .tile");
+ await f.waitForSelector("#grid .tile");await require("./hand-open")(f);
+ // 手牌开局是空的，先把要用的城务牌放进去
+ await f.evaluate(()=>{for(const id of ["rune","region","set"])add(references.key("city:"+id))});
  if(!process.env.SEEDED)await p.evaluate(()=>__T.edit(s=>{
    s.feats??={};s.runes??={};s.feats.tab_rune=1;s.feats.tab_region=1;s.runes.drop_rate_1=4;s.runes.auto_open_1=1;
    s.magic=34560;s.autoOpenOn=false;s.heatMax={village:5};s.heat={village:2};s.open=["village","border"];

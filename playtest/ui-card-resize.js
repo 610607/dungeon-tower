@@ -4,7 +4,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict");
  try{
  const p=await b.newPage({viewport:{width:1240,height:790}});
  const errors=[];p.on("pageerror",e=>errors.push(e.message));
- await p.goto(process.env.WAREHOUSE_URL||"http://127.0.0.1:8713/warehouse.html?sample=1");await p.waitForSelector("#dock [data-entry='3']");await p.waitForTimeout(530);
+ await p.goto(process.env.WAREHOUSE_URL||"http://127.0.0.1:8713/warehouse.html?sample=1");await p.waitForSelector("#dock [data-entry='3']");await require("./hand-open")(p);await p.waitForTimeout(530);
  const pos=async i=>p.locator('#dock [data-entry="'+i+'"]').boundingBox();
  const a=await pos(0),t=await pos(1);
  await p.mouse.move(a.x+a.width/2,a.y+38);await p.mouse.down();

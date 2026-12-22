@@ -37,7 +37,7 @@ function mountFavorites(){
       return;
     }
     tray=el("section",null,null,"favorites");tray.dataset.row="single";
-    $("#trail").after(tray);
+    $("header").after(tray);
     dispose=session.extend("favorites",tray,interactionGraph.extensions.favorites,{
       returns:over=>shelf.contains(over)||over?.closest("#trail button:first-child"),
       resolve(d,over){

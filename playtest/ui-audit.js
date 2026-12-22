@@ -98,7 +98,7 @@ async function tableScreens(b, res) {
     p.on('pageerror', e => errs.push(e.message));
     await p.goto('file://' + path.join(root, 'dist/index.html'));
     const f = await (await p.waitForSelector('#card-table', { timeout: 30000 })).contentFrame();
-    await f.waitForSelector('#dock .tile', { timeout: 30000 });
+    await f.waitForSelector('#grid .tile', { timeout: 30000 });
     const tap = async sel => { await f.locator(sel).first()[phone ? 'tap' : 'click']({ timeout: 5000 }); await p.waitForTimeout(400); };
     await tap('#formation [data-tool=watch]');
     const check = async name => {

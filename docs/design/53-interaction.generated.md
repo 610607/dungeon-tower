@@ -271,6 +271,19 @@ flowchart TD
 | `peer` | blocked |
 | `*` | withdraw |
 
+### dock
+
+| 条件 | 动作 |
+|---|---|
+| `picking` | raise |
+| `empty carrying` | lower |
+| `empty` | hide |
+| `near` | raise |
+| `opened` | raise |
+| `menu` | raise |
+| `focus` | raise |
+| `*` | lower |
+
 ### collection
 
 | 条件 | 动作 |
@@ -356,6 +369,7 @@ flowchart TD
 | scrub | 190 |
 | aim | 155 |
 | reveal | 520 |
+| settle | 240 |
 | slop | 7 |
 | pull | 16 |
 | cycle | 38 |
@@ -593,6 +607,19 @@ stateDiagram-v2
   [*] --> s_rest
   s_rest --> s_moving: wake
   s_moving --> s_rest: settle
+```
+
+## dock
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_raised
+  s_raised --> s_low: lower
+  s_raised --> s_away: hide
+  s_low --> s_raised: raise
+  s_low --> s_away: hide
+  s_away --> s_raised: raise
+  s_away --> s_low: lower
 ```
 
 ## actions

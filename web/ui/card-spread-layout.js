@@ -9,7 +9,9 @@ function spreadGeometry({width,height,cx,cy,cardWidth,count,single,left,right,in
   const reserved=Math.min(2,cols-1);
   const fit=room/(1+reserved*1.05+(cols-1-reserved)*.52);
   const fullHeight=Math.max(1,(height-inset-2*pad-6)*112/152);
-  const w=rail?Math.min(fullHeight,clamp(fit,58,122)):single?cardWidth:clamp(cardWidth*.91,88,138);
+  // 两行放不下时缩小到都露全，不把第二行切掉半截；再矮才滚动。
+  const both=(height-inset-2*pad)/(1+(rows-1)*1.06)*112/152;
+  const w=rail?Math.min(fullHeight,clamp(fit,58,122)):single?cardWidth:Math.min(clamp(cardWidth*.91,88,138),rows>1?Math.max(60,both):Infinity);
   const h=w*152/112,stride=h*1.06;
   const edge=n=>single&&n?Math.min(room*.21,w*(.95+.64*(n-1))):0;
   const budget=room-edge(left)-edge(right);

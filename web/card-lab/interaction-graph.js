@@ -42,6 +42,8 @@ const interactionGraph=(()=>{
   define("gauges",{hidden:{show:"frozen"},frozen:{resume:"live",hide:"hidden"},live:{freeze:"frozen",hide:"hidden"}});
   // 卡牌物理：有牌在动才有帧循环，全部停稳回到 rest。
   define("motion",{rest:{wake:"moving"},moving:{settle:"rest"}});
+  // 手牌的高低：空着收起，有牌露半截，碰到再抬起。
+  define("dock",{raised:{lower:"low",hide:"away"},low:{raise:"raised",hide:"away"},away:{raise:"raised",lower:"low"}});
   define("actions",{closed:{hold:"pressed",open:"open"},pressed:{release:"open",close:"closed"},
     open:{more:"more",close:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed"},
     choosing:{back:"open",close:"closed"}});
@@ -63,7 +65,7 @@ const interactionGraph=(()=>{
     item:["host","equip","lock","junk","merge","scrap"],glyph:["attach","lock","scrap"]
   };
   const lanes={mob:"fight",item:"equip",boss:"lead"};
-  const timing={arm:195,menu:500,scrub:190,aim:155,reveal:520,slop:7,pull:16,cycle:38,floorSwipe:28,pinch:32};
+  const timing={arm:195,menu:500,scrub:190,aim:155,reveal:520,settle:240,slop:7,pull:16,cycle:38,floorSwipe:28,pinch:32};
   const tables={
     encounter:[["live marked","unmark"],["live !open","inspect"],["live !allowed","closed"],["live full","full"],
       ["live","mark"],["!priced","release"],["!unlocked","locked"],["!enough","poor"],["duplicate leader","soul"],["leader","boss"],["*","mob"]],
@@ -94,6 +96,8 @@ const interactionGraph=(()=>{
     socket:[["!attach","pass"],["!open","blocked"],["same","blocked"],["*","socket"]],
     formation:[["slot fits","deploy"],["slot","blocked"],["!field","pass"],["bag","withdraw"],
       ["!shelf","pass"],["same","withdraw"],["peer compatible","swap"],["peer","blocked"],["*","withdraw"]],
+    // 手牌抬不抬：碰到、正在多选、手牌里的堆或菜单开着、键盘停在上面才抬；一张都没有就收起，拖着牌时露出来接。
+    dock:[["picking","raise"],["empty carrying","lower"],["empty","hide"],["near","raise"],["opened","raise"],["menu","raise"],["focus","raise"],["*","lower"]],
     collection:[["rim","blocked"],["other !batch !path !same","compose"],["!dock","pass"],
       ["center selected","blocked"],["center single","pair"],["center pile","inside"],["*","place"]],
     work:[["peer other","reorder"],["peer","blocked"],["parent back","extractPlan"],
