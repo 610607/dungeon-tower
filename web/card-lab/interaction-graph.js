@@ -88,7 +88,9 @@ const interactionGraph=(()=>{
     hold:[["folio","none"],["!touch","none"],["rim !rows","scrub"],["!full !rail","arm"],["*","none"]],
     context:[["folio","none"],["touch !batch !extract !temporary !rim","menu"],["touch pull","menu"],["*","none"]],
     material:[["!supported","blocked"],["locked","blocked"],["protected","blocked"],["!stored","blocked"],["*","eligible"]],
-    hover:[["gauge","status"],["rim","socket"],["row","preview"],["temporary","ignore"],["pile","spread"],["*","preview"]],
+    hover:[["gauge","status"],["rim","socket"],["row","preview"],["temporary","ignore"],["pile","warm"],["*","preview"]],
+    // 拖着牌停在别的牌堆上，停够 timing.reveal 那一堆才摊开。所有牌都一样。
+    dwell:[["!pile","none"],["own","none"],["rested","reveal"],["*","wait"]],
     // 点战场上的牌：手指点在状态图标上看状态，鼠标悬停就看得到，点下去照旧打开详情。
     fieldTap:[["gauge touch","status"],["*","open"]],
     // 新牌怎样算看过：打开详情，在摊开的牌堆里摆出来过，或者已经上场。
@@ -109,14 +111,18 @@ const interactionGraph=(()=>{
       ["full bottom !grab","dismiss"],["*","normal"]],
     socketTap:[["!hit !glyph","normal"],["hit !open","blocked"],["same","clear"],["complement","attach"],["*","select"]],
     leafSocket:[["compatible","insert"],["*","blocked"]],
-    socket:[["!attach","pass"],["!open","blocked"],["same","blocked"],["*","socket"]],
+    // 拔出的符文：松在仓库、手牌任何地方，或战场的空白处，都回仓库。
+    release:[["store","release"],["field !card","release"],["*","pass"]],
+    socket:[["!attach","pass"],["pile","blocked"],["!open","blocked"],["same","blocked"],["*","socket"]],
     formation:[["slot fits","deploy"],["slot","blocked"],["!field","pass"],["bag","withdraw"],
       ["!shelf","pass"],["same","withdraw"],["peer compatible","swap"],["peer","blocked"],["*","withdraw"]],
     // 手牌抬不抬：碰到、正在多选、手牌里的堆或菜单开着、键盘停在上面才抬；一张都没有就收起，拖着牌时露出来接。
     dock:[["picking","raise"],["empty carrying","lower"],["empty","hide"],["near","raise"],["opened","raise"],["menu","raise"],["focus","raise"],["*","lower"]],
     // 牌用整张还是名签：手牌压低时用名签，拿起来就是整张。变的过程是连续的数，不进状态机。
     form:[["lifted","full"],["hand low","tab"],["*","full"]],
-    collection:[["rim","blocked"],["chest !dock","pass"],["other !batch !path !same","compose"],["!dock","pass"],
+    // 停出来的那一堆：松在一张上就和它成堆，松在空隙就和整堆成堆；手牌里的堆插进松手的位置。
+    collection:[["rim","blocked"],["chest !dock","pass"],["member nested","inside"],["member !batch !path !same","compose"],
+      ["gap nested","inside"],["gap !batch !path","compose"],["other !batch !path !same","compose"],["!dock","pass"],
       ["center selected","blocked"],["center single","pair"],["center pile","inside"],["*","place"]],
     work:[["peer other","reorder"],["peer","blocked"],["parent back","extractPlan"],
       ["excluded","pass"],["plan usable","appendPlan"],["plan","blocked"],["ref create live","snapshot"],
@@ -199,7 +205,8 @@ const interactionGraph=(()=>{
       if(source==="borrowed")steps.push([m.pile,"borrow"]);
     }
     if(!registry.dispatch(...steps))return null;
-    return {restore,selected:m.choice.state==="selected"};
+    // 从摊开的牌堆里抽走一张并落位，那一堆回到抽之前的 open。
+    return {restore,reopen:committed&&source==="open",selected:m.choice.state==="selected"};
   }
   const reviewTargets=["allocate","consume"];
   function decide(rules,facts){
