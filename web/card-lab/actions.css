@@ -204,3 +204,10 @@ main:has(#read:not([hidden])) .lootTray{visibility:hidden}
 .statusLeaf{position:fixed;left:0;top:0;z-index:700;pointer-events:none;image-rendering:pixelated;opacity:0;transform:translate(calc(var(--x,0px) + var(--dx,0px)),calc(var(--y,0px) + var(--dy,0px)))}
 .statusLeaf.on{opacity:1;transform:translate(var(--x),var(--y));transition:transform .19s cubic-bezier(.2,1.25,.4,1),opacity .12s}
 @media(prefers-reduced-motion:reduce){.statusLeaf.on{transition:none}}
+/* 对比：直接换上 */
+/* 盖在顶栏上，要有底色，否则和顶栏的字叠在一起 */
+#difference:not([hidden]){align-items:center;top:2px;padding:0 0 0 14px;min-height:32px;background:#17121f;border:1px solid #6b5533;border-radius:6px}
+#difference:not([hidden]):not(:has(.swapIn)){padding-right:14px}
+#difference .swapIn{pointer-events:auto;cursor:pointer;color:#201329;background:#ffd18a;border:0;border-radius:4px;min-height:32px;padding:0 18px;font-size:16px;text-shadow:none}
+#difference .swapIn:hover{background:#ffe3b0;color:#201329}
+@media(max-width:720px){#difference:not([hidden]){left:50%;top:8px;padding-left:8px;max-width:calc(100vw - 10px)}#difference .swapIn{min-height:44px;padding:0 12px;font-size:14px}}

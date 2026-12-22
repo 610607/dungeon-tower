@@ -77,6 +77,8 @@ const interactionGraph=(()=>{
     background:[["cancelled","pass"],["detail","dismiss"],["loot","collect"],["pile","back"],["*","pass"]],
     // 点宝箱：翻到一半先落定，有箱就开，没箱看上一批。
     packTap:[["all packs","all"],["revealing packs","next"],["revealing","settle"],["auto !shown","review"],["shown packs","next"],["packs","open"],["shown","collect"],["loot","review"],["*","empty"]],
+    // 对比时有没有“换上”：基准在场、候选不在场、同类，换进来的总是候选，和写出来的差别同一个方向。
+    exchange:[["pair kind placed stored","deploy"],["*","none"]],
     // 工具牌拿起来又放下、没落到能放的地方：手抖了一下算点；宝箱放回原处或拖进仓库都算开。
     letGo:[["self near","tap"],["chest self","tap"],["chest shelf","tap"],["*","pass"]],
     anchor:[["pair body !grab","anchor"],["*","pass"]],

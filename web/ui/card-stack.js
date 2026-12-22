@@ -410,7 +410,9 @@ function createSpread({machine,render,blocked,hidePreview,singleRow,topInset=()=
     row.panX=shape.panX;row.panY=shape.panY;
     row.classList.toggle("pannable",row.panX||row.panY);
     row.classList.toggle("rail",shape.rail);
-    row.style.cssText='left:'+(r.x+host.scrollLeft)+'px;top:'+(r.y+host.scrollTop)+'px;width:'+r.w+'px;height:'+r.h+'px;--card:'+w+'px';
+    row.style.cssText='left:'+(r.x+host.scrollLeft)+'px;top:'+(r.y+host.scrollTop)+'px;width:'+r.w+'px;height:'+r.h+'px;--card:'+w+'px'+
+      // 牌还在飞时位置靠变换挪，浏览器会按挪过的位置缩小可滚范围，把滚动清零。范围由这里定死。
+      ';--wide:'+(r.w+(row.panX?shape.overflow:0))+'px;--deep:'+(row.panY?Math.max(r.h,...cards.map(c=>c.y+h+12)):r.h)+'px';
     for(const [i,n] of nodes.entries()){
       const c=cards[i];
       n.style.left=c.x+"px";n.style.top=c.y+"px";

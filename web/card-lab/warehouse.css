@@ -71,6 +71,7 @@ header nav button.active{background:linear-gradient(transparent,#b56b2926)}
 #grid .pile span{color:#e1c198}
 .spreadRow{position:absolute;z-index:50;overflow:clip;overflow-clip-margin:96px;scrollbar-width:none;touch-action:none;pointer-events:auto;cursor:grab;overscroll-behavior:contain}
 .spreadRow.pannable{overflow:hidden}
+.spreadRow.pannable::after{content:"";position:absolute;left:0;top:0;width:var(--wide);height:var(--deep);pointer-events:none;visibility:hidden}
 .spreadRow::-webkit-scrollbar{display:none}
 #shelf .spreadRow .tile,#dock .spreadRow .tile{position:absolute;width:var(--card);margin:0;touch-action:none}
 .spreadRow .tile span,.unpacked>canvas,.yielding>span{visibility:hidden}
