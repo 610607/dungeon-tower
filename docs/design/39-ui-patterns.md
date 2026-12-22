@@ -10,6 +10,15 @@
 
 调研的原始笔记在项目文件夹：`tower-stash-layout/research-idle-card.md`（挂机、卡牌）、`research-arpg-guidelines.md`（ARPG、通用规范）。
 
+### 找参考图：OpenGame 界面库
+
+仓库的 `.mcp.json` 接了 [OpenGame 界面库](https://opengame.io/gui)（远程 MCP `https://gui.opengame.io/mcp`，不用账号和密钥）。在这个仓库里开的会话按名字 `opengame-gui` 用，本机第一次用要在 `claude` 里点一次同意：`search_screens` 搜单张，`search_sets`、`get_set` 看一整套，`get_screen` 看图，`list_types` 列筛选项。会话里没有这几个工具时，用同一份数据的网址：`https://gui.opengame.io/v1/search?q=balatro&type=hud`，参数见[它的说明](https://github.com/opengamehq/game-ui-database)。
+
+- **图是 AI 画的概念图，不是游戏截图。** 每套注明仿哪款游戏，布局大体像，细节（数字、按钮、多出来的框）会画错。证据等级记【概念图】，排在【惯例】后面：只用来想布局和主次，不能拿来证明“某游戏就是这么做的”。要证明，另找官方资料或实机截图。
+- 全是 1920×1080 横屏，没有手机竖屏。手机布局看本页 2.8。
+- 按游戏名搜最准（Slay the Spire、Balatro、Marvel Snap、Hearthstone、Teamfight Tactics、Vampire Crawlers、TBH）。按 `idle`、`deck` 这类词搜，多半对不上。
+- 图不进仓库，也不进游戏。许可允许免费用，但里面仿的角色和标志是别家的。方案页里引用写明“概念图”和仿的游戏。
+
 ## 一、八条总规矩
 
 1. **一屏一个主角。** 当前页签要做的那件事占最大的一块，辅助的东西放旁边或收起来。别把大块给装饰或空着的说明。【规范】Material 的“辅助栏”主区约三分之二；【官方】Diablo Immortal 的 PC 版把 HUD 缩小，给画面让地方。
