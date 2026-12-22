@@ -84,11 +84,11 @@
     }
     return o && o.nm != null && LOC.adv_names ? LOC.adv_names[o.nm % LOC.adv_names.length] : "";
   };
-  // ---------- 词条句（06b）：每句三个位置 做什么 · 条件 · 时机 ----------
+  // ---------- 词条句（73-target-slot.md）：每句三个位置 效果 · 目标 · 时机（存档键 do、cond、when） ----------
   const POS = ["do", "cond", "when"];
   const slotOf = (ln, p) => ln[POS[p]] || {};
   // 现在生效的值：盖着的符文，没有就是默认值
-  const slotEff = sl => sl.rune ? { id: sl.rune.id, v: sl.rune.v || 1, rare: false, rune: sl.rune } : { id: sl.def || "", v: sl.dv || 1, rare: !!sl.rare, rune: null };
+  const slotEff = (sl, p) => sl.rune ? { id: [sl.rune.id, sl.rune.aim, sl.rune.when][p], v: sl.rune.v || 1, rare: false, rune: sl.rune } : { id: sl.def || "", v: sl.dv || 1, rare: !!sl.rare, rune: null };
   const tierK = v => 1 + ((v || 1) - 1) * (B.tier_step ?? 0.25);
   // 这件的出手规模：道具按装备，部下按攻击 × mob_glyph_k
   function linePow(o) {
@@ -97,42 +97,49 @@
     return G.pw() * G.itemSc(o) * (B.item_dmg_k ?? 1);
   }
   const EV_OF = id => t("ev." + id);
+  // 伤害写成具体的数；符文还没镶上时不知道规模，写倍数
+  const runeHit = (n, v, o) => o.loose ? Math.round((n || 1) * tierK(v) * 10) / 10 + "×" : Math.round((n || 1) * tierK(v) * linePow(o));
+  // 目标：冒险者自己的句子，“冒险者”换成守方单位
+  function aimText(id, o, brief) {
+    const a = DATA.aims.find(x => x.id === id);
+    return a ? t((brief ? "aim_brief." : "aim.") + id, { n: a.n || 1, foe: t(o?.kind && G.KINDS[o.kind] ? "line.foe_ours" : "line.foe_adv") }) : t("line.empty");
+  }
+  // 符文名：时机类·效果类
+  const glyphName = gl => t("wc." + (gl.when === "pulse" ? "steady" : G.AFFIX[gl.when]?.wc)) + "·" + t("ec." + G.AFFIX[gl.id]?.ec);
   // 一个位置读成一句短话（不带位置名）
   function posText(p, e, o, brief=false) {
     const prefix=brief?"brief.":"line.";
-    if (!e.id) return p === 2 ? t(o.kind || G.gearKind(o) === "mob" ? "line.when_none_mob" : "line.when_none_item") : t("line.empty");
+    if (!e.id || e.id === "pulse") return p !== 2 ? t("line.empty") : t(o.loose ? "line.when_pulse" : o.kind || G.gearKind(o) === "mob" ? "line.when_none_mob" : "line.when_none_item");
+    if (p === 1) return aimText(e.id, o, brief);
     if (e.rare) {
       const R = (G.RARE || {})[e.id] || {};
-      return t("line.rare_" + e.id, { n: p === 0 ? Math.round((R.n || 1) * tierK(e.v) * linePow(o)) : (R.nth || R.deep + 1 || ""), p: Math.round((R.k || 0) * 100) });
+      return t("line.rare_" + e.id, { n: R.nth || (R.elem ? runeHit(R.n, e.v, o) : Math.max(1, Math.round((R.n || 1) * tierK(e.v)))) });
     }
     const A = G.AFFIX[e.id]; if (!A) return e.id;
     const tag = kwSt(e.id);
     if (p === 0) {
       if (A.fam === "event") return t(prefix + "do_event", { ev: EV_OF(e.id) });
       const n = (A.n || 1) * tierK(e.v);
-      return A.elem ? t(prefix + "do_hit", { n: Math.round(n * linePow(o)), elem: kwDmg(A.elem) }) : t(prefix + "do_tag", { n: Math.max(1, Math.round(n)), tag });
+      return A.elem ? t(prefix + (A.elem === "gold" ? "do_gold" : "do_hit"), { n: runeHit(A.n, e.v, o), elem: kwDmg(A.elem), tag }) : t(prefix + "do_tag", { n: Math.max(1, Math.round(n)), tag });
     }
-    if (p === 1) return A.fam === "event" ? t(prefix + "cond_event", { ev: EV_OF(e.id), p: r2((A.k || 0.1) * tierK(e.v) * 100) }) : t(prefix + "cond_state", { tag, p: r2((A.k || 0.1) * tierK(e.v) * 100) });
-    return A.fam === "event" ? t(prefix + "when_event", { ev: EV_OF(e.id) }) : t(prefix + "when_state", { tag });
+    return A.fam === "event" ? t(prefix + "when_event", { ev: t("when_ev." + e.id) }) : t(prefix + "when_state", { tag });
   }
-  // 一句词条句：时机，做什么；条件（条件是加成，放在后面读：“……时，造成 29 火伤害；目标生命低于一半时，效果翻倍”）
-  const slotHead = () => `<span class="slot-matrix slot-head"><span></span>${[2,0,1].map(p=>`<span>${t("line.pos_"+POS[p])}</span>`).join("")}</span>`;
+  // 一句词条句，按时机、目标、效果排
+  const slotHead = () => `<span class="slot-matrix slot-head"><span></span>${[2,1,0].map(p=>`<span>${t("line.pos_"+POS[p])}</span>`).join("")}</span>`;
   function slotRow(o,ln,i,mark="") {
-    const cells=[2,0,1].map(p=>{
-      const e=slotEff(slotOf(ln,p));
-      return `<span${e.rune?' class="slot-rune"':""}>${p===1&&!e.id?"–":posText(p,e,o,true)}</span>`;
+    const cells=[2,1,0].map(p=>{
+      const e=slotEff(slotOf(ln,p),p);
+      return `<span${e.rune?' class="slot-rune"':""}>${posText(p,e,o,true)}</span>`;
     });
     return `<span class="slot-matrix"><b>${["Ⅰ","Ⅱ","Ⅲ"][i]||i+1}</b>${cells.join("")}</span>${mark?`<small>${mark}</small>`:""}`;
   }
   // 开着的位置数（按稀有度）
   const openN = o => Math.min(3, (B.line_open || [])[Math.min((B.line_open || []).length - 1, rarOf(G.gearKind(o), o))] || 0);
-  // 符文本身：放进三个位置分别是什么
+  // 符文本身的三行
   function runeEffects(gl) {
-    const A = G.AFFIX[gl.id]; if (!A) return [];
-    const fake = { id: gl.id, v: gl.v || gl.t || 1 };
-    const o = { lines: [], rar: 0, id: "" };
-    const pw = A.elem ? t("brief.do_hit", { n: Math.round((A.n || 1) * tierK(fake.v) * 10) / 10 + "×", elem: kwDmg(A.elem) }) : null;
-    return [2,0,1].map(p=>({label:t("line.pos_"+LPOS[p]),text:p===0&&pw?pw:posText(p,fake,o,true)}));
+    if (!G.AFFIX[gl.id]) return [];
+    const o = { loose: true, lines: [], rar: 0, id: "" };
+    return [2,1,0].map(p => ({ label: t("line.pos_" + LPOS[p]), text: posText(p, slotEff({ rune: gl }, p), o, true) }));
   }
   function runeText(gl) {
     return runeEffects(gl).map(e=>e.label+"："+e.text).join("<br>") || gl.id;
@@ -156,7 +163,7 @@
   function gearSig(kind, o) {
     const ops = [];
     for (const ln of o.lines || []) {
-      const e = slotEff(ln.do || {}); if (!e.id) continue;
+      const e = slotEff(ln.do || {}, 0); if (!e.id) continue;
       if (e.rare) { const R = (G.RARE || {})[e.id] || {}; if (R.elem) ops.push({ hit: R.elem }); if (R.tag) ops.push({ tag: R.tag }); if (R.mul) ops.push({ tag: R.mul }); continue; }
       const A = G.AFFIX[e.id]; if (!A || A.fam !== "state") continue;
       ops.push(A.elem ? { hit: A.elem } : { tag: e.id });
@@ -166,7 +173,7 @@
   }
   // 旧名字留着：符文的说明和符文面
   const affixText = gl => runeText(gl);
-  const affixFace = gl => gl ? t("affix_name." + gl.id) + (gl.talent == null ? "" : "·" + t("trait_name_" + gl.talent)) : "";
+  const affixFace = gl => gl ? glyphName(gl) + (gl.talent == null ? "" : "（" + t("trait_name_" + gl.talent) + "）") : "";
   // 相性（12-16 甲）：单位身上的 aff_<标签> 特质，加上本层层主领域给我方的那一种。返回标签 id 的集合
   function affTags(kind, o, fi) {
     const s = new Set();

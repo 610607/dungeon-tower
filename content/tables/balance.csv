@@ -13,7 +13,7 @@
 其他,revive_lord_step,0.96,
 其他,side_x,1,
 其他,skill_slot_costs,"[0, 700, 3500]",
-其他,source_pool,"{""novice"": [[""spikes"", ""skeleton""], [""hurt"", ""attack""]], ""hunter"": [[""spikes"", ""skeleton""], [""hurt"", ""attack""]], ""merchant"": [[""chest"", ""wisp_t""], [""laden"", ""leave""]], ""torchbearer"": [[""brazier"", ""barrel""], [""burn"", ""oil""]], ""priest"": [[""shroom"", ""slime""], [""heal"", ""poison""]], ""exorcist"": [[""bell"", ""bannerman""], [""fear"", ""flee""]], ""templar"": [[""cold_spring"", ""icicle""], [""ice"", ""enter""]], ""mage"": [[], [""cast""]], ""bounty"": [[], [""down""]], ""noble"": [[], [""rise""]]}",职业偏好的装备和符文
+其他,source_pool,"{""novice"": [[""spikes"", ""skeleton""], [""blade"", ""echo""]], ""hunter"": [[""spikes"", ""skeleton""], [""blade"", ""echo""]], ""merchant"": [[""chest"", ""wisp_t""], [""wealth"", ""echo""]], ""torchbearer"": [[""brazier"", ""barrel""], [""flame""]], ""priest"": [[""shroom"", ""slime""], [""echo"", ""plague""]], ""exorcist"": [[""bell"", ""bannerman""], [""dread"", ""echo""]], ""templar"": [[""cold_spring"", ""icicle""], [""frost"", ""echo""]], ""mage"": [[], [""echo""]], ""bounty"": [[], [""echo""]], ""noble"": [[], [""echo""]]}",职业偏好的装备和符文
 其他,source_weight,3,偏好装备权重倍率
 冒险者,armor_pct,"[0, 0.2, 0.3, 0.5]",护甲 0–3 档的物理减免
 冒险者,brave_sp,2,勇敢：士气倍数
@@ -138,7 +138,6 @@
 装备等级,ilvl_raid,1,勇者小队掉落等级 +几
 装备等级,ilvl_spread,"[-2, 2]",掉落等级上下浮动
 词条句,down_cap,10,每倒下一个增强的次数上限
-词条句,event_cap,10,按事件次数加成的次数上限
 道具,item_cd_s,3,
 道具,item_dmg_k,0.4,
 道具,item_enh_magic_max,10,

@@ -56,7 +56,7 @@ impl Game {
             ls.len().hash(h);
             for l in ls {
                 for i in 0..3 {
-                    let (id, v, _) = l.pos(i).eff();
+                    let (id, v, _) = l.pos(i).eff(i);
                     id.as_str().hash(h);
                     num(h, v);
                 }

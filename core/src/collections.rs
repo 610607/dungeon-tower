@@ -33,8 +33,12 @@ fn apply_labels(rows: &mut Rows, labels: &std::collections::BTreeMap<String, Vec
     }
 }
 
-fn glyph(rows: &mut Rows, g: &Glyph, owner: Option<(Uid, usize)>) {
-    rows.insert(format!("glyph:{}",g.uid),json!({"uid":g.uid,"kind":"glyph","id":g.id,"tags":[g.id],
+fn glyph(rows: &mut Rows, g: &Glyph, name: String, owner: Option<(Uid, usize)>) {
+    let mut tags = vec![g.id];
+    if g.when != g.id && g.when != "pulse" {
+        tags.push(g.when);
+    }
+    rows.insert(format!("glyph:{}",g.uid),json!({"uid":g.uid,"kind":"glyph","id":name,"effect":g.id,"when":g.when,"aim":g.aim,"offer":g.offer,"tags":tags,
         "rarity":g.t.to_i64()-1,"talent":g.talent,"owner":owner,"location":if owner.is_some(){"socket"}else{"bag"},
         "locked":g.lock.unwrap_or(false),"v":g.v}));
 }
@@ -48,10 +52,19 @@ fn collect(ops: &[Op], tags: &mut BTreeSet<String>) {
     }
 }
 impl Game {
+    /// 符文名 = 时机类-效果类（界面按这个分堆、取名）。
+    pub(crate) fn glyph_name(&self, g: &Glyph) -> String {
+        let wc = if g.when == "pulse" {
+            crate::id::Id::of("steady")
+        } else {
+            self.db.affix(g.when).wc
+        };
+        format!("{wc}-{}", self.db.affix(g.id).ec)
+    }
     fn card_rows(&self) -> Rows {
         let mut rows = Rows::new();
         for g in &self.s.glyphs {
-            glyph(&mut rows, g, None)
+            glyph(&mut rows, g, self.glyph_name(g), None)
         }
         for gear in self
             .s
@@ -102,12 +115,12 @@ impl Game {
             for (n, l) in lines.iter().enumerate() {
                 for p in 0..3 {
                     let slot = l.pos(p);
-                    let (tag, _, _) = slot.eff();
-                    if !tag.is_empty() {
+                    let (tag, _, _) = slot.eff(p);
+                    if p != 1 && !tag.is_empty() && tag != "pulse" {
                         tags.insert(tag.to_string());
                     }
                     if let Some(g) = &slot.rune {
-                        glyph(&mut rows, g, Some((uid, n * 3 + p)))
+                        glyph(&mut rows, g, self.glyph_name(g), Some((uid, n * 3 + p)))
                     }
                 }
             }
@@ -212,6 +225,8 @@ impl Game {
             self.s.items.push(it);
             for name in ["ice", "burn", "poison", "fear", "attack"] {
                 let mut g = self.new_glyph(name, Fx::from(n % 6 + 1));
+                // 样本的时机和效果同类，名字固定，牌堆数不随种子变。
+                g.when = g.id.clone();
                 g.talent = Some(((n + n / 6) % 3) as u8);
                 self.s.glyphs.push(g);
             }
@@ -351,7 +366,7 @@ impl Game {
                 };
                 let mut pages = Vec::with_capacity(lines.len());
                 for (i, line) in lines.iter().enumerate() {
-                    let page = [(2, "when"), (0, "do"), (1, "cond")].map(|(pos, name)| {
+                    let page = [(2, "when"), (1, "cond"), (0, "do")].map(|(pos, name)| {
                         let addr = i * 3 + pos;
                         let slot = &line[name];
                         let rune = &slot["rune"];
@@ -361,7 +376,7 @@ impl Game {
                         let (id, v) = if rune.is_null() {
                             (&slot["def"], &slot["dv"])
                         } else {
-                            (&rune["id"], &rune["v"])
+                            (&rune[["id", "aim", "when"][pos]], &rune["v"])
                         };
                         json!({"pos":addr,"open":open,"id":id,"v":v,"rune":rune["uid"]})
                     });
@@ -397,8 +412,13 @@ pub fn compare_projected(input: Value) -> Value {
                     }
                 }
             }
-        } else if a["id"] != b["id"] || a["v"] != b["v"] {
-            diff.extend([0, 1, 2]);
+        } else {
+            // 符文三行的显示顺序：时机、目标、效果。阶只影响效果
+            for (j, k) in ["when", "aim", "effect"].into_iter().enumerate() {
+                if a[k] != b[k] || (j == 2 && a["v"] != b["v"]) {
+                    diff.push(j);
+                }
+            }
         }
         json!({"stats":stats,"diff":diff})
     };

@@ -100,7 +100,7 @@
   const NARROW = () => !WIDE();
   // 使用槽位的真实效果 ID 配对，同名行按次消费。不同维度同时变化时不判优劣。
   function compareLines(a,b) {
-    const rows=o=>(o.lines||[]).map(line=>LPOS.map(p=>slotEff(line[p]||{})));
+    const rows=o=>(o.lines||[]).map(line=>LPOS.map((k,p)=>slotEff(line[k]||{},p)));
     const old=rows(a),next=rows(b),used=new Set(),prev=[],after=[];
     old.forEach((row,i)=>{
       const j=next.findIndex((r,j)=>!used.has(j) && r.every((eff,p)=>eff.id===row[p].id));

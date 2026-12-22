@@ -25,7 +25,8 @@ python3 docs/design/tools/export.py   # 重导策划案的只读表和曲线表�
 | `bosses.csv` | 一个层主 | `hp`、`atk`、`aspd`、`skill.cd` 技能冷却 |
 | `sentences.csv` | 句子里的一个数 | `值`。`路径` 说它在哪句的哪个位置，`上下文` 是那一句 |
 | `reactions.csv` | 一条反应 | `harm` 生命伤害、`fear` 士气伤害、`harm_per` 每层伤害、`burn` 燃烧层数、`mult` 倍率、`mult_per` 每层倍率 |
-| `affixes.csv` | 一个符文 | `range` 1 阶和满阶的数、`lv` 解锁等级 |
+| `affixes.csv` | 一种状态或事件，提供时机和效果 | `range` 1 阶和满阶的数、`lv` 解锁等级 |
+| `aims.csv` | 词条句的一种目标 | `tier` 哪一档稀有度能随机到、`w` 效果系数、`n` 个数 |
 | `talents.csv` | 一个天赋节点 | `costs` 每级价钱、`step` 每级加多少 |
 | `boss_talents.csv`、`boss_own.csv` | 层主专精 | `max` 级数、`step` 每级加多少 |
 | `rarity.csv` | 一档稀有度 | `item_rarity_mult` 倍数、`rarity_w` 掉落权重、`item_sockets`、`mob_sockets` 孔数、`dust_rarity` 分解魔石 |

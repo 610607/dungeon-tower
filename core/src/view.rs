@@ -120,6 +120,7 @@ impl Game {
             rng: self.rng.clone(),
             fx: Vec::new(),
             cas: engine::rules::chain::Cascade::new(0),
+            line_used: Default::default(),
             bands: Default::default(),
             nest: Default::default(),
             trace: Default::default(),

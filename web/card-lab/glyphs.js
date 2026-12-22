@@ -11,7 +11,7 @@ function readGlyphs({glyphs=[],mobs=[],items=[]}){
   for(const g of glyphs)add(g);
   for(const gear of [...mobs,...items]){
     for(const [page,line] of (gear.lines||[]).entries()){
-      for(const [i,slot] of ["effect","bonus","when"].entries()){
+      for(const [i,slot] of ["effect","target","when"].entries()){
         const part=[line.do,line.cond,line.when][i];
         add(part?.rune,{uid:gear.uid,page,slot,pos:3*page+i});
       }

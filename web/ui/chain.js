@@ -128,7 +128,7 @@
       const fix = miss.flatMap(bagFor), goes = fix.map(x => `<button class="sm" data-chaingo="${x.kind}:${x.o.uid}:${fi}">${nameOf(x.kind, x.o)}</button>`).join("");
       // 能补上的符文：附带这种伤害的，按名字数块数
       const gl = {}; for (const g of S().glyphs || []) if (miss.includes(g.id)) gl[g.id] = (gl[g.id] || 0) + 1;
-      const glh = Object.entries(gl).map(([id, n]) => `<button class="sm" data-chainfl="${fi}">${t("ch_glyph", { name: t("affix_name." + id), n })}</button>`).join("");
+      const glh = Object.entries(gl).map(([id, n]) => `<button class="sm" data-chainfl="${fi}">${t("ch_glyph", { name: t("ec." + G.AFFIX[id].ec), n })}</button>`).join("");
       idle.push(`<div class="ch-miss">${kwRx(r.id)} ${t("ch_miss", { what: miss.map(kwAny).join(" ") })}${fix.length || glh ? `<div class="ch-fix">${t("ch_bag")}${goes}${glh}</div>` : `<div class="ch-fix dim">${t("ch_bag_none")}</div>`}</div>`);
     }
     fired.sort((a,b)=>b.rate-a.rate);

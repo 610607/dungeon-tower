@@ -1129,7 +1129,11 @@ impl Game {
                 "who": e.u.map(|u| crate::trace::who(g, u)), "from": e.by.map(|u| crate::trace::who(g, u)),
                 "item": e.item, "elem": e.elem, "tag": e.tag, "as_if": e.as_if, "depth": g.cas.depth() + 1 })
         });
-        self.count_ev(&e);
+        if ev == id!("attack") && !e.as_if {
+            if let (Some(by), true) = (e.by, e.fi < self.s.floors.len()) {
+                self.s.floors[e.fi].last_atk = Some(self.unit_key(by));
+            }
+        }
         if self.cas.emit(e).is_none() {
             self.s.chain_cut = Some(self.s.chain_cut.unwrap_or(Fx::ZERO) + Fx::ONE);
             return;
@@ -1153,37 +1157,7 @@ impl Game {
             self.trace.leave(seq);
         }
         self.cas.done();
-    }
-    /// 事件符文放在条件位按“这一队本次入侵发生过几次”增强：在这里记。
-    fn count_ev(&mut self, e: &Ev) {
-        let is_ev = self
-            .db
-            .affix_ix
-            .at(e.ev)
-            .is_some_and(|&i| self.db.c.affixes[i].fam == "event");
-        if !is_ev {
-            return;
-        }
-        let parties: Vec<Uid> = match e.u {
-            Some(Unit::V(vi)) => vec![self.s.visitors[vi].party],
-            _ => {
-                let mut l: Vec<Uid> = self
-                    .here(e.fi)
-                    .into_iter()
-                    .map(|i| self.s.visitors[i].party)
-                    .collect();
-                l.dedup();
-                l
-            }
-        };
-        for p in self
-            .s
-            .parties
-            .iter_mut()
-            .filter(|p| parties.contains(&p.id))
-        {
-            *p.ev.entry(e.ev).or_insert(Fx::ZERO) += Fx::ONE;
-        }
+        self.line_used.clear();
     }
     /// 谁接这件事：本层部下、道具（句子和词条句）、层主、在场冒险者的句子。
     fn dispatch(&mut self, e: Ev) {
@@ -2416,7 +2390,7 @@ impl Game {
             Unit::Mob(m) => self.mob_atk_on(self.mob_ref(m).unwrap(), fi),
         }
     }
-    fn ours_live(&self, fi: usize) -> Vec<Unit> {
+    pub(crate) fn ours_live(&self, fi: usize) -> Vec<Unit> {
         if fi >= self.s.floors.len() {
             return vec![];
         }

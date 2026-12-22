@@ -107,7 +107,7 @@ function paintChoice(next){
   if(!next)return;
   next.node.classList.add("chosen");
   next.node.setPreview?.(next.index);
-  el("small",bar,displayCard(next.key).card.name+(next.line?" · "+[L.when,L.effect,L.bonus][next.index%3]:""));
+  el("small",bar,displayCard(next.key).card.name+(next.line?" · "+[L.when,L.target,L.effect][next.index%3]:""));
   if(next.line?.rune)btn(bar,txt.out,releaseChosen);
   btn(bar,txt.cancel,()=>selectCard(null));
 }

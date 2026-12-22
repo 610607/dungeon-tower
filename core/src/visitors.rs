@@ -32,21 +32,13 @@ impl Game {
         let effects = [
             "burn", "poison", "ice", "hurt", "oil", "fear", "enter", "heal",
         ];
-        let conditions = [
-            "oil", "hurt", "burn", "poison", "ice", "fear", "enter", "leave", "heal",
-        ];
         let triggers = ["", "", "", "heal", "rise", "cast", "leave", "down"];
         (0..n)
-            .map(|_| {
+            .map(|i| {
                 let mut l = Line::default();
-                for (k, ids) in [
-                    effects.as_slice(),
-                    conditions.as_slice(),
-                    triggers.as_slice(),
-                ]
-                .iter()
-                .enumerate()
-                {
+                l.aim.def = self.seeded_aim(rar + Fx::ONE, (id as u64) << 8 | i as u64);
+                l.aim.dv = Fx::ONE;
+                for (k, ids) in [(0, effects.as_slice()), (2, triggers.as_slice())] {
                     let slot = l.pos_mut(k);
                     slot.def = ids[rng.below(ids.len() as u32) as usize].into();
                     slot.dv = Fx::ONE;

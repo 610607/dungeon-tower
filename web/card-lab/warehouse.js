@@ -28,7 +28,7 @@ function title(f,v){
     case "rarity":return rankName(v)||String(v);
     case "talent":return txt.traits[v]||L.none;
     case "kind":case "location":return L[v];
-    case "id":case "tags":return L.tagNames[v]||txt.names[v]||txt.events[v]||txt.elements[v]||txt.lineText["rare_"+v]||String(v);
+    case "id":case "tags":return L.tagNames[v]||txt.names[v]||txt.events[v]||txt.elements[v]||txt.lineText["rare_"+v]||txt.cond[v]||String(v);
     case "labels":return v;
     case "junk":return L.junk;
     case "locked":return v?L.yes:L.no;
@@ -85,9 +85,10 @@ function displayCard(k){
     encounters.dress(card,r,def.from);
     const item={card,pages:[]};displayCards.set(k,item);return item;
   }
-  const t=templates.find(t=>t.id===(r.id==="snow_wolf"?"wolf":r.id))||
+  // 符文的图案按效果画，名字按时机类·效果类。
+  const t=templates.find(t=>t.id===(r.id==="snow_wolf"?"wolf":r.effect||r.id))||
     (unit?templates.find(t=>t.id===(r.kind==="mob"?"wolf":"brazier")):
-      {...templates.find(t=>t.kind==="rune"),id:r.id,art:r.id,glow:assets.runeGlow[r.id]});
+      {...templates.find(t=>t.kind==="rune"),id:r.effect,art:r.effect,glow:assets.runeGlow[r.effect]});
   const card={...t,condition:health.get(k),uid:r.uid,ink:ranks[r.rarity],name:txt.names[r.id],rank:rankName(r.rarity),level:r.level};
   if(r.kind==="mob"){card.at=assets.mobArt[r.id]??card.at;encounters.dress(card,r,r.id)}
   if(r.kind==="item"&&assets.itemArt.includes(r.id))card.itemAt=assets.itemArt.indexOf(r.id);
@@ -102,9 +103,11 @@ function displayCard(k){
       const def=DATA[r.kind+"s"].find(o=>o.id===r.id);
       const say=def?.say?.[0],ops=say?.do||def?.fx||[];
       const when=txt.say["at_"+say?.at+(say?.self?"_self":"")]||txt.events[say?.at]||numberText(txt.every,def?.cd||DATA.balance.item_cd_s);
-      const target=(txt.say["who_"+say?.who]??txt.floorAll)+(say?.if?" · "+title("tags",say.if):"");
-      const describe=o=>o.tag?effect(o.tag,1,0,true).replace(/\d+/,o.n||1):
-        o.hit?txt.fx.hit.replace("{tag}",txt.elements[o.hit]).replace("{n}",o.n??"—"):
+      const target=(say?.who==="self"?ops.some(o=>o.raise)?L.fallenMob:L.self:txt.say["who_"+say?.who]??txt.floorAll)+(say?.if?" · "+title("tags",say.if):"");
+      const describe=o=>o.tag?txt.brief.do_tag.replace("{tag}",txt.names[o.tag]).replace("{n}",o.n||1):
+        o.hit?txt.fx.hit.replace("{tag}",txt.elements[o.hit]).replace(o.n==null?"{n} ":"{n}",o.n??""):o.if?txt.fx.if.replace("{cond}",title("tags",o.if))+o.then.map(describe).join(" · "):
+        o.emit?txt.brief.do_event.replace("{ev}",txt.events[o.emit]):o.stun?numberText(txt.fx.stun,o.stun):o.base_x?numberText(txt.fx.base_x,o.base_x):
+        o.eat?numberText(txt.brief.eat,o.n).replace("{tag}",txt.names[o.eat]):
         o.raise?numberText(txt.fx.raise,o.raise):o.sac?numberText(txt.fx.sac,o.sac):"";
       card.base=[when.replace(/，$/,""),target,ops.map(describe).filter(Boolean).join(" · ")||"—"];
     }
@@ -112,7 +115,7 @@ function displayCard(k){
     if(r.id==="spikes")card.base=[numberText(txt.every,DATA.balance.item_cd_s),txt.floorAll,numberText(L.blade,DATA.items.find(m=>m.id===r.id).fx[0].n)];
   }else{
     card.trait=txt.traits[r.talent];
-    card.effects=[2,0,1].map(pos=>effect(r.id,r.v,pos,false));
+    card.effects=[r.when,r.aim,r.effect].map((id,i)=>effect(id,r.v,2-i));
   }
   const item={card,pages};displayCards.set(k,item);return item;
 }
@@ -164,18 +167,26 @@ function face(k){
   painter(canvas)(card,card.slots||card.kind==="boss"?"station":"small",false,{pages,height:195,ready});
   textures.set(k,canvas);return canvas;
 }
+// 一行读成短话：pos 0 效果、1 目标、2 时机。mob 不给就是符文本身，不知道会镶在谁身上。
 function effect(id,v,pos,mob){
-  if(!id)return pos===2?txt.lineText[mob?"when_none_mob":"when_none_item"]:txt.lineText.empty;
-  const a=DATA.affixes.find(x=>x.id===id);
-  if(!a)return txt.names[id]||txt.lineText["rare_"+id]||id;
-  const scale=1+((v||1)-1)*txt.tierStep,event=a.fam==="event";
-  const which=pos===2?(event?"when_event":"when_state"):pos===1?(event?"cond_event":"cond_state"):
-    event?"do_event":a.elem?"do_hit":"do_tag";
-  const n=(a.n||1)*scale;
-  return txt.brief[which].replace("{ev}",txt.events[id]||txt.names[id])
+  if(!id||id==="pulse")return pos!==2?txt.lineText.empty:txt.lineText[mob==null?"when_pulse":mob?"when_none_mob":"when_none_item"];
+  if(pos===1)return aimText(id,true);
+  const a=DATA.affixes.find(x=>x.id===id),scale=1+((v||1)-1)*txt.tierStep;
+  const times=n=>Math.round(n*scale*10)/10+"×",layers=n=>Math.max(1,Math.round(n*scale));
+  if(!a){
+    const r=DATA.rare_defs.find(x=>x.id===id);
+    return (txt.lineText["rare_"+id]||id).replace("{n}",r?.nth||(r?.elem?times(r.n||1):layers(r?.n||1)));
+  }
+  const event=a.fam==="event";
+  const which=pos===2?(event?"when_event":"when_state"):
+    event?"do_event":a.elem==="gold"?"do_gold":a.elem?"do_hit":"do_tag";
+  return txt.brief[which].replace("{ev}",pos===2?txt.whenEv[id]:txt.events[id])
     .replace("{tag}",txt.names[id]).replace("{elem}",txt.elements[a.elem])
-    .replace("{p}",Math.round((a.k||.1)*scale*10000)/100)
-    .replace("{n}",a.elem?Math.round(n*10)/10+"×":Math.max(1,Math.round(n)));
+    .replace("{n}",a.elem?times(a.n||1):layers(a.n||1));
+}
+function aimText(id,brief){
+  const a=DATA.aims.find(x=>x.id===id);
+  return ((brief?txt.aim:txt.aimFull)[id]||txt.lineText.empty).replace("{foe}",txt.lineText.foe_adv).replace("{n}",a?.n||1);
 }
 const foldGroup=createFoldGroup(desk.registry.bind("fold")),focusCards=[],readout=$("#read");
 // 只复用本次比较内的详情，随库存投影、退出比较或翻面失效。
@@ -369,7 +380,7 @@ function tile(parent,k,pile){
   const node=el("button",parent,null,"tile"+(catalog[k]?.kind==="glyph"?"":" unit")+(pile?" pile":""));
   node.dataset.key=k;node.setAttribute("aria-label",ref?.name??(catalog[k].visitorId?displayCard(k).card.name:txt.names[catalog[k].id]));
   if(ref&&!pile){node.dataset.tool=ref.id;node.classList.add("refCard")}
-  if(pile){el("span",node,label(pile)+" · "+pile.keys.length);node.dataset.count="×"+pile.keys.length}
+  if(pile){el("span",node,(label(pile).length>4?"×":label(pile)+" · ")+pile.keys.length);node.dataset.count="×"+pile.keys.length}
   node.group=pile;node.extended=!!parent.extended;
   if(parent!==grid)new PaperStack(node,pile?pile.keys.slice(0,4):[k],!!pile);
   {
@@ -458,7 +469,7 @@ function renderStore(){
     return b;
   },(b,r)=>b.candidates=r.keys);
   markFocus();shelfRange.position=here.top;
-  paintMarks();unread.paint();
+  paintMarks();unread.paint();offers.count();
   if(layoutAnchor){
     const b=[...grid.children].find(n=>n.dataset.key===layoutAnchor.key||n.group?.keys.includes(layoutAnchor.key));
     if(b)shelf.scrollTop+=centerRect(b.getBoundingClientRect()).y-layoutAnchor.y;
@@ -482,7 +493,7 @@ async function startWarehouse(){
     saveKey+=".sample";
     const groups=projectCards({query:params(),hand}).store.children;
     const keys=id=>groups.find(n=>n.value===id).keys;
-    hand={entries:[keys("ice")[0],keys("fox")[0],{name:txt.names.burn,entries:keys("burn").slice(0,5)},keys("brazier")[0]]};
+    hand={entries:[keys("sense-frost")[0],keys("fox")[0],{name:txt.names["sense-flame"],entries:keys("sense-flame").slice(0,5)},keys("brazier")[0]]};
   }
   if(!host&&new URLSearchParams(location.search).has("battle")){
     saveKey+=".battle";formation.hidden=false;kind="boss";mode="grid";

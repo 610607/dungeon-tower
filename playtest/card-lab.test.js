@@ -9,15 +9,15 @@ test("选孔与选牌顺序无关，卸下恢复原词条",()=>{
     if(slotFirst)actions.reverse();
     assert.equal(actions[0](),false);
     assert.equal(actions[1](),true);
-    assert.equal(t.line("wolf")[1].text,2);
+    assert.equal(t.line("wolf")[2].text,2);
     assert(t.release("wolf/effect"));
-    assert.equal(t.line("wolf")[1].text,1);
+    assert.equal(t.line("wolf")[2].text,1);
     assert.equal(t.places.get("poison"),"hand");
   }
 });
 test("同图符文保留独立身份，过期交换不能覆盖新归属",()=>{
   const t=new CardTable([...cards,{...cards[1],id:"ice2"}]);
-  const a="wolf/bonus",b="wolf/when";
+  const a="wolf/target",b="wolf/when";
   assert(t.commit(t.plan("ice",a)));
   const old=t.plan("burn",a);
   assert(t.commit(t.plan("ice2",b)));
@@ -31,10 +31,10 @@ test("同图符文保留独立身份，过期交换不能覆盖新归属",()=>{
 });
 test("牌的能力与归属限制在同一处判定",()=>{
   const t=new CardTable(cards);
-  assert.equal(t.plan("wolf","wolf/bonus"),null);
+  assert.equal(t.plan("wolf","wolf/target"),null);
   assert.equal(t.plan("ice","wolf/invalid"),null);
   assert.equal(t.plan("ice","hand"),null);
-  assert.equal(t.plan("missing","wolf/bonus"),null);
+  assert.equal(t.plan("missing","wolf/target"),null);
 });
 test("同名孔位跨页、跨牌独立，固定位置拒绝镶嵌",()=>{
   const t=new CardTable(cards);
@@ -49,7 +49,7 @@ test("同名孔位跨页、跨牌独立，固定位置拒绝镶嵌",()=>{
 });
 test("双向换位检查两端资格，孔位始终跟随部下",()=>{
   const t=new CardTable(cards,[{key:"field",count:2,accepts:"deploy"},{key:"bag",count:3,accepts:"store"}]);
-  for(const [id,key] of [["wolf","field/0"],["fox","bag/0"],["brazier","bag/1"],["ice","wolf/2/bonus"]])
+  for(const [id,key] of [["wolf","field/0"],["fox","bag/0"],["brazier","bag/1"],["ice","wolf/2/target"]])
     assert(t.commit(t.plan(id,key)));
   assert.equal(t.plan("wolf","bag/1"),null);
   assert.equal(t.plan("ice","field/1"),null);
@@ -58,7 +58,7 @@ test("双向换位检查两端资格，孔位始终跟随部下",()=>{
     assert(t.commit(t.plan(id,key)));
   assert.equal(t.at("field/1"),"fox");
   assert.equal(t.at("bag/2"),"wolf");
-  assert.equal(t.at("wolf/2/bonus"),"ice");
+  assert.equal(t.at("wolf/2/target"),"ice");
 });
 test("Rust 符文快照按 uid 读牌，孔位序号与展示顺序无关",()=>{
   const read=require("../web/card-lab/glyphs");
@@ -70,7 +70,7 @@ test("Rust 符文快照按 uid 读牌，孔位序号与展示顺序无关",()=>{
   assert.equal(all[0].glyph,ice);
   assert.equal(all[1].glyph,other);
   assert.deepEqual(all.map(c=>c.owner?.pos),[undefined,5,0,1]);
-  assert.deepEqual(all.map(c=>c.owner?.slot),[undefined,"when","effect","bonus"]);
+  assert.deepEqual(all.map(c=>c.owner?.slot),[undefined,"when","effect","target"]);
   assert.throws(()=>read({...snapshot,glyphs:[other]}),/glyph-2/);
 });
 test("样机页面只消费卡牌组件，手牌和仓库不得自行复制画布",()=>{

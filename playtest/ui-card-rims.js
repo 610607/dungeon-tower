@@ -34,7 +34,7 @@ async function run(browser,phone){
   const expected=await p.evaluate(()=>Object.fromEntries(table.places));
   assert.equal(expected["glyph-301"],"wolf/when");
   assert.equal(expected["glyph-201"],"wolf/1/effect");
-  assert.equal(expected.poison,"wolf/2/bonus");
+  assert.equal(expected.poison,"wolf/2/target");
   await capture("set");
   const touch=await p.context().newCDPSession(p);
   async function scan(id,open){

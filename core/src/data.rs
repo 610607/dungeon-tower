@@ -315,15 +315,14 @@ pub struct Camp {
     pub open: Option<Fx>,
 }
 
-/// 每种道具（和部下）的默认值小池子：三个位置各一份，加三个稀有默认值（plan/item_pools.csv）。
+/// 每种道具（和部下）的默认值小池子：做什么、时机各一份，加稀有默认值；目标按稀有度从 `aims` 出（plan/item_pools.csv）。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Pool {
     #[serde(rename = "do")]
     pub do_: Vec<Id>,
-    pub cond: Vec<Id>,
     pub when: Vec<Id>,
-    /// 做什么、条件、时机的稀有默认值。
+    /// 做什么、时机的稀有默认值。
     pub rare: Vec<Id>,
 }
 
@@ -347,7 +346,7 @@ pub struct Item {
     pub drop_from: Option<Id>,
 }
 
-/// 符文：一个标签。状态（state）或事件（event）两族，放进三个位置读法不同（06b）。
+/// 符文：一个标签。状态（state）或事件（event）两族，能当时机，也能当效果。
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Affix {
@@ -358,10 +357,26 @@ pub struct Affix {
     pub n: Option<Fx>,
     /// 做什么位：顺带的伤害类型（燃烧 → 火）。
     pub elem: Option<Id>,
-    /// 条件位：每层（每次）增强几成。
-    pub k: Option<Fx>,
+    /// 当时机用时属于哪一类、当效果用时属于哪一类（符文名 = 时机类·效果类）。
+    pub wc: Id,
+    pub ec: Id,
     pub lv: Option<Fx>,
     pub gate: Option<Id>,
+}
+
+/// 词条句的目标（docs/design/73-target-slot.md）：按稀有度分档，越高越特殊。
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Aim {
+    pub id: Id,
+    /// 第几档才出（1 = 普通……7 = 远古），只在这一档出。
+    pub tier: Fx,
+    /// 怎么选（`line.rs` 的 `aim_units`）。
+    pub op: Id,
+    pub tag: Option<Id>,
+    pub n: Option<Fx>,
+    /// 每个单位受到的效果乘这个系数。
+    pub w: Option<Fx>,
 }
 
 /// 稀有默认值：只能随机到，没有对应的符文（06b）。字段按位置读。
@@ -370,6 +385,9 @@ pub struct Affix {
 pub struct RareDef {
     pub id: Id,
     pub pos: Id,
+    /// 时机类、效果类（和符文的分类同一套）。
+    pub wc: Option<Id>,
+    pub ec: Option<Id>,
     // 做什么
     pub elem: Option<Id>,
     pub tag: Option<Id>,
@@ -381,13 +399,6 @@ pub struct RareDef {
     /// 层数翻倍的标签。
     pub mul: Option<Id>,
     pub stun: Option<Fx>,
-    // 条件
-    pub k: Option<Fx>,
-    pub need: Option<Id>,
-    pub kinds: bool,
-    pub deep: Option<Fx>,
-    pub full: bool,
-    pub downs: bool,
     // 时机
     pub nth: Option<Fx>,
     pub at: Option<Id>,
@@ -566,6 +577,7 @@ pub struct Content {
     pub items: Vec<Item>,
     pub affixes: Vec<Affix>,
     pub rare_defs: Vec<RareDef>,
+    pub aims: Vec<Aim>,
     pub mobs: Vec<Mob>,
     pub bosses: Vec<Boss>,
     pub skills: Vec<Skill>,

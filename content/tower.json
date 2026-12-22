@@ -430,7 +430,6 @@
    3
   ],
   "rare_def_p": 0.1,
-  "event_cap": 10,
   "cmp_up": 1.02,
   "glyph_pity": 24,
   "glyph_points": 4,
@@ -445,8 +444,8 @@
      "skeleton"
     ],
     [
-     "hurt",
-     "attack"
+     "blade",
+     "echo"
     ]
    ],
    "hunter": [
@@ -455,8 +454,8 @@
      "skeleton"
     ],
     [
-     "hurt",
-     "attack"
+     "blade",
+     "echo"
     ]
    ],
    "merchant": [
@@ -465,8 +464,8 @@
      "wisp_t"
     ],
     [
-     "laden",
-     "leave"
+     "wealth",
+     "echo"
     ]
    ],
    "torchbearer": [
@@ -475,8 +474,7 @@
      "barrel"
     ],
     [
-     "burn",
-     "oil"
+     "flame"
     ]
    ],
    "priest": [
@@ -485,8 +483,8 @@
      "slime"
     ],
     [
-     "heal",
-     "poison"
+     "echo",
+     "plague"
     ]
    ],
    "exorcist": [
@@ -495,8 +493,8 @@
      "bannerman"
     ],
     [
-     "fear",
-     "flee"
+     "dread",
+     "echo"
     ]
    ],
    "templar": [
@@ -505,26 +503,26 @@
      "icicle"
     ],
     [
-     "ice",
-     "enter"
+     "frost",
+     "echo"
     ]
    ],
    "mage": [
     [],
     [
-     "cast"
+     "echo"
     ]
    ],
    "bounty": [
     [],
     [
-     "down"
+     "echo"
     ]
    ],
    "noble": [
     [],
     [
-     "rise"
+     "echo"
     ]
    ]
   },
@@ -3974,12 +3972,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -3988,7 +3980,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -4008,12 +3999,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4022,7 +4007,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4042,12 +4026,6 @@
      "laden",
      "fear"
     ],
-    "cond": [
-     "laden",
-     "fear",
-     "oil",
-     "down"
-    ],
     "when": [
      "",
      "laden",
@@ -4056,7 +4034,6 @@
     ],
     "rare": [
      "base2",
-     "deep3",
      "drop"
     ]
    }
@@ -4082,12 +4059,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -4096,7 +4067,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -4122,12 +4092,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4136,7 +4100,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4156,12 +4119,6 @@
      "laden",
      "fear"
     ],
-    "cond": [
-     "laden",
-     "fear",
-     "oil",
-     "down"
-    ],
     "when": [
      "",
      "laden",
@@ -4170,7 +4127,6 @@
     ],
     "rare": [
      "base2",
-     "deep3",
      "drop"
     ]
    }
@@ -4190,12 +4146,6 @@
      "oil",
      "burn"
     ],
-    "cond": [
-     "oil",
-     "burn",
-     "poison",
-     "leave"
-    ],
     "when": [
      "",
      "oil",
@@ -4204,7 +4154,6 @@
     ],
     "rare": [
      "oil_keep",
-     "full",
      "lord_cast"
     ]
    }
@@ -4225,12 +4174,6 @@
      "burn",
      "oil"
     ],
-    "cond": [
-     "burn",
-     "oil",
-     "fear",
-     "cast"
-    ],
     "when": [
      "",
      "burn",
@@ -4239,7 +4182,6 @@
     ],
     "rare": [
      "burn3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4276,12 +4218,6 @@
      "burn",
      "oil"
     ],
-    "cond": [
-     "burn",
-     "oil",
-     "fear",
-     "cast"
-    ],
     "when": [
      "",
      "burn",
@@ -4290,7 +4226,6 @@
     ],
     "rare": [
      "burn3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4315,12 +4250,6 @@
      "burn",
      "oil"
     ],
-    "cond": [
-     "burn",
-     "oil",
-     "fear",
-     "cast"
-    ],
     "when": [
      "",
      "burn",
@@ -4329,7 +4258,6 @@
     ],
     "rare": [
      "burn3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4350,12 +4278,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -4364,7 +4286,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    }
@@ -4390,12 +4311,6 @@
      "laden",
      "fear"
     ],
-    "cond": [
-     "laden",
-     "fear",
-     "oil",
-     "down"
-    ],
     "when": [
      "",
      "laden",
@@ -4404,7 +4319,6 @@
     ],
     "rare": [
      "base2",
-     "deep3",
      "drop"
     ]
    }
@@ -4435,12 +4349,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -4449,7 +4357,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    }
@@ -4492,12 +4399,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4506,7 +4407,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4532,12 +4432,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4546,7 +4440,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4574,12 +4467,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -4588,7 +4475,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -4619,12 +4505,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4633,7 +4513,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4657,12 +4536,6 @@
      "laden",
      "fear"
     ],
-    "cond": [
-     "laden",
-     "fear",
-     "oil",
-     "down"
-    ],
     "when": [
      "",
      "laden",
@@ -4671,7 +4544,6 @@
     ],
     "rare": [
      "base2",
-     "deep3",
      "drop"
     ]
    }
@@ -4702,12 +4574,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -4716,7 +4582,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -4744,12 +4609,6 @@
      "burn",
      "oil"
     ],
-    "cond": [
-     "burn",
-     "oil",
-     "fear",
-     "cast"
-    ],
     "when": [
      "",
      "burn",
@@ -4758,7 +4617,6 @@
     ],
     "rare": [
      "burn3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4784,12 +4642,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4798,7 +4650,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4823,12 +4674,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -4837,7 +4682,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -4859,12 +4703,6 @@
      "ice",
      "burn"
     ],
-    "cond": [
-     "ice",
-     "burn",
-     "oil",
-     "attack"
-    ],
     "when": [
      "",
      "ice",
@@ -4873,7 +4711,6 @@
     ],
     "rare": [
      "ice_stun",
-     "per_down",
      "lord_cast"
     ]
    }
@@ -4899,12 +4736,6 @@
      "ice",
      "burn"
     ],
-    "cond": [
-     "ice",
-     "burn",
-     "oil",
-     "attack"
-    ],
     "when": [
      "",
      "ice",
@@ -4913,7 +4744,6 @@
     ],
     "rare": [
      "ice_stun",
-     "per_down",
      "lord_cast"
     ]
    }
@@ -4941,12 +4771,6 @@
      "ice",
      "burn"
     ],
-    "cond": [
-     "ice",
-     "burn",
-     "oil",
-     "attack"
-    ],
     "when": [
      "",
      "ice",
@@ -4955,7 +4779,6 @@
     ],
     "rare": [
      "ice_stun",
-     "per_down",
      "lord_cast"
     ]
    }
@@ -4981,12 +4804,6 @@
      "ice",
      "burn"
     ],
-    "cond": [
-     "ice",
-     "burn",
-     "oil",
-     "attack"
-    ],
     "when": [
      "",
      "ice",
@@ -4995,7 +4812,6 @@
     ],
     "rare": [
      "ice_stun",
-     "per_down",
      "lord_cast"
     ]
    }
@@ -5017,12 +4833,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -5031,7 +4841,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    }
@@ -5063,12 +4872,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -5077,7 +4880,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    }
@@ -5095,12 +4897,6 @@
      "oil",
      "burn"
     ],
-    "cond": [
-     "oil",
-     "burn",
-     "poison",
-     "leave"
-    ],
     "when": [
      "",
      "oil",
@@ -5109,7 +4905,6 @@
     ],
     "rare": [
      "oil_keep",
-     "full",
      "lord_cast"
     ]
    }
@@ -5141,12 +4936,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -5155,7 +4944,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -5184,12 +4972,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -5198,7 +4980,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    }
@@ -5226,12 +5007,6 @@
      "ice",
      "burn"
     ],
-    "cond": [
-     "ice",
-     "burn",
-     "oil",
-     "attack"
-    ],
     "when": [
      "",
      "ice",
@@ -5240,7 +5015,6 @@
     ],
     "rare": [
      "ice_stun",
-     "per_down",
      "lord_cast"
     ]
    }
@@ -5251,103 +5025,118 @@
    "id": "burn",
    "fam": "state",
    "n": 2,
-   "k": 0.1,
    "lv": 1,
-   "elem": "fire"
+   "elem": "fire",
+   "wc": "sense",
+   "ec": "flame"
   },
   {
    "id": "poison",
    "fam": "state",
    "n": 2,
-   "k": 0.1,
-   "lv": 1
+   "lv": 1,
+   "wc": "sense",
+   "ec": "plague"
   },
   {
    "id": "oil",
    "fam": "state",
    "n": 1,
-   "k": 0.1,
-   "lv": 1
+   "lv": 1,
+   "wc": "sense",
+   "ec": "flame"
   },
   {
    "id": "hurt",
    "fam": "state",
    "n": 3,
-   "k": 0.1,
    "lv": 1,
-   "elem": "blade"
+   "elem": "blade",
+   "wc": "clash",
+   "ec": "blade"
   },
   {
    "id": "fear",
    "fam": "state",
    "n": 2,
-   "k": 0.1,
    "lv": 1,
-   "elem": "dark"
+   "elem": "dark",
+   "wc": "sense",
+   "ec": "dread"
   },
   {
    "id": "ice",
    "fam": "state",
    "n": 2,
-   "k": 0.1,
    "lv": 6,
-   "elem": "ice"
+   "elem": "ice",
+   "wc": "sense",
+   "ec": "frost"
   },
   {
    "id": "laden",
    "fam": "state",
    "n": 2,
-   "k": 0.1,
    "lv": 6,
-   "elem": "gold"
+   "elem": "gold",
+   "wc": "sense",
+   "ec": "wealth"
   },
   {
    "id": "attack",
    "fam": "event",
-   "k": 0.05,
-   "lv": 11
+   "lv": 11,
+   "wc": "clash",
+   "ec": "echo"
   },
   {
    "id": "enter",
    "fam": "event",
-   "k": 0.05,
-   "lv": 11
+   "lv": 11,
+   "wc": "gate",
+   "ec": "echo"
   },
   {
    "id": "leave",
    "fam": "event",
-   "k": 0.05,
-   "lv": 11
+   "lv": 11,
+   "wc": "gate",
+   "ec": "echo"
   },
   {
    "id": "down",
    "fam": "event",
-   "k": 0.05,
-   "lv": 11
+   "lv": 11,
+   "wc": "reap",
+   "ec": "echo"
   },
   {
    "id": "rise",
    "fam": "event",
-   "k": 0.05,
-   "lv": 16
+   "lv": 16,
+   "wc": "command",
+   "ec": "echo"
   },
   {
    "id": "heal",
    "fam": "event",
-   "k": 0.05,
-   "lv": 16
+   "lv": 16,
+   "wc": "clash",
+   "ec": "echo"
   },
   {
    "id": "cast",
    "fam": "event",
-   "k": 0.05,
-   "lv": 16
+   "lv": 16,
+   "wc": "command",
+   "ec": "echo"
   },
   {
    "id": "flee",
    "fam": "event",
-   "k": 0.05,
-   "lv": 16
+   "lv": 16,
+   "wc": "reap",
+   "ec": "echo"
   }
  ],
  "mobs": [
@@ -5439,12 +5228,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -5453,7 +5236,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -5544,12 +5326,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -5558,7 +5334,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -5650,12 +5425,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -5664,7 +5433,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -5746,12 +5514,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -5760,7 +5522,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    }
@@ -5862,12 +5623,6 @@
      "oil",
      "burn"
     ],
-    "cond": [
-     "oil",
-     "burn",
-     "poison",
-     "leave"
-    ],
     "when": [
      "",
      "oil",
@@ -5876,7 +5631,6 @@
     ],
     "rare": [
      "oil_keep",
-     "full",
      "lord_cast"
     ]
    }
@@ -5980,12 +5734,6 @@
      "burn",
      "oil"
     ],
-    "cond": [
-     "burn",
-     "oil",
-     "fear",
-     "cast"
-    ],
     "when": [
      "",
      "burn",
@@ -5994,7 +5742,6 @@
     ],
     "rare": [
      "burn3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -6093,12 +5840,6 @@
      "laden",
      "fear"
     ],
-    "cond": [
-     "laden",
-     "fear",
-     "oil",
-     "down"
-    ],
     "when": [
      "",
      "laden",
@@ -6107,7 +5848,6 @@
     ],
     "rare": [
      "base2",
-     "deep3",
      "drop"
     ]
    }
@@ -6200,12 +5940,6 @@
      "hurt",
      "poison"
     ],
-    "cond": [
-     "hurt",
-     "poison",
-     "ice",
-     "enter"
-    ],
     "when": [
      "",
      "hurt",
@@ -6214,7 +5948,6 @@
     ],
     "rare": [
      "sunder",
-     "low_hp",
      "nth3"
     ]
    }
@@ -6331,12 +6064,6 @@
      "burn",
      "oil"
     ],
-    "cond": [
-     "burn",
-     "oil",
-     "fear",
-     "cast"
-    ],
     "when": [
      "",
      "burn",
@@ -6345,7 +6072,6 @@
     ],
     "rare": [
      "burn3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -6461,12 +6187,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -6475,7 +6195,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    }
@@ -6579,12 +6298,6 @@
      "ice",
      "burn"
     ],
-    "cond": [
-     "ice",
-     "burn",
-     "oil",
-     "attack"
-    ],
     "when": [
      "",
      "ice",
@@ -6593,7 +6306,6 @@
     ],
     "rare": [
      "ice_stun",
-     "per_down",
      "lord_cast"
     ]
    }
@@ -6683,12 +6395,6 @@
      "oil",
      "burn"
     ],
-    "cond": [
-     "oil",
-     "burn",
-     "poison",
-     "leave"
-    ],
     "when": [
      "",
      "oil",
@@ -6697,7 +6403,6 @@
     ],
     "rare": [
      "oil_keep",
-     "full",
      "lord_cast"
     ]
    },
@@ -6783,12 +6488,6 @@
      "poison",
      "oil"
     ],
-    "cond": [
-     "poison",
-     "oil",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "poison",
@@ -6797,7 +6496,6 @@
     ],
     "rare": [
      "poison2x",
-     "full",
      "nth3"
     ]
    },
@@ -6878,12 +6576,6 @@
      "fear",
      "laden"
     ],
-    "cond": [
-     "fear",
-     "laden",
-     "hurt",
-     "down"
-    ],
     "when": [
      "",
      "fear",
@@ -6892,7 +6584,6 @@
     ],
     "rare": [
      "fear3",
-     "per_kind",
      "any_rx"
     ]
    },
@@ -8950,98 +8641,246 @@
    "pos": "do",
    "elem": "blade",
    "n": 3,
-   "sunder": true
+   "sunder": true,
+   "ec": "blade"
   },
   {
    "id": "fear3",
    "pos": "do",
    "tag": "fear",
-   "n": 3
+   "n": 3,
+   "ec": "dread"
   },
   {
    "id": "base2",
    "pos": "do",
-   "base_x": 2
+   "base_x": 2,
+   "ec": "wealth"
   },
   {
    "id": "oil_keep",
    "pos": "do",
    "tag": "oil",
    "n": 1,
-   "keep": true
+   "keep": true,
+   "ec": "flame"
   },
   {
    "id": "burn3",
    "pos": "do",
    "tag": "burn",
-   "n": 3
+   "n": 3,
+   "ec": "flame"
   },
   {
    "id": "poison2x",
    "pos": "do",
-   "mul": "poison"
+   "mul": "poison",
+   "ec": "plague"
   },
   {
    "id": "ice_stun",
    "pos": "do",
    "tag": "ice",
    "n": 2,
-   "stun": 1
-  },
-  {
-   "id": "low_hp",
-   "pos": "cond",
-   "k": 1,
-   "need": "maimed"
-  },
-  {
-   "id": "per_kind",
-   "pos": "cond",
-   "k": 0.2,
-   "kinds": true
-  },
-  {
-   "id": "deep3",
-   "pos": "cond",
-   "k": 1,
-   "deep": 2
-  },
-  {
-   "id": "full",
-   "pos": "cond",
-   "k": 1,
-   "full": true
-  },
-  {
-   "id": "per_down",
-   "pos": "cond",
-   "k": 0.1,
-   "downs": true
+   "stun": 1,
+   "ec": "frost"
   },
   {
    "id": "nth3",
    "pos": "when",
    "nth": 3,
-   "w": 2.5
+   "w": 2.5,
+   "wc": "steady"
   },
   {
    "id": "any_rx",
    "pos": "when",
    "at": "react",
-   "w": 1.2
+   "w": 1.2,
+   "wc": "sense"
   },
   {
    "id": "drop",
    "pos": "when",
    "at": "drop",
-   "w": 1.5
+   "w": 1.5,
+   "wc": "reap"
   },
   {
    "id": "lord_cast",
    "pos": "when",
    "at": "cast",
    "lord": true,
-   "w": 1.5
+   "w": 1.5,
+   "wc": "command"
+  }
+ ],
+ "aims": [
+  {
+   "id": "self",
+   "tier": 1,
+   "op": "self",
+   "w": 1
+  },
+  {
+   "id": "any1",
+   "tier": 1,
+   "op": "any",
+   "w": 1,
+   "n": 1
+  },
+  {
+   "id": "any2",
+   "tier": 2,
+   "op": "any",
+   "w": 0.65,
+   "n": 2
+  },
+  {
+   "id": "last_atk",
+   "tier": 2,
+   "op": "last",
+   "w": 1
+  },
+  {
+   "id": "foe1",
+   "tier": 3,
+   "op": "foe",
+   "w": 1
+  },
+  {
+   "id": "top_burn",
+   "tier": 3,
+   "op": "top",
+   "w": 1.1,
+   "tag": "burn"
+  },
+  {
+   "id": "top_poison",
+   "tier": 3,
+   "op": "top",
+   "w": 1.1,
+   "tag": "poison"
+  },
+  {
+   "id": "top_ice",
+   "tier": 3,
+   "op": "top",
+   "w": 1.1,
+   "tag": "ice"
+  },
+  {
+   "id": "top_fear",
+   "tier": 3,
+   "op": "top",
+   "w": 1.1,
+   "tag": "fear"
+  },
+  {
+   "id": "top_laden",
+   "tier": 3,
+   "op": "top",
+   "w": 1.1,
+   "tag": "laden"
+  },
+  {
+   "id": "low_hp",
+   "tier": 4,
+   "op": "low_hp",
+   "w": 1.1
+  },
+  {
+   "id": "low_sp",
+   "tier": 4,
+   "op": "low_sp",
+   "w": 1.1
+  },
+  {
+   "id": "door",
+   "tier": 4,
+   "op": "door",
+   "w": 1.1
+  },
+  {
+   "id": "all_burn",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "burn"
+  },
+  {
+   "id": "all_poison",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "poison"
+  },
+  {
+   "id": "all_ice",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "ice"
+  },
+  {
+   "id": "all_fear",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "fear"
+  },
+  {
+   "id": "all_laden",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "laden"
+  },
+  {
+   "id": "all_oil",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "oil"
+  },
+  {
+   "id": "all_hurt",
+   "tier": 5,
+   "op": "all",
+   "w": 0.6,
+   "tag": "hurt"
+  },
+  {
+   "id": "all_maimed",
+   "tier": 5,
+   "op": "maimed",
+   "w": 0.7
+  },
+  {
+   "id": "all_full",
+   "tier": 5,
+   "op": "full",
+   "w": 1
+  },
+  {
+   "id": "foes",
+   "tier": 6,
+   "op": "foes",
+   "w": 0.5
+  },
+  {
+   "id": "foes_kinds2",
+   "tier": 6,
+   "op": "kinds",
+   "w": 0.8,
+   "n": 2
+  },
+  {
+   "id": "foes_plus",
+   "tier": 7,
+   "op": "foes_plus",
+   "w": 0.5
   }
  ]
 }

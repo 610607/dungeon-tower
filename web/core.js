@@ -262,7 +262,7 @@
       scrapMobValue: m => q("scrapMobValue", m), scrapMobMagic: m => q("scrapMobMagic", m), magicPerSec: () => q("magicPerSec"),
       // 操作（Rust 做）
       openPack: cmd("openPack"), buyRune: cmd("buyRune"), mergeAll: cmd("mergeAll"), cubeMerge: cmd("cubeMerge"), deployAll: cmd("deployAll"), autoFill: cmd("autoFill"),
-      encounterLab: cmd("encounterLab"), cardWork: cmd("cardWork"), restLab: cmd("restLab"), placeCard: cmd("placeCard"), unitHealth: () => q("unitHealth"), install: cmd("install"), uninstall: cmd("uninstall"), refine: cmd("refine"), transferGlyph: cmd("transferGlyph"), socketGlyph: cmd("socketGlyph"), unsocketGlyph: cmd("unsocketGlyph"), scrapGlyph: cmd("scrapGlyph"),
+      encounterLab: cmd("encounterLab"), cardWork: cmd("cardWork"), restLab: cmd("restLab"), placeCard: cmd("placeCard"), unitHealth: () => q("unitHealth"), install: cmd("install"), uninstall: cmd("uninstall"), refine: cmd("refine"), takeAim: cmd("takeAim"), transferGlyph: cmd("transferGlyph"), socketGlyph: cmd("socketGlyph"), unsocketGlyph: cmd("unsocketGlyph"), scrapGlyph: cmd("scrapGlyph"),
       scrap: cmd("scrap"), scrapMob: cmd("scrapMob"), scrapAll: cmd("scrapAll"), merge: cmd("merge"), mergeMob: cmd("mergeMob"), raiseIlvl: cmd("raiseIlvl"),
       buySlot: cmd("buySlot"), dig: cmd("dig"), buySkillSlot: cmd("buySkillSlot"), setSkill: cmd("setSkill"), feedBoss: cmd("feedBoss"), levelBoss: cmd("levelBoss"),
       buyBossTal: cmd("buyBossTal"), resetBossTal: cmd("resetBossTal"),

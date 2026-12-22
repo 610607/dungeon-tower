@@ -4,7 +4,7 @@
     const signs=new Map();
     function spec(kind,o,tag) {
       if(kind==="glyph") return {kind,uid:o.uid,art:"sign-"+o.id,rank:runeRank(o.t),level:runeRarity(o.t),
-        name:t("affix_name."+o.id)+(o.talent==null?"":" "+t("trait_name_"+o.talent))};
+        name:glyphName(o)+(o.talent==null?"":" "+t("trait_name_"+o.talent))};
       return {kind,tag,art:portraitOf(kind,o),rank:rarOf(kind,o),name:nameOf(kind,o),
         level:String(kind==="boss"?o.lv:(o.ilvl||1)),dead:o.revive>0};
     }

@@ -1,5 +1,5 @@
 // 隔离的展示数据，不持有引擎局面。
-const places=[txt.when,txt.effect,txt.bonus];
+const places=[txt.when,txt.aimAt,txt.effect];
 const numberText=(format,n)=>format.replace("{n}",n);
 const W=320,H=448, rows=[298,348,398];
 const mixColor=(a,b,u)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-u)+parseInt(b.slice(i,i+2),16)*u).toString(16).padStart(2,"0")).join("");

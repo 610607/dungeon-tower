@@ -5,7 +5,7 @@
 const path = require('node:path'), http = require('node:http'), fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist');
-const RUN = ['ui-release-table', 'ui-card-library', 'ui-card-resize', 'ui-card-session', 'ui-card-work', 'ui-cross-selection',
+const RUN = ['ui-release-table', 'ui-aim', 'ui-card-library', 'ui-card-resize', 'ui-card-session', 'ui-card-work', 'ui-cross-selection',
   'ui-deck-drag', 'ui-drop-spread', 'ui-expedition', 'ui-folding-deck', 'ui-hand-rest', 'ui-loot', 'ui-pick-clear', 'ui-recruit', 'ui-status', 'ui-swap', 'ui-table-notes', 'ui-unread'];
 const STALE = ['ui-card-hand', 'ui-card-lab', 'ui-card-machines', 'ui-card-overlay', 'ui-card-piles', 'ui-card-refs', 'ui-card-return',
   'ui-card-rims', 'ui-card-stock', 'ui-shelf-range', 'ui-return-flow'];

@@ -260,6 +260,8 @@ pub struct Game {
     pub(crate) fx: Vec<Value>,
     /// 连锁（emit 进、dispatch 出），引擎的 `bus::Cascade`；办完一串就空，不进存档。
     pub(crate) cas: engine::rules::chain::Cascade<crate::fight::Ev>,
+    /// 这一串连锁里已经发动过的词条句（谁、编号、第几句）；一串办完清空。
+    pub(crate) line_used: engine::rules::uses::Uses<(u8, Uid, u8)>,
     /// 这件事里写过的带档位的量（冒险者编号、第几个档位），查档点交出跨档。不进存档。
     pub(crate) bands: engine::rules::band::Bands<(Uid, u16)>,
     /// 反应引出反应的深度（引擎标签池的嵌套计数，到连锁上限不再引出）。不进存档。
@@ -290,6 +292,7 @@ impl Game {
             rng: Rng::new(1),
             fx: Vec::new(),
             cas: engine::rules::chain::Cascade::new(0),
+            line_used: Default::default(),
             bands: Default::default(),
             nest: Default::default(),
             trace: Default::default(),
@@ -675,16 +678,18 @@ impl Game {
     }
 
     // ---------- 符文（新的一块） ----------
-    /// 新的一块符文：阶就是它的数（放进哪个位置按那个位置读，06b）。
+    /// 新的一块符文：阶就是它的数。时机和效果同一个标签，目标按编号出；掉落的再各自随机（`roll_glyph`）。
     pub fn new_glyph(&mut self, affix: &str, tier: Fx) -> state::Glyph {
         let uid = self.next_uid();
-        state::Glyph {
+        let mut g = state::Glyph {
             uid,
             id: affix.into(),
             v: or(Some(tier), Fx::ONE),
             t: or(Some(tier), Fx::ONE),
             ..Default::default()
-        }
+        };
+        self.settle_glyph(&mut g);
+        g
     }
 
     /// 存档：`{ S }`，和 JS 的 exportSave 同形（lastSeen 由外面给）。

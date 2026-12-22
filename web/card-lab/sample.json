@@ -11,8 +11,8 @@
     "glow": "#8bbaff",
     "slots": [
       "when",
-      "effect",
-      "bonus"
+      "target",
+      "effect"
     ],
     "abilities": [
       "store",
@@ -20,8 +20,8 @@
     ],
     "values": [
       null,
-      1,
-      10
+      null,
+      1
     ],
     "kind": "unit",
     "pages": [
@@ -29,16 +29,16 @@
         "key": "wolfB",
         "values": [
           null,
-          5,
-          10
+          null,
+          5
         ]
       },
       {
         "key": "wolfC",
         "values": [
           null,
-          12,
-          5
+          null,
+          12
         ]
       }
     ]
@@ -54,8 +54,8 @@
     ],
     "values": [
       null,
-      1.75,
-      17.5
+      null,
+      1.75
     ],
     "kind": "rune"
   },
@@ -70,8 +70,8 @@
     ],
     "values": [
       null,
-      1.5,
-      15.0
+      null,
+      1.5
     ],
     "kind": "rune"
   },
@@ -86,8 +86,8 @@
     ],
     "values": [
       null,
-      2.0,
-      12.5
+      null,
+      2.0
     ],
     "kind": "rune"
   },
@@ -102,8 +102,8 @@
     ],
     "values": [
       null,
-      1.75,
-      17.5
+      null,
+      1.75
     ],
     "kind": "rune"
   },
@@ -119,7 +119,7 @@
     "values": [
       null,
       null,
-      7.5
+      null
     ],
     "kind": "rune"
   },
@@ -136,16 +136,16 @@
     ],
     "slots": [
       "when",
-      "effect",
-      "bonus"
+      "target",
+      "effect"
     ],
     "opened": [
       "effect"
     ],
     "values": [
       null,
-      1,
-      10
+      null,
+      1
     ]
   },
   {
@@ -160,8 +160,8 @@
     "glow": "#ff915c",
     "slots": [
       "when",
-      "effect",
-      "bonus"
+      "target",
+      "effect"
     ],
     "abilities": [
       "store",
@@ -169,28 +169,28 @@
     ],
     "values": [
       null,
-      1,
-      15
+      null,
+      1
     ],
     "opened": [
       "effect",
-      "bonus"
+      "target"
     ],
     "pages": [
       {
         "key": "foxB",
         "values": [
           null,
-          2,
-          10
+          null,
+          2
         ]
       },
       {
         "key": "foxC",
         "values": [
           null,
-          15,
-          5
+          null,
+          15
         ]
       }
     ]

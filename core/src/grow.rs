@@ -246,6 +246,8 @@ impl Game {
             return false;
         }
         let next = main.t + Fx::ONE;
+        // 时机、效果不变；目标从新的一档出一个，等玩家挑
+        let offer = self.roll_aim(next, Fx::MAX);
         let gl = if let Some(g) = slot {
             self.gear_lines_mut(g)[k / 3]
                 .pos_mut(k % 3)
@@ -257,6 +259,7 @@ impl Game {
         };
         gl.t = next;
         gl.v = next;
+        gl.offer = Some(offer);
         self.s.glyphs.retain(|x| !pick.contains(&x.uid));
         self.s.dust -= cost;
         for p in self.s.presets.iter_mut().flatten() {
@@ -267,6 +270,31 @@ impl Game {
             }
         }
         self.push_fx(json!({"type":"levelup","kind":"glyph","uid":uid}));
+        true
+    }
+    /// 提升稀有度后新出的目标：换上或留旧的。
+    pub fn take_aim(&mut self, uid: Uid, yes: bool) -> bool {
+        let s = &mut self.s;
+        let socketed = s
+            .items
+            .iter_mut()
+            .map(|x| &mut x.lines)
+            .chain(s.mobs.iter_mut().map(|x| &mut x.lines))
+            .flatten()
+            .flat_map(|l| [&mut l.do_.rune, &mut l.aim.rune, &mut l.when.rune])
+            .flatten();
+        let Some(g) = s
+            .glyphs
+            .iter_mut()
+            .chain(socketed)
+            .find(|g| g.uid == uid && g.offer.is_some())
+        else {
+            return false;
+        };
+        let new = g.offer.take().unwrap();
+        if yes {
+            g.aim = new;
+        }
         true
     }
     fn glyph_gate_ok(&self, a: &crate::data::Affix) -> bool {
@@ -293,19 +321,27 @@ impl Game {
             .iter()
             .map(|a| w.get(&a.id).copied().unwrap_or(Fx::ONE))
             .collect();
-        let preferred: Vec<_> = source
+        // 来客偏向几个效果类：先挑类，再在类里挑
+        let liked: Vec<&String> = source
             .and_then(|k| db.c.balance.source_pool.get(k.as_str()))
             .into_iter()
             .flat_map(|p| &p[1])
-            .filter_map(|id| pool.iter().copied().find(|a| a.id == *id))
+            .filter(|c| pool.iter().any(|a| a.ec == **c))
             .collect();
-        let a = if !preferred.is_empty() && self.rand() < db.c.balance.glyph_focus {
-            preferred[self.below(preferred.len())]
+        let a = if !liked.is_empty() && self.rand() < db.c.balance.glyph_focus {
+            let class = liked[self.below(liked.len())];
+            let group: Vec<_> = pool.iter().filter(|a| a.ec == *class).collect();
+            group[self.below(group.len())]
         } else {
             pool[self.wpick(&ws)]
         };
+        // 时机另抽：这个等级能出的标签和事件，加上“每次发动”，机会一样
+        let wi = self.below(pool.len() + 1);
+        let when = pool.get(wi).map_or(id!("pulse"), |a| a.id);
         let tier = self.tier_for(Some(rid), Fx::ONE, raid);
         let mut gl = self.new_glyph(&a.id, tier);
+        gl.when = when;
+        gl.aim = self.roll_aim(tier, lv);
         gl.talent = Some(self.below(3) as u8);
         let uid = gl.uid;
         self.s.glyphs.push(gl);
@@ -499,7 +535,7 @@ impl Game {
         let lines = |x: &Item| -> Vec<(Id, Id, Id)> {
             x.lines
                 .iter()
-                .map(|l| (l.do_.def, l.cond.def, l.when.def))
+                .map(|l| (l.do_.def, l.aim.def, l.when.def))
                 .collect()
         };
         if it.rar <= Fx::ZERO {
@@ -944,7 +980,7 @@ impl Game {
     fn lines_power(&self, lines: &[Line]) -> Fx {
         lines
             .iter()
-            .flat_map(|l| (0..3).map(move |p| l.pos(p).eff()))
+            .flat_map(|l| (0..3).map(move |p| l.pos(p).eff(p)))
             .filter(|(id, _, _)| *id != "")
             .fold(Fx::ZERO, |n, (_, v, _)| n + fx(0.15) * self.tier_k(v))
     }
