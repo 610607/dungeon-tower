@@ -50,7 +50,7 @@ const multi=(()=>{
       const actions=el("div",bar,null,"pickActions");
       if(keys.length>1)btn(actions,L.bundle,()=>apply({to:[],bundle:L.bundle}));
       btn(actions,allHand()?workText.unpin:workText.pin,()=>apply(allHand()?{}:{to:[]}));
-      btn(bar,"×",()=>clear(true),"pickCancel").setAttribute("aria-label",txt.cancel);
+      btn(actions,L.clearAll,()=>clear(true),"pickCancel");
       if(reopen)spread.toggle(pile);
     }
     paintMarks();requestArc();

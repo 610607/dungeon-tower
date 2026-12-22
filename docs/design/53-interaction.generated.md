@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-  drag --> socket --> face --> fold --> detail --> loot --> spread --> seat --> work --> plans --> battle --> favorites --> branch --> collection --> selection
+  drag --> socket --> face --> fold --> detail --> loot --> spread --> seat --> work --> plans --> selection --> battle --> favorites --> branch --> collection
 ```
 
 ## 点按

@@ -138,7 +138,7 @@ const interactionGraph=(()=>{
   };
   const targetStates={direct:"ready",review:"confirm"};
   const deferred=["applyPlan","snapshot","consume","allocate"];
-  const back=["drag","socket","face","fold","detail","loot","spread","seat","work","plans","battle","favorites","branch","collection","selection"];
+  const back=["drag","socket","face","fold","detail","loot","spread","seat","work","plans","selection","battle","favorites","branch","collection"];
   const tap=[
     ["socket","normal"],["temporary","open"],["member","open"],["outside","normal"],
     ["shortcut","toggle"],["idle","normal"],["corner","toggle"],["pile","open"],["otherwise","toggle"]
