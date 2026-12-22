@@ -390,7 +390,7 @@ function tile(parent,k,pile){
       }
       const leftRim=node.overRim;
       if(leftRim){node.overRim=false;sockets.show(null)}
-      if(intent==="spread")spread.hover(node);
+      if(intent==="warm")spread.hover(node);
       if(intent==="preview"&&(leftRim||$("aside").hidden))preview(e,k);
       const r=node.getBoundingClientRect();
       const open=!!node.motion.hover&&e.clientY>r.bottom-22;
@@ -531,7 +531,7 @@ async function startWarehouse(){
     // 战利品摊着时仓库是背景：点它只收下，不会顺手打开底下那张。
     const dim=e.target.closest(focusCards.length?"#grid,#plans,#formation":loot.active?"#grid,#plans":".none");
     if(!dim&&e.target.closest("button,input,select,.tile,.spreadRow")){
-      if(!focusCards.length&&!e.target.closest(".spreadRow")&&!spread.owns(tile))spread.close();
+      if(!focusCards.length&&!e.target.closest(".spreadRow")&&!spread.owns(tile)&&!spread.warms(tile))spread.close();
       return;
     }
     if(!focusCards.length&&!spread.active&&!loot.active)return;

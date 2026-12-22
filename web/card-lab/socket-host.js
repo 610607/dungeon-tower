@@ -8,6 +8,13 @@ function socketHit(node,x,y,touch,aim,margin=0){
   return {...hit,key,gear:catalog[key].uid,pos:hit.line.pos};
 }
 function socketTarget(d,over){
+  // 整堆符文拖到孔上：不装，说一声。
+  if(d.node?.group&&!catalog[d.entry]&&catalog[d.node.group.keys[0]]?.kind==="glyph"){
+    const n=over.closest(".tile,.fullCard");
+    if(!n||n===d.node||!socketHit(n,d.x,d.pointerY,d.touch))return null;
+    if(decideInput("socket",{attach:true,pile:true,open:true,same:false})==="blocked"&&!d.pileTold){d.pileTold=true;notify(L.pileSocket)}
+    return {node:n,type:"blocked"};
+  }
   if(!desk.supports(catalog[d.entry]?.kind,"attach"))return null;
   // A rotated edge can sit just outside the hit polygon. Only extend the
   // lower rim into empty space within the same container, never through a card.
@@ -19,10 +26,7 @@ function socketTarget(d,over){
   if(!hit){
     d.socketAim=null;sockets.show(null);
     if(node?.group&&node!==d.node&&!node.closest(".spreadRow")&&catalog[node.dataset.key]?.pages?.length){
-      if(d.overPile!==node||Math.hypot(d.x-d.restX,d.pointerY-d.restY)>6){
-        d.overPile=node;d.restX=d.x;d.restY=d.pointerY;d.since=performance.now();
-      }
-      if(performance.now()-d.since>interactionGraph.timing.reveal){
+      if(dwell(d,node)==="reveal"){
         if(d.row&&!d.folded){spread.close(true,true);d.folded=true;return {node,type:"blocked"}}
         spread.open(node,true);d.revealed=true;
         return {node,type:"blocked"};
@@ -38,7 +42,7 @@ function socketTarget(d,over){
       d.socketAim={...hit,current:hit.index,x:d.x,start:performance.now()};
     else if(!a.fine&&performance.now()-a.start>interactionGraph.timing.aim){a.fine=true;a.x=d.x}
   }
-  const allowed=decideInput("socket",{attach:true,open:hit.line.open,same:hit.line.rune?.uid===catalog[d.entry].uid})==="socket";
+  const allowed=decideInput("socket",{attach:true,pile:false,open:hit.line.open,same:hit.line.rune?.uid===catalog[d.entry].uid})==="socket";
   sockets.show(node.slotRows?null:hit,allowed?displayCard(d.entry).card:undefined);
   const point=sockets.landing(hit);
   const snap=CardKit.snap(point,!node.slotRows,allowed);

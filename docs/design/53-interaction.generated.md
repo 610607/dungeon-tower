@@ -202,8 +202,17 @@ flowchart TD
 | `rim` | socket |
 | `row` | preview |
 | `temporary` | ignore |
-| `pile` | spread |
+| `pile` | warm |
 | `*` | preview |
+
+### dwell
+
+| 条件 | 动作 |
+|---|---|
+| `!pile` | none |
+| `own` | none |
+| `rested` | reveal |
+| `*` | wait |
 
 ### fieldTap
 
@@ -296,11 +305,20 @@ flowchart TD
 | `compatible` | insert |
 | `*` | blocked |
 
+### release
+
+| 条件 | 动作 |
+|---|---|
+| `store` | release |
+| `field !card` | release |
+| `*` | pass |
+
 ### socket
 
 | 条件 | 动作 |
 |---|---|
 | `!attach` | pass |
+| `pile` | blocked |
 | `!open` | blocked |
 | `same` | blocked |
 | `*` | socket |
@@ -346,6 +364,10 @@ flowchart TD
 |---|---|
 | `rim` | blocked |
 | `chest !dock` | pass |
+| `member nested` | inside |
+| `member !batch !path !same` | compose |
+| `gap nested` | inside |
+| `gap !batch !path` | compose |
 | `other !batch !path !same` | compose |
 | `!dock` | pass |
 | `center selected` | blocked |

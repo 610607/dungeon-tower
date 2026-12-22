@@ -12,7 +12,7 @@ function acceptTarget(id,d,t){
   if(id==="socket"){
     if(!desk.supports(src?.kind,"attach"))return false;
     if(t.type==="release")return !!src.owner;
-    return decideInput("socket",{attach:true,open:t.line?.open,same:t.line?.rune?.uid===src.uid})==="socket";
+    return decideInput("socket",{attach:true,pile:false,open:t.line?.open,same:t.line?.rune?.uid===src.uid})==="socket";
   }
   if(id==="formation"){
     if(t.type==="deploy")return desk.supports(src?.kind,lanes[t.node.dataset.kind]);

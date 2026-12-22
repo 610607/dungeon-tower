@@ -76,9 +76,10 @@ session.registerContainer("socket",{
     if(!over)return null;
     const hit=socketTarget(d,over);
     if(hit)return hit;
-    if(d.pull)return over.closest("#dock,#shelf")&&!over.closest(".tile,.fullCard")?
-    {type:"release",node:over.closest("#dock,#shelf")}:null;
-    return null;
+    if(!d.pull)return null;
+    const store=over.closest("#formation")?null:over.closest("#dock,#shelf");
+    const action=decideInput("release",{store:!!store&&!over.closest(".fullCard"),field:!!over.closest("#formation"),card:!!over.closest(".tile,.fullCard")});
+    return action==="release"?{type:"release",node:store||shelf}:null;
   },
   preview(d,t){
     if(d.highlight!==t.node)d.highlight?.setPreview?.();
@@ -112,16 +113,26 @@ function collectionTarget(d,over){
   if(!over)return null;
   const other=over.closest("#grid .tile"),b=over.closest("[data-entry]");
   const r=b?.getBoundingClientRect();
+  // 停出来的那一堆：member 是里面的一张，gap 是空隙和堆底。
+  const opened=d.revealed?spread.snapshot():null,inRow=!!opened&&!!(over.closest(".spreadRow")||over.closest(".tile")===opened.base);
+  const inner=inRow?over.closest(".spreadRow>.tile"):null,member=inner!==d.node?inner:null;
+  const nested=inRow&&opened.base.dataset.accept!=null&&!opened.branch;
   const type=decideInput("collection",{
+    member:!!member,gap:inRow&&!inner,nested,
     rim:socketHit(over.closest(".tile"),d.x,d.pointerY,d.touch),
     other:other&&other!==d.node&&!spread.owns(other),batch:d.batch,path:d.path,chest:d.node.dataset.tool==="pack",
-    same:other&&same(other.entry,d.entry),dock:dock.contains(over),
+    same:(member||other)&&same((member||other).entry,d.entry),dock:dock.contains(over),
     center:r&&b!==d.node&&Math.abs(d.x-r.left-r.width/2)<r.width*.26&&d.pointerY<r.bottom-17,
     selected:d.batch&&b&&multi.contains(b),single:typeof b?.entry==="string",pile:b?.dataset.accept!=null
   });
   if(type==="pass")return null;
   if(type==="blocked")return {type,node:over.closest(".tile")};
-  if(type==="compose")return {type,node:other,to:[]};
+  if(type==="compose")return {type,node:inRow?member||opened.base:other,to:[]};
+  if(inRow&&type==="inside"){
+    // 摊开的牌从右往左排，松在右半边是插到它前面。
+    const peers=[...opened.base.isConnected?document.querySelectorAll("#dock .spreadRow>.tile"):[]],box=member?.getBoundingClientRect();
+    return {type,node:member||opened.base,to:[+opened.base.dataset.accept],at:member?peers.indexOf(member)+(d.x>box.left+box.width/2?0:1):0};
+  }
   if(type==="pair")return {type,node:b,to:[],at:+b.dataset.entry,pair:b.getAttribute("aria-label")};
   if(type==="inside")return {type,node:b,to:[+b.dataset.accept],at:0};
   let at=hand.entries.length;
@@ -159,15 +170,44 @@ function aim(d){
   const prev=d.target;
   const over=document.elementFromPoint(d.x,d.pointerY);
   revealFormation(d,over);
+  dwellPile(d,over);
   const target=session.preview(d,over);
   if(target?.node!==prev?.node||target?.at!==prev?.at||target?.type!==prev?.type)markTarget(target);
   requestAnimationFrame(()=>aim(d));
+}
+// 停在牌堆上多久了，照决策表 dwell。手一挪就重新计时。
+function dwell(d,node){
+  if(d.overPile!==node||Math.hypot(d.x-d.restX,d.pointerY-d.restY)>6){
+    d.overPile=node;d.restX=d.x;d.restY=d.pointerY;d.since=performance.now();
+  }
+  return decideInput("dwell",{pile:!!node?.group,own:spread.owns(node),rested:performance.now()-d.since>interactionGraph.timing.reveal});
+}
+// 单张符文在 socketTarget 里查同一张表，这里管其余的牌。
+function dwellPile(d,over){
+  if(d.pull||d.folio||desk.supports(catalog[d.entry]?.kind,"attach"))return;
+  const node=over?.closest(".tile");
+  if(!node?.group||node===d.node||node.closest(".spreadRow,#formation,.lootTray,#multi")){d.overPile=null;return}
+  if(dwell(d,node)!=="reveal")return;
+  if(d.row&&!d.folded){spread.close(true,true);d.folded=true}
+  spread.open(node,true);d.revealed=true;
+}
+// 落位、仓库重排好以后，把刚才抽牌的那一堆重新摊开。
+function reopenPile(keys,inDock){
+  let tries=0;
+  const timer=setInterval(()=>{
+    if(++tries<40&&(drag||["input","carry","trade"].some(m=>desk[m].state!=="idle")))return;
+    clearInterval(timer);
+    if(tries>=40||spread.active||focusCards.length||loot.active)return;
+    const node=[...(inDock?dock:grid).querySelectorAll(":scope>.pile")].find(n=>n.group?.keys.some(k=>keys.includes(k)));
+    if(node)spread.toggle(node);
+  },60);
 }
 function lift(d){
   const lifted=interactionGraph.take(desk.registry,desk,d.batch||d.extract);
   if(!lifted)return;
   d.held=true;
-  d.prior={pile:spread.snapshot(),choice:chosen,top:shelfRange.position,left:dock.scrollLeft,
+  const view=spread.snapshot();
+  d.prior={pile:view,pileKeys:view?.base.group?.keys.slice()||[],pileDock:!!view?.base.closest("#dock"),choice:chosen,top:shelfRange.position,left:dock.scrollLeft,
     fieldHidden:formation.hidden,faces:[]};
   if(d.folio)d.folio.lift(d);
   if(chosen)paintChoice(null);
@@ -221,12 +261,13 @@ function moveReference(d,target){
 function settleCarryView(d,outcome){
   const prior=d.prior;
   const view=prior.pile;
-  if(!outcome&&d.revealed&&spread.snapshot()?.base!==view?.base)spread.close(true);
+  if(d.revealed&&(!outcome||outcome.target?.type==="compose")&&spread.snapshot()?.base!==view?.base)spread.close(true);
   if(!outcome&&prior.fieldHidden&&!formation.hidden)closeFormation();
   const restore=view?.base.isConnected&&(!view.branch?.plan||planById(view.branch.plan.id)===view.branch.plan);
   const selected=prior.choice;
   const selectable=selected?.node.isConnected&&selected.node.dataset.key===selected.key;
   const result=interactionGraph.settleCarry(desk.registry,desk,!!outcome,restore,selectable);
+  if(result?.reopen&&d.row&&!d.revealed)reopenPile(prior.pileKeys.filter(k=>k!==d.entry),prior.pileDock);
   if(!result||outcome)return;
   shelfRange.position=prior.top;dock.scrollLeft=prior.left;
   if(result.restore)spread.restore(view);

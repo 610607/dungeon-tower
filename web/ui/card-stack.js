@@ -356,7 +356,9 @@ function createSpread({machine,render,blocked,hidePreview,singleRow,topInset=()=
   }
   function open(base,duringDrag=false,branch=null){
     if(!base.isConnected||!(branch?.group||base.group)?.keys.length||(!duringDrag&&blocked())||active?.base===base)return;
-    close(true);if(machine&&!machine.send("open"))return;
+    // 预热着的牌堆走 warm → open 这一条边，不先合上。
+    if(active||!["closed","warm"].includes(machine?.state??"closed"))close(true);else unmount(true);
+    if(machine&&!machine.send("open"))return;
     mount(base,branch);
   }
   function mount(base,branch){
@@ -477,8 +479,8 @@ function createSpread({machine,render,blocked,hidePreview,singleRow,topInset=()=
     clearTimeout(timer);clearTimeout(leave);
     if(active?.base===base)return;
     if(active)close();
+    // 悬停只预热。摊开由点击，或拖着牌停住（决策表 dwell）触发。
     machine?.send("hover");
-    timer=setTimeout(()=>{candidate=null;open(base)},430);
   }
   // Called after an atomic transition. Never send a second open/close event.
   function present(base,branch){
@@ -521,5 +523,5 @@ function createSpread({machine,render,blocked,hidePreview,singleRow,topInset=()=
   function pin(node){
     if(active?.row.contains(node)){active.locked=true;clearTimeout(leave)}
   }
-  return {present,snapshot,restore,reconcile,toggle,back,layout,pin,get active(){return !!active},get locked(){return !!active?.locked},open,hover,close,schedule,cancelHover:()=>{if(!active)machine?.send("close");candidate=null;clearTimeout(timer)},owns:node=>active?.base===node||!!active?.row.contains(node)};
+  return {present,snapshot,restore,reconcile,toggle,back,layout,pin,get active(){return !!active},get locked(){return !!active?.locked},open,hover,close,schedule,warms:node=>candidate===node,cancelHover:()=>{if(!active)machine?.send("close");candidate=null;clearTimeout(timer)},owns:node=>active?.base===node||!!active?.row.contains(node)};
 }
