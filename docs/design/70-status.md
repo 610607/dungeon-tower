@@ -21,7 +21,7 @@
 | 样机，没接正式数据 | [69 城务交互样机](69-card-return-city.md)、[51 附属操作栏](51-card-actions.md)（多窗口同步没接） |
 | 评审稿和提案 | [48 状态清单](48-card-states.md)、[48b 全游戏操作流](48b-game-flows.md)、[49 状态机与注册接口](49-card-machines.md)（篇内写明接口均为提案）、[50 预设操作流](50-preset-piles.md)、[53b 跨页选牌](53b-selection.md) |
 | 历史记录，只作对照 | [43 卡牌驱动的 UI 重构](43-card-table.md)、[44b Lab 核对](44b-card-audit.md)、[46 仓库路线](46-warehouse.md)、[57 查看与比较](57-focus-selection.md)、[58 全局操作流](58-table-flow.md) |
-| 讨论稿 | [42 美术方向](42-art-direction.md)、[73 词条句改成时机、目标、效果](73-target-slot.md)（方向已定，细则等设计者看） |
+| 讨论稿 | [42 美术方向](42-art-direction.md)、[73 符文：一枚就是一句](73-target-slot.md)（方向已定，细则等设计者看） |
 
 ## 已知没做完的
 
