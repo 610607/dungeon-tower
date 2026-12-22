@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "opengame-gui": {
+      "type": "http",
+      "url": "https://gui.opengame.io/mcp"
+    }
+  }
+}
