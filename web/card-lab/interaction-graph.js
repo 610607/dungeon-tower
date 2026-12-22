@@ -33,6 +33,8 @@ const interactionGraph=(()=>{
     carrying:{release:"open"},open:{lift:"carrying",choose:"open",ask:"confirm",close:"closing"},confirm:{resolve:"open"},closing:{arrive:"closed"}});
   define("surface",{table:{open:"system"},system:{back:"table"}});
   define("battle",{paused:{start:"running"},running:{stop:"paused"}});
+  // 就地开箱：翻牌、摊在桌上、收进仓库。箱子数是事实，不是状态。
+  define("loot",{idle:{open:"revealing"},revealing:{land:"shown"},shown:{collect:"stowing"},stowing:{settle:"idle"}});
   define("position",{idle:{choose:"awaiting"},awaiting:{choose:"awaiting",clear:"idle"}});
   define("focus",{out:{enter:"in"},in:{leave:"out"}});
   define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
@@ -70,7 +72,11 @@ const interactionGraph=(()=>{
     encounter:[["live marked","unmark"],["live !open","inspect"],["live !allowed","closed"],["live full","full"],
       ["live","mark"],["!priced","release"],["!unlocked","locked"],["!enough","poor"],["duplicate leader","soul"],["leader","boss"],["*","mob"]],
     source:[["folio","folio"],["pull","socket"],["field","field"],["path","hand"],["*","inventory"]],
-    background:[["cancelled","pass"],["detail","dismiss"],["pile","back"],["*","pass"]],
+    background:[["cancelled","pass"],["detail","dismiss"],["loot","collect"],["pile","back"],["*","pass"]],
+    // 点宝箱：翻到一半先落定，有箱就开，没箱看上一批。
+    packTap:[["all packs","all"],["revealing packs","next"],["revealing","settle"],["auto !shown","review"],["shown packs","next"],["packs","open"],["shown","collect"],["loot","review"],["*","empty"]],
+    // 工具牌拿起来又放下、没落到能放的地方：手抖了一下算点；宝箱放回原处或拖进仓库都算开。
+    letGo:[["self near","tap"],["chest self","tap"],["chest shelf","tap"],["*","pass"]],
     anchor:[["pair body !grab","anchor"],["*","pass"]],
     unselect:[["background single","subtract"],["background batch","empty"],["*","pass"]],
     hold:[["folio","none"],["!touch","none"],["rim !rows","scrub"],["!full !rail","arm"],["*","none"]],
@@ -100,7 +106,7 @@ const interactionGraph=(()=>{
     dock:[["picking","raise"],["empty carrying","lower"],["empty","hide"],["near","raise"],["opened","raise"],["menu","raise"],["focus","raise"],["*","lower"]],
     // 牌用整张还是名签：手牌压低时用名签，拿起来就是整张。变的过程是连续的数，不进状态机。
     form:[["lifted","full"],["hand low","tab"],["*","full"]],
-    collection:[["rim","blocked"],["other !batch !path !same","compose"],["!dock","pass"],
+    collection:[["rim","blocked"],["chest !dock","pass"],["other !batch !path !same","compose"],["!dock","pass"],
       ["center selected","blocked"],["center single","pair"],["center pile","inside"],["*","place"]],
     work:[["peer other","reorder"],["peer","blocked"],["parent back","extractPlan"],
       ["excluded","pass"],["plan usable","appendPlan"],["plan","blocked"],["ref create live","snapshot"],
@@ -122,7 +128,7 @@ const interactionGraph=(()=>{
   };
   const targetStates={direct:"ready",review:"confirm"};
   const deferred=["applyPlan","snapshot","consume","allocate"];
-  const back=["drag","socket","face","fold","detail","spread","seat","work","plans","battle","favorites","branch","collection","selection"];
+  const back=["drag","socket","face","fold","detail","loot","spread","seat","work","plans","battle","favorites","branch","collection","selection"];
   const tap=[
     ["socket","normal"],["temporary","open"],["member","open"],["outside","normal"],
     ["shortcut","toggle"],["idle","normal"],["corner","toggle"],["pile","open"],["otherwise","toggle"]
@@ -130,6 +136,18 @@ const interactionGraph=(()=>{
   const drop=[
     ["rejected","resume"],["review","ask"],["processed","complete"],["single","remove"],["otherwise","clear"]
   ];
+  // 状态和画面一一对应。每个状态写明此刻看得到什么；转换是原子的：状态变了，画面在同一帧里跟着变。
+  // views.js 在每次转换后的下一帧核对，对不上当场报错。没列的机器不直接管画面。
+  const views={
+    browse:{idle:"!detail",peek:"!detail",single:"detail !pair",pair:"detail pair"},
+    pile:{closed:"!row",warm:"!row",open:"row",borrowed:"row",projected:"row"},
+    loot:{idle:"!tray !held",revealing:"tray",shown:"tray",stowing:"!tray !held"},
+    dock:{raised:"handRaised",low:"handLow",away:"handAway"},
+    trade:{confirm:"asking"},
+    carry:{idle:"!lifted",plain:"lifted",open:"lifted",projected:"lifted",borrowed:"lifted"}
+  };
+  // 过场状态：只在一次提交里经过，不会停到下一帧。
+  const fleeting={trade:["writing","failed","result"],input:["ending"],layout:["measuring"]};
   const transactions={
     inspectProjection:[["browse","pin"],["pile","project"]],
     inspectPile:[["browse","pin"],["pile","borrow"]],
@@ -183,7 +201,7 @@ const interactionGraph=(()=>{
       return id;
     };
   }
-  return {take,settleCarry,inspect,targetStates,routes,extensions,capabilities,lanes,timing,tables,accepts,deferred,machines,back,tap,drop,reviewTargets,registerBack,transactions,transact,
+  return {views,fleeting,take,settleCarry,inspect,targetStates,routes,extensions,capabilities,lanes,timing,tables,accepts,deferred,machines,back,tap,drop,reviewTargets,registerBack,transactions,transact,
     onTap:facts=>decide(tap,facts),
     onDrop:(type,single,processed)=>decide(drop,{processed,rejected:!type,review:reviewTargets.includes(type),single})};
 })();

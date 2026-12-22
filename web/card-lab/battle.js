@@ -20,16 +20,15 @@ const skirmish=(()=>{
   function syncClock(){
     if(host&&running()===host.paused)clock.send(host.paused?"stop":"start");
   }
-  const drops=()=>book.drops?.filter(k=>catalog[k])||[];
   function paint(id){
     const live=id==="watch";
     const count=game.state.packs.length;
     const canvas=el("canvas");
     const art=live?{art:"portrait",at:assets.skeletonAt}:
-      {art:"treasury",itemAt:count?62:2};
-    const name=live?(running()?L.encounter.pause:L.fight):count?L.openBox:drops().length?L.loot:L.box;
+      {art:"treasury",itemAt:2};
+    const name=live?(running()?L.encounter.pause:L.fight):L.box;
     const ink=live?(running()?"#ff9274":"#83c9fa"):count?"#ffd078":"#b5a3ce";
-    const badge=live?(running()?"Ⅱ  "+game.state.kills:"▶"):"× "+count;
+    const badge=live?(running()?"Ⅱ  "+game.state.kills:"▶"):"";
     painter(canvas)({kind:"reference",name,ink,glow:ink,cover:art,badge,slotsView:[],
       ratio:null},"reference",false,{});
     return canvas;
@@ -43,6 +42,7 @@ const skirmish=(()=>{
       textures.delete(references.key(id));
       for(const node of document.querySelectorAll('[data-tool="'+id+'"]'))node.motion?.refreshFace();
     }
+    loot.badge();
   }
   function stop(){
     if(!running())return;
@@ -56,28 +56,7 @@ const skirmish=(()=>{
       game.drainFx();last=checkpoint=performance.now();acc=0;
       clock.send("start");refresh(true);return;
     }
-    const opened=game.state.packs.length>0;
-    if(opened){
-      desk.write(()=>{
-        const result=game.openPack();
-        if(!result.ok)return;
-        if(host)for(const g of result.got){
-          const slots=game.state.slots,i=slots.indexOf(null);
-          if(g.kind==="skill"&&i>=0&&!slots.includes(g.id))game.setSkill(i,g.id);
-        }
-        book.drops=result.got.filter(c=>c.uid!=null).map(c=>c.kind+":"+c.uid);
-        invalidateInventory();refresh(true);
-        const extra=result.got.filter(c=>c.n&&L.resources[c.kind]).map(c=>L.resources[c.kind]+" +"+c.n);
-        if(host)extra.push(...result.got.filter(g=>g.kind==="skill").map(g=>host.skill(g.id)));
-        if(extra.length)notify(extra.join(" · "));
-      });
-    }
-    const keys=drops();
-    if(!keys.length)return opened?undefined:notify(L.noBox);
-    // The inventory projection can change in the same transaction as the draw.
-    queueMicrotask(()=>{
-      if(node?.isConnected)spread.toggle(node,{group:{keys},entry:{}});
-    });
+    return loot.tap(node);
   }
   function tick(now){
     if(!running())return;
@@ -97,6 +76,7 @@ const skirmish=(()=>{
   }
   function consume(events){
     if(host){syncClock();campaign.ledger()}
+    loot.opened(events);
     // 换状态的那一下补刷一次（暂停时停在最新读数，重新露出时对上局面），之后只有 live 才跟着刷。
     const turned=gauge();
     if(gauges.state==="live"||turned&&gauges.state==="frozen")field(events);
@@ -144,5 +124,5 @@ const skirmish=(()=>{
     setInterval(()=>tick(performance.now()),120);
     addEventListener("pagehide",stop);
   }
-  return {mount,init,stop,running,activate,paint,gauge};
+  return {mount,init,stop,running,activate,paint,gauge,refresh};
 })();

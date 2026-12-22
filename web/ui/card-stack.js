@@ -167,7 +167,7 @@ class PaperStack{
     requestMotion(this);
   }
   // 从孔内返回的另一张牌沿同一套积分轨迹落位。
-  static returnFrom(key,origin,target,point,miniature=true){
+  static returnFrom(key,origin,target,point,miniature=true,absorb=true){
     if(reduced)return;
     const node=document.createElement("div");
     const stack=new PaperStack(node,[key]),layer=stack.layers[0];
@@ -175,7 +175,7 @@ class PaperStack{
     layer.blend.t=+miniature;
     layer.canvas.classList.add("flying");layer.canvas.style.zIndex=608;
     document.body.append(layer.canvas);
-    stack.land(target,true,point);
+    stack.land(target,absorb,point);
   }
   land(target,absorb=false,point=null){
     this.landingPoint=point;

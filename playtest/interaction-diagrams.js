@@ -30,6 +30,9 @@ function diagrams(){
   lines.push("## 同步转移","","同一行所有事件一起提交，任意一步非法则全部撤销。","");
   for(const [name,ops] of Object.entries(graph.transactions))lines.push("- "+name+"　"+ops.map(pair=>pair.join(".")).join(" → "));
   lines.push("");
+  lines.push("## 状态和画面","","每个状态看得到什么。转换是原子的：状态变了，画面在同一帧里跟着变。`views.js` 在每次转换后的下一帧核对，对不上就报错。感叹号表示没有。","","| 状态机 | 状态 | 画面 |","|---|---|---|");
+  for(const [name,rows] of Object.entries(graph.views))for(const [state,facts] of Object.entries(rows))lines.push("| "+name+" | "+state+" | "+facts+" |");
+  lines.push("","过场状态只在一次提交里经过，不会停到下一帧："+Object.entries(graph.fleeting).map(([name,states])=>name+"（"+states.join("、")+"）").join("、")+"。","");
   for(const [name,edges] of Object.entries(graph.machines)){
     lines.push("## "+name,"","```mermaid","stateDiagram-v2","  [*] --> s_"+Object.keys(edges)[0]);
     for(const [source,events] of Object.entries(edges))

@@ -47,8 +47,9 @@ async function run(browser,phone){
   assert(await p.evaluate(()=>!skirmish.running()));
   await tap(pack);
   await shot("loot");
-  const first=".spreadRow .tile:first-child",second=".spreadRow .tile:nth-child(2)";
-  await tap(first);await wait(450);await tap(second);
+  // 战利品摊在桌上：点一张看详情，候选里先是这一批，再点一张就是比较。
+  const first=".lootTray .lootSlot:first-child>.tile",second=".spreadRow .tile:not(.selected)";
+  await wait(900);await tap(first);await wait(450);await tap(second);
   assert.equal(await p.locator("#read .fullCard").count(),2);
   await tap("#read .fullCard:last-child");await shot("loot-compare");
   assert(await p.locator("#read .fullCard:last-child").evaluate(n=>n.classList.contains("baseline")));

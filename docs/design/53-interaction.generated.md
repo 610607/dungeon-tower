@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-  drag --> socket --> face --> fold --> detail --> spread --> seat --> work --> plans --> battle --> favorites --> branch --> collection --> selection
+  drag --> socket --> face --> fold --> detail --> loot --> spread --> seat --> work --> plans --> battle --> favorites --> branch --> collection --> selection
 ```
 
 ## 点按
@@ -116,7 +116,31 @@ flowchart TD
 |---|---|
 | `cancelled` | pass |
 | `detail` | dismiss |
+| `loot` | collect |
 | `pile` | back |
+| `*` | pass |
+
+### packTap
+
+| 条件 | 动作 |
+|---|---|
+| `all packs` | all |
+| `revealing packs` | next |
+| `revealing` | settle |
+| `auto !shown` | review |
+| `shown packs` | next |
+| `packs` | open |
+| `shown` | collect |
+| `loot` | review |
+| `*` | empty |
+
+### letGo
+
+| 条件 | 动作 |
+|---|---|
+| `self near` | tap |
+| `chest self` | tap |
+| `chest shelf` | tap |
 | `*` | pass |
 
 ### anchor
@@ -297,6 +321,7 @@ flowchart TD
 | 条件 | 动作 |
 |---|---|
 | `rim` | blocked |
+| `chest !dock` | pass |
 | `other !batch !path !same` | compose |
 | `!dock` | pass |
 | `center selected` | blocked |
@@ -394,6 +419,37 @@ flowchart TD
 - liftSelection　input.lift → selection.lift
 - askReview　trade.ask → selection.ask
 - cancelReview　trade.cancel → trade.ack → selection.resume
+
+## 状态和画面
+
+每个状态看得到什么。转换是原子的：状态变了，画面在同一帧里跟着变。`views.js` 在每次转换后的下一帧核对，对不上就报错。感叹号表示没有。
+
+| 状态机 | 状态 | 画面 |
+|---|---|---|
+| browse | idle | !detail |
+| browse | peek | !detail |
+| browse | single | detail !pair |
+| browse | pair | detail pair |
+| pile | closed | !row |
+| pile | warm | !row |
+| pile | open | row |
+| pile | borrowed | row |
+| pile | projected | row |
+| loot | idle | !tray !held |
+| loot | revealing | tray |
+| loot | shown | tray |
+| loot | stowing | !tray !held |
+| dock | raised | handRaised |
+| dock | low | handLow |
+| dock | away | handAway |
+| trade | confirm | asking |
+| carry | idle | !lifted |
+| carry | plain | lifted |
+| carry | open | lifted |
+| carry | projected | lifted |
+| carry | borrowed | lifted |
+
+过场状态只在一次提交里经过，不会停到下一帧：trade（writing、failed、result）、input（ending）、layout（measuring）。
 
 ## browse
 
@@ -560,6 +616,17 @@ stateDiagram-v2
   [*] --> s_paused
   s_paused --> s_running: start
   s_running --> s_paused: stop
+```
+
+## loot
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_idle
+  s_idle --> s_revealing: open
+  s_revealing --> s_shown: land
+  s_shown --> s_stowing: collect
+  s_stowing --> s_idle: settle
 ```
 
 ## position
