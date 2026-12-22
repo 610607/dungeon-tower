@@ -407,6 +407,7 @@ function bind(node,entry,click,index=null,folio=null){
         if(act==="tap")click();
         return;
       }
+      if(!d.held&&!d.axis&&d.field&&statusLeaf.tap(node,e))return;
       if(!d.held&&!d.axis&&handRest.peeked&&dock.contains(node))return;
       if(!d.held&&!d.axis&&!d.grab){
         if(multi.tap(node,d,click))return;

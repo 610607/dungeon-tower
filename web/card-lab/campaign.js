@@ -1,14 +1,27 @@
 // Read the running battle without creating a second clock or moving ownership.
 const campaign=(()=>{
-  const meters=new Map();
+  const meters=new Map(),memos=new Map();
   let bar,money,rate,region,report,chest,last=0;
-  function meter(v,period){
+  function meter(v,period,key){
     const down=v.revive>0,walking=v.state==="walk";
-    const tags=Object.entries(v.st||{}).filter(([k,n])=>n>0&&k!=="hurt"&&txt.elements[k]).slice(0,2);
-    const label=down?(v.cd==null?L.play.fallen:L.play.rise+" "+Math.ceil(v.revive/(DATA.balance.time_scale||1))):
-      tags.map(([k,n])=>txt.elements[k]+(typeof n==="number"?Math.ceil(n):"")).join(" ");
     const p=down?0:walking?v.progress:period?1-(v.cd??v.atkT??v.cdT??period)/period:0;
-    return {label,p:Math.round(40*clamp(p,0,1))/40,ink:down?"#aba0cc":walking?"#a8dbfa":"#ffd376"};
+    const out={p:Math.round(40*clamp(p,0,1))/40,ink:walking?"#a8dbfa":"#ffd376"};
+    if(down){
+      // 复活时间读核心的 unitHealth：{left,total} 是计时，{wait:"lord"} 要等层主。
+      const left=healthUnits[key]?.revive;
+      return {...out,fall:true,revive:left?.total>0?Math.round(40*clamp(1-left.left/left.total,0,1))/40:0};
+    }
+    // 卡面只画图标和亮度档，所以跨档、加层、明暗换拍时才重画，不是每变一层都画。
+    const id=key||"person:"+v.id,list=statusLeaf.of(v),memo=memos.get(id)||{},now=performance.now();
+    if(list.length){
+      for(const [k,n] of list)if(memo.counts&&n!==true&&n>(memo.counts[k]||0)){memo.pop=k;memo.until=now+200}
+      memo.counts=Object.fromEntries(list);
+      out.st=list.map(([k,n])=>[k,statusLeaf.tier(n)]);
+      if(!reduced&&now<memo.until)out.pop=memo.pop;
+      if(!reduced&&out.st.some(s=>s[1]===2))out.dim=Math.floor(now/600)%2;
+    }else memo.counts={};
+    memos.set(id,memo);
+    return out;
   }
   function react(e){
     if(!report||formation.hidden)return;
@@ -23,7 +36,7 @@ const campaign=(()=>{
         const key=n.dataset.key,c=catalog[key];if(!c)continue;
         const v=game.findMob(c.uid)||game.findBoss(c.uid)||game.findItem(c.uid);
         if(!v)continue;
-        const next=meter(v,c.cooldown||c.stats?.delay||DATA.balance.item_cd_s);
+        const next=meter(v,c.cooldown||c.stats?.delay||DATA.balance.item_cd_s,key);
         if(same(meters.get(key),next))continue;
         meters.set(key,next);textures.delete("long/"+key);n.motion?.refreshFace();
       }
@@ -62,7 +75,7 @@ const campaign=(()=>{
     }
     const lost=new Set(old.filter(k=>!catalog[k]));
     if(lost.size){
-      for(const k of lost){meters.delete(k);health.delete(k)}
+      for(const k of lost){meters.delete(k);memos.delete(k);health.delete(k)}
       if(focusCards.some(c=>lost.has(c.key)))dismiss();
       pruneRefs(lost);
       for(const p of book.plans)p.entries=p.entries.filter(k=>!lost.has(k));
@@ -76,5 +89,5 @@ const campaign=(()=>{
     }
     multi.reconcile();
   }
-  return {mount,update,ledger,react,meters,meter,reconcile};
+  return {mount,update,ledger,react,meters,meter,reconcile,forget:k=>memos.delete(k)};
 })();

@@ -35,6 +35,8 @@ const interactionGraph=(()=>{
   define("battle",{paused:{start:"running"},running:{stop:"paused"}});
   // 就地开箱：翻牌、摊在桌上、收进仓库。箱子数是事实，不是状态。
   define("loot",{idle:{open:"revealing"},revealing:{land:"shown"},shown:{collect:"stowing"},stowing:{settle:"idle"}});
+  // 状态详情：指在战场牌的状态图标上抽出，离开收回。换一张、换一个图标是 shown --show--> shown。
+  define("leaf",{hidden:{show:"shown"},shown:{show:"shown",hide:"hidden"}});
   define("position",{idle:{choose:"awaiting"},awaiting:{choose:"awaiting",clear:"idle"}});
   define("focus",{out:{enter:"in"},in:{leave:"out"}});
   define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
@@ -82,7 +84,9 @@ const interactionGraph=(()=>{
     hold:[["folio","none"],["!touch","none"],["rim !rows","scrub"],["!full !rail","arm"],["*","none"]],
     context:[["folio","none"],["touch !batch !extract !temporary !rim","menu"],["touch pull","menu"],["*","none"]],
     material:[["!supported","blocked"],["locked","blocked"],["protected","blocked"],["!stored","blocked"],["*","eligible"]],
-    hover:[["rim","socket"],["row","preview"],["temporary","ignore"],["pile","spread"],["*","preview"]],
+    hover:[["gauge","status"],["rim","socket"],["row","preview"],["temporary","ignore"],["pile","spread"],["*","preview"]],
+    // 点战场上的牌：手指点在状态图标上看状态，鼠标悬停就看得到，点下去照旧打开详情。
+    fieldTap:[["gauge touch","status"],["*","open"]],
     floorSwipe:[["short","ignore"],["vertical","floor"],["*","stage"]],
     layoutGesture:[["held","ignore"],["small","pending"],["apart","grid"],["*","stacks"]],
     workTap:[["reference","pass"],["field","pass"],["single fits","deploy"],["working","process"],["*","pass"]],
@@ -143,6 +147,7 @@ const interactionGraph=(()=>{
     pile:{closed:"!row",warm:"!row",open:"row",borrowed:"row",projected:"row"},
     loot:{idle:"!tray !held",revealing:"tray",shown:"tray",stowing:"!tray !held"},
     dock:{raised:"handRaised",low:"handLow",away:"handAway"},
+    leaf:{hidden:"!leaf",shown:"leaf"},
     trade:{confirm:"asking"},
     carry:{idle:"!lifted",plain:"lifted",open:"lifted",projected:"lifted",borrowed:"lifted"}
   };

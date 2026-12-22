@@ -12,6 +12,7 @@
     },
     "fight": "迎战", "hold": "守卫中", "openBox": "开箱", "loot": "战利品", "box": "宝箱",
     "noBox": "尚未获得宝箱", "resources": {"dust":"魔石","magic":"金币","gold":"金币"},
+    "status": {"stacks":"{n} 层","down":"倒下","revive":"{n} 秒后复活","waitLord":"等层主复活","fallen":"等待复活"},
     "chest": {"again":"再开一箱","all":"全开 ×{n}","take":"收下","scrapped":"分解 {n} 件","soul":"魂 +{n}","bar":"宝箱 {n}","fresh":"新 {n}","more":"再看 {n} 张","restAll":"其余 {n} 张","peek":"点开看"},
     "multi": "多选",
     "bundle": "组堆",

@@ -51,7 +51,7 @@ def bundle(*pages):
     # 物理实现只在组件闭包中可见，页面只能取得公开接口。
     kit="const {CardKit,createCardSession,createCardStack,createSpread,createCardArt}=(()=>{\n"+join('../ui/card-physics.js','../ui/card-kit.js','../ui/card-spread-layout.js','../ui/card-stack.js','../ui/card-session.js')
     art=join(*('../ui/card-kit/'+f+'.js' for f in ('marks','face','leaves','detail','sockets')))
-    return kit+'\nfunction createCardArt({txt,assets,images,reduced}){\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+art+'\nreturn {W,H,numberText,painter,tabFace,tabRatio:tabHeight/144,unlockOrder,makeStack,advanceStack,leafRestY,leafWidth,leafHeight,spacing,rimX,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail};}\nreturn Object.freeze({CardKit,createCardSession,createCardStack,createSpread,createCardArt});})();\n'+join('templates.js',*pages)
+    return kit+'\nfunction createCardArt({txt,assets,images,reduced}){\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+art+'\nreturn {W,H,numberText,painter,tabFace,tabRatio:tabHeight/144,statusTop,statusCell,unlockOrder,makeStack,advanceStack,leafRestY,leafWidth,leafHeight,spacing,rimX,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail};}\nreturn Object.freeze({CardKit,createCardSession,createCardStack,createSpread,createCardArt});})();\n'+join('templates.js',*pages)
 scripts=bundle('model.js','rims.js','lanes.js','glyphs.js','piles.js','table.js')
 out=web.parent/'dist/card-lab.html'
 out.parent.mkdir(exist_ok=True)
@@ -119,7 +119,8 @@ if '--warehouse' in sys.argv or embedded:
     txt['lineText']=locale['line']
     txt['events']=locale['ev']
     txt['elements']=locale['tag']
-    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','city-models.js','deck-models.js','deck-motion.js','folding-deck.js','encounter.js','battle.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js','hand-rest.js','loot.js','views.js')
+    txt['statusNote']={k[3:]:v for k,v in locale['kw_desc'].items() if k.startswith('st_')}
+    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','city-models.js','deck-models.js','deck-motion.js','folding-deck.js','encounter.js','battle.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js','hand-rest.js','loot.js','status.js','views.js')
     head=html.split('</style>')[0]
     body=(here/'warehouse.html').read_text()
     code='const host=parent.cardHost,DATA=host.game.DATA;' if embedded else 'const host=null;const DATA='+json.dumps(content)+';const binary="'+base64.b64encode(wasm).decode()+'";'

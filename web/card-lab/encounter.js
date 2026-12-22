@@ -56,7 +56,7 @@ const encounters=(()=>{
       keep.add(key);
       let row=rows.get(key);
       if(!row||row.node.parentNode!==rail){
-        const node=btn(rail,"",()=>inspect(id),"tile unit person");
+        const node=btn(rail,"",e=>{if(!statusLeaf.tap(node,e))inspect(id)},"tile unit person");
         node.dataset.person=id;
         row={node};rows.set(key,row);
         node.onpointerenter=e=>{if(e.pointerType==="mouse")node.motion.pose({hover:true})};
@@ -87,7 +87,7 @@ const encounters=(()=>{
     }
     for(const v of game.state.jail||[])place(v,"captive",v.visitorId);
     for(const v of game.state.visitors)if(!v.done&&v.progress>=0&&v.fi===floorIndex)place(v,"visitor",v.id);
-    for(const [k,row] of rows)if(!keep.has(k)){row.node.remove();rows.delete(k)}
+    for(const [k,row] of rows)if(!keep.has(k)){row.node.remove();rows.delete(k);campaign.forget(k)}
   }
   function quote({v,role}){
     const s=game.state,live=desk.supports(role,"mark"),hero=game.heroOf(v.kind);

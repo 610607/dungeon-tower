@@ -14,7 +14,7 @@ function stationBase(c,state){
     portrait=stationIds.get(c.portrait);
   }
   const key=[c.ink,c.glow,c.kind,+!!c.captain,c.art,c.at,c.sprite,c.itemAt,portrait,c.badge??c.level,c.name,
-    state.height,+!!state.battle,+!!state.background,+!!state.formation].join("|");
+    state.height,+!!state.battle,+!!state.background,+!!state.formation,+(c.sp!=null)].join("|");
   let plane=stationBases.get(key);
   if(plane){stationBases.delete(key);stationBases.set(key,plane);return plane}
   plane=document.createElement("canvas");
@@ -39,6 +39,26 @@ function tabFace(full,grow=0,name=null){
   full.tabs.set(key,canvas);
   return canvas;
 }
+// 状态图标那一行：在头像和血条之间，不压头像。画和指（status.js 的悬停）用同一套数。
+// 一行最多六个，多了按个数缩小。返回第 i 个图标的位置和大小，单位是卡面像素（宽 144）。
+const statusTop=person=>person?107:135;
+const statusCell=(count,i,person)=>{
+  const size=Math.min(24,Math.floor(124/count)-3);
+  return {x:10+i*(size+3),y:statusTop(person)+Math.round((24-size)/2),size};
+};
+const signs=new Map();
+// 图标先画成位图存着，卡面重画时不再每次缩放矢量图。
+function signOf(k,size){
+  const id=k+"/"+size;
+  let plane=signs.get(id);
+  if(!plane){
+    plane=document.createElement("canvas");plane.width=plane.height=size;
+    const p=plane.getContext("2d");p.imageSmoothingEnabled=false;p.drawImage(images[k],0,0,size,size);
+    signs.set(id,plane);
+  }
+  return plane;
+}
+const SKULL="..#######..|.#########.|###.###.###|##...#...##|###.###.###|.####.####.|.#########.|..#.#.#.#..".split("|");
 function painter(canvas) {
   const g=canvas.getContext("2d");
   g.imageSmoothingEnabled=false;
@@ -284,7 +304,12 @@ function painter(canvas) {
         sky.addColorStop(0,mixColor(c.glow,"#18122b",.42));sky.addColorStop(1,"#121022");
         panel(7,8,130,h-16,sky,6);
         for(let i=0;i<24;i++)rect(13+(i*71)%118,15+(i*47)%96*(h-50)/96,2,2,mixColor(c.glow,"#241b33",.45));
-        if(!state.background)art(c,72,state.battle?80:91,106+28*stretch);
+        // 带状态的单位（战场上的部下、层主、来客）头像让出一行给状态图标。
+        if(!state.background){
+          if(c.sp!=null)art(c,72,57,96);
+          else if(state.formation&&wolf)art(c,72,72,122);
+          else art(c,72,state.battle?80:91,106+28*stretch);
+        }
         {
           const size=state.battle?18:25,x=state.battle?24:30,y=state.battle?21:24;
           g.font=size+"px pixel,sans-serif";g.textAlign="center";g.textBaseline="middle";
@@ -309,22 +334,35 @@ function painter(canvas) {
         rect(11,h-45,Math.round(122*c.condition.ratio),5,"#77de99");
       }
       if(state.formation&&wolf){
-        panel(10,159,124,12,"#0d0a16",3);
-        const hp=Math.round(118*(c.condition?.ratio??1));
-        if(hp>3)panel(13,162,hp,6,"#76d78e",2);
+        // 倒下时血条改成复活进度。
+        const {revive}=state.meter||{},hp=Math.round(118*(revive??c.condition?.ratio??1));
+        panel(10,161,124,11,"#0d0a16",3);
+        if(hp>3)panel(13,164,hp,5,revive!=null?"#aba0cc":"#76d78e",2);
       }
       const meter=state.meter;
       if(meter){
-        const y=state.battle?151:h-62;
+        const y=state.battle?(wolf?174:151):h-62,person=c.sp!=null;
         if(meter.p>0){
           panel(10,y,124,7,"#0e0b1b",2);
           panel(12,y+1,Math.max(4,Math.round(120*meter.p)),5,meter.ink,2);
         }
-        if(meter.label){
-          const w=Math.min(124,meter.label.length*16+10);
-          panel(10,y-25,w,22,"#100e20e6",3);
-          text(meter.label,15,y-14,16,meter.ink,"left",w-9);
+        if(meter.fall){
+          rect(8,8,128,statusTop(person)-10,"#0f0d1c99");
+          SKULL.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==="#")rect(12+i*2,statusTop(person)+4+j*2,2,2,"#cfc6e6")}));
         }
+        // 层数看亮度：1–4 层暗，5–9 层亮，10 层起描边并一明一暗；加层时弹一下。具体数在悬停的详情里。
+        meter.st?.forEach(([k,tier],i)=>{
+          const {x,y,size}=statusCell(meter.st.length,i,person),grow=meter.pop===k?3:0;
+          rect(x-1,y-1,size+2,size+2,"#100e20");
+          g.save();
+          if(!tier)g.globalAlpha=.62;
+          g.drawImage(signOf(k,size),x-grow,y-grow,size+2*grow,size+2*grow);
+          if(tier===2){
+            g.globalAlpha=meter.dim?.4:1;g.strokeStyle=assets.runeGlow[k]||"#ffd376";g.lineWidth=2;
+            g.strokeRect(x-1,y-1,size+2,size+2);
+          }
+          g.restore();
+        });
       }
       if(c.slots)paintRim(g,c,state,144,h);
       return;

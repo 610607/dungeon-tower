@@ -355,7 +355,8 @@ function tile(parent,k,pile){
         node.style.zIndex=row?parent.children.length+10:20;
       }else if(!pile)node.motion.point(e.clientX,e.clientY);
       const hit=socketHit(node,e.clientX,e.clientY,false);
-      const intent=decideInput("hover",{row,rim:hit,temporary:node.selectionPile,pile});
+      const intent=decideInput("hover",{gauge:statusLeaf.over(node,e),row,rim:hit,temporary:node.selectionPile,pile});
+      if(intent==="status"){spread.cancelHover();hidePreview();return}
       if(intent==="socket"){
         node.overRim=true;spread.cancelHover();hidePreview();sockets.show(hit);return;
       }

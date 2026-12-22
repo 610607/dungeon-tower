@@ -1,5 +1,7 @@
 // 只传递样机演练时间。归属、生命上限、衰减和恢复在 Rust 侧计算。
 const health=new Map();
+// 最近一次从核心读到的全部单位，复活剩余时间也在里面。
+let healthUnits={};
 function paperState(k){
   if(k.startsWith("person:"))return encounters.material(k);
   const v=health.get(k);
@@ -8,6 +10,7 @@ function paperState(k){
 function syncHealth(seconds=0){
   const changes=new Set();
   const {units}=seconds&&!host?game.restLab(seconds):game.unitHealth();
+  healthUnits=units;
   for(const [k,v] of Object.entries(units)){
     const old=health.get(k);
     if(v.hp===old?.hp&&old.max===v.max&&old.down===v.down&&old.resting===v.resting&&same(old.status,v.status))continue;

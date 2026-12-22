@@ -200,3 +200,7 @@ main.handRest #bench.bare[data-rest=low] #dock::after{content:attr(data-hint);po
 #grid{transition:filter .18s}
 main:has(.lootTray) #grid{filter:brightness(.45) saturate(.72)}
 main:has(#read:not([hidden])) .lootTray{visibility:hidden}
+/* 状态详情 */
+.statusLeaf{position:fixed;left:0;top:0;z-index:700;pointer-events:none;image-rendering:pixelated;opacity:0;transform:translate(calc(var(--x,0px) + var(--dx,0px)),calc(var(--y,0px) + var(--dy,0px)))}
+.statusLeaf.on{opacity:1;transform:translate(var(--x),var(--y));transition:transform .19s cubic-bezier(.2,1.25,.4,1),opacity .12s}
+@media(prefers-reduced-motion:reduce){.statusLeaf.on{transition:none}}
