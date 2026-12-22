@@ -6,6 +6,8 @@
 
 [职业固有槽（建议）](72-innate-slots.md)
 
+[词条句和符文：时机、目标、效果（建议）](73-target-slot.md)
+
 [牌桌返回路径与城务交互样机](69-card-return-city.md)
 
 [独立战场](65-battle-layout.md)
