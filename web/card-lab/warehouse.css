@@ -19,7 +19,10 @@ h3{font-size:16px;font-weight:400;color:#f1c888;grid-column:1/-1;margin:4px 0;di
 h3:after{content:"";height:1px;background:linear-gradient(90deg,#846046,transparent);flex:1}
 .tile{position:relative;display:block;isolation:isolate;min-height:0;width:100%;aspect-ratio:112/152;background:none!important;padding:0;border:0;touch-action:pan-y}
 
-.tile canvas{position:absolute;width:100%;height:100%;left:0;top:0;filter:drop-shadow(0 4px 2px #080615a0);image-rendering:pixelated}
+.tile canvas{position:absolute;width:100%;height:100%;left:0;top:0;image-rendering:pixelated}
+/* 滤镜会让每张画布各占一个合成层，牌一多拖牌就掉帧。阴影用牌位的盒阴影；手牌低着时牌面比牌位矮，仍用滤镜。 */
+#dock .tile canvas{filter:drop-shadow(0 4px 2px #080615a0)}
+:is(#grid,#formation,#plans,.spreadRow) .tile:not(.taken,.away,.spreadBase,.unpacked,.arriving,.vacant,.unread){box-shadow:0 3px 3px #080615a0;border-radius:4px}
 .tile.pile{margin-bottom:30px;align-self:center}
 .tile span{position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);color:#ffd59c;max-width:120%;overflow:hidden;text-overflow:ellipsis}
 aside{position:fixed;z-index:200;width:314px;pointer-events:none;max-height:70dvh}
@@ -40,7 +43,6 @@ button,select,input{font-size:14px;min-height:34px;padding:4px 9px}
 #grid .pile span{font-size:14px}
 aside{display:none}
 }
-.tile .layer{filter:brightness(.82)}
 #grid .tile,#dock .tile{touch-action:none}
 .tile.taken{outline:1px dashed #98795599;outline-offset:-5px}
 .tile.arriving canvas{visibility:hidden}

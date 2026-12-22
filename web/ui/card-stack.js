@@ -16,6 +16,14 @@ function stepMotions(now){
   if(motions.size)motionFrame=CardKit.frame(stepMotions);
   else gate?.settle();
 }
+// 运动中的牌按牌面原图的宽度画，最多两倍。静止的牌本来就是原图大小，再放大没有更多细节。
+const density=(tex,width)=>clamp(tex.width/width,1,2);
+// 下层纸张压暗两成，画进画布，不用滤镜。
+function dimSheet(canvas){
+  const g=canvas.getContext("2d");
+  g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation="source-atop";
+  g.fillStyle="rgba(0,0,0,.18)";g.fillRect(0,0,canvas.width,canvas.height);g.restore();
+}
 const centerRect=r=>({x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,a:0});
 const zeroPose=()=>({x:0,y:0,w:0,a:0});
 class PaperStack{
@@ -68,7 +76,7 @@ class PaperStack{
       const low=form(this.node,false)==="tab",c=layer.canvas;
       layer.blend.tab=+low;layer.rate.tab=0;
       const tex=decorate(low?tab(layer.key,this.node,layer):this.node.extended?extended(layer.key):face(layer.key),this.node,layer);
-      c.style.cssText=low?"height:auto":"";c.width=tex.width;c.height=tex.height;c.getContext("2d").drawImage(tex,0,0);
+      c.style.cssText=low?"height:auto":"";c.width=tex.width;c.height=tex.height;c.getContext("2d").drawImage(tex,0,0);if(layer.depth)dimSheet(c);
       c.style.transform="translate("+layer.depth*2+"px,"+(-3*layer.depth)+"px) rotate("+layer.depth*1.3+"deg)";
     }
   }
@@ -240,12 +248,14 @@ class PaperStack{
       const base=elongation?CardKit.mix(l.shape,front,extended(l.key),elongation):front;
       const texture=mix?CardKit.mix(l,base,mini(l.key),mix):base;
       moving||=l.blend.t!==icon||l.blend.long!==long||l.blend.tab!==low;
+      const dense=density(front,width);
       const ox=(flying?p.x-width/2:p.x+(this.node.offsetWidth-width)/2)+body.motion.x;
       const oy=flying?p.y-whole/2:p.y+(this.node.offsetHeight-whole)/2+body.motion.y;
       canvas.style.width=width+pad*2+"px";canvas.style.height=whole+pad*2+"px";
       canvas.style.transform="translate("+(ox-pad)+"px,"+(oy-pad)+"px) rotate("+(p.a+body.tilt)+"rad) scale("+(1+(body.zoom-1)*(1-mix))+")";
       canvas.style.opacity=landing&&this.absorb?clamp(1-(now-this.arrival-75)/115,0,1):1;
-      CardKit.draw(canvas.getContext("2d"),texture,body,pad,width,height,Math.ceil((width+pad*2)*2),Math.ceil((whole+pad*2)*2),false);
+      CardKit.draw(canvas.getContext("2d"),texture,body,pad,width,height,Math.ceil((width+pad*2)*dense),Math.ceil((whole+pad*2)*dense),false,dense);
+      if(depth&&canvas.parentNode===this.node)dimSheet(canvas);
       moving||=!reduced&&(body.pending.length>0||Math.abs(body.motion.x)+Math.abs(body.motion.vx)+Math.abs(body.motion.vy)+Math.abs(body.motion.y-3*body.motion.rest)>.1);
       moving||=Object.keys(dest).some(k=>Math.abs(p[k]-dest[k])>.035||Math.abs(vel[k])>.2)||!this.pile&&(body.deformed||(level===0&&Math.abs(body.curl)>.002)||Math.abs(body.lift-level)>.002||Math.abs(body.angle)>.002);
     }
