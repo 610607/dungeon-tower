@@ -211,3 +211,6 @@ main:has(#read:not([hidden])) .lootTray{visibility:hidden}
 #difference .swapIn{pointer-events:auto;cursor:pointer;color:#201329;background:#ffd18a;border:0;border-radius:4px;min-height:32px;padding:0 18px;font-size:16px;text-shadow:none}
 #difference .swapIn:hover{background:#ffe3b0;color:#201329}
 @media(max-width:720px){#difference:not([hidden]){left:50%;top:8px;padding-left:8px;max-width:calc(100vw - 10px)}#difference .swapIn{min-height:44px;padding:0 12px;font-size:14px}}
+/* 没看过的牌 */
+.tile.unread:not(.taken,.away,.arriving,.unpacked){box-shadow:0 0 0 1px #ffe6a8c0,0 0 7px 1px #ffd37690;border-radius:5px}
+.tile.pile .freshCount{position:absolute;right:3px;top:-7px;z-index:4;font:12px/1 pixel,sans-serif;font-style:normal;color:#1b1530;background:#7ee0a0;border-radius:7px;padding:2px 5px;pointer-events:none;visibility:visible}
