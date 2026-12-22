@@ -95,6 +95,13 @@ function painter(canvas) {
       g.drawImage(images.treasury,n%12*48,Math.floor(n/12)*48,48,48,x-size/2,y-size/2,size,size);
     }else g.drawImage(images[c.art],x-size/2,y-size/2,size,size);
   }
+  // 地区牌、营地牌的场景：大牌铺满图窗，小牌对着 focus 取中间一截
+  function scene(c,x,y,w,h){
+    const {size:[tw,th],cols,tiles}=assets.scenes,{at,focus}=tiles[c.scene];
+    const left=Math.min(tw-w,Math.max(0,focus-(w>>1)));
+    g.drawImage(images.sceneSheet,at%cols*tw+left,Math.floor(at/cols)*th,w,h,x,y,w,h);
+    if(c.locked){g.fillStyle="#141126a8";g.fillRect(x,y,w,h)}
+  }
   function seal(c,x,y,r) {
     const tint=mixColor(c.glow,"#141126",.58);
     for(let i=0;i<32;i++){
@@ -116,8 +123,8 @@ function painter(canvas) {
       frame(c,320,426,2);
       panel(11,12,298,401,"#1d182b",6);
       for(let i=0;i<150;i+=3)rect(12,15+i,296,3,mixColor(c.ink,"#1d182b",.76+.23*i/150));
-      seal(c,160,86,65);
-      art(c.cover,160,86,106);
+      if(c.cover.scene)scene(c.cover,12,15,296,150);
+      else{seal(c,160,86,65);art(c.cover,160,86,106)}
       rect(12,165,296,3,c.ink);
       panel(40,144,240,46,c.ink,7);panel(43,147,234,40,"#251d34",6);
       diamond(55,166,4,c.ink);diamond(265,166,4,c.ink);
@@ -129,9 +136,10 @@ function painter(canvas) {
       frame(c,144,195,1);
       const tint=mixColor(c.ink,"#181427",.78);
       panel(7,8,130,179,"#161224",5);
-      seal(c,72,81,44);
-      if(c.cover)art(c.cover,72,77,90);
-      else{
+      if(c.cover?.scene){scene(c.cover,8,10,128,144);rect(8,154,128,2,c.ink);if(c.badge)panel(10,10,46,18,"#161224",4)}
+      else seal(c,72,81,44);
+      if(c.cover&&!c.cover.scene)art(c.cover,72,77,90);
+      else if(!c.cover){
         for(let j=0;j<3;j++){
           const y=52+j*19;
           panel(48,y,48,16,tint,3);rect(51,y,42,2,c.ink);

@@ -76,9 +76,9 @@ const deckModels=(()=>{
     const rid=()=>game.state.region,ts=DATA.balance.time_scale||1;
     const group=(section,id,name,art,read,opts)=>register("region",section,d[section],id,name,art,read,opts);
     const live=()=>game.state.raid||game.state.contract?.active;
-    DATA.regions.forEach((r,i)=>{
+    DATA.regions.forEach(r=>{
       const open=()=>game.state.open.includes(r.id),here=()=>r.id===rid();
-      group("area","map:"+r.id,txt.areas[r.id],[5,21,19,13,15][i],()=>{
+      group("area","map:"+r.id,txt.areas[r.id],"map:"+r.id,()=>{
         const lines=[t("heat_h",{t:host.tierName(game.state.tier||0),s:(game.heatOf(r.id)+1)+"★"})];
         if(!open())lines.push(d.prev+" · "+txt.areas[r.unlock]);
         else lines.push([...new Set(game.regionInfo(r.id).kinds)].map(k=>txt.kinds[k]).join(" · "));
@@ -108,11 +108,11 @@ const deckModels=(()=>{
         actions:[action(d.switch,()=>game.setTier(i),current()||locked()||live(),d.switch+" · "+host.tierName(i)+"？")]
       }),{tag:()=>current()?d.active:locked()?d.lock:"",locked});
     });
-    for(const r of DATA.regions)for(const [i,c] of (r.camps||[]).entries()){
+    for(const r of DATA.regions)for(const c of r.camps||[]){
       const current=()=>r.id===rid()&&(game.campOf(r.id)||r.camps[0].id)===c.id;
       const locked=()=>!game.campOpen(r.id,c.id);
       const pool=(c.pool?.length?c.pool:r.pool).filter(([k])=>["mob","item"].includes(k));
-      group("camp","camp:"+c.id,t("camp."+c.id),[13,10,21][i],()=>({
+      group("camp","camp:"+c.id,t("camp."+c.id),"camp:"+c.id,()=>({
         lines:[txt.areas[r.id]+" · "+[...new Set(c.kinds?.length?c.kinds:r.kinds)].map(k=>txt.kinds[k]).join("、"),
           locked()?(c.open+1)+" ★ "+d.unlock:pool.map(([,id])=>txt.names[id]).join(" · ")],
         right:{label:d.loot,keys:pool.map(([k,id])=>"loot:"+k+":"+id)},
