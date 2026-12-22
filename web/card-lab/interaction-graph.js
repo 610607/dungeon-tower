@@ -39,6 +39,8 @@ const interactionGraph=(()=>{
   define("leaf",{hidden:{show:"shown"},shown:{show:"shown",hide:"hidden"}});
   // 桌上有没有没看过的牌。看过一张还剩就是 see，看完是 clear。
   define("unread",{none:{arrive:"some"},some:{arrive:"some",see:"some",clear:"none"}});
+  // 来客到在押，盯防的那位和每个在押的各一台。lose：盯的人没抓到。
+  define("captive",{free:{mark:"marked",seize:"held"},marked:{unmark:"free",lose:"free",seize:"held"},held:{leave:"free"}});
   define("position",{idle:{choose:"awaiting"},awaiting:{choose:"awaiting",clear:"idle"}});
   define("focus",{out:{enter:"in"},in:{leave:"out"}});
   define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
@@ -51,8 +53,8 @@ const interactionGraph=(()=>{
   // 手牌的高低：空着收起，有牌压低，碰到再抬起。
   define("dock",{raised:{lower:"low",hide:"away"},low:{raise:"raised",hide:"away"},away:{raise:"raised",lower:"low"}});
   define("actions",{closed:{hold:"pressed",open:"open"},pressed:{release:"open",close:"closed"},
-    open:{more:"more",close:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed"},
-    choosing:{back:"open",close:"closed"}});
+    open:{more:"more",close:"closed",run:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed",run:"closed"},
+    choosing:{back:"open",close:"closed",run:"closed"}});
   define("selection",{idle:{select:"picking"},picking:{edit:"picking",lift:"carrying",clear:"idle"},
     carrying:{resume:"picking",ask:"reviewing",edit:"picking",clear:"idle"},
     reviewing:{resume:"picking",edit:"picking",clear:"idle"}});
@@ -108,7 +110,7 @@ const interactionGraph=(()=>{
       ["*","lift"]
     ],
     detail:[["full back","flip"],["full corner","flip"],["full bottom !grab expanded","collapse"],
-      ["full bottom !grab","dismiss"],["*","normal"]],
+      ["full bottom !grab","expand"],["*","normal"]],
     socketTap:[["!hit !glyph","normal"],["hit !open","blocked"],["same","clear"],["complement","attach"],["*","select"]],
     leafSocket:[["compatible","insert"],["*","blocked"]],
     // 拔出的符文：松在仓库、手牌任何地方，或战场的空白处，都回仓库。

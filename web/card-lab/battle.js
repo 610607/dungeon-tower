@@ -4,10 +4,11 @@ const skirmish=(()=>{
   let last=0,acc=0,painted="",checkpoint=0;
   const surface=desk.registry.bind("surface");
   const running=()=>clock.state==="running";
-  // 战场挂件跟着三件事走：在不在牌桌、战场开没开、时钟走没走。返回这次有没有换状态。
+  // 战场挂件跟着四件事走：在不在牌桌、战场开没开、详情挡没挡住、时钟走没走。返回这次有没有换状态。
   const gauges=desk.gauges;
   function gauge(){
-    const want=surface.state!=="table"||formation.hidden?"hidden":running()?"live":"frozen",was=gauges.state;
+    const reading=desk.browse.state==="single"||desk.browse.state==="pair";
+    const want=surface.state!=="table"||formation.hidden||reading?"hidden":running()?"live":"frozen",was=gauges.state;
     if(was===want)return false;
     if(want==="hidden")gauges.send("hide");
     else{
@@ -113,7 +114,7 @@ const skirmish=(()=>{
   }
   function init(){
     // 时钟、画面、战场开合任何一个变了，挂件状态跟着变。
-    desk.registry.subscribe(batch=>{if(batch.some(e=>e.name==="battle"||e.name==="surface"))gauge()});
+    desk.registry.subscribe(batch=>{if(batch.some(e=>e.name==="browse"||e.name==="battle"||e.name==="surface")&&gauge()&&gauges.state!=="hidden")queueMicrotask(()=>{if(gauges.state!=="hidden")field([])})});
     new MutationObserver(()=>{if(gauge()&&gauges.state!=="hidden")field([])}).observe(formation,{attributes:true,attributeFilter:["hidden"]});
     gauge();
     if(host){

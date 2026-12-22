@@ -285,7 +285,7 @@ flowchart TD
 | `full back` | flip |
 | `full corner` | flip |
 | `full bottom !grab expanded` | collapse |
-| `full bottom !grab` | dismiss |
+| `full bottom !grab` | expand |
 | `*` | normal |
 
 ### socketTap
@@ -700,6 +700,19 @@ stateDiagram-v2
   s_some --> s_none: clear
 ```
 
+## captive
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_free
+  s_free --> s_marked: mark
+  s_free --> s_held: seize
+  s_marked --> s_free: unmark
+  s_marked --> s_free: lose
+  s_marked --> s_held: seize
+  s_held --> s_free: leave
+```
+
 ## position
 
 ```mermaid
@@ -779,12 +792,15 @@ stateDiagram-v2
   s_pressed --> s_closed: close
   s_open --> s_more: more
   s_open --> s_closed: close
+  s_open --> s_closed: run
   s_open --> s_choosing: choose
   s_more --> s_open: back
   s_more --> s_choosing: choose
   s_more --> s_closed: close
+  s_more --> s_closed: run
   s_choosing --> s_open: back
   s_choosing --> s_closed: close
+  s_choosing --> s_closed: run
 ```
 
 ## selection

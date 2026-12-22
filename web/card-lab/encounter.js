@@ -88,6 +88,41 @@ const encounters=(()=>{
     for(const v of game.state.jail||[])place(v,"captive",v.visitorId);
     for(const v of game.state.visitors)if(!v.done&&v.progress>=0&&v.fi===floorIndex)place(v,"visitor",v.id);
     for(const [k,row] of rows)if(!keep.has(k)){row.node.remove();rows.delete(k);campaign.forget(k)}
+    follow();more(rail);
+  }
+  // 状态机 captive：盯防的那位和每个在押的各一台。盯的人离场又没进牢是 lose，说一声；自己取消是 unmark。
+  const guests=new Map();let watched=0;
+  function follow(){
+    const s=game.state,now=s.watch||0,jail=new Set((s.jail||[]).map(v=>v.visitorId));
+    const step=(id,event)=>{
+      if(!guests.has(id))guests.set(id,desk.registry.bind("captive"));
+      const m=guests.get(id);m.send(event);
+      if(m.state==="free"){m.dispose();guests.delete(id)}
+    };
+    if(watched&&now!==watched&&!jail.has(watched)){
+      const here=s.visitors.some(v=>v.id===watched&&!v.done);
+      step(watched,here?"unmark":"lose");
+      if(!here)notify(T().lost);
+    }
+    if(now&&now!==watched&&!jail.has(now))step(now,"mark");
+    for(const id of jail)if(guests.get(id)?.state!=="held")step(id,"seize");
+    for(const [id,m] of [...guests])if(m.state==="held"&&!jail.has(id))step(id,"leave");
+    watched=now;
+  }
+  // 冒险者一行装不下时，行尾角标写还有几人，点它往后看。人数、滚动、宽度变了才量。
+  let chip=null,measured="";
+  function more(rail){
+    const sig=[rail.childElementCount,Math.round(rail.scrollLeft),rail.clientWidth,innerWidth,rail.offsetTop].join();
+    if(sig===measured&&(!chip||chip.isConnected))return;
+    measured=sig;
+    const box=rail.getBoundingClientRect(),n=[...rail.children].filter(c=>{const r=c.getBoundingClientRect();return r.left+r.width/2>box.right}).length;
+    if(!n||!box.width){chip?.remove();chip=null;return}
+    if(!chip?.isConnected){chip=btn(formation,"",()=>rail.scrollBy({left:rail.clientWidth*.8,behavior:"smooth"}),"railMore")}
+    const text="+"+n;
+    if(chip.textContent!==text){chip.textContent=text;chip.title=T().more.replace("{n}",n);chip.setAttribute("aria-label",chip.title)}
+    const f=formation.getBoundingClientRect();
+    chip.style.left=box.right-f.left-chip.offsetWidth*.7+"px";chip.style.top=box.top-f.top+formation.scrollTop+(box.height-chip.offsetHeight)/2+"px";
+    if(!rail.onscroll)rail.onscroll=()=>more(rail);
   }
   function quote({v,role}){
     const s=game.state,live=desk.supports(role,"mark"),hero=game.heroOf(v.kind);
@@ -109,12 +144,16 @@ const encounters=(()=>{
     Object.assign(card,{hp:stats?.hp??"—",atk:stats?.atk??"—",delay:stats?.aspd??"—",
       labels:[t.job,t.nature,live?t.sp:t.ability],base:[job,txt.persona[v.persona],live?spirit:
         (v.lines||[]).map(l=>txt.names[l.do?.def]||txt.events[l.do?.def]).filter(Boolean).join(" · ")||"—"]});
-    const summary=[];
+    // 牢满、领队不能降服：一句提示就够，不弹只有“取消”的对话框。
+    if(live&&game.captureOpen()&&(action==="full"||action==="closed")){
+      notify(t.jail+" "+(s.jail?.length||0)+"/"+game.jailCap()+" · "+t[action]);return;
+    }
+    const summary=[],money=n=>host?host.fmt(n):Math.floor(n);
     if(live&&game.captureOpen()){
-      summary.push(t.jail+" "+(s.jail?.length||0)+"/"+game.jailCap()+" · "+(action==="full"||action==="closed"?t[action]:t.rule));
+      summary.push(t.jail+" "+(s.jail?.length||0)+"/"+game.jailCap()+" · "+t.rule);
     }
     if(!live){
-      summary.push(t.magic+" "+Math.floor(s.magic)+(cost==null?"":" · "+t.fee+" "+cost)+" · "+t.reward+" "+ransom);
+      summary.push(t.magic+" "+money(s.magic)+(cost==null?"":" · "+t.fee+" "+money(cost))+" · "+t.reward+" "+money(ransom));
       if(["locked","poor"].includes(action))summary.push(t[action]);
     }
     function commit(op){

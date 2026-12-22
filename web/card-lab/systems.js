@@ -1,8 +1,8 @@
 // A system is a reference card. Pinning, grouping and moving only its key
 // leaves the game state and ownership of real cards with the session.
 const systems=(()=>{
-  const art={guide:2,goal:62,expand:6,rune:22,skills:8,team:33,jail:12,chain:28,
-    report:38,region:43,hunt:21,codex:5,set:19};
+  const art={guide:53,goal:62,expand:128,rune:22,skills:8,team:33,jail:12,chain:28,
+    report:38,region:43,hunt:21,codex:5,set:57};
   const ids=()=>Object.keys(art).concat(DATA.regions.map(r=>"map:"+r.id));
   const map=id=>id.startsWith("map:")?id.slice(4):null;
   const title=id=>map(id)?txt.areas[map(id)]:L.play[id];
@@ -43,7 +43,8 @@ const systems=(()=>{
       [p.dig,game.digCost(),()=>game.dig()]
     ])if(cost!=null)options.push([name+" +1 · "+host.fmt(cost),()=>finish(run())]);
     if(game.digLock())options.push([p.rune,()=>launch("rune")]);
-    choose(["ref:floor:"+fi,...keys],p.expand+" B"+(fi+1),options.length?p.magic+" "+host.fmt(game.state.magic):p.cap,options);
+    if(!options.length){notify(p.expand+" B"+(fi+1)+" · "+p.cap);return}
+    choose(["ref:floor:"+fi,...keys],p.expand+" B"+(fi+1),p.magic+" "+host.fmt(game.state.magic),options);
   }
   function skills(keys){
     const s=game.state,p=L.play,options=[];
