@@ -191,11 +191,19 @@ flowchart TD
 
 | 条件 | 动作 |
 |---|---|
+| `gauge` | status |
 | `rim` | socket |
 | `row` | preview |
 | `temporary` | ignore |
 | `pile` | spread |
 | `*` | preview |
+
+### fieldTap
+
+| 条件 | 动作 |
+|---|---|
+| `gauge touch` | status |
+| `*` | open |
 
 ### floorSwipe
 
@@ -442,6 +450,8 @@ flowchart TD
 | dock | raised | handRaised |
 | dock | low | handLow |
 | dock | away | handAway |
+| leaf | hidden | !leaf |
+| leaf | shown | leaf |
 | trade | confirm | asking |
 | carry | idle | !lifted |
 | carry | plain | lifted |
@@ -627,6 +637,16 @@ stateDiagram-v2
   s_revealing --> s_shown: land
   s_shown --> s_stowing: collect
   s_stowing --> s_idle: settle
+```
+
+## leaf
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_hidden
+  s_hidden --> s_shown: show
+  s_shown --> s_shown: show
+  s_shown --> s_hidden: hide
 ```
 
 ## position

@@ -101,7 +101,7 @@ const skirmish=(()=>{
       if(e.type==="hit"){visitor?.impact(-1);if(e.src==="item")station?.strike(-1)}
       if(e.type==="react"&&host)campaign.react(e);
     }
-    syncHealth();
+    syncHealth();statusLeaf.sync();
   }
   function mount(){
     const row=el("div",formation,null,"battleCards");
