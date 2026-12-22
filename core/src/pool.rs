@@ -141,7 +141,7 @@ impl Game {
                 op_bits(f, &mut bits);
             }
             for l in &it.lines {
-                let (id, _, rare) = l.do_.eff();
+                let (id, _, rare) = l.do_.eff(0);
                 if rare {
                     if let Some(t) = self
                         .db

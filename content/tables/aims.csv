@@ -1,0 +1,26 @@
+id,名字,tier,op,w,n,tag
+self,触发的单位,1,self,1,,
+any1,随机 {n} 个单位,1,any,1,1,
+any2,随机 {n} 个单位,2,any,0.65,2,
+last_atk,最近攻击过的单位,2,last,1,,
+foe1,随机 1 名{foe},3,foe,1,,
+top_burn,燃烧层数最高的{foe},3,top,1.1,,burn
+top_poison,中毒层数最高的{foe},3,top,1.1,,poison
+top_ice,冰痕层数最高的{foe},3,top,1.1,,ice
+top_fear,惊恐层数最高的{foe},3,top,1.1,,fear
+top_laden,携宝层数最高的{foe},3,top,1.1,,laden
+low_hp,生命比例最低的{foe},4,low_hp,1.1,,
+low_sp,士气比例最低的{foe},4,low_sp,1.1,,
+door,开门进度最高的{foe},4,door,1.1,,
+all_burn,所有燃烧的{foe},5,all,0.6,,burn
+all_poison,所有中毒的{foe},5,all,0.6,,poison
+all_ice,所有带冰痕的{foe},5,all,0.6,,ice
+all_fear,所有惊恐的{foe},5,all,0.6,,fear
+all_laden,所有携宝的{foe},5,all,0.6,,laden
+all_oil,所有沾油的{foe},5,all,0.6,,oil
+all_hurt,所有受伤的{foe},5,all,0.6,,hurt
+all_maimed,所有生命低于一半的{foe},5,maimed,0.7,,
+all_full,所有有状态叠满的{foe},5,full,1,,
+foes,本层所有{foe},6,foes,0.5,,
+foes_kinds2,所有带 {n} 种以上状态的{foe},6,kinds,0.8,2,
+foes_plus,本层所有{foe}，生命比例最低的一名触发两次,7,foes_plus,0.5,,

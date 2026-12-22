@@ -358,6 +358,15 @@ flowchart TD
 | `hand low` | tab |
 | `*` | full |
 
+### offer
+
+| 条件 | 动作 |
+|---|---|
+| `!waiting` | none |
+| `busy` | wait |
+| `asked !again` | none |
+| `*` | ask |
+
 ### collection
 
 | 条件 | 动作 |
@@ -701,6 +710,16 @@ stateDiagram-v2
   s_some --> s_some: arrive
   s_some --> s_some: see
   s_some --> s_none: clear
+```
+
+## offer
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_none
+  s_none --> s_waiting: roll
+  s_waiting --> s_waiting: roll
+  s_waiting --> s_none: settle
 ```
 
 ## captive

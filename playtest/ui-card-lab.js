@@ -85,13 +85,13 @@ async function exercise(browser,phone){
   await tap("glyph-101");
   if(phone){await shot("-rune");await tap("glyph-101")}
   await tap("wolf",.6,191/544);
-  await check({"glyph-101":"wolf/bonus"});
+  await check({"glyph-101":"wolf/target"});
   await tap("wolf",.56,150/544);
   await tap("glyph-201");await check({"glyph-201":"wolf/effect"});
   await drag("poison",await slot(1),true);
   await check({poison:"wolf/effect","glyph-201":"hand"});
   await drag("glyph-101",await slot(1));
-  await check({"glyph-101":"wolf/effect",poison:"wolf/bonus"});
+  await check({"glyph-101":"wolf/effect",poison:"wolf/target"});
   await shot("-inset");
   await drag("poison",[viewport.width/2,viewport.height*.88]);
   await check({poison:"hand"});
@@ -101,9 +101,9 @@ async function exercise(browser,phone){
   await wait();await check({"glyph-301":"hand"});
   await drag("glyph-101",[10,10]);await check({"glyph-101":"wolf/effect"});
   await drag("glyph-201",await slot(0));await check({"glyph-201":"wolf/when"});
-  await drag("fear",await slot(5));await check({fear:"wolf/1/bonus"});
+  await drag("fear",await slot(5));await check({fear:"wolf/1/target"});
   await drag("glyph-101",await slot(7));await check({"glyph-101":"wolf/2/effect"});
-  await drag("fear",await slot(7));await check({"glyph-101":"wolf/1/bonus",fear:"wolf/2/effect"});
+  await drag("fear",await slot(7));await check({"glyph-101":"wolf/1/target",fear:"wolf/2/effect"});
   await shot("-full");
   await exit();await tap("brazier");await shot("-item");
   await drag("poison",await point("brazier",.6,311/448),true);
@@ -113,7 +113,7 @@ async function exercise(browser,phone){
   await exit();await tap("wolf");await tap("wolf",.5,.93);
   assert(await p.locator("[data-card=fear]").isVisible());
   await p.setViewportSize({width:360,height:670});await wait();
-  await shot("-compact");await check({"glyph-201":"wolf/when","glyph-101":"wolf/1/bonus"});
+  await shot("-compact");await check({"glyph-201":"wolf/when","glyph-101":"wolf/1/target"});
   await p.close();console.log(phone?"触控通过":"鼠标通过");
 }
 (async()=>{

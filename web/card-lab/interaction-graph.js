@@ -39,6 +39,8 @@ const interactionGraph=(()=>{
   define("leaf",{hidden:{show:"shown"},shown:{show:"shown",hide:"hidden"}});
   // 桌上有没有没看过的牌。看过一张还剩就是 see，看完是 clear。
   define("unread",{none:{arrive:"some"},some:{arrive:"some",see:"some",clear:"none"}});
+  // 符文提升稀有度后新出的目标：waiting 时等玩家换上或保留，一次问一枚。
+  define("offer",{none:{roll:"waiting"},waiting:{roll:"waiting",settle:"none"}});
   // 来客到在押，盯防的那位和每个在押的各一台。lose：盯的人没抓到。
   define("captive",{free:{mark:"marked",seize:"held"},marked:{unmark:"free",lose:"free",seize:"held"},held:{leave:"free"}});
   // 桌上看哪一页：仓库、预设、城务。
@@ -124,6 +126,8 @@ const interactionGraph=(()=>{
     dock:[["picking","raise"],["empty carrying","lower"],["empty","hide"],["near","raise"],["opened","raise"],["menu","raise"],["focus","raise"],["*","lower"]],
     // 牌用整张还是名签：手牌压低时用名签，拿起来就是整张。变的过程是连续的数，不进状态机。
     form:[["lifted","full"],["hand low","tab"],["*","full"]],
+    // 新目标什么时候问：手上没有别的事、没开着别的窗才问；关掉不算选，再点“升阶”时问。
+    offer:[["!waiting","none"],["busy","wait"],["asked !again","none"],["*","ask"]],
     // 停出来的那一堆：松在一张上就和它成堆，松在空隙就和整堆成堆；手牌里的堆插进松手的位置。
     collection:[["rim","blocked"],["chest !dock","pass"],["member nested","inside"],["member !batch !path !same","compose"],
       ["gap nested","inside"],["gap !batch !path","compose"],["other !batch !path !same","compose"],["!dock","pass"],

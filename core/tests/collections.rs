@@ -156,7 +156,7 @@ fn projection_and_tower_comparison() {
     let page = &view["rows"][&key]["pages"][0];
     assert_eq!(
         [&page[0]["pos"], &page[1]["pos"], &page[2]["pos"]],
-        [&json!(2), &json!(0), &json!(1)]
+        [&json!(2), &json!(1), &json!(0)]
     );
     let result = tower::collections::compare_projected(json!([
         {"stats":{"hp":5,"delay":1},"pages":[[{"id":"x"}]]},

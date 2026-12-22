@@ -945,6 +945,7 @@ impl Game {
         }
         self.s = s;
         self.restore_people();
+        self.settle_all_lines();
         self.reband_all();
         if self.s.feats.is_none() {
             self.check_feats(true);
@@ -1114,6 +1115,10 @@ impl Game {
                     .get(3)
                     .and_then(|v| serde_json::from_value::<Vec<Uid>>(v.clone()).ok());
                 ok(ids.is_some_and(|p| self.refine(u(0), u(1), u(2) as usize, &p)))
+            }
+            // 提升稀有度以后，新出的目标换上（true）还是留旧的
+            "takeAim" => {
+                ok(self.take_aim(u(0), args.get(1).and_then(Value::as_bool) == Some(true)))
             }
             "transferGlyph" => ok(args.first().is_some_and(|v| self.transfer_glyph(v.clone()))),
             "socketGlyph" => {

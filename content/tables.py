@@ -25,7 +25,7 @@ INFO = {"名字", "上下文", "分组", "说明"}
 WIDE = {"items": ("items", "item"), "mobs": ("mobs", "mob"), "bosses": ("bosses", "boss"), "kinds": ("adventurers", "kind"),
         "regions": ("regions", "region"), "reactions": ("reactions", "reaction"), "affixes": ("affixes", "affix_name"),
         "runes": ("talents", "rune"), "skills": ("skills", "skill"), "boss_tree": ("boss_talents", "btal"), "tags": ("tags", "cond"),
-        "personas": ("personas", "persona"), "rare_defs": ("rare_defs", "rare_def")}
+        "personas": ("personas", "persona"), "rare_defs": ("rare_defs", "rare_def"), "aims": ("aims", "aim")}
 DICTS = {"boss_own": ("boss_own", "btal"), "feats": ("unlocks", None)}
 RAR_N, TIER_N = 6, 3
 WHOLE = {"req", "affix_w"}  # 这几个字段整格写成 JSON，不拆列
@@ -38,7 +38,7 @@ GROUPS = [("tier_max", "符文"), ("tier_step", "符文"), ("tier_", "难度档"
           ("tick", "时间"), ("walk", "时间"), ("jail", "捕获"), ("capture", "捕获"), ("auto_", "自动"), ("start_", "开局"), ("first_", "开局"),
           ("max_parties", "冒险者"), ("treasure", "冒险者"), ("step_rar", "稀有度"), ("unique", "掉落"), ("syn_", "符文"), ("goal", "目标"),
           ("beat", "战斗"), ("dot", "战斗"), ("poison", "战斗"), ("fear", "战斗"), ("vuln", "战斗"), ("door", "门"), ("flee", "门"),
-          ("depth", "结算"), ("lost", "危险度"), ("sac", "层主"), ("down_cap", "词条句"), ("soul", "层主"), ("event_cap", "词条句"),
+          ("depth", "结算"), ("lost", "危险度"), ("sac", "层主"), ("down_cap", "词条句"), ("soul", "层主"),
           ("line_", "词条句"), ("rare_def", "词条句")]
 
 
@@ -63,7 +63,7 @@ NOTES = {
     "door_work": "开门的人每次出手开多少", "flee_at": "门开时士气低于这个比例就逃跑", "treasure_k": "每份财宝赏金加成",
     "depth_k": "每深一层赏金加成", "rx_k": "每种反应赏金加成", "lost_runs": "连续几队全员走出去就退一阶",
     "sac_k": "献祭：剩余生命 × 这个数", "down_cap": "每倒下一个增强的次数上限", "soul_cap": "魂最多存几个",
-    "event_cap": "按事件次数加成的次数上限", "line_n": "各稀有度几句词条句", "line_open": "各稀有度每句开几个位置",
+    "line_n": "各稀有度几句词条句", "line_open": "各稀有度每句开几个位置",
     "rare_def_p": "每个位置出稀有默认值的概率", "tier_max": "符文最高阶", "tier_step": "符文每阶 +多少",
 }
 

@@ -221,12 +221,14 @@ impl Game {
             done: false,
             vids: vec![],
             spawn_at: self.s.time,
-            ev: Default::default(),
         };
         for (kind, leader) in [("novice", false), ("knight", true)] {
             let mut v = self.make_visitor(kind, Fx::ONE, false, pid, leader, false);
             v.sp = v.sp_max / fx(3.);
             if leader {
+                // 生命和意志都低于一半：先耗尽哪一项都能降服，随机词条改变不了样本的走向。
+                v.hp = v.hp_max * fx(0.45);
+                v.sp = v.sp_max / fx(6.);
                 v.progress = fx(-0.8);
             }
             party.vids.push(v.id);
@@ -293,7 +295,6 @@ impl Game {
             vids: vec![],
             done: false,
             spawn_at: self.s.time,
-            ev: Default::default(),
         };
         for (i, (k, x, leader)) in members.iter().enumerate() {
             let mut v = self.make_visitor(k, *x, is_raid, pid, *leader, treasure);

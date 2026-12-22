@@ -58,6 +58,7 @@ const systems=(()=>{
   function grow(key){
     const r=catalog[key];if(!r)return;
     const {uid,kind}=r,p=L.play,s=game.state;
+    if(kind==="glyph"&&r.offer)return offers.ask(key,true);
     if(kind==="glyph")return launch("refine",{key:[uid,...(r.owner||[0,0])].join(":")});
     const options=[];
     if(kind==="boss"){

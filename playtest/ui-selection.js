@@ -11,7 +11,7 @@ async function exercise(browser, viewport) {
     const click = async selector => { await p.locator(selector).first().click(); await tick(); };
     const equipped = () => p.evaluate(() => window.__T.state.floors[0].mobs[0]);
     await tab("here");
-    // 中期存档的第一只部下带满四孔。第一个加成孔降到二阶，检查同行的两个操作互不触发。
+    // 中期存档的第一只部下带满四孔。第一个目标孔降到二阶，检查同行的两个操作互不触发。
     const owner = await equipped();
     const socketed = await p.evaluate(uid => {
       __T.edit(s => {

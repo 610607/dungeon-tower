@@ -51,6 +51,10 @@ fn lord(id: &str, nodes: &[&str]) -> (Game, Vec<usize>, Uid) {
         v.sp = fx(1.0e6);
         v.atk_t = fx(1.0e6);
     }
+    // 只量专精：随机到的词条句不参与
+    g.s.items.iter_mut().for_each(|x| x.lines.clear());
+    g.s.mobs.iter_mut().for_each(|x| x.lines.clear());
+    g.s.visitors.iter_mut().for_each(|x| x.lines.clear());
     g.drain_fx();
     (g, here, uid)
 }

@@ -222,8 +222,8 @@
     const fit = glyphs().slice().sort((a, b) => (b.t || 1) - (a.t || 1));
     for (const gl of fit) {
       const trait = gl.talent == null ? "" : " · " + t("trait_name_" + gl.talent);
-      const e = { id: gl.id, v: gl.v || gl.t || 1 };
-      out.push(`<button class="qs-r${qsHover === gl.uid ? " hv" : ""}" data-qsh="${gl.uid}" data-lsock="${o.uid}:${gl.uid}:${free}">${kitMarkup(CardMini,{gl})}${rarityText(gl.t)}<span class="qs-tx">${t("affix_name." + gl.id)}${trait}：${posText(free % 3, e, o)}</span></button>`);
+      const e = slotEff({ rune: gl }, free % 3);
+      out.push(`<button class="qs-r${qsHover === gl.uid ? " hv" : ""}" data-qsh="${gl.uid}" data-lsock="${o.uid}:${gl.uid}:${free}">${kitMarkup(CardMini,{gl})}${rarityText(gl.t)}<span class="qs-tx">${glyphName(gl)}${trait}：${posText(free % 3, e, o)}</span></button>`);
     }
     return out.length ? `<div class="qs-h">${t("qs_h2", { pos: t("line.pos_" + LPOS[free % 3]), n: Math.floor(free / 3) + 1 })}</div><div data-shelf="glyph" class="qs">${out.join("")}</div>` : `<div class="qs-h dim">${t("qs_none")}</div>`;
   }
@@ -240,20 +240,38 @@
     return gl.t >= G.tierMax() ? '<button disabled>' + t("gl_top") + '</button>'
       : `<button data-refine="${gl.uid}:${uid}:${k}">${t("refine")}</button>`;
   }
+  // 提升稀有度以后：换上新目标，或保留原目标。关掉不算选，下次提升前再问
+  function aimDialog(gl) {
+    const panel = document.createElement("dialog");
+    panel.className = "refinery";
+    panel.innerHTML = `<header>${kitMarkup(CardMini,{gl})}<b>${affixFace(gl)}　${rarityText(gl.t)}</b><button data-back>✕</button></header>
+      <section><small>${t("aim_old")}</small><div>${aimText(gl.aim)}</div><small>${t("aim_new")}</small><div>${aimText(gl.offer)}</div></section>
+      <footer><button data-aim="0">${t("aim_keep")}</button><button class="gold" data-aim="1">${t("aim_take")}</button></footer>`;
+    panel.onclick = e => {
+      const button = e.target.closest("button");
+      if (!button) return;
+      if (button.dataset.aim) { G.takeAim(gl.uid, button.dataset.aim === "1"); save(); dirty = true; }
+      panel.close();
+    };
+    panel.onclose = () => panel.remove();
+    panel.onkeydown = e => e.stopPropagation();
+    document.body.append(panel); panel.showModal();
+  }
   function refineDialog(key) {
     const [uid, gear, k] = key.split(":").map(Number);
     const o = gear ? G.findGear(gear) : null;
     const gl = gear ? o && slotAt(o, k)?.rune : findGlyph(uid);
     if (!gl || gl.uid !== uid) return toast(t("refine_changed"));
+    if (gl.offer) return aimDialog(gl);
     const cost = B.glyph_dust * gl.t ** 2, need = B.glyph_points;
     const points = g => 2 - (gl.t - g.t) + Number(g.id === gl.id);
     const options = glyphs().filter(g => g.uid !== uid && !protectedRune(g) && [0,1].includes(gl.t - g.t))
       .sort((a,b) => points(b) - points(a) || a.uid - b.uid);
     const chosen = new Set(), panel = document.createElement("dialog");
     const next = { ...gl, t:gl.t+1, v:gl.t+1 };
-    const base = gear ? posText(k%3,slotEff({...slotAt(o,k),rune:null}),o) : "";
+    const base = gear ? posText(k%3,slotEff({...slotAt(o,k),rune:null},k%3),o) : "";
     const where = gear ? nameOf(G.findItem(gear) ? "item" : "mob", o) + " · " + t("refine_slot", {n:Math.floor(k/3)+1,pos:t("line.pos_"+LPOS[k%3])}) : t("tab_glyph");
-    const preview = g => gear ? posText(k%3, slotEff({ ...slotAt(o,k), rune:g }), o) : runeText(g);
+    const preview = g => gear ? posText(k%3, slotEff({ ...slotAt(o,k), rune:g },k%3), o) : runeText(g);
     panel.className = "refinery";
     panel.innerHTML = `<header>${kitMarkup(CardMini,{gl})}<b>${affixFace(gl)}　${rarityText(gl.t)} → ${rarityText(next.t)}</b><button data-back>✕</button></header>
       <small>${where}</small><section>${preview(gl)}<div>↓　${preview(next)}</div>${base ? `<small>${t("empty_socket")} · ${base}</small><br>` : ""}${runeTrait(gl)}</section>
@@ -285,6 +303,9 @@
         const r = G.refine(uid,gear,k,[...chosen]);
         panel.close();
         if (r.ok) save();
+        // 牌桌在前面时由牌桌问（状态机 offer），旧页面在这里问
+        const up = r.ok && !cardBridge?.active && (gear ? slotAt(G.findGear(gear), k)?.rune : findGlyph(uid));
+        if (up?.offer) aimDialog(up);
         toast(r.ok ? t("gl_merged",{ name:affixFace(gl),t:runeRarity(next.t) }) : t("refine_changed"));
         dirty = true;
       }

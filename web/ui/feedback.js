@@ -382,7 +382,7 @@
       const pref = B.source_pool[kind];
       if (!pref) continue;
       const gear = info.options.filter(key => pref[0].includes(key.split(":")[1])).map(huntName);
-      const runes = G.featOpen("glyph") ? pref[1].map(k => t("affix_name."+k)) : [];
+      const runes = G.featOpen("glyph") ? pref[1].map(k => t("ec."+k)) : [];
       if (!gear.length && !runes.length) continue;
       const pic = dolls.badge(dolls.appearance({id:0,kind},S().seed),false) || guyKey(kind);
       rows.push(`<div class="source-row${info.sources.includes(kind) ? " selected" : ""}">${sprite(pic,36)}<b>${t("kind."+kind)}</b>

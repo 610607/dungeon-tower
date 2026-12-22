@@ -46,7 +46,7 @@ const desk=(()=>{
   }
   return {registry,input,carry,choice,target,trade,feedback,expected,end,gate,apply,stamp:targetStamp,accept:acceptTarget,write:gate.write,supports,registerCardType,
     selection,actions:bind("actions"),browse,pile,inspect:event=>interactionGraph.inspect(registry,bindings,event),layout:bind("layout"),focus:bind("focus"),
-    gauges:bind("gauges"),loot:bind("loot"),leaf:bind("leaf"),unread:bind("unread"),page:bind("page"),motion:bind("motion"),dock:bind("dock"),permit};
+    gauges:bind("gauges"),loot:bind("loot"),leaf:bind("leaf"),unread:bind("unread"),offer:bind("offer"),page:bind("page"),motion:bind("motion"),dock:bind("dock"),permit};
 })();
 
 // 保存相对首行的位置。负值表示主动下拉，原生滚动坐标仍供命中和摊牌使用。

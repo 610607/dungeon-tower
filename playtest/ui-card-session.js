@@ -20,7 +20,7 @@ async function run(browser,phone){
   const owner=()=>p.evaluate(()=>catalog[hand.entries[0]].owner);
   const uid=await p.evaluate(()=>catalog[hand.entries[1]].uid);
   await tap(fox,true);await tap(source);
-  assert.deepEqual(await owner(),[uid,3]);
+  assert.deepEqual(await owner(),[uid,4]);
   await tap(fox,true);await tap(p.locator("#choice button").first());
   assert.equal(await owner(),null);
   await tap(fox);
@@ -34,7 +34,7 @@ async function run(browser,phone){
     return [r.left+r.width*.52,r.top+n.slotRows[4]*r.height];
   });
   if(phone)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);
-  assert.deepEqual(await owner(),[uid,3]);
+  assert.deepEqual(await owner(),[uid,4]);
   await row.focus();await p.keyboard.press("f");await p.waitForTimeout(150);
   assert(await row.evaluate(n=>n.back&&!n.slotRows));
   await tap(row);
@@ -57,15 +57,15 @@ async function run(browser,phone){
   }
   assert(await p.evaluate(()=>!session.active&&!drag));
   assert.equal(await owner(),null);
-  await tap(fox,true);await tap(source);assert.deepEqual(await owner(),[uid,3]);
+  await tap(fox,true);await tap(source);assert.deepEqual(await owner(),[uid,4]);
   await tap(p.locator("#battleToggle"));
   const slot=p.locator("#formation [data-kind=mob]").first();
   await fox.dragTo(slot);
   assert.equal(await slot.getAttribute("data-key"),"mob:"+uid);
-  assert.deepEqual(await owner(),[uid,3]);
+  assert.deepEqual(await owner(),[uid,4]);
   await slot.dragTo(p.locator("#trail button").first());
   assert.equal(await slot.getAttribute("data-key"),null);
-  assert.deepEqual(await owner(),[uid,3]);
+  assert.deepEqual(await owner(),[uid,4]);
   await tap(p.locator('#types [data-type="boss"]'));
   const view=p.locator('#layouts .view');
   if(await view.getAttribute("data-mode")==="stacks")await tap(view);

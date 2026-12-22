@@ -38,7 +38,13 @@ pub struct Glyph {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub talent: Option<u8>,
     pub uid: Uid,
+    /// 三行：效果（`id`）、时机（`when`，`pulse` 是每次发动）、目标（`aim`）。镶在哪个孔就用哪一行。
     pub id: Id,
+    pub when: Id,
+    pub aim: Id,
+    /// 提升稀有度后新出的目标，等玩家换上或留旧的。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offer: Option<Id>,
     pub v: Fx,
     pub t: Fx,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -53,7 +59,7 @@ pub struct Glyph {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Slot {
-    /// 默认值：符文 id（标签）、稀有默认值 id，或空（时机位空着 = 按节拍）。
+    /// 默认值：标签、事件、目标或稀有默认值的 id，或空（时机位空着 = 每次发动）。
     pub def: Id,
     /// 默认值的阶（和符文的 v 一样读）。
     pub dv: Fx,
@@ -65,22 +71,24 @@ pub struct Slot {
 }
 
 impl Slot {
-    /// 现在生效的值：盖着的符文，没有就是默认值。
-    pub fn eff(&self) -> (Id, Fx, bool) {
+    /// 在第 `pos` 个位置（0 效果、1 目标、2 时机）现在生效的值：盖着的符文用对应的那一行，没有就是默认值。
+    pub fn eff(&self, pos: usize) -> (Id, Fx, bool) {
         match &self.rune {
-            Some(g) => (g.id, g.v, false),
+            Some(g) => ([g.id, g.aim, g.when][pos], g.v, false),
             None => (self.def, self.dv, self.rare),
         }
     }
 }
 
-/// 一句词条句：时机、条件、做什么三个位置（06b）。
+/// 一句词条句：效果、目标、时机三个位置（docs/design/73-target-slot.md）。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Line {
     #[serde(rename = "do")]
     pub do_: Slot,
-    pub cond: Slot,
+    /// 目标。存档里沿用旧键 `cond`。
+    #[serde(rename = "cond")]
+    pub aim: Slot,
     pub when: Slot,
     /// 时机位“每第三次”的计数。
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -91,14 +99,14 @@ impl Line {
     pub fn pos(&self, i: usize) -> &Slot {
         match i {
             0 => &self.do_,
-            1 => &self.cond,
+            1 => &self.aim,
             _ => &self.when,
         }
     }
     pub fn pos_mut(&mut self, i: usize) -> &mut Slot {
         match i {
             0 => &mut self.do_,
-            1 => &mut self.cond,
+            1 => &mut self.aim,
             _ => &mut self.when,
         }
     }
@@ -283,6 +291,9 @@ pub struct Floor {
     pub souls: Fx,
     /// 本层这一阵倒下的单位数（倒下触发的上限、“每倒下一个增强”）。没人在场时清零。
     pub downs: Fx,
+    /// 本层最近一次出手攻击的单位（目标“最近攻击过的单位”）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_atk: Option<(Id, Uid)>,
     /// 本层这一阵发生过的反应（幻术师：第一次不消耗）。
     pub rx_seen: Vec<Id>,
     /// 本层这一阵已经用掉的“只一次”（句子的 `once_floor`）。没人在场时清空。
@@ -581,8 +592,6 @@ pub struct Party {
     pub vids: Vec<Uid>,
     pub done: bool,
     pub spawn_at: Fx,
-    /// 这一队本次入侵里每种事发生了几次（事件符文放在条件位按它增强）。
-    pub ev: IdMap<Fx>,
 }
 
 /// 背包里的宝箱。

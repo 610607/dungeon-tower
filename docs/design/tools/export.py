@@ -123,16 +123,16 @@ for r in D["regions"]:
         where.setdefault(r["unique"], []).append(name("region", r["id"]) + "（唯一）")
 
 def pool(p):
-    """词条句的默认值池：做什么 / 条件 / 时机 / 稀有默认值。"""
+    """词条句的默认值池：效果 / 时机 / 稀有默认值。目标按稀有度出，见 aims.csv。"""
     p = p or {}
-    nm = lambda i: (L["affix_name"].get(i) or L["rare_def"].get(i) or ("按节拍" if i == "" else i))
-    return [" ".join(nm(x) for x in p.get(k, [])) for k in ("do", "cond", "when", "rare")]
+    nm = lambda i: (L["affix_name"].get(i) or L["rare_def"].get(i) or ("每次发动" if i == "" else i))
+    return [" ".join(nm(x) for x in p.get(k, [])) for k in ("do", "when", "rare")]
 
 
-table("items.csv", ["id", "名字", "伤害类型", "节拍效果", "句子", "做什么池", "条件池", "时机池", "稀有默认值", "唯一", "特色掉落"],
+table("items.csv", ["id", "名字", "伤害类型", "节拍效果", "句子", "效果池", "时机池", "稀有默认值", "唯一", "特色掉落"],
       [[o["id"], name("item", o["id"]), name("tag", o.get("tag", "")), fx(o.get("fx")), say(o.get("say")) or (f"本层每名冒险者第一次获得[{name('cond', o['seal'])}]时先封存，到下一层才生效" if o.get("seal") else ""), *pool(o.get("pool")),
         "是" if o.get("unique") else "", "、".join(where.get(o["id"], []))] for o in D["items"]])
-table("mobs.csv", ["id", "名字", "伤害类型", "生命", "士气", "攻击", "攻击间隔", "护甲档", "句子", "做什么池", "条件池", "时机池", "稀有默认值", "特色掉落"],
+table("mobs.csv", ["id", "名字", "伤害类型", "生命", "士气", "攻击", "攻击间隔", "护甲档", "句子", "效果池", "时机池", "稀有默认值", "特色掉落"],
       [[o["id"], name("mob", o["id"]), name("tag", o["elem"]), o["hp"], o.get("sp"), o["atk"], o["aspd"], o.get("armor", 0),
         say(o.get("say")), *pool(o.get("pool")), "、".join(where.get(o["id"], []))] for o in D["mobs"]])
 table("bosses.csv", ["id", "名字", "伤害类型", "生命", "攻击", "攻击间隔", "技能冷却", "技能", "专精", "领域"],
@@ -144,14 +144,17 @@ table("adventurers.csv", ["id", "名字", "生命", "士气", "攻击", "攻击�
 table("reactions.csv", ["id", "名字", "标签一", "门槛", "标签二", "门槛", "消耗", "效果"],
       [[r["id"], name("reaction", r["id"]), name("cond", r["a"]), r.get("at_a"), name("cond", r["b"]), r.get("at_b"),
         name("cond", r["eat"]) if r.get("eat") else "", L["reaction_desc"].get(r["id"], "").split("：", 1)[-1]] for r in D["reactions"]])
-table("affixes.csv", ["id", "名字", "族", "做什么：量", "做什么：伤害类型", "条件：每层/每次加成", "解锁等级"],
-      [[a["id"], name("affix_name", a["id"]), {"state": "状态", "event": "事件"}.get(a.get("fam"), ""), a.get("n"),
-        name("tag", a["elem"]) if a.get("elem") else "", a.get("k"), a.get("lv")] for a in D["affixes"]])
+table("affixes.csv", ["id", "名字", "族", "时机类", "效果类", "效果：量", "效果：伤害类型", "解锁等级"],
+      [[a["id"], name("affix_name", a["id"]), {"state": "状态", "event": "事件"}.get(a.get("fam"), ""), name("wc", a["wc"]), name("ec", a["ec"]), a.get("n"),
+        name("tag", a["elem"]) if a.get("elem") else "", a.get("lv")] for a in D["affixes"]])
+RAR7 = [*L["rar"], L["ui"]["rune_ancient"]]
+table("aims.csv", ["id", "稀有度", "目标", "每个单位的系数"],
+      [[a["id"], RAR7[a["tier"] - 1], L["aim"][a["id"]].replace("{n}", str(a.get("n", ""))).replace("{foe}", L["line"]["foe_adv"]), a.get("w")] for a in D["aims"]])
 table("personas.csv", ["id", "名字", "做什么", "报酬系数"],
       [[p["id"], name("persona", p["id"]), L["persona_desc"].get(p["id"], "").replace("{n}", str(p.get("leave_at", ""))), p.get("pay")] for p in D["personas"]])
-table("rare_defs.csv", ["id", "名字", "位置", "效果"],
-      [[r["id"], name("rare_def", r["id"]), {"do": "做什么", "cond": "条件", "when": "时机"}.get(r.get("pos"), ""),
-        L["line"].get("rare_" + r["id"], "").replace("{n}", str(r.get("n") or r.get("nth") or (r.get("deep", 0) + 1))).replace("{p}", str(round((r.get("k") or 0) * 100)))] for r in D["rare_defs"]])
+table("rare_defs.csv", ["id", "名字", "位置", "类", "效果"],
+      [[r["id"], name("rare_def", r["id"]), {"do": "效果", "when": "时机"}.get(r.get("pos"), ""), name("wc", r["wc"]) if r.get("wc") else name("ec", r["ec"]),
+        L["line"].get("rare_" + r["id"], "").replace("{n}", str(r.get("n") or r.get("nth") or ""))] for r in D["rare_defs"]])
 agg = {}
 for r in D["runes"]:
     k = r.get("stat") or r["id"]

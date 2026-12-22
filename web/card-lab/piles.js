@@ -18,7 +18,7 @@ const rankInk=["#c0bdcb","#6bd9a2","#72bcff","#c096ff","#ffc162","#ff8567"];
 function glyphView(template,{key,glyph}){
   if(!txt.affixes[glyph.id])return {...template,id:key,glyph};
   const affix=txt.affixes[glyph.id],scale=1+((glyph.v||glyph.t||1)-1)*txt.tierStep;
-  const values=[null,Math.round(affix.n*scale*10)/10,Math.round(affix.k*scale*10000)/100];
+  const values=[null,null,Math.round(affix.n*scale*10)/10];
   const rank=glyph.t-1;
   return {...template,glyph,id:key,values,rank:txt.ranks[rank],ink:rankInk[rank],
     trait:txt.traits[glyph.talent],effects:txt[glyph.id].slice(2).map((s,i)=>numberText(s,values[i]))};

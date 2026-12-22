@@ -1,4 +1,4 @@
-const unlockOrder=["effect","bonus","when"];
+const unlockOrder=["effect","target","when"];
 const groupGap=36,markGap=9;
 function rimX(group,count,slot){
   return (group-(count-1)/2)*groupGap+(slot-1)*markGap;

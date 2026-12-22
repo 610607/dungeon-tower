@@ -205,7 +205,6 @@ pub struct Balance {
     pub sac_k: Fx,
     pub down_cap: Fx,
     pub soul_cap: Fx,
-    pub event_cap: Fx,
     pub line_n: Option<Vec<Fx>>,
     pub line_open: Option<Vec<Fx>>,
     pub rare_def_p: Option<Fx>,

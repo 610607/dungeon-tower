@@ -14,8 +14,8 @@
   }
   function DetailLine({o,line,index,mark,editable}) {
     const open=openN(o);
-    const slots=[2,0,1].map(p=>{
-      const k=index*3+p,slot=line[LPOS[p]]||{},eff=slotEff(slot),r=slot.rune;
+    const slots=[2,1,0].map(p=>{
+      const k=index*3+p,slot=line[LPOS[p]]||{},eff=slotEff(slot,p),r=slot.rune;
       const enabled=p<open, select=enabled && editable;
       const active=select && affSel===k && gpick;
       const lit=flash?.uid===o.uid && flash.ai===k && performance.now()<flash.until;
@@ -43,7 +43,7 @@
     const glyph=kind==="glyph", boss=kind==="boss", gear=!boss&&!glyph;
     const rank=glyph?runeRank(o.t):rarOf(kind,o), pl=!glyph&&G.placeOf(kind,o.uid);
     const accent=RAR_COL[rank]||RAR_COL[5];
-    const name=glyph?t("affix_name."+o.id):nameOf(kind,o);
+    const name=glyph?glyphName(o):nameOf(kind,o);
     const art=glyph?null:personFace(portraitOf(kind,o),96);
     const meta=[glyph?t("tab_glyph"):boss?t("lv",{n:o.lv}):ilvl(o)];
     if(!glyph) meta.push(pl?t("where_on",{n:S().floors[pl.fi].depth}):t("where_bag"));
