@@ -1,4 +1,4 @@
-// 手牌的高低照真实操作走一遍：空着不占高 → 拖进来露半截、牌名贴底边 → 碰到弹出排成弧形 → 离开压低 → 拖回仓库又收起。
+// 手牌的高低照真实操作走一遍：空着不占高 → 拖进来压低成名签 → 碰到弹出排成弧形 → 离开压低 → 拖回仓库又收起。
 // 先 python3 web/build.py，再起本地服务；SHOTS=<目录> 时存图。
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -24,10 +24,16 @@ async function exercise(browser, phone, size) {
     if (phone) await touch('touchEnd'); else { await p.mouse.up(); await p.mouse.move(width / 2, height * .6, { steps: 2 }); }
     await wait(800);
   };
-  const look = () => f.evaluate(() => ({ state: desk.dock.state, count: hand.entries.length, bench: document.querySelector('#bench').offsetHeight,
+  // 画布上最低的一行不透明像素落在窗口的什么高度
+  await f.evaluate(() => { window.ink = (c, pad) => { const r = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(c.width >> 1, 0, 1, c.height).data;
+    let y = c.height; while (y > 0 && d[y * 4 - 1] < 200) y--; return r.top + y / c.height * r.height; }; });
+  // 机器慢时帧少，等牌面换完、手牌停稳再量
+  const still = () => f.waitForFunction(() => { const now = JSON.stringify([...document.querySelectorAll('#dock>.tile')].map(n => { const r = n.getBoundingClientRect(); return [r.top, r.left, n.motion?.layers[0].blend.tab, n.motion?.layers[0].blend.tab === +(cardForm(n, false) === 'tab')]; }));
+    const same = window.lastHand === now && !now.includes('false'); window.lastHand = now; return same; }, null, { polling: 150, timeout: 8000 });
+  const look = async () => { await still(); return f.evaluate(() => ({ state: desk.dock.state, count: hand.entries.length, bench: document.querySelector('#bench').offsetHeight,
     pile: desk.pile.state, focus: focusCards.length, top: document.querySelector('.treasury').getBoundingClientRect().top,
-    cards: [...document.querySelectorAll('#dock>.tile')].map(n => { const r = n.getBoundingClientRect(), s = n.querySelector('span'), q = s && s.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom, angle: parseFloat(getComputedStyle(n).rotate) || 0, name: q && q.bottom, plate: getComputedStyle(n, '::after').opacity }; }) }));
+    cards: [...document.querySelectorAll('#dock>.tile')].map(n => { const r = n.getBoundingClientRect(), c = n.motion.layers[0].canvas, q = c.getBoundingClientRect(), pad = c.style.width ? 10 : 0;
+      return { top: r.top, bottom: r.bottom, angle: parseFloat(getComputedStyle(n).rotate) || 0, form: cardForm(n, false), tab: n.motion.layers[0].blend.tab, foot: q.top + pad + r.width * 74 / 144, end: ink(c, pad) }; }) })); };
   let s = await look();
   assert.deepEqual([s.state, s.count, s.bench], ['away', 0, 0]);
   await drag(await at('#grid .tile.pile', 1), [width / 2, height - 25]);
@@ -37,17 +43,20 @@ async function exercise(browser, phone, size) {
   await wait(700);
   s = await look(); await shot('low');
   assert.equal(s.state, 'low'); assert.equal(s.top, 0, '整页没有跟着滚');
-  assert(s.cards.every(c => c.angle === 0 && c.bottom > height && c.top < height - 40), JSON.stringify(s.cards));
-  assert(s.cards[0].name <= height && s.cards[0].name > height - 12, '牌名贴着露出部分的底边 ' + s.cards[0].name);
+  assert(s.cards.every(c => c.angle === 0 && c.bottom > height && c.top < height - 30), JSON.stringify(s.cards));
+  // 名签：边框收口在窗口里
+  const tabs = () => assert(s.cards.every(c => c.form === 'tab' && c.tab === 1 && c.foot <= height && c.foot > height - 12 && Math.abs(c.end - c.foot) < 3), JSON.stringify(s.cards));
+  tabs();
   // 碰到（手机是点一下）整张弹出，排成弧形；手机这一下不打开
   if (phone) { await p.touchscreen.tap(...await at('#dock>.tile', 2)); } else await p.mouse.move(...await at('#dock>.tile', 1), { steps: 3 });
   await wait(700); s = await look(); await shot('raised');
   assert.equal(s.state, 'raised'); assert.equal(s.focus, 0);
   assert(s.cards.every(c => c.bottom <= height + 8), JSON.stringify(s.cards));
+  assert(s.cards.every(c => c.form === 'full' && c.tab === 0), JSON.stringify(s.cards));
   assert(s.cards[0].angle < 0 && s.cards[2].angle > 0);
   if (phone) await p.touchscreen.tap(width / 2, height * .72); else await p.mouse.move(width / 2, height * .6, { steps: 3 });
-  await wait(700); s = await look(); assert.equal(s.state, 'low');
-  // 从半截直接拖回仓库
+  await wait(900); s = await look(); assert.equal(s.state, 'low'); tabs();
+  // 从名签直接拖回仓库
   for (let n = 3; n > 0; n--) { await drag(await at('#dock>.tile', 0), [width * .8, height * .72]); s = await look(); assert.equal(s.count, n - 1); }
   assert.deepEqual([s.state, s.bench], ['away', 0]);
   assert.deepEqual(errors, []);

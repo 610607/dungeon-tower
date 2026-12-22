@@ -131,7 +131,7 @@ main:has(#read:not([hidden])) #formation{visibility:hidden}
 /* 牌的大小两档：战场的人用 --unit，其余小卡用 --small，都跟着窗口高度变。 */
 @media(min-width:721px){
   :root{--unit:clamp(56px,min(8vw,10.8dvh),128px);--small:max(72px,calc(var(--unit)*.8));--hand-card:var(--small);
-    --hand-full:calc(var(--hand-card)*1.357 + 36px);--hand-low:calc(var(--hand-card)*.82 + 6px)}
+    --hand-full:calc(var(--hand-card)*1.357 + 36px);--hand-low:calc(var(--hand-card)*.514 + 9px)}
   main{--width:min(max(980px,calc(var(--small)*11 + 144px)),94vw)}
   #formation:not([hidden]){--unit:inherit;--side:calc(var(--unit)*.74)}
   #grid,#grid.stacks{grid-template-columns:repeat(auto-fill,minmax(var(--small),1fr));gap:12px 10px;padding-top:8px}
@@ -141,17 +141,22 @@ main:has(#read:not([hidden])) #formation{visibility:hidden}
   .tile span,#grid .pile span,#dock .tile span{font-size:13px;top:calc(100% + 5px)}
 }
 @media(max-width:720px){
-  :root{--hand-card:clamp(56px,17vw,72px);--hand-full:calc(var(--hand-card)*1.357 + 34px);--hand-low:calc(var(--hand-card)*.82 + 6px)}
+  :root{--hand-card:clamp(56px,17vw,72px);--hand-full:calc(var(--hand-card)*1.357 + 34px);--hand-low:calc(var(--hand-card)*.514 + 9px)}
 }
-/* 手牌（状态机 dock）：空着不占高；有牌露上半截；碰到、拖牌靠近、多选时抬起，盖在仓库上，仓库不重排。 */
+/* 手牌（状态机 dock）：空着不占高；有牌压低成名签；碰到、拖牌靠近、多选时抬起，盖在仓库上，仓库不重排。 */
 main.handRest #dock{min-height:0;height:var(--hand-full);padding:6px 40px 29px;box-sizing:border-box}
 main.handRest #dock>.tile{width:var(--hand-card);align-self:flex-start}
-/* 露半截：平排，牌名贴着露出部分的底边。单张用 ::after 写，牌堆用它自己的那行字。 */
+/* 压低：平排，牌面换成名签（决策表 form），名字画在牌上。牌堆的张数骑在右上角，空牌堆只有一个框。 */
 main.handRest #bench:not([data-rest=raised]) #dock>.tile{rotate:0deg;translate:none}
-main.handRest #bench:not([data-rest=raised]) #dock>.tile:not(.pile)::after{content:attr(aria-label)}
-main.handRest #bench:not([data-rest=raised]) #dock>.tile:not(.pile)::after,main.handRest #bench:not([data-rest=raised]) #dock>.pile>span{position:absolute;inset:calc(var(--hand-low) - 25px) 0 auto;
-  height:19px;line-height:19px;box-sizing:border-box;padding:0 2px;font-size:13px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  max-width:none;transform:none;translate:none;visibility:visible;color:#ffe6b4;background:#151126f5;border-top:1px solid #a98a5c;pointer-events:none;z-index:3}
+#dock>.pile::before{content:attr(data-count);position:absolute;top:-8px;right:-4px;z-index:3;padding:0 4px;font-size:12px;line-height:15px;color:#ffe2a0;background:#151126e6;border-radius:3px;opacity:0;transition:opacity .15s;pointer-events:none}
+#bench[data-rest=low] #dock>.pile:not(.vacant)::before{opacity:1}
+#bench[data-rest=low] #dock>.pile:not(.vacant)>span{visibility:hidden}
+#bench[data-rest=low] #dock>.pile.vacant{height:calc(var(--hand-card)*.514);aspect-ratio:auto}
+#bench[data-rest=low] #dock>.pile.vacant>span{top:50%;translate:0 -50%}
+/* 压低时拿走一张，空位也是名签大小。 */
+#bench[data-rest=low] #dock>.tile.taken{outline:0}
+#bench[data-rest=low] #dock>.tile.taken::after{content:"";position:absolute;inset:0 0 auto;height:calc(var(--hand-card)*.514);box-sizing:border-box;border:1px dashed #98795599}
+#bench[data-rest=low] #dock>.pile.taken::before{opacity:0}
 /* 手牌压低时下半截在窗口外，整页不能跟着滚。 */
 main.handRest{overflow:clip}
 main.handRest #bench{--base:var(--hand-low);--show:var(--hand-low);height:var(--base);align-items:flex-start;z-index:40;margin:0}

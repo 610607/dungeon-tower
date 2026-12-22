@@ -6,7 +6,7 @@ let fields=[];
 const defaults=()=>({groups:["id"],sort:"rarity",desc:true,filters:[]});
 let game,catalog,query=defaults(),mode="stacks",kind="",trail=[],hand={entries:[]},handTree;
 let drag=null,saveKey=host?.key||"tower.card-lab.collections.1";
-const PaperStack=createCardStack({material:paperState,face,mini,extended,reduced,decorate:markedFace,gate:{
+const PaperStack=createCardStack({material:paperState,face,mini,extended,reduced,decorate:markedFace,form:cardForm,tab,tabRatio,gate:{
   wake(){if(desk.motion.state==="rest")desk.motion.send("wake")},
   check(){desk.permit(desk.motion,["moving"],"卡牌物理")},
   settle(){desk.motion.send("settle")}}});
@@ -137,6 +137,14 @@ function showReceivers(next){
     if(n.motion&&!n.motion.flight)n.motion.pose({});
   }
 
+}
+// 牌现在用整张还是名签，照决策表 form。拿起来的永远是整张。
+function cardForm(node,lifted){
+  return decideInput("form",{lifted,hand:node.parentNode===dock,low:desk.dock.state==="low"});
+}
+// 名签和它长成整张的中途。牌堆的名签写牌堆的名字；压在下面的几层只露边，中途不另画。
+function tab(k,node,layer,grow=0){
+  return tabFace(face(k),layer.depth?Math.round(grow):grow,node.group&&!layer.depth?label(node.group):null);
 }
 function extended(k){
   if(references.get(k))return face(k);
@@ -331,7 +339,7 @@ function tile(parent,k,pile){
   const node=el("button",parent,null,"tile"+(catalog[k]?.kind==="glyph"?"":" unit")+(pile?" pile":""));
   node.dataset.key=k;node.setAttribute("aria-label",ref?.name??(catalog[k].visitorId?displayCard(k).card.name:txt.names[catalog[k].id]));
   if(ref&&!pile){node.dataset.tool=ref.id;node.classList.add("refCard")}
-  if(pile)el("span",node,label(pile)+" · "+pile.keys.length);
+  if(pile){el("span",node,label(pile)+" · "+pile.keys.length);node.dataset.count="×"+pile.keys.length}
   node.group=pile;node.extended=!!parent.extended;
   if(parent!==grid)new PaperStack(node,pile?pile.keys.slice(0,4):[k],!!pile);
   {

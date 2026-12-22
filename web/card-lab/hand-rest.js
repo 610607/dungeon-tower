@@ -1,5 +1,5 @@
-// 手牌的高低：状态机 dock（raised 抬起、low 露上半截、away 收起），每次事实变了按决策表 dock 走一次。桌面和手机一样。
-// 露半截时牌平排，牌名贴在露出部分的底边；抬起时弹出整张，排成弧形。手指第一下点手牌只抬起，再点才打开。
+// 手牌的高低：状态机 dock（raised 抬起、low 名签、away 收起），每次事实变了按决策表 dock 走一次。桌面和手机一样。
+// 压低时换成名签（决策表 form）：左边图、右边名字，平排；抬起时长成整张，排成弧形。手指第一下点手牌只抬起，再点才打开。
 // 收起时手牌一点高都不占；拖着牌时浮出来盖在仓库上，仓库不重排，松手以后才让位。
 const handRest=(()=>{
   const bench=$("#bench"),machine=desk.dock,main=document.querySelector("main"),goal={raise:"raised",lower:"low",hide:"away"};
@@ -7,7 +7,7 @@ const handRest=(()=>{
   main.classList.add("handRest");
   dock.dataset.hint=L.handHint;
   function over(e){
-    const h=Math.max(bench.getBoundingClientRect().height,dock.offsetHeight*(machine.state==="raised"?1:.45));
+    const h=Math.max(bench.getBoundingClientRect().height,dock.offsetHeight*(machine.state==="raised"?1:.35));
     if(e.clientY<innerHeight-h)return false;
     if(drag?.held)return true;
     const cards=[...dock.querySelectorAll(":scope > .tile")];
@@ -25,7 +25,11 @@ const handRest=(()=>{
       bare=empty;bench.classList.add("still");bench.classList.toggle("bare",empty);
       requestAnimationFrame(()=>requestAnimationFrame(()=>bench.classList.remove("still")));
     }
-    if(bench.dataset.rest!==state){bench.dataset.rest=state;requestArc()}
+    if(bench.dataset.rest!==state){
+      bench.dataset.rest=state;requestArc();
+      // 牌面跟着状态换：名签长成整张，或者收回名签。
+      for(const n of dock.children)n.motion?.pose({});
+    }
   }
   function soon(value){
     if(value){clearTimeout(timer);timer=0;if(!near){near=true;update()}return}
