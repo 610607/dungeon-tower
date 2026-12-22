@@ -1,4 +1,4 @@
-function createCardStack({material=()=>null,face,mini,extended,decorate=(tex)=>tex,reduced=false,onSettle=()=>{},gate=null}){
+function createCardStack({material=()=>null,face,mini,extended,decorate=(tex)=>tex,reduced=false,onSettle=()=>{},gate=null,form=()=>"full",tab=null,tabRatio=1}){
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // 每个视图保留自己的纸张、速度和抓点。换容器只改变约束坐标。
 const motions=new Set();
@@ -27,7 +27,7 @@ class PaperStack{
       const canvas=document.createElement("canvas");
       node.prepend(canvas);
       if(depth)canvas.className="layer";
-      return {canvas,key,depth,body:CardKit.body(material(key)??{}),vel:zeroPose(),pos:null,blend:{t:0,long:+!!node.extended},rate:{t:0,long:0},shape:{}};
+      return {canvas,key,depth,body:CardKit.body(material(key)??{}),vel:zeroPose(),pos:null,blend:{t:0,long:+!!node.extended,tab:+(form(node,false)==="tab")},rate:{t:0,long:0,tab:0},shape:{},rise:{}};
     });
     this.time=performance.now();this.u=this.v=.5;
     this.hoverMotion=CardKit.hoverMotion();this.hover=false;this.receiving=false;this.shift=0;
@@ -64,8 +64,11 @@ class PaperStack{
   }
   init(){
     for(const layer of this.layers){
-      const tex=decorate(this.node.extended?extended(layer.key):face(layer.key),this.node,layer),c=layer.canvas;
-      c.style.cssText="";c.width=tex.width;c.height=tex.height;c.getContext("2d").drawImage(tex,0,0);
+      // 停着的牌直接用这一态的牌面：名签或整张，由 form 说了算。
+      const low=form(this.node,false)==="tab",c=layer.canvas;
+      layer.blend.tab=+low;layer.rate.tab=0;
+      const tex=decorate(low?tab(layer.key,this.node,layer):this.node.extended?extended(layer.key):face(layer.key),this.node,layer);
+      c.style.cssText=low?"height:auto":"";c.width=tex.width;c.height=tex.height;c.getContext("2d").drawImage(tex,0,0);
       c.style.transform="translate("+layer.depth*2+"px,"+(-3*layer.depth)+"px) rotate("+layer.depth*1.3+"deg)";
     }
   }
@@ -221,23 +224,28 @@ class PaperStack{
       });
       const icon=+(!!snap||!!(landing&&this.landingPoint?.socket));
       const long=+!!(d?d.target?.type==="deploy":landing?landing.extended:this.node.extended);
-      if(reduced)Object.assign(l.blend,{t:icon,long});
-      else body.resize(l.blend,l.rate,{t:icon,long},dt);
+      const low=+(form(landing?.motion?landing:this.node,!!d)==="tab");
+      if(reduced)Object.assign(l.blend,{t:icon,long,tab:low});
+      else body.resize(l.blend,l.rate,{t:icon,long,tab:low},dt);
+      if(Math.abs(l.blend.tab-low)<.004&&Math.abs(l.rate.tab)<.1){l.blend.tab=low;l.rate.tab=0}
       if(Math.abs(l.blend.long-long)<.002&&Math.abs(l.rate.long)<.08){l.blend.long=long;l.rate.long=0}
       if(Math.abs(l.blend.t-icon)<.002&&Math.abs(l.rate.t)<.08){l.blend.t=icon;l.rate.t=0}
       const mix=clamp(l.blend.t,0,1);
       const elongation=clamp(l.blend.long,0,1);
-      const width=Math.max(1,p.w),height=width*(1+(1-mix)*(40/112+elongation*25/144)),pad=10;
-      const front=decorate(face(l.key),this.node,l);
+      const lowness=clamp(l.blend.tab,0,1)*(1-mix);
+      // 名签和整张上沿对齐，往下长。画布按整张的大小开，中途不改尺寸。
+      const width=Math.max(1,p.w),whole=width*(1+(1-mix)*(40/112+elongation*25/144)),pad=10;
+      const height=whole+(width*tabRatio-whole)*lowness;
+      const front=decorate(lowness?tab(l.key,this.node,l,1-lowness):face(l.key),this.node,l);
       const base=elongation?CardKit.mix(l.shape,front,extended(l.key),elongation):front;
       const texture=mix?CardKit.mix(l,base,mini(l.key),mix):base;
-      moving||=l.blend.t!==icon||l.blend.long!==long;
+      moving||=l.blend.t!==icon||l.blend.long!==long||l.blend.tab!==low;
       const ox=(flying?p.x-width/2:p.x+(this.node.offsetWidth-width)/2)+body.motion.x;
-      const oy=flying?p.y-height/2:p.y+(this.node.offsetHeight-height)/2+body.motion.y;
-      canvas.style.width=width+pad*2+"px";canvas.style.height=height+pad*2+"px";
+      const oy=flying?p.y-whole/2:p.y+(this.node.offsetHeight-whole)/2+body.motion.y;
+      canvas.style.width=width+pad*2+"px";canvas.style.height=whole+pad*2+"px";
       canvas.style.transform="translate("+(ox-pad)+"px,"+(oy-pad)+"px) rotate("+(p.a+body.tilt)+"rad) scale("+(1+(body.zoom-1)*(1-mix))+")";
       canvas.style.opacity=landing&&this.absorb?clamp(1-(now-this.arrival-75)/115,0,1):1;
-      CardKit.draw(canvas.getContext("2d"),texture,body,pad,width,height,Math.ceil((width+pad*2)*2),Math.ceil((height+pad*2)*2),false);
+      CardKit.draw(canvas.getContext("2d"),texture,body,pad,width,height,Math.ceil((width+pad*2)*2),Math.ceil((whole+pad*2)*2),false);
       moving||=!reduced&&(body.pending.length>0||Math.abs(body.motion.x)+Math.abs(body.motion.vx)+Math.abs(body.motion.vy)+Math.abs(body.motion.y-3*body.motion.rest)>.1);
       moving||=Object.keys(dest).some(k=>Math.abs(p[k]-dest[k])>.035||Math.abs(vel[k])>.2)||!this.pile&&(body.deformed||(level===0&&Math.abs(body.curl)>.002)||Math.abs(body.lift-level)>.002||Math.abs(body.angle)>.002);
     }

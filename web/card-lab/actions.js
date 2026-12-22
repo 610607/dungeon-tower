@@ -455,7 +455,7 @@ function markedFace(tex,node,layer){
   if(layer.original===tex&&layer.stamp===node.stamp)return layer.marked;
   const canvas=el("canvas");canvas.width=tex.width;canvas.height=tex.height;
   const g=canvas.getContext("2d");
-  g.drawImage(tex,0,0);g.scale(tex.width/112,tex.height/152);
+  g.drawImage(tex,0,0);g.scale(tex.width/112,tex.height<tex.width*1.3?tex.width/112:tex.height/152);
   g.textAlign="center";g.textBaseline="middle";g.font="bold 14px pixel";
   const ink="#23172f",gold="#ffdb87";
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};

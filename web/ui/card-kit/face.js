@@ -23,6 +23,22 @@ function stationBase(c,state){
   if(stationBases.size>240)stationBases.delete(stationBases.keys().next().value);
   return plane;
 }
+// 名签：高 74（整张 195），和整张出自同一份内容。整张的画布记着自己是用什么画的（recipe），名签照它画，不用每种牌另写一遍。
+const tabHeight=74,fullHeight=195;
+// grow 从 0（名签）到 1（整张），中途只取六档。每档画一次，按名字缓存在整张的画布上，整张重画就作废。
+function tabFace(full,grow=0,name=null){
+  const {recipe}=full;
+  if(!recipe)return full;
+  const step=Math.round(grow*6),key=step+"|"+(name??"");
+  if(step===6)return full;
+  const cached=(full.tabs??=new Map()).get(key);
+  if(cached)return cached;
+  let canvas=document.createElement("canvas");
+  painter(canvas)(name==null?recipe.c:{...recipe.c,name},"tab",false,{grow:step/6});
+  canvas=CardKit.mix({},canvas,full,clamp((step/6-.6)/.4,0,1));
+  full.tabs.set(key,canvas);
+  return canvas;
+}
 function painter(canvas) {
   const g=canvas.getContext("2d");
   g.imageSmoothingEnabled=false;
@@ -113,7 +129,48 @@ function painter(canvas) {
     hole(x,y,r-8,tint);hole(x,y,r-10,mixColor(c.glow,"#17142f",.88));
     for(const a of [-1,1])for(const b of [-1,1])diamond(x+a*r*.77,y+b*r*.77,4,c.glow);
   }
+  // 边框和底色跟整张同一套。图缩在左边，名字在右边；长高时图回到中间，名字落到底边。
+  function tabCard(c,grow){
+    // 图先到位，再和整张叠上；名字在右边淡掉，在底边出来，不拖着走。
+    const soon=Math.min(1,grow/.65),at=(a,b)=>a+(b-a)*soon;
+    const h=canvas.height=Math.round(tabHeight+(fullHeight-tabHeight)*grow),plate=clamp(grow*3-.8,0,1);
+    const squash=h/fullHeight;
+    canvas.width=144;g.imageSmoothingEnabled=false;
+    const face=c.kind==="reference"?c.cover:c,unit=c.slots||c.kind==="boss";
+    frame(c,144,h,1);
+    const x=at(34,72),y=unit?at(44,91*squash):at(37,90*squash),sky=g.createRadialGradient(x,y,5,x,y,80);
+    sky.addColorStop(0,mixColor(c.glow,"#18122b",.42));sky.addColorStop(1,"#121022");
+    panel(7,8,130,h-16,sky,5);
+    g.save();g.beginPath();g.rect(8,9,at(48,128),h-18-27*plate);g.clip();
+    if(face?.scene)scene(face,8,9,Math.round(at(48,128)),h-18);
+    else if(unit)art(face,x,y,at(70,106));
+    else{
+      if(plate)seal(c,x,y,at(18,42));
+      if(face)art(face,x,y,c.kind==="reference"?at(50,90):at(44,62));
+    }
+    g.restore();
+    const badge=c.badge??c.level;
+    if(badge!=null){
+      const ref=c.kind==="reference",size=Math.round(at(ref?16:19,ref?17:25));
+      g.font=size+"px pixel,sans-serif";g.textAlign="center";g.textBaseline="middle";
+      const bx=at(10+Math.min(45,g.measureText(badge).width)/2,ref?33:30),by=at(19,ref?19:24);
+      g.lineJoin="round";g.lineWidth=4;g.strokeStyle="#110e1b";
+      g.strokeText(badge,bx,by,45);g.fillStyle="#ffe2a0";g.fillText(badge,bx,by,45);
+    }
+    if(plate){
+      g.globalAlpha=plate;panel(7,h-36,130,28,"#151126",3);
+      text(c.name,72,171*squash,nameSize(144),"#ffebbf","center",124);
+    }
+    g.globalAlpha=clamp(1-grow*3,0,1);
+    // 名字长就缩字号，不压扁。
+    let size=nameSize(144);
+    do g.font=size+"px pixel,sans-serif";while(g.measureText(c.name).width>80&&--size>16);
+    if(g.globalAlpha)text(c.name,97,37,size,"#ffebbf","center",80);
+    g.globalAlpha=1;
+  }
   function paint(c,mode,back,state,view){
+    if(["station","small","reference"].includes(mode)){canvas.recipe={c};canvas.tabs=null}
+    if(mode==="tab"){tabCard(c,state.grow);return}
     const big=mode==="open",mini=mode==="mini",wolf=c.art==="portrait";
     const accent=c.kind==="boss"?mixColor(c.glow,"#fff2db",.48):c.glow;
     const unitFace=c.slots||c.kind==="boss"||c.kind==="visitor";

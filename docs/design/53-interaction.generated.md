@@ -284,6 +284,14 @@ flowchart TD
 | `focus` | raise |
 | `*` | lower |
 
+### form
+
+| 条件 | 动作 |
+|---|---|
+| `lifted` | full |
+| `hand low` | tab |
+| `*` | full |
+
 ### collection
 
 | 条件 | 动作 |

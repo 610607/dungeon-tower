@@ -1,7 +1,7 @@
 const session=createCardSession(typeof desk==="undefined"?null:desk);
 const images={};let reduced=typeof host!=="undefined"&&host?host.quiet:matchMedia("(prefers-reduced-motion: reduce)").matches;
 const {W,H,numberText,painter,unlockOrder,makeStack,advanceStack,leafRestY,leafWidth,leafHeight,spacing,
-  rimX,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail}=createCardArt({txt,assets,images,reduced});
+  rimX,tabFace,tabRatio,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail}=createCardArt({txt,assets,images,reduced});
 const templates=sample.map(c=>{
   const [name,rank,...effects]=txt[c.id];
   const rarity=txt.ranks.indexOf(rank);

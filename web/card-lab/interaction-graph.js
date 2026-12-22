@@ -42,7 +42,7 @@ const interactionGraph=(()=>{
   define("gauges",{hidden:{show:"frozen"},frozen:{resume:"live",hide:"hidden"},live:{freeze:"frozen",hide:"hidden"}});
   // 卡牌物理：有牌在动才有帧循环，全部停稳回到 rest。
   define("motion",{rest:{wake:"moving"},moving:{settle:"rest"}});
-  // 手牌的高低：空着收起，有牌露半截，碰到再抬起。
+  // 手牌的高低：空着收起，有牌压低，碰到再抬起。
   define("dock",{raised:{lower:"low",hide:"away"},low:{raise:"raised",hide:"away"},away:{raise:"raised",lower:"low"}});
   define("actions",{closed:{hold:"pressed",open:"open"},pressed:{release:"open",close:"closed"},
     open:{more:"more",close:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed"},
@@ -98,6 +98,8 @@ const interactionGraph=(()=>{
       ["!shelf","pass"],["same","withdraw"],["peer compatible","swap"],["peer","blocked"],["*","withdraw"]],
     // 手牌抬不抬：碰到、正在多选、手牌里的堆或菜单开着、键盘停在上面才抬；一张都没有就收起，拖着牌时露出来接。
     dock:[["picking","raise"],["empty carrying","lower"],["empty","hide"],["near","raise"],["opened","raise"],["menu","raise"],["focus","raise"],["*","lower"]],
+    // 牌用整张还是名签：手牌压低时用名签，拿起来就是整张。变的过程是连续的数，不进状态机。
+    form:[["lifted","full"],["hand low","tab"],["*","full"]],
     collection:[["rim","blocked"],["other !batch !path !same","compose"],["!dock","pass"],
       ["center selected","blocked"],["center single","pair"],["center pile","inside"],["*","place"]],
     work:[["peer other","reorder"],["peer","blocked"],["parent back","extractPlan"],
