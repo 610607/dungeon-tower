@@ -9,13 +9,15 @@
     tray:()=>has(".lootTray"),
     held:()=>loot.count>0,
     leaf:()=>has(".statusLeaf.on"),
+    freshMark:()=>has(".tile.unread"),
+    freshLeft:()=>unread.size>0,
     lifted:()=>!!drag?.held,
     asking:()=>$("#review").open||has("dialog[open]"),
     handRaised:()=>$("#bench").dataset.rest==="raised",
     handLow:()=>$("#bench").dataset.rest==="low",
     handAway:()=>$("#bench").dataset.rest==="away"
   };
-  const machines={browse:desk.browse,pile:desk.pile,loot:desk.loot,leaf:desk.leaf,dock:desk.dock,trade:desk.trade,carry:desk.carry,
+  const machines={browse:desk.browse,pile:desk.pile,loot:desk.loot,leaf:desk.leaf,unread:desk.unread,dock:desk.dock,trade:desk.trade,carry:desk.carry,
     input:desk.input,layout:desk.layout};
   let frame=0;const moved=new Set();
   function check(){

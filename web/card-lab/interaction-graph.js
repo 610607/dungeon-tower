@@ -37,6 +37,8 @@ const interactionGraph=(()=>{
   define("loot",{idle:{open:"revealing"},revealing:{land:"shown"},shown:{collect:"stowing"},stowing:{settle:"idle"}});
   // 状态详情：指在战场牌的状态图标上抽出，离开收回。换一张、换一个图标是 shown --show--> shown。
   define("leaf",{hidden:{show:"shown"},shown:{show:"shown",hide:"hidden"}});
+  // 桌上有没有没看过的牌。看过一张还剩就是 see，看完是 clear。
+  define("unread",{none:{arrive:"some"},some:{arrive:"some",see:"some",clear:"none"}});
   define("position",{idle:{choose:"awaiting"},awaiting:{choose:"awaiting",clear:"idle"}});
   define("focus",{out:{enter:"in"},in:{leave:"out"}});
   define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
@@ -89,6 +91,8 @@ const interactionGraph=(()=>{
     hover:[["gauge","status"],["rim","socket"],["row","preview"],["temporary","ignore"],["pile","spread"],["*","preview"]],
     // 点战场上的牌：手指点在状态图标上看状态，鼠标悬停就看得到，点下去照旧打开详情。
     fieldTap:[["gauge touch","status"],["*","open"]],
+    // 新牌怎样算看过：打开详情，在摊开的牌堆里摆出来过，或者已经上场。
+    unread:[["detail","see"],["spread","see"],["placed","see"],["*","keep"]],
     floorSwipe:[["short","ignore"],["vertical","floor"],["*","stage"]],
     layoutGesture:[["held","ignore"],["small","pending"],["apart","grid"],["*","stacks"]],
     workTap:[["reference","pass"],["field","pass"],["single fits","deploy"],["working","process"],["*","pass"]],
@@ -150,6 +154,7 @@ const interactionGraph=(()=>{
     loot:{idle:"!tray !held",revealing:"tray",shown:"tray",stowing:"!tray !held"},
     dock:{raised:"handRaised",low:"handLow",away:"handAway"},
     leaf:{hidden:"!leaf",shown:"leaf"},
+    unread:{none:"!freshMark",some:"freshLeft"},
     trade:{confirm:"asking"},
     carry:{idle:"!lifted",plain:"lifted",open:"lifted",projected:"lifted",borrowed:"lifted"}
   };

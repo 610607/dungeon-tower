@@ -9,6 +9,8 @@ const loot=(()=>{
   const keyOf=c=>c.uid!=null&&c.kind!=="soul"&&c.kind!=="scrapped"?c.kind+":"+c.uid:null;
   const alive=k=>!!k&&!!catalog[k];
   const inBag=k=>alive(k)&&(!catalog[k].location||catalog[k].location==="bag");
+  // 符文没有未读记号，留到点开宝箱那一批为止。
+  const isFresh=k=>inBag(k)&&(catalog[k].kind==="glyph"||unread.has(k));
   const active=()=>machine.state==="revealing"||machine.state==="shown";
   const rar=k=>catalog[k]?.rarity??0;
   const chest=()=>lastChest?.isConnected&&lastChest.offsetWidth?lastChest:lastChest=$('#formation [data-tool="pack"]');
@@ -17,7 +19,7 @@ const loot=(()=>{
 
   function badge(){
     if(!game?.state)return;
-    const n=packs(),fresh=auto.map(keyOf).filter(inBag).length;
+    const n=packs(),fresh=auto.map(keyOf).filter(isFresh).length;
     for(const node of document.querySelectorAll('[data-tool="pack"]')){
       if(!node.querySelector(".packCount")){el("b",node,"","packCount");el("i",node,"","packNew")}
       const count=node.querySelector(".packCount"),tag=node.querySelector(".packNew");
@@ -43,7 +45,7 @@ const loot=(()=>{
     if(node)lastChest=node;
     if(machine.state==="stowing")settle();
     if(focusCards.length)dismiss();
-    const seen=auto.some(c=>inBag(keyOf(c)));
+    const seen=auto.some(c=>isFresh(keyOf(c)));
     const action=decideInput("packTap",{all,revealing:machine.state==="revealing",shown:machine.state==="shown",
       packs:packs()>0,auto:seen,loot:previous().got.length>0});
     if(action==="settle")return land();

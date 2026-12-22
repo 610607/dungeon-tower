@@ -99,6 +99,7 @@ const cardBridge=(()=>{
     try{packet=typeof raw==="string"?JSON.parse(raw):raw}catch{return false}
     if(packet?.format!=="tower-table-1"){
       if(!G.loadSave(raw,now))return false;
+      G.markAllSeen();
       changed=true;
       return true;
     }

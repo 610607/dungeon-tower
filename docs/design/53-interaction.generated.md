@@ -212,6 +212,15 @@ flowchart TD
 | `gauge touch` | status |
 | `*` | open |
 
+### unread
+
+| 条件 | 动作 |
+|---|---|
+| `detail` | see |
+| `spread` | see |
+| `placed` | see |
+| `*` | keep |
+
 ### floorSwipe
 
 | 条件 | 动作 |
@@ -459,6 +468,8 @@ flowchart TD
 | dock | away | handAway |
 | leaf | hidden | !leaf |
 | leaf | shown | leaf |
+| unread | none | !freshMark |
+| unread | some | freshLeft |
 | trade | confirm | asking |
 | carry | idle | !lifted |
 | carry | plain | lifted |
@@ -654,6 +665,17 @@ stateDiagram-v2
   s_hidden --> s_shown: show
   s_shown --> s_shown: show
   s_shown --> s_hidden: hide
+```
+
+## unread
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_none
+  s_none --> s_some: arrive
+  s_some --> s_some: arrive
+  s_some --> s_some: see
+  s_some --> s_none: clear
 ```
 
 ## position

@@ -450,7 +450,9 @@ const spread=createSpread({
         if(child.card)activateCard(b,visualKeys);
         else spread.toggle(base,{group:child,entry,source:b.source});
       },b.source?i:null);
+      unread.draw(b);
     }
+    if(!row.classList.contains("rail")&&!focusCards.length)unread.spreadOpen(row);
     markFocus();
   }
 });

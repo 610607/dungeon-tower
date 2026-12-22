@@ -328,6 +328,7 @@ function details(refresh=false){
     c.node.setAttribute("aria-pressed",String(pinned));
     c.node.compare(comparison?.cards[order.indexOf(c)]);
   }
+  for(const c of focusCards)unread.look(c.key);
   foldGroup.attach(focusCards.map(c=>c.node));
   markFocus();sizeFocus();spread.layout();
   for(const [i,c] of focusCards.entries()){
@@ -457,7 +458,7 @@ function renderStore(){
     return b;
   },(b,r)=>b.candidates=r.keys);
   markFocus();shelfRange.position=here.top;
-  paintMarks();
+  paintMarks();unread.paint();
   if(layoutAnchor){
     const b=[...grid.children].find(n=>n.dataset.key===layoutAnchor.key||n.group?.keys.includes(layoutAnchor.key));
     if(b)shelf.scrollTop+=centerRect(b.getBoundingClientRect()).y-layoutAnchor.y;
@@ -502,6 +503,7 @@ async function startWarehouse(){
       }
     }
   }catch{}
+  unread.start();
   const migrating=book.pins||book.stars;
   migrateRefs(hand.entries,book.pins);delete book.pins;
   const search=$("#search");
