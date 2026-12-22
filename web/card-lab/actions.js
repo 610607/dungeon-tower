@@ -59,10 +59,11 @@ const menu=(()=>{
     }
     tick(last);
   }
-  function close(){
+  // run：点了一项并执行；close：没选就关。
+  function close(event){
     if(!current)return;
     const n=current.node;
-    current=null;machine.send("close");n.classList.remove("actSource");
+    current=null;machine.send(event==="run"?"run":"close");n.classList.remove("actSource");
     const restore=layer.contains(document.activeElement);
     for(const b of rows){
       b.inert=true;b.classList.add("departing");document.body.append(b);slide(b,false);
@@ -87,7 +88,7 @@ const menu=(()=>{
         const b=btn(bar,text,()=>{
           if(!current||machine.state==="pressed"||drag||!current.node.isConnected)return;
           const c=current;
-          if(!keep)close();
+          if(!keep)close("run");
           fn(c);
         });
         b.dataset.id=id;b.title=text;b.setAttribute("role","menuitem");

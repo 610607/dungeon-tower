@@ -215,3 +215,5 @@ main:has(#read:not([hidden])) .lootTray{visibility:hidden}
 /* 没看过的牌 */
 .tile.unread:not(.taken,.away,.arriving,.unpacked){box-shadow:0 0 0 1px #ffe6a8c0,0 0 7px 1px #ffd37690;border-radius:5px}
 .tile.pile .freshCount{position:absolute;right:3px;top:-7px;z-index:4;font:12px/1 pixel,sans-serif;font-style:normal;color:#1b1530;background:#7ee0a0;border-radius:7px;padding:2px 5px;pointer-events:none;visibility:visible}
+#formation .railMore{position:absolute;z-index:6;width:max-content;font:13px/1 pixel,sans-serif;padding:3px 6px;color:#ffe2a0;background:#1b1530f0;border:1px solid #6a5a8e;border-radius:9px}
+#formation .railMore::after{content:"";position:absolute;inset:-12px -8px}

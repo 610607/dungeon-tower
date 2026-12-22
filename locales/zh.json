@@ -4,7 +4,7 @@
     "play":{"hall": "地城", "goal": "目标", "chain": "连锁", "team": "名册", "rune": "天赋", "region": "远征", "set": "设置", "report": "战报", "jail": "牢房", "codex": "图鉴", "expand": "扩建", "skills": "技能", "guide": "入门", "growth": "培养", "spec": "专精", "dust": "魔石", "magic": "金币", "souls": "魂", "level": "升级", "awaken": "觉醒", "dress": "换装", "raise": "提升物等", "refine": "升阶", "path": "进阶", "gear": "装备", "need": "尚未解锁", "next": "下一箱", "per": "每分", "gold": "金币", "fallen": "倒下", "rise": "复活", "elapsed": "耗时", "rates": "拦截", "seconds": "秒", "empty": "空位", "locked": "未解锁", "town": "城务", "pause": "暂停", "resume": "继续", "guideText": "击败冒险者，开箱收牌。把牌拖上战场，或放进手牌备用。点开两张牌可比较，右键或长按可培养。城务卡也能拖进手牌。", "dig": "开掘", "choose": "切换", "cost": "资源不足或条件未满足", "current": "当前", "duty": "驻守", "auto": "自动化", "heat": "难度", "hunt": "悬赏", "track":"追踪掉落", "untrack":"停止追踪","ticket":"悬赏令", "raid":"迎战", "packs":"每分宝箱","pick":"选择目标", "go": "前往", "income": "每分金币", "more": "详情", "cap": "已达上限"},
     "returnTable":"回到牌桌",
     "encounter": {
-      "mark":"标记降服","unmark":"取消标记","marked":"降服","prisoner":"俘","captain":"领队","inmate":"俘虏",
+      "mark":"标记降服","unmark":"取消标记","more":"还有 {n} 人","lost":"标记的人没抓到","marked":"降服","prisoner":"俘","captain":"领队","inmate":"俘虏",
       "mob":"招募部下","boss":"招募层主","soul":"转化为魂","release":"释放","pause":"停战",
       "rule":"生命或意志耗尽时，另一项须低于一半","full":"牢房已满","locked":"尚未解锁招募","poor":"金币不足",
       "sp":"意志","hp":"生命","jail":"牢房","magic":"金币","fee":"招募消耗","reward":"释放获得","soulDone":"获得魂",

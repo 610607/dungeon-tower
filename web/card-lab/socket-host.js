@@ -121,7 +121,7 @@ function cardTap(d,click){
   const detail=decideInput("detail",{full,back:node.back,corner:d.u>.77&&d.downY<.2,bottom:d.downY>.935,grab,expanded:node.progress>.1});
   if(detail==="flip"){node.flip();return true}
   if(detail==="collapse"){node.expand(false);return true}
-  if(detail==="dismiss"){dismiss(entry);return true}
+  if(detail==="expand"){node.expand(true);return true}
   if(decideInput("anchor",{pair:full&&focusCards.length===2,body:d.downY==null||d.downY<.69,grab})==="anchor"){
     anchorCard(node);
     if(!desk.supports(catalog[entry]?.kind,"attach"))return true;

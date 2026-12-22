@@ -613,7 +613,7 @@ const backOneLevel=interactionGraph.registerBack({
   seat:[()=>position.state==="awaiting",()=>{clearPosition();renderFormation()}],
   work:[()=>working,()=>startWork(working)],
   plans:[()=>onPlans(),()=>switchPage(false)],
-  battle:[()=>!formation.hidden,()=>{if(stage){stage--;renderFormation()}else closeFormation()}],
+  battle:[()=>!formation.hidden&&stage>0,()=>{stage--;renderFormation()}],
   favorites:[()=>$(".favorites"),()=>favoriteStore.toggle()],
   branch:[()=>trail.length>1,()=>{trail.pop();renderStore()}],
   collection:[()=>library.active,()=>openShelf(null)],
