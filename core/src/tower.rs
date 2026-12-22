@@ -597,7 +597,10 @@ impl Game {
         if pk.raid == Some(true) || !self.s.auto_open_on || self.away {
             return false;
         }
-        self.rune_lv(id!("auto_open")) >= Fx::ONE && or(Some(pk.tier), Fx::ZERO) <= Fx::ONE
+        // 第一级开普通、精良宝箱，第二级连稀有宝箱也开。传说宝箱和讨伐箱留给手开，离线不开。
+        let lv = self.rune_lv(id!("auto_open"));
+        let top = if lv >= fx(2.0) { fx(2.0) } else { Fx::ONE };
+        lv >= Fx::ONE && or(Some(pk.tier), Fx::ZERO) <= top
     }
 
     // ---------- 结队 ----------
@@ -1279,5 +1282,38 @@ impl CloneTier for crate::balance::Balance {
             pity_wood: self.pack_pity_wood,
             pity_gold: self.pack_pity_gold,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 自动开箱：第一级到精良，第二级到稀有；传说、讨伐箱和离线都留着。
+    #[test]
+    fn auto_open_levels() {
+        let mut g = Game::from_json(include_str!("../../content/tower.json"), 7).unwrap();
+        let opens = |g: &Game| -> Vec<bool> {
+            (0..4)
+                .map(|t| {
+                    g.should_auto_open(&Pack {
+                        tier: fx(t as f64),
+                        ..Default::default()
+                    })
+                })
+                .collect()
+        };
+        assert_eq!(opens(&g), [false; 4]);
+        g.s.runes.insert("auto_open_1".into(), Fx::ONE);
+        assert_eq!(opens(&g), [true, true, false, false]);
+        g.s.runes.insert("auto_open_2".into(), Fx::ONE);
+        assert_eq!(opens(&g), [true, true, true, false]);
+        let raid = Pack {
+            raid: Some(true),
+            ..Default::default()
+        };
+        assert!(!g.should_auto_open(&raid));
+        g.away = true;
+        assert_eq!(opens(&g), [false; 4]);
     }
 }
