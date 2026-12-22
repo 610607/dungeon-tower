@@ -492,6 +492,9 @@ flowchart TD
 | leaf | shown | leaf |
 | unread | none | !freshMark |
 | unread | some | freshLeft |
+| page | store | storePage |
+| page | plans | plansPage |
+| page | city | cityPage |
 | trade | confirm | asking |
 | carry | idle | !lifted |
 | carry | plain | lifted |
@@ -711,6 +714,19 @@ stateDiagram-v2
   s_marked --> s_free: lose
   s_marked --> s_held: seize
   s_held --> s_free: leave
+```
+
+## page
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_store
+  s_store --> s_plans: plans
+  s_store --> s_city: city
+  s_plans --> s_store: store
+  s_plans --> s_city: city
+  s_city --> s_store: store
+  s_city --> s_plans: plans
 ```
 
 ## position

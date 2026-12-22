@@ -19,6 +19,9 @@ async function exercise(browser, phone, [width, height]) {
   await f.evaluate(() => { window.said = []; new MutationObserver(() => said.push(document.querySelector('#notice').textContent)).observe(document.querySelector('#notice'), { childList: true }); });
   // Esc 什么都没开时不动战场
   await p.keyboard.press('Escape'); await wait(300); assert(await f.evaluate(() => !formation.hidden), 'Esc 不收战场');
+  // 换页：战场不跳
+  const top = () => f.evaluate(() => [desk.page.state, Math.round(formation.getBoundingClientRect().top)]), first = await top(); assert.equal(first[0], 'store');
+  for (const [next, town, id] of [[true, true, 'city'], [true, false, 'plans'], [false, false, 'store']]) { await f.evaluate(([n, t]) => switchPage(n, t), [next, town]); await wait(200); assert.deepEqual(await top(), [id, first[1]]); }
   // 详情：挂件收起，点底边展开，关掉以后挂件恢复
   const live = await f.evaluate(() => desk.gauges.state); assert.notEqual(live, 'hidden');
   await press(await at('#formation [data-kind=item][data-pos="1"]')); await wait(700);

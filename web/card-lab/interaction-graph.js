@@ -41,6 +41,8 @@ const interactionGraph=(()=>{
   define("unread",{none:{arrive:"some"},some:{arrive:"some",see:"some",clear:"none"}});
   // 来客到在押，盯防的那位和每个在押的各一台。lose：盯的人没抓到。
   define("captive",{free:{mark:"marked",seize:"held"},marked:{unmark:"free",lose:"free",seize:"held"},held:{leave:"free"}});
+  // 桌上看哪一页：仓库、预设、城务。
+  define("page",{store:{plans:"plans",city:"city"},plans:{store:"store",city:"city"},city:{store:"store",plans:"plans"}});
   define("position",{idle:{choose:"awaiting"},awaiting:{choose:"awaiting",clear:"idle"}});
   define("focus",{out:{enter:"in"},in:{leave:"out"}});
   define("layout",{stable:{invalidate:"dirty",hide:"hidden"},dirty:{measure:"measuring",hide:"hidden"},
@@ -163,6 +165,7 @@ const interactionGraph=(()=>{
     dock:{raised:"handRaised",low:"handLow",away:"handAway"},
     leaf:{hidden:"!leaf",shown:"leaf"},
     unread:{none:"!freshMark",some:"freshLeft"},
+    page:{store:"storePage",plans:"plansPage",city:"cityPage"},
     trade:{confirm:"asking"},
     carry:{idle:"!lifted",plain:"lifted",open:"lifted",projected:"lifted",borrowed:"lifted"}
   };

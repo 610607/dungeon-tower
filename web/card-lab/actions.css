@@ -1,5 +1,8 @@
 /* 焦点与仓库共用桌面，非实体入口不参与惯性和成员计数。 */
-#grid[hidden],main.planPage :is(#types,.lookup,#layouts,#filters){display:none!important}
+#grid[hidden]{display:none!important}
+/* 换页时标题行看不见，位置留着，战场不跳。 */
+main.planPage :is(#types,.lookup,#layouts,#filters){visibility:hidden}
+@media(min-width:721px){main.planPage :is(#types,.lookup,#layouts,#filters){display:none!important}}
 #trail{padding-top:6px;border-bottom:1px solid #49354d;min-height:48px}
 header{padding-top:2px}
 #plans:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:22px;padding:18px 12px 48px}
