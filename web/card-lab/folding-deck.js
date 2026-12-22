@@ -11,13 +11,14 @@ const foldingDeck=(()=>{
   const active=()=>state.state!=="closed";
   function paint(id,big=false){
     const e=get(id),locked=e.locked?.(),ink=locked?"#988eab":e.ink;
-    if(!icons.has(e.art)){
+    const scene=assets.scenes.tiles[e.art];
+    if(!scene&&!icons.has(e.art)){
       const icon=typeof e.art==="string"&&host.icon(e.art);
       icons.set(e.art,icon?{portrait:icon}:{art:"treasury",itemAt:Number.isInteger(e.art)?e.art:19});
     }
     const canvas=el("canvas");
     painter(canvas)({kind:"reference",ink,glow:ink,name:e.name,badge:e.tag?.(),slotsView:[],
-      cover:icons.get(e.art)},big?"folio":"reference",false,{});
+      cover:scene?{scene:e.art,locked}:icons.get(e.art)},big?"folio":"reference",false,{});
     return canvas;
   }
   const rect=n=>motion.measure(n);
@@ -195,7 +196,7 @@ const foldingDeck=(()=>{
     hero=el("article",stage,null,"deckHero");hero.dataset.id=id;hero.style.setProperty("--ink",entry.ink);
     hero.dataset.key=ref(id);
     bind(hero,ref(id),()=>{},null,dragSource());
-    hero.append(paint(id,true));
+    hero.append(paint(id,true));hero.classList.toggle("scenic",!!assets.scenes.tiles[entry.art]);
     el("b",hero,entry.tag?.(),"leafBadge");
     pin=btn(hero,"＋",togglePin,"deckPin");
     content=el("section",hero,null,"leafContent");

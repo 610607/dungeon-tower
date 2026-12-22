@@ -4,10 +4,11 @@
 
 ## 包里有什么
 
-27 个文件，进 `web/` 后的位置：
+31 个文件，进 `web/` 后的位置：
 
 - `web/party48.png`、`wardrobe48.png`、`faces48.png`、`treasury.png`、`hall.png`、`battle.png`：图。
 - `web/beasts.png`、`beasts.json`：整只的兽形层主（鼠王、炎魔），一个姿势一格（待机、出手、受击、倒地）。
+- `web/scenes.png`、`scenes.json`：牌桌的地区牌、营地牌图窗，每张 296×150，key 是 `map:<地区>`、`camp:<营地>`。加了地区或营地，先去美术仓库 `barista/` 补图。
 - `web/party48.js`、`web/party-layer.js`：纸娃娃渲染器（归美术）。
 - `web/company48/`：骨架、动作、战斗适配、舞台、名录、槽位表这些运行脚本和数据，加 `catalog.json`、`bust-parts.png`、`library.json.gz`。
 - `web/leaders.json`：美术用的层主名单。

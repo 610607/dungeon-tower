@@ -17,7 +17,7 @@ const systems=(()=>{
     const canvas=el("canvas"),area=map(id),locked=lock(id);
     const ink=locked?"#9a90a4":area?"#93dabd":"#eaca88";
     const badge=locked?L.play.locked:area===game.state.region?L.play.current:null;
-    const cover={art:"treasury",itemAt:area?45+DATA.regions.findIndex(r=>r.id===area):art[id]};
+    const cover=area?{scene:id,locked:!!locked}:{art:"treasury",itemAt:art[id]};
     painter(canvas)({kind:"reference",name:title(id),ink,glow:ink,cover,badge,slotsView:[]},"reference",false,{});
     return canvas;
   }

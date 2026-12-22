@@ -100,6 +100,11 @@ if '--warehouse' in sys.argv or embedded:
     assets['mobArt']={m['id']:tiles['tiles'][m['art']+'.base']['at'] for m in content['mobs'] if m.get('art','')+'.base' in tiles['tiles']}
     assets['itemArt']=json.loads((web/'company48/layout.json').read_text())['items']
     assets['skeletonAt']=tiles['tiles']['skeleton.base']['at']
+    assets['scenes']=json.loads((web/'scenes.json').read_text())
+    missing=[k for r in content['regions'] for k in ['map:'+r['id']]+['camp:'+c['id'] for c in r.get('camps',[])] if k not in assets['scenes']['tiles']]
+    if missing:
+        raise SystemExit('美术包缺地区牌、营地牌的图：'+'、'.join(missing)+'（在 art-tools 的 barista/ 补，见 docs/art.md）')
+    assets['sceneSheet']=data('scenes.png','image/png')
     assets['party']=data('party48.png','image/png')
     assets['faces']=data('faces48.png','image/png')
     assets['court']=data('wardrobe48.png','image/png')
