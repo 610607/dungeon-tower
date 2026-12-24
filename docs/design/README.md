@@ -82,6 +82,7 @@
 | [36-perf.md](36-perf.md) | **性能读数（总案第 5 步）**：后期存档上在线、同时施加、长离线各要多久，连锁多长 |
 | [37-goals-round2.md](37-goals-round2.md) | **体验目标第二轮读数（总案第 6 步）**：性格机器人两轮对比、时间表五组对照、挂机为什么落后；这一轮没有改数 |
 | [38-late-tiers.md](38-late-tiers.md) | **后两档重排（建议）**：会换装的机器人打后两档太快，试了三组数，建议把困难、噩梦的档内曲线抬到 0.85、0.75 |
+| [74-knob-extremes.md](74-knob-extremes.md) | **旋钮极端值测试（12-24 读数）**：哪些旋钮一改就崩、哪些没用，同种子对比什么时候省局数 |
 | [40-talent-ring4.md](40-talent-ring4.md) | **第四圈天赋（不加）**：噩梦档里钱没处花，草案再接一圈加成；试跑读数和三个选项 |
 | [05-equipment.md](05-equipment.md) | 装备：道具、部下、层主，稀有度、等级、定位 |
 | [06-affixes.md](06-affixes.md) | 词条和符文：五个槽、分组、阶、符文组合 |
@@ -149,6 +150,7 @@
 | `plan/builds.csv` | 七套流派的铺垫、转化、引爆、传播、加压 |
 | `plan/affix_groups.csv` | 符文分组和缺的符文 |
 | `plan/power_budget.csv` | 每一档的成长从哪几样来，各占多少 |
+| `plan/knobs.csv` | 旋钮的最小、最大值，给极端值测试用；不是建议的数 |
 | `plan/schedule.csv` | 时间表：每个节点目标几小时 |
 
 ## 脚本
@@ -164,6 +166,8 @@ python3 docs/design/tools/coverage.py          # 反应和流派的覆盖表，�
 python3 docs/design/tools/coverage.py --plan 1 # 算上第一批建议
 node docs/design/tools/longrun.js 120 7        # 长局机器人：120 小时，种子 7
 python3 docs/design/tools/curves.py            # 重画 charts/*.png
+node docs/design/tools/arms.js compare balance.ilvl_mult=1.08   # 一套改动对现在的数，同一批种子逐个比（#334）
+node docs/design/tools/arms.js extremes        # plan/knobs.csv 里每个旋钮取最小、最大各跑一套
 node docs/design/tools/growth_probe.js 120 7    # 长局机器人 + 每样成长来源的倍数，写 data/growth/
 python3 docs/design/tools/growth.py            # 每档成长的读数表和 charts/growth-*.png
 ```

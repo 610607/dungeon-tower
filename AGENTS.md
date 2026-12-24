@@ -51,6 +51,7 @@ node --test playtest/ten-minute.test.js
 node playtest/bot.js 5 7
 node --test playtest/golden.test.js   # 定型对照；有意改玩法时 GOLDEN_BLESS=1 重记
 node --test playtest/late-save.test.js   # 调试用后期存档读得回来；存档版本变了跑 node playtest/late-save.js 重出
+node --test playtest/arms.test.js   # 调数对照工具和旋钮表（docs/design/plan/knobs.csv）
 node --test playtest/card-lab.test.js playtest/state-registry.test.js   # 牌桌的状态机、判定表、交易门
 node playtest/engine-vendor.js   # web/vendor 里的状态机拷贝和引擎依赖的那份一致；引擎升级后 --write 重拷
 # 改了界面（web/）再跑这几条，要 Playwright。正式入口是牌桌（dist/index.html）；旧页面打在 dist/classic.html（python3 web/build.py --classic），巡检两页都要：
