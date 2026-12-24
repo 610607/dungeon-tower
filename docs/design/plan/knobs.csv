@@ -1,0 +1,27 @@
+旋钮,最小,最大,说明
+balance.party_gap_s,0.25,5,两队来客间隔
+balance.party_heat_step,1,6,每几星每队多 1 人
+balance.elite_p,0,0.3,出精英的概率
+balance.elite_gold,1,8,精英赏金倍数
+balance.extra_trait_p,0,1,多一个随机特质的概率
+balance.depth_k,0,2,每深一层赏金加成
+balance.rx_k,0,1,每种反应赏金加成
+balance.finish_dual_mult,1,5,绝望的赏金倍数
+balance.chain_cap,1,8,连锁上限
+balance.dot_k,0.3,2.7,燃烧伤害
+balance.poison_k,0.4,3.75,中毒是燃烧的几倍
+balance.fear_k,0.3,3,恐惧扣士气
+balance.vuln_cap,1.5,6,易伤加成上限
+balance.boss_revive_s,5,45,层主复活秒数
+balance.mob_revive_s,5,45,部下复活秒数
+balance.boss_lv_step,1.03,1.2,层主每级倍数
+balance.ilvl_mult,1.03,1.12,装备每级倍数
+balance.item_dmg_k,0.13,1.2,道具伤害系数
+balance.rune_cost_k,0.3,3,天赋价倍数
+balance.raid_gate,4,8,站稳第几星才能叫勇者小队
+balance.drop_new_w,1,18,没拿到过的掉落权重
+balance.step_rar_k,0,0.25,每星稀有度权重上移
+balance.glyph_p,0.01,0.15,每箱出符文的概率
+balance.glyph_pity,10,60,符文保底箱数
+balance.tier_step,0,0.75,符文每阶加多少
+regions.*.pack_cd,60,300,宝箱间隔（局内秒）

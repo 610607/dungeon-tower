@@ -37,6 +37,8 @@ jobs:
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
       - run: TOWER_NO_BUILD=1 node --test playtest/late-save.test.js
+      # 调数对照工具：同种子同数一模一样，旋钮表对得上内容表
+      - run: TOWER_NO_BUILD=1 node --test playtest/arms.test.js
       # 牌桌：状态机登记表、判定表、交易门（不用浏览器）；状态机拷贝和引擎依赖的那份一致
       - run: TOWER_NO_BUILD=1 node --test playtest/card-lab.test.js playtest/state-registry.test.js
       - run: node playtest/engine-vendor.js
