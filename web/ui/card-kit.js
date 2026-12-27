@@ -1,10 +1,49 @@
 // 卡片组件公共入口。页面只传目标姿态、抓点、材质和纹理。
 const CardKit=(()=>{
+  // 只向后端提交本帧数据。命中、位姿与结算一直由原节点和状态机负责。
+  const gpu=typeof cardGPU==="undefined"?null:cardGPU;
+  const folios=new WeakMap();
+  const render=Object.freeze({
+    init:()=>gpu?.init(),
+    get enabled(){return gpu?.stats.mode==="pixi"},
+    foil:(node,phase)=>gpu?.foil(node,phase),
+    after:fn=>frame(fn,effects),
+    face(canvas,tex){
+      canvas.width=tex.width;canvas.height=tex.height;
+      const g=canvas.getContext("2d");
+      if(!gpu?.surface(g,tex))g.drawImage(tex,0,0);
+    },
+    // 由城务状态机给出展开量与翻面交接点，按钮仍由各页面负责。
+    folio(canvas,mini,big,f,blend=f,showMini=blend<1){
+      // 只复用同一页的静止端点。重新画过文字、进度或翻面都要失效。
+      const page=f===0?mini:f===1?big:null;
+      if(gpu&&page&&page.cardRevision){
+        const last=folios.get(canvas);
+        if(last?.page===page&&last.revision===page.cardRevision)return;
+        folios.set(canvas,{page,revision:page.cardRevision});
+      }else folios.delete(canvas);
+      canvas.width=f?320:144;canvas.height=f?426:195;
+      const g=canvas.getContext("2d");
+      g.imageSmoothingEnabled=false;
+      if(showMini)g.drawImage(mini,0,0,canvas.width,canvas.height);
+      if(blend){g.globalAlpha=blend;g.drawImage(big,0,0)}
+      render.painted(canvas,"composite");
+    },
+    painted(canvas,mode){
+      if(!gpu)return;
+      canvas.cardRevision=(canvas.cardRevision||0)+1;
+      if(mode==="open"||mode==="reference"||mode==="composite")gpu.surface(canvas.getContext("2d"),canvas);
+    },
+    pixels(g,rects){
+      if(gpu?.pixels(g,rects))return;
+      for(const [x,y,w,h,color] of rects){g.fillStyle=color;g.fillRect(x,y,w,h)}
+    }
+  });
   // 纸张、摊牌与详情共用一个时钟。同一回调每帧最多执行一次。
-  const queue=new Set();
+  const queue=new Set(),effects=new Set();
   let pending=false;
-  function frame(fn){
-    queue.add(fn);
+  function frame(fn,phase=queue){
+    phase.add(fn);
     if(!pending){
       pending=true;
       requestAnimationFrame(now=>{
@@ -13,35 +52,55 @@ const CardKit=(()=>{
         for(const run of jobs){
           try{run(now)}catch(error){reportError(error)}
         }
+        // 效果不驱动弹簧。读完本帧所有实体的终态后再合成。
+        const paint=[...effects];effects.clear();
+        for(const run of paint){
+          try{run(now)}catch(error){reportError(error)}
+        }
+        gpu?.flush();
       });
     }
     return true;
   }
   const body=status=>new CardPhysics.Body(status||{});
-  function advance(b,pos,vel,target,now,dt,{reduced=false,lift=0,u=.5,v=.5,curl=lift,held=false}={}){
+  function advance(b,pos,vel,target,now,dt,{reduced=false,lift=0,u=.5,v=.5,curl=lift,held=false,widthRate=1}={}){
     if(reduced){Object.assign(pos,target);return}
     const {x,y}=pos;
-    b.resize(pos,vel,target,dt);
+    b.resize(pos,vel,target,dt,widthRate);
     b.step(now,lift,u,v,pos.x-x,pos.y-y,curl,+held);
   }
+function paperProfile(b,w){
+  const scale=Math.min(1,w/152);
+  const nodes=b.profile(w/scale);
+  return nodes.map((p,i)=>({
+    x:p.x*scale,
+    y:p.y*scale-b.curl*19*scale*(i/(nodes.length-1)-b.u)**2
+  }));
+}
+
+// 共享同一张纸的切片、斜率和接缝。右边多画 0.4 像素以避免弯曲时漏底。
+function paperStrips(b,w){
+  const points=paperProfile(b,w);
+  return points.slice(1).map((end,i)=>{
+    const start=points[i],span=end.x-start.x;
+    return {x:start.x,y:start.y,w:span+.4,slope:(end.y-start.y)/span};
+  });
+}
+
 function drawPaper(g,tex,b,pad,w,h,px,py,hide,density=2){
   const el=g.canvas;
   if(el.width!==px||el.height!==py){el.width=px;el.height=py}
+  if(!hide&&gpu?.surface(g,tex,b,pad,w,h,density))return;
   g.setTransform(density,0,0,density,0,0);g.clearRect(0,0,px,py);g.imageSmoothingEnabled=false;
   if(!hide&&!b.deformed&&b.curl<.002){
     g.drawImage(tex,pad,pad,w,h);
   }else if(!hide){
-    const scale=Math.min(1,w/152);
-    const nodes=b.profile(w/scale).map(p=>({x:p.x*scale,y:p.y*scale}));
+    const strips=paperStrips(b,w),n=strips.length;
     g.translate(pad,pad);
-    // 相邻切片共享端点。弯曲、悬停与翻转作用在整张纸上。
-    const n=nodes.length-1;
     for(let i=0;i<n;i++){
-      const a=nodes[i],q=nodes[i+1];
-      const curl=u=>b.curl*19*scale*(u-b.u)**2;
-      const dy=a.y-curl(i/n),slope=(q.y-curl((i+1)/n)-dy)/(q.x-a.x);
-      g.save();g.transform(1,slope,0,1,a.x,dy);
-      g.drawImage(tex,i*tex.width/n,0,tex.width/n,tex.height,0,0,q.x-a.x+.4,h);
+      const strip=strips[i];
+      g.save();g.transform(1,strip.slope,0,1,strip.x,strip.y);
+      g.drawImage(tex,i*tex.width/n,0,tex.width/n,tex.height,0,0,strip.w,h);
       g.restore();
     }
   }
@@ -63,6 +122,7 @@ function drawPaper(g,tex,b,pad,w,h,px,py,hide,density=2){
     if(t<=0)return from;
     if(t>=1)return to;
     const plane=cache.mix??=document.createElement("canvas");
+    plane.cardRevision=(plane.cardRevision||0)+1;
     plane.width=from.width;plane.height=from.height;
     const ctx=plane.getContext("2d");
     ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1-t;
@@ -83,5 +143,6 @@ function drawPaper(g,tex,b,pad,w,h,px,py,hide,density=2){
       strength(now){return Math.max(0,Math.min(1,1-(now-last)/180))}
     };
   }
-  return Object.freeze({frame,body,hoverMotion,advance,draw:drawPaper,snap,turn,mix});
+  let present;
+  return Object.freeze({get present(){return present??=createCardPresentation(render,frame,turn,drawPaper)},get segments(){return CardPhysics.segments},body,hoverMotion,advance,paperProfile,paperStrips,snap,mix});
 })();

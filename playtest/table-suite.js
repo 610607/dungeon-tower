@@ -5,13 +5,15 @@
 const path = require('node:path'), http = require('node:http'), fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..'), dist = path.join(root, 'dist');
-const RUN = ['ui-release-table', 'ui-aim', 'ui-card-library', 'ui-card-resize', 'ui-card-session', 'ui-card-work', 'ui-cross-selection',
-  'ui-deck-drag', 'ui-drop-spread', 'ui-expedition', 'ui-folding-deck', 'ui-hand-rest', 'ui-loot', 'ui-pick-clear', 'ui-recruit', 'ui-status', 'ui-swap', 'ui-table-notes', 'ui-unread'];
+const RUN = ['ui-release-table', 'ui-pixi', 'ui-table-exchange', 'ui-table-rail', 'ui-aim', 'ui-card-library', 'ui-card-resize', 'ui-card-session', 'ui-card-work', 'ui-cross-selection',
+  'ui-court', 'ui-roster', 'ui-court-spec', 'ui-court-stage', 'ui-deck-drag', 'ui-drop-spread', 'ui-expedition', 'ui-folding-deck', 'ui-hand-rest', 'ui-loot', 'ui-pick-clear', 'ui-recruit', 'ui-rune-exchange', 'ui-status', 'ui-swap', 'ui-table-compare', 'ui-table-notes', 'ui-unread'];
 const STALE = ['ui-card-hand', 'ui-card-lab', 'ui-card-machines', 'ui-card-overlay', 'ui-card-piles', 'ui-card-refs', 'ui-card-return',
   'ui-card-rims', 'ui-card-stock', 'ui-shelf-range', 'ui-return-flow'];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json' };
 
-for (const args of [['web/build.py'], ['web/card-lab/build.py', '--warehouse']]) {
+const pixi = process.argv.includes('--pixi');
+const pixiTests = ['ui-pixi', 'ui-table-rail', 'ui-court', 'ui-roster', 'ui-court-spec', 'ui-court-stage', 'ui-hand-rest', 'ui-table-compare', 'ui-table-exchange', 'ui-rune-exchange'];
+for (const args of pixi ? [['web/build.py', '--pixi']] : [['web/build.py'], ['web/card-lab/build.py', '--warehouse']]) {
   const r = spawnSync('python3', [path.join(root, args[0]), ...args.slice(1)], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   if (r.status !== 0) { console.error('python3 ' + args.join(' ') + ' 失败'); process.exit(1); }
 }
@@ -24,8 +26,8 @@ const server = http.createServer((req, res) => {
 });
 server.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const env = { ...process.env, TABLE_URL: base, WAREHOUSE_URL: base + 'warehouse.html' };
-  const pick = process.argv.slice(2), list = pick.length ? pick : RUN, bad = [];
+  const env = { ...process.env, TABLE_URL: pixi ? base+'pixi.html' : base, TABLE_HTML: pixi ? 'dist/pixi.html' : 'dist/index.html', WAREHOUSE_URL: base + 'warehouse.html' };
+  const pick = process.argv.slice(2).filter(a=>a!=='--pixi'), list = pick.length ? pick : pixi ? pixiTests : RUN, bad = [];
   for (const name of list) {
     const t = Date.now();
     // 仓库样机的脚本有的自己拼 ?sample=1，有的要地址里带着：照各自默认地址的写法给

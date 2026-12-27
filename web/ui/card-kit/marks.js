@@ -56,8 +56,34 @@ function ticks(g,page,ink,selected=-1,ready=false,pulse=null){
     }
   }
 }
+// 与定稿牌桌共用折叠进度。交接期间底边和词条均不能接收输入。
+function runePresentation(t){
+  const icon=clamp((t-.018)/.095,0,1);
+  return {phase:t<=.018?"rim":t<.94?"transfer":"leaf",rim:1-icon,icon};
+}
+function gemFlight(t,geo,k,j,seal,flow=0){
+  const leaf=geo.leaves[k],a=leaf.a;
+  const f=clamp((t-.025-.045*k)/.84,0,1),u=f*f*(3-2*f);
+  const x=W/2+2*rimX(k,geo.leaves.length,j),y=(geo.base??H)-9;
+  const blend=seal?flow*flow*(3-2*flow):0;
+  const dx=43-W/2+((seal?.x??43)-43)*blend;
+  const dy=(j-1)*geo.step*(1-blend)+(seal?.y||0)*blend+leaf.bend;
+  const endX=W/2+dx*Math.cos(a)-dy*Math.sin(a);
+  const endY=leaf.y+dx*Math.sin(a)+dy*Math.cos(a);
+  return {x:x+(endX-x)*u,y:y+(endY-y)*u-22*Math.sin(Math.PI*u),size:12+(22+((seal?.side??34)-34)*blend)*u,a:a*u};
+}
 function paintRim(g,c,state,width,height,geo){
   if(!c.slots)return;
+  if(assets.rail&&geo){
+    const {rim:alpha,phase}=runePresentation(state.unfold);
+    if(!alpha)return;
+    g.save();g.globalAlpha*=alpha;
+    for(const [i,page] of state.pages.entries()){
+      g.save();g.translate(width/2+2*rimX(i,state.pages.length,1),height);g.scale(2,2);
+      ticks(g,page,c.ink,phase==="rim"?state.peek-3*i:-1,phase==="rim"&&state.ready);g.restore();
+    }
+    g.restore();return;
+  }
   const full=width===144?1:2;
   const cap=geo?.cover??height;
   for(const [i,page] of state.pages.entries()){

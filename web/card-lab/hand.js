@@ -9,23 +9,67 @@ function notify(msg){
   clearTimeout(notify.timer);notify.timer=setTimeout(()=>box.hidden=true,1450);
 }
 function commitHand(op){return desk.write(()=>applyHand(op))}
+// 只有静态手牌转移所有权。旧存档、预设、快捷上阵优先保留实战位置。
+const returnedSeats=new WeakMap();
+function reconcileSeats(){
+  if(!host?.rail)return;
+  const used=new Set(game.state.floors.flatMap(slotKeys));
+  if(![...heldKeys()].some(k=>used.has(k)))return;
+  function clean(entries){
+    return entries.flatMap(e=>{
+      if(typeof e==="string")return used.has(e)?[]:[e];
+      if(!Array.isArray(e.entries))return [e];
+      const rest=clean(e.entries);
+      return rest.length<2?rest:[{...e,entries:rest}];
+    });
+  }
+  hand={...hand,entries:clean(hand.entries)};handTree=null;save();
+  return true;
+}
 function applyHand(op){
   const r=moveCards({labels:book.labels,hand,compact:true,...op});
-  if(!r.ok){notify(L[r.err]||L.error);return null}
+  if(!r.ok){if(!host?.rail||!drag)notify(L[r.err]||L.error);return null}
   if(same(hand,r.hand))return null;
+  const leaving=[];
+  if(host?.rail){
+    const held=heldKeys(r.hand.entries);
+    game.state.floors.forEach((floor,fi)=>{
+      for(const seat of seats(floor))if(held.has(seat.key))leaving.push({...seat,fi});
+    });
+    const done=[];
+    for(const seat of leaving){
+      if(!game.uninstall(seat.kind,catalog[seat.key].uid)?.ok){
+        for(const s of done)game.placeCard(s.kind,catalog[s.key].uid,s.i,s.fi);
+        return null;
+      }
+      done.push(seat);
+    }
+    returnedSeats.set(hand,leaving);
+  }
+  if(host?.rail)runeUndo.length=0;
   historyMoves.push(hand);
   if(historyMoves.length>32)historyMoves.shift();
   hand=r.hand;handTree=r.tree;
+  if(leaving.length){invalidateInventory();renderFormation()}
   if(multi.active&&op.batch){if(!drag)multi.clear()}
   else if(multi.active)multi.reconcile();
 
   showDock();save();
   return r;
 }
-function undoHand(){return desk.write(restoreHand)}
+function undoHand(){if(tableRail.canUndo())return desk.write(restoreHand)}
 function restoreHand(){
   const old=historyMoves.pop();if(!old)return;
-  hand=old;handTree=null;if(multi.active)multi.reconcile();showDock();save();
+  hand=old;handTree=null;
+  const seatsBack=returnedSeats.get(old)||[];
+  for(const s of seatsBack){
+    const floor=game.state.floors[s.fi],card=catalog[s.key];
+    if(floor&&card&&!isPlaced(s.key)&&!seats(floor).find(x=>x.seat===s.seat)?.key)
+      game.placeCard(s.kind,card.uid,s.i,s.fi);
+  }
+  if(seatsBack.length){invalidateInventory();renderFormation()}
+  if(multi.active)multi.reconcile();
+  showDock();save();
 }
 function add(entry){
   const result=commitHand({entry,to:[]});
@@ -36,6 +80,7 @@ function add(entry){
   }
 }
 function showDock(){
+  reconcileSeats();
   if(dock.contains(spread.snapshot()?.base))spread.close();
   if(!handTree&&!project())throw Error(L.error);
   const old=new Map([...dock.children].filter(x=>x.identity).map(b=>[b.identity,centerRect(b.getBoundingClientRect())]));
@@ -63,6 +108,11 @@ function showDock(){
   dock.scrollLeft=prev;markFocus();
   paintMarks();
   arcHand();
+  if(host?.rail&&showDock.last!==hand){
+    showDock.last=hand;
+    if(!onPlans()&&trail.length)renderStore();
+  }
+  if(host?.rail)tableRail.draw();
   for(const b of dock.children){
     if(!b.motion)continue;
     const r=centerRect(b.getBoundingClientRect()),start=old.get(b.identity);
@@ -77,16 +127,26 @@ session.registerContainer("socket",{
     const hit=socketTarget(d,over);
     if(hit)return hit;
     if(!d.pull)return null;
+    if(d.pull&&!runeFan.hidden){
+      return runeFan.contains(over)?{type:"release",node:runeFan}:null;
+    }
     const store=over.closest("#formation")?null:over.closest("#dock,#shelf");
     const action=decideInput("release",{store:!!store&&!over.closest(".fullCard"),field:!!over.closest("#formation"),card:!!over.closest(".tile,.fullCard")});
     return action==="release"?{type:"release",node:store||shelf}:null;
   },
   preview(d,t){
+    previewExchange(d,t);
     if(d.highlight!==t.node)d.highlight?.setPreview?.();
     d.highlight=t.node;
     t.node.setPreview?.(t.index,t.type==="socket"?displayCard(d.entry).card:null);
   },
-  leave(d){d.highlight?.setPreview?.();sockets.show(null)},
+  leave(d){
+    runeMotion.leave(d);
+    if(d.runeFlight&&runeMotion.machine.state==="preview")runeMotion.send("leave");
+    if(d.exchange){d.exchange="cancel";delete runeFan.dataset.preview}
+    if(d.pull)d.pull.node.setOrigin?.(d.pull.index,null);
+    d.highlight?.setPreview?.();sockets.show(null);
+  },
   commit:(d,t)=>commitSocket(d,t.type==="release"?null:t)
 });
 session.registerContainer("shelf",{resolve:resolveBookmark,commit:bookmark});
@@ -94,7 +154,7 @@ session.registerContainer("formation",{resolve:(d,over)=>formationTarget(d,over)
 session.registerContainer("unselect",{
   resolve(d,over){
     if(!over||!d.extract&&!d.batch)return null;
-    const background=over.closest("#trail button:first-child")||
+    const background=over.closest("#storeToggle,#trail button:first-child")||
       shelf.contains(over)&&!over.closest("[data-tool],.spreadRow,#formation,input,dialog,.selectionBar");
     const type=decideInput("unselect",{background,single:d.extract,batch:d.batch});
     return type==="pass"?null:{type,node:shelf};
@@ -110,7 +170,8 @@ session.registerContainer("work",{
 session.registerContainer("leafSocket",foldingDeck.socket);
 session.setRoutes(cardSource,cardRoutes);
 function collectionTarget(d,over){
-  if(!over)return null;
+  if(!runeFan.hidden&&runeFan.contains(d.node))return null;
+  if(!over||d.field&&(!host?.rail||!dock.contains(over)))return null;
   const other=over.closest("#grid .tile"),b=over.closest("[data-entry]");
   const r=b?.getBoundingClientRect();
   // 停出来的那一堆：member 是里面的一张，gap 是空隙和堆底。
@@ -129,9 +190,9 @@ function collectionTarget(d,over){
   if(type==="blocked")return {type,node:over.closest(".tile")};
   if(type==="compose")return {type,node:inRow?member||opened.base:other,to:[]};
   if(inRow&&type==="inside"){
-    // 摊开的牌从右往左排，松在右半边是插到它前面。
-    const peers=[...opened.base.isConnected?document.querySelectorAll("#dock .spreadRow>.tile"):[]],box=member?.getBoundingClientRect();
-    return {type,node:member||opened.base,to:[+opened.base.dataset.accept],at:member?peers.indexOf(member)+(d.x>box.left+box.width/2?0:1):0};
+    // 按视觉方向确定插入边。
+    const peers=[...opened.base.isConnected?opened.row.children:[]],box=member?.getBoundingClientRect();
+    return {type,node:member||opened.base,to:[+opened.base.dataset.accept],at:member?peers.indexOf(member)+Number((d.x>box.left+box.width/2)===!!host?.rail):0};
   }
   if(type==="pair")return {type,node:b,to:[],at:+b.dataset.entry,pair:b.getAttribute("aria-label")};
   if(type==="inside")return {type,node:b,to:[+b.dataset.accept],at:0};
@@ -155,10 +216,35 @@ function markTarget(target){
   const marker=$("#marker");marker.hidden=target?.type!=="place";
   if(!marker.hidden){
     const b=dock.querySelector('[data-entry="'+target.at+'"]')||dock.querySelector(":scope > .vacant:last-of-type");
-    const r=b.getBoundingClientRect(),bounds=dock.getBoundingClientRect();
-    marker.style.left=clamp((b.dataset.entry==null?dock.querySelector(":scope > [data-entry]:nth-last-child(2)")?.getBoundingClientRect().right??bounds.left+bounds.width/2:r.left)-3,bounds.left+3,bounds.right-4)+"px";
-    marker.style.top=bounds.top+12+"px";marker.style.height=bounds.height-32+"px";
+    CardKit.present.layout.marker(marker,dock,b);
   }
+}
+// 预览不写入路径。松手时仍由 session 对实例和落点重新验收。
+function tablePose(d,t){
+  if(!host?.rail||!t||d.pull||d.snap||d.folio||d.batch||d.runeFlight)return null;
+  if(t.type==="deploy"){
+    const r=t.node.getBoundingClientRect();
+    return {...centerRect(r),w:t.node.offsetWidth,a:0};
+  }
+  const handTarget=["place","pair","inside","compose"].includes(t.type);
+  if(!handTarget&&!["remove","withdraw","swap"].includes(t.type))return null;
+  const sample=handTarget?dock.querySelector(":scope>.tile"):grid.querySelector(":scope>.tile");
+  const w=sample?.offsetWidth||(handTarget?handMeasure.offsetWidth:d.width);
+  if(!w)return null;
+  const x=d.x+(.5-d.u)*w,y=d.pointerY+(t.type==="swap"?(.5-d.downY)*w*1.36:0)-(d.touch?18:0);
+  if(!handTarget)return {x,y,w,a:0};
+  const r=dock.getBoundingClientRect();
+  const peer=t.type==="place"?null:t.node;
+  return {x:peer?centerRect(peer.getBoundingClientRect()).x:sample?clamp(x,r.left+w/2,r.right-w/2):centerRect(r).x,
+    y:Math.min(innerHeight-w*.68-6,r.top+w*.68+10),w,a:0};
+}
+const handMeasure=el("span",$("#bench"));
+handMeasure.className="handMeasure";
+function previewCarry(d,over){
+  const prev=d.target,target=session.preview(d,over);
+  d.tablePose=tablePose(d,target);
+  if(host?.rail)giveWay(d,target);
+  if(target?.node!==prev?.node||target?.at!==prev?.at||target?.type!==prev?.type)markTarget(target);
 }
 function aim(d){
   if(d!==drag||!d.held)return;
@@ -167,12 +253,10 @@ function aim(d){
     const delta=d.x<bounds.left+24?-1:d.x>bounds.right-24?1:0;
     if(delta)dock.scrollLeft+=delta*7;
   }
-  const prev=d.target;
   const over=document.elementFromPoint(d.x,d.pointerY);
   revealFormation(d,over);
   dwellPile(d,over);
-  const target=session.preview(d,over);
-  if(target?.node!==prev?.node||target?.at!==prev?.at||target?.type!==prev?.type)markTarget(target);
+  previewCarry(d,over);
   requestAnimationFrame(()=>aim(d));
 }
 // 停在牌堆上多久了，照决策表 dwell。手一挪就重新计时。
@@ -205,7 +289,8 @@ function reopenPile(keys,inDock){
 function lift(d){
   const lifted=interactionGraph.take(desk.registry,desk,d.batch||d.extract);
   if(!lifted)return;
-  d.held=true;
+  const resumePose=tableFlights.get(d.entry)?.stack.interrupt();
+  d.held=true;host?.carrying?.(true);
   const view=spread.snapshot();
   d.prior={pile:view,pileKeys:view?.base.group?.keys.slice()||[],pileDock:!!view?.base.closest("#dock"),choice:chosen,top:shelfRange.position,left:dock.scrollLeft,
     fieldHidden:formation.hidden,faces:[]};
@@ -216,13 +301,18 @@ function lift(d){
     if(card.back&&card!==d.node&&catalog[card.dataset.key]?.pages){d.prior.faces.push(card);card.flip()}
   }
   sockets.show(null);
-  if(desk.supports(catalog[d.entry]?.kind,"attach"))showReceivers(true);
-  if(!d.row&&!d.folio&&!d.full&&!d.pull)spread.close();
+  if(desk.supports(catalog[d.entry]?.kind,"attach")){
+    if(!runeFan.hidden){
+      d.resumeRune=runeMotion.stop(d.entry);runeMotion.send("lift");d.runeFlight=true;
+    }
+    showReceivers(true);
+  }
+  if(!d.row&&!d.folio&&!d.full&&!d.pull&&!runeFan.contains(d.node))spread.close();
   dock.classList.add("carrying");
   shelf.classList.toggle("selectingDrop",!!(d.batch||d.extract));
   if(d.batch&&!d.node.selectionPile){
     const proxy=el("div",document.body,null,"tile socketSource"),r=d.node.getBoundingClientRect();
-    proxy.style.cssText="left:"+r.left+"px;top:"+r.top+"px;width:"+r.width+"px";
+    CardKit.present.layout.origin(proxy,r);
     const keys=[d.node.dataset.key,...d.keys.filter(k=>k!==d.node.dataset.key)];
     proxy.dataset.key=d.node.dataset.key;
     if(d.node.dataset.mark)proxy.dataset.mark=d.node.dataset.mark;
@@ -234,18 +324,34 @@ function lift(d){
     source.classList.add("socketSource");
     const w=d.pull?36:d.node.offsetWidth;
     const r=d.node.getBoundingClientRect();
-    source.style.cssText="left:"+(d.pull?d.start-w/2:r.left)+"px;top:"+(d.pull?d.y-w*.68:r.top)+"px;width:"+w+"px";
+    CardKit.present.layout.origin(source,r,w,d.pull?{x:d.start,y:d.y}:null);
     d.cargo=source.motion;d.width=d.folio?dock.querySelector(".tile")?.offsetWidth||88:62;
     d.cargo.lift(d);
-    if(d.pull)d.cargo.layers[0].blend.t=1;
+    if(d.pull){d.cargo.layers[0].blend.t=1;d.pull.node.setOrigin?.(d.pull.index,null)}
     source.remove();
   }else if(d.node.motion)d.node.motion.lift(d);
   else d.node.classList.add("taken");
+  if(d.title){
+    d.cargo.leaveDetail(d.node);
+    if(d.armedFrame!=null)d.cargo.time=d.armedFrame;
+    d.field=formation;
+    d.seat=formation.querySelector('[data-key="'+d.entry+'"]');
+    d.seat?.classList.add("arriving");
+    readout.hidden=true;detailNav.hidden=true;
+    if(view)view.row.hidden=true;
+    host.detail?.(false);
+    d.width=d.seat?.offsetWidth||d.width;
+  }
+  if(resumePose&&d.node.motion)d.node.motion.layers[0].pos=resumePose;
+  if(d.resumeRune){
+    const layer=(d.cargo||d.node.motion).layers[0];
+    Object.assign(layer,d.resumeRune);
+  }
   // 抽牌后腾出整桌。保留捕获指针的节点，直到松手。
   if(d.row&&!d.pull&&!d.node.planId){
     spread.close(false,true);d.folded=true;
   }
-  if(!d.folio)showFloatingTools(d);
+  if(!d.folio&&runeFan.hidden)showFloatingTools(d);
   aim(d);
 }
 function moveReference(d,target){
@@ -267,7 +373,10 @@ function settleCarryView(d,outcome){
   const selected=prior.choice;
   const selectable=selected?.node.isConnected&&selected.node.dataset.key===selected.key;
   const result=interactionGraph.settleCarry(desk.registry,desk,!!outcome,restore,selectable);
-  if(result?.reopen&&d.row&&!d.revealed)reopenPile(prior.pileKeys.filter(k=>k!==d.entry),prior.pileDock);
+  if(result?.reopen&&decideInput("resumePile",{
+    formation:host?.rail&&outcome?.target.container==="formation",
+    fromRow:!!d.row,revealed:d.revealed,placed:outcome.target?.type==="place"
+  })==="reopen")reopenPile(prior.pileKeys.filter(k=>k!==d.entry),prior.pileDock);
   if(!result||outcome)return;
   shelfRange.position=prior.top;dock.scrollLeft=prior.left;
   if(result.restore)spread.restore(view);
@@ -283,19 +392,35 @@ function finishDrag(commit=false){
   if(d.axis==="fold")d.node.expand(commit===true?d.node.progress>.5:foldGroup.expanded);
   const outcome=commit===true&&d.held?session.commit(d,document.elementFromPoint(d.x,d.pointerY)):null;
   if(!outcome)session.cancel(d);
+  if(d.peer)giveWay(d,null);
+  if(d.exchange)delete runeFan.dataset.preview;
+  d.pull?.node.setOrigin?.();
   d.outcome=outcome;
   const target=outcome?.target;clearFloatingTools();
   sockets.show(null);markTarget(null);drag=null;showReceivers(false);
-  dock.classList.remove("carrying");
+  dock.classList.remove("carrying");host?.carrying?.(false);
   shelf.classList.remove("selectingDrop");
   if(d.node.hasPointerCapture(d.id))d.node.releasePointerCapture(d.id);
   if(!d.held)return;
+  if(host?.rail)queueMicrotask(()=>{
+    syncSeats();
+    d.landPeer?.();
+    if(target?.type==="swap"){
+      const home=tableHome(d.entry),stack=tableFlights.get(d.entry)?.stack;
+      if(home?.motion&&stack&&home!==stack.destination){
+        stack.destination?.classList.remove("arriving");
+        stack.destination=home;stack.absorb=!!home.group;
+        if(!stack.absorb)home.classList.add("arriving");
+      }
+    }
+  });
+  if(commit===true&&(!outcome||target?.type==="blocked"))tableRail.reject(d.node);
   if(d.folio)d.folio.release(d,outcome);else multi.finish(d,outcome);
   let dest=d.node,absorb=false,point=null;
   if(d.folded)d.row.remove();
   if(target?.type==="socket"||target?.type==="release"){
     if(outcome){
-      dest=target.type==="socket"?target.node:dock;
+      dest=target.type==="socket"?(d.runeFlight?focusCards[0].node:target.node):fanDestination(d.entry)||dock;
       if(target.type==="socket")point=sockets.landing(target);
       absorb=true;
     }
@@ -317,13 +442,51 @@ function finishDrag(commit=false){
       if(!absorb&&dest.motion)dest.classList.add("arriving");
     }
   }
+  if(host?.rail&&["withdraw","swap","remove"].includes(target?.type)&&!d.batch){
+    dest=tableHome(d.entry)||$("#storeToggle")||dest;
+    point=null;absorb=!dest?.motion||!!dest.group;
+    if(!absorb)dest.classList.add("arriving");
+  }
   if(d.row&&!d.folded&&target&&target.type!=="blocked")spread.close();
   // A review ticket accepts a proposal, not the underlying mutation.
   const pending=outcome&&desk.gate.afterDecision(ok=>settleCarryView(d,ok?outcome:null));
   if(!pending)settleCarryView(d,outcome);
   if(d.revealed&&outcome)spread.schedule();
   if(d.folded&&dest===d.node){dest=d.home;absorb=true}
+  if(d.title){
+    d.seat?.classList.remove("arriving");
+    readout.hidden=false;detailNav.hidden=false;
+    if(d.prior.pile)d.prior.pile.row.hidden=false;
+    host.detail?.(true);
+    if(outcome&&target.type!=="blocked")dismiss(null,true);
+    else{
+      const p=d.cargo.layers[0].pos;
+      d.cargo.interrupt();
+      spread.layout();
+      d.node.arrive({left:p.x-p.w/2,top:p.y-p.w*.68,width:p.w,height:p.w*1.36},d.cargo.layers[0].vel,d.cargo.time);
+      return;
+    }
+  }
   if(d.cargo&&d.folio){d.cargo.land(dest,absorb||!outcome);return}
+  if(d.runeFlight){
+    const stack=d.cargo||d.node.motion;
+    if(!outcome){
+      runeMotion.send("cancel");
+      if(d.pull){dest=d.pull.node;point=sockets.landing(d.pull)}
+    }
+    if(stack){
+      stack.land(dest,true,point);
+      if(dest!==d.node||d.pull)runeMotion.land(d.entry,stack,dest);
+    }
+    return;
+  }
+  if(host?.rail&&!d.batch&&!d.pull&&(d.node.motion||d.title)&&typeof d.entry==="string"){
+    const stack=d.cargo||d.node.motion;
+    stack.alignedLanding=!!d.tablePose;
+    stack.land(dest,absorb,point);
+    trackFlight(d.entry,stack,!!outcome&&target.type!=="blocked");
+    return;
+  }
   if(d.cargo){dest?.classList.remove("arriving");d.cargo.land(dest,true,point||(!outcome&&d.pull?sockets.landing(d.pull):null));return}
   if(d.node.motion)d.node.motion.land(dest,absorb||!!d.batch,point);
   else d.node.classList.remove("taken");
@@ -340,8 +503,7 @@ const browse=createCardBrowse({
     const a=$("aside");a.classList.add("touchPeek");a.replaceChildren();
     if(!catalog[node.dataset.key])return;
     sheet(a,node.dataset.key);a.hidden=false;
-    a.style.left=clamp(bounds.left+bounds.width/2-100,4,innerWidth-204)+"px";
-    a.style.top=clamp(bounds.top-277,5,innerHeight-285)+"px";
+    CardKit.present.layout.preview(a,bounds,true);
   },
   clear:hidePreview
 });
@@ -349,20 +511,27 @@ function bind(node,entry,click,index=null,folio=null){
   node.entry=entry;
   return session.bind(node,entry,{
     cancel:finishDrag,
-    activate(){if(folio)return click();if(multi.tap(node,{},click))return;if(!cardTap({node,entry,full:!!node.flip},click))click()},
+    activate(){if(folio)return click();if(tableRail.tap(node,click))return;if(multi.tap(node,{},click))return;if(!cardTap({node,entry,full:!!node.flip},click))click()},
     down(e){
       if(folio&&!folio.allow(e,node))return;
       if(folio&&e.pointerType==="mouse")e.preventDefault();
-      const grab=socketHit(node,e.clientX,e.clientY,e.pointerType!=="mouse");
+      const grab=socketHit(node,e.clientX,e.clientY,e.pointerType!=="mouse",null,0,true);
       const full=!!node.flip;
       if(node.turning)return;
       const r=node.getBoundingClientRect(),u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
-      const pull=grab?.line.rune&&(!node.slotRows||u<.28)?grab.line.rune:null;
+      const pull=grab?.line.rune&&(grab.phrase||!node.slotRows||u<.28)?grab.line.rune:null;
       hidePreview();
       const d=drag=session.begin(node,e,{node,entry,index,folio,full,grab,u,downY:v,progress:node.progress,field:node.dataset.kind&&node.closest("#formation"),start:e.clientX,y:e.clientY,x:e.clientX,pointerY:e.clientY,
         row:node.closest(".spreadRow"),home:node.home,path:handPath(node,index),touch:e.pointerType!=="mouse",width:node.offsetWidth,id:e.pointerId,
         top:shelf.scrollTop,left:dock.scrollLeft});
       if(!d)return;
+      d.title=host?.rail&&full&&!pull&&!grab&&!node.back&&v<.19&&focusCards.length===1&&!foldGroup.expanded&&isPlaced(entry);
+      // 标题提牌时才创建飞行纸张。沿用按下期间的帧时钟，让主牌与目标从同一帧积分。
+      if(d.title)CardKit.present.frame(function track(now){
+        if(d!==drag||d.held)return;
+        d.armedFrame=now;
+        CardKit.present.frame(track);
+      });
       d.multiKey=e.ctrlKey||e.metaKey;
       if(!folio)multi.attach(d);
       if(pull){
@@ -390,7 +559,10 @@ function bind(node,entry,click,index=null,folio=null){
     },
     move(e,d){
       const dx=e.clientX-d.start,dy=e.clientY-d.y;
-      if(Math.hypot(dx,dy)<interactionGraph.timing.slop&&!d.held&&!d.axis)return;
+      const timing=interactionGraph.timing;
+      const slop=!host?.rail?timing.slop:d.grab||runeFan.contains(node)?timing.runeSlop:
+        d.title||lanes[catalog[d.entry]?.kind]?timing.cardSlop:timing.slop;
+      if(Math.hypot(dx,dy)<slop&&!d.held&&!d.axis)return;
       clearTimeout(d.contextTimer);
       if(menu.active)menu.close();
       if(d.resume&&!d.held&&!d.axis){d.resume=false;lift(d)}
@@ -409,12 +581,16 @@ function bind(node,entry,click,index=null,folio=null){
       if(!d.axis&&!d.held){
         const row=d.row;
         let intent=decideInput("gesture",{
-          folio:!!folio,strip:folio?.strip,armed:desk.input.state==="armed",rim:d.grab,pull:d.pull,full:d.full,rail:row?.classList.contains("rail"),
+          title:d.title,folio:!!folio,strip:folio?.strip,armed:desk.input.state==="armed",rim:d.grab,pull:d.pull,full:d.full,rail:row?.classList.contains("rail"),
           horizontal:Math.abs(dx)>Math.abs(dy),bottom:d.downY>.86,body:d.downY<.8,pages:catalog[entry]?.pages,
           back:node.back,field:d.field,temporary:node.selectionPile,row,touch:d.touch,pile:node.group,
           track:!row?.panX||Math.abs(dx)>3*Math.abs(dy),pannable:row?.panX||row?.panY,indexed:index!=null,
           verticalScroll:shelf.scrollHeight>shelf.clientHeight,horizontalScroll:dock.scrollWidth>dock.clientWidth
         });
+        if(runeFan.contains(node)){
+          intent=decideInput("runeGesture",{touch:d.touch,horizontal:Math.abs(dx)>Math.abs(dy)})==="scroll"?"fan":"lift";
+          d.left=runeFan.scrollLeft;
+        }
         if(intent==="rail")intent=railGesture(dx,dy);
         if(intent==="pending")return;
         if(intent==="lift"){d.x=e.clientX;d.pointerY=e.clientY;lift(d)}
@@ -431,8 +607,13 @@ function bind(node,entry,click,index=null,folio=null){
       if(d.axis==="browse"||d.axis==="track")browse.move(e.clientX,e.clientY);
       if(d.axis==="row")d.row.scrollTo(d.row.panX?d.left-dx:0,d.row.panY?d.top-dy:0);
       if(d.axis==="shelf")shelf.scrollTop=d.top-dy;
+      if(d.axis==="fan")runeFan.scrollLeft=d.left-dx;
       if(d.axis==="dock")dock.scrollLeft=d.left-dx;
       d.x=e.clientX;d.pointerY=e.clientY;
+      // 在本帧纸张积分前同步命中，防止快速跨位时落后一帧。
+      if(host?.rail&&d.held&&!d.pull&&!d.runeFlight&&!d.folio&&!d.batch&&lanes[catalog[d.entry]?.kind]){
+        previewCarry(d,document.elementFromPoint(d.x,d.pointerY));
+      }
     },
     up(e,d){
       d.x=e.clientX;d.pointerY=e.clientY;
@@ -451,6 +632,7 @@ function bind(node,entry,click,index=null,folio=null){
       if(!d.held&&!d.axis&&d.field&&statusLeaf.tap(node,e))return;
       if(!d.held&&!d.axis&&handRest.peeked&&dock.contains(node))return;
       if(!d.held&&!d.axis&&!d.grab){
+        if(tableRail.tap(node,click))return;
         if(multi.tap(node,d,click))return;
       }
       if(stopped&&(!multi.active||stopped.home?.selectionPile))session.activateView(stopped);
@@ -460,12 +642,14 @@ function bind(node,entry,click,index=null,folio=null){
   });
 }
 
+const pileMotion=host?.rail?desk.registry.bind("pileMotion"):null;
 const spread=createSpread({
+  pileMotion,
   machine:desk.pile,
   topInset:()=>readout.hidden?shelfRange.covered:0,
   bottomInset:base=>readout.hidden&&!dock.contains(base)?shelfRange.fade:0,
-  hostFor:(parent,single)=>parent.id==="multi"||formation.contains(parent)||loot.owns(parent)?shelf:single?parent:parent.parentElement,
-  singleRow:parent=>parent===dock||parent.dataset.row==="single",inset:()=>readout.hidden?0:Math.max(1,readout.getBoundingClientRect().bottom-shelf.getBoundingClientRect().top),
+  hostFor:(parent,single,branch)=>branch?.comparison?shelf:host?.rail&&parent===dock?document.body:parent.id==="multi"||formation.contains(parent)||loot.owns(parent)?shelf:single?parent:parent.parentElement,
+  singleRow:(parent,branch)=>!branch?.comparison&&(parent===dock||parent.dataset.row==="single"),inset:()=>readout.hidden?0:Math.max(1,readout.getBoundingClientRect().bottom-shelf.getBoundingClientRect().top),
   blocked:()=>!!drag||menu.active,hidePreview,
   render(row,base,branch){
     const group=branch?.group||base.group,items=(branch?.entry||base.entry).entries;

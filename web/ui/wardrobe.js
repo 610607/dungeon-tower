@@ -56,9 +56,9 @@
     return defaultLook(kind, o) ? `<button class="dress-open" data-dress="${kind}:${o.uid}">${t("dress_open")}</button>` : "";
   }
 
-  function openWardrobe(kind, uid) {
+  function wardrobeModel(kind, uid) {
     const o = findAny(kind, uid), base = defaultLook(kind, o);
-    if (!base || wardrobe.open) return;
+    if (!base) return;
     const key = formKey(kind, o), title = advName(o) || nameOf(kind, o);
     const draft = { ...(costumeLook(kind, o) || base) };
     const member = base.company != null;
@@ -86,6 +86,13 @@
       if (value === "none") return t("dress_none");
       return dolls.roster[outfits.indexOf(value)][cat === "gear" ? 2 : 1];
     };
+    return {key,title,base,draft,categories,looks,label,member,ownId:fullCast[base.company]?.id,id:o.id};
+  }
+  function openWardrobe(kind, uid) {
+    const model = wardrobeModel(kind,uid);
+    if (!model || wardrobe.open) return;
+    const o = findAny(kind,uid);
+    const {key,title,base,draft,categories,looks,label,member} = model;
     wardrobe.innerHTML = `<header><div><small>${t("dress_title")}</small><h2 id="ward-title"></h2></div>
       <button data-dismiss aria-label="${t("dress_cancel")}">×</button></header>
       <div class="fitting">

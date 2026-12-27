@@ -31,14 +31,14 @@ function positions(w,h){
   const handY=top+unit*654;
   board.classList.toggle("focused",focused);
   board.querySelector("h1").hidden=focused;
-  board.querySelector("h1").style.top=Math.max(5,top/2-15)+"px";
+  CardKit.present.layout.baseline(board.querySelector("h1"),Math.max(5,top/2-15));
   for(const [key,y] of [["field",fieldY-130*unit],["bag",bagY-125*unit],["hand",handY-93*unit]]){
-    titles.get(key).style.top=(y-12)+"px";
+    CardKit.present.layout.baseline(titles.get(key),y-12);
   }
   for(const [key,cell] of cells){
     const s=table.slots.get(key),field=s.key==="field";
     const pos=cell.pos=box(x+(s.index-(field?.5:1))*unit*164,field?fieldY:bagY,144*unit,144*unit*152/112);
-    Object.assign(cell.node.style,{left:pos.x-pos.w/2+"px",top:pos.y-pos.h/2+"px",width:pos.w+"px",height:pos.h+"px"});
+    CardKit.present.layout.slot(cell.node,pos);
     cell.node.classList.toggle("filled",!!table.at(key));
   }
   return {handY,unit,compact};

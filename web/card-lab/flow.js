@@ -33,10 +33,10 @@ function handPath(node,index){
 }
 function returnTarget(d,over){
   if(!over||d.extract||d.batch)return null;
-  const title=over.closest("#trail button:first-child,#trail button:nth-child(2)");
+  const title=over.closest("#storeToggle,#trail button:first-child,#trail button:nth-child(2)");
   const tile=over.closest(".tile");
   const type=decideInput("return",{path:d.path,title,shelf:shelf.contains(over),rim:tile&&socketHit(tile,d.x,d.pointerY,d.touch)});
-  return type==="pass"?null:{type,node:type==="blocked"?tile:title||$("#trail button:first-child")};
+  return type==="pass"?null:{type,node:type==="blocked"?tile:title||($("#storeToggle")||$("#trail button:first-child"))};
 }
 function returnLanding(d){
   const key=d.node.dataset.key;

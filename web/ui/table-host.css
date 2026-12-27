@@ -7,4 +7,5 @@
 .cards-live #app #toast{visibility:visible;position:fixed;top:auto;bottom:clamp(136px,22dvh,202px);max-height:15vh;height:fit-content;z-index:43;pointer-events:none}
 .cards-live:has(.modal.on,dialog[open]) #app #toast{visibility:hidden}
 #card-table[hidden]{display:none}
-.cards-live.reading-deck #app #toast{visibility:hidden}
+.cards-live.rail-editing #app #toast,.cards-live.reading-deck #app #toast{visibility:hidden}
+.cards-live.table-carry #app #toast,.cards-live.table-detail #app #toast{visibility:hidden}

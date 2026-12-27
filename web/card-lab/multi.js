@@ -147,22 +147,10 @@ const multi=(()=>{
     get active(){return !!model.size},get keys(){return model.keys()}};
 })();
 // Fit a single shallow arc to the visible span, including scrolled hands.
-function arcHand(){
-  const nodes=[...dock.querySelectorAll(":scope > [data-entry]")];
-  if(!nodes.length||!dock.clientWidth)return;
-  const centers=nodes.map(n=>n.offsetLeft+n.offsetWidth/2-dock.scrollLeft);
-  const left=Math.max(0,centers[0]),right=Math.min(dock.clientWidth,centers.at(-1));
-  const mid=(left+right)/2,half=Math.max(1,(right-left)/2);
-  const drop=Math.min(nodes[0].offsetWidth*.14,half*.063);
-  nodes.forEach((n,i)=>{
-    const x=clamp((centers[i]-mid)/half,-1,1);
-    n.style.setProperty("--bow",(drop*(x*x-.38)).toFixed(2)+"px");
-    n.style.setProperty("--angle",Math.atan(2*drop*x/half).toFixed(4)+"rad");
-  });
-}
+function arcHand(){CardKit.present.layout.hand(dock)}
 let arcFrame;
 function requestArc(){
-  if(!arcFrame)arcFrame=requestAnimationFrame(()=>{arcFrame=0;arcHand()});
+  if(!arcFrame)arcFrame=CardKit.present.frame(()=>{arcFrame=0;arcHand()});
 }
 dock.addEventListener("scroll",requestArc,{passive:true});
 new ResizeObserver(requestArc).observe(dock);

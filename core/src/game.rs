@@ -270,6 +270,7 @@ pub struct Game {
     pub(crate) trace: crate::trace::Trace,
     /// 正在做离线推进（`away.rs`）：不去新地区、不开箱，装不下的宝箱记成待领。
     pub(crate) away: bool,
+    pub(crate) editing_sockets: bool,
     /// 刚倒下的部下身上的标签和强度（遗留一类的句子从这里分）。办完倒下这件事就清掉。
     pub(crate) fallen: Option<(Uid, crate::state::Status, Option<data::Map<Fx>>)>,
     /// 一共发生过几次反应（返场看重放期间有没有反应）。
@@ -297,6 +298,7 @@ impl Game {
             nest: Default::default(),
             trace: Default::default(),
             away: false,
+            editing_sockets: false,
             fallen: None,
             rx_count: 0,
             cd_cut: Fx::ZERO,

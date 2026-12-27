@@ -391,12 +391,51 @@ impl Game {
     }
 }
 
+// 返回同效果的原始词条下标。重复效果的平局按实体编号定序。
+// 基准互换不改变配对。先消费上下文一致的重复效果，剩余按数值距离配对。
+fn term_pairs(a: &Value, b: &Value) -> Vec<[usize; 2]> {
+    let (Some(left), Some(right)) = (a["pages"].as_array(), b["pages"].as_array()) else {
+        return vec![];
+    };
+    let reverse = right.len() > left.len()
+        || (right.len() == left.len() && b["uid"].as_u64() < a["uid"].as_u64());
+    let (fixed, other) = if reverse {
+        (right, left)
+    } else {
+        (left, right)
+    };
+    let mut choices = Vec::new();
+    for (i, x) in fixed.iter().enumerate() {
+        for (j, y) in other.iter().enumerate() {
+            if x[2]["id"].as_str().unwrap_or_default().is_empty() || x[2]["id"] != y[2]["id"] {
+                continue;
+            }
+            let context = (0..2).filter(|&k| x[k]["id"] != y[k]["id"]).count();
+            let rank = |p: &Value| p[2]["v"].as_u64().unwrap_or(1);
+            choices.push((context, rank(x).abs_diff(rank(y)), i.abs_diff(j), i, j));
+        }
+    }
+    choices.sort_unstable();
+    let mut used = vec![false; other.len()];
+    let mut pairs = Vec::new();
+    let mut matched = vec![false; fixed.len()];
+    for (_, _, _, i, j) in choices {
+        if !matched[i] && !used[j] {
+            matched[i] = true;
+            used[j] = true;
+            pairs.push(if reverse { [j, i] } else { [i, j] });
+        }
+    }
+    pairs
+}
+
 // 仅比较同一次投影中的两条展示记录，不重建或扫描整个库存。
 pub fn compare_projected(input: Value) -> Value {
     let Ok([left, right]) = serde_json::from_value::<[Value; 2]>(input) else {
         return json!({"ok":false});
     };
-    let compare = |a: &Value, b: &Value| {
+    let pairs = term_pairs(&left, &right);
+    let compare = |a: &Value, b: &Value, side: usize| {
         let stats = engine::rules::cards::compare(
             &a["stats"],
             &b["stats"],
@@ -406,7 +445,8 @@ pub fn compare_projected(input: Value) -> Value {
         if let Some(pages) = a["pages"].as_array() {
             for (i, page) in pages.iter().enumerate() {
                 for j in 0..3 {
-                    let other = &b["pages"][i][j];
+                    let matched = pairs.iter().find(|pair| pair[side] == i);
+                    let other = matched.map_or(&Value::Null, |pair| &b["pages"][pair[1 - side]][j]);
                     if ["id", "v", "open"].iter().any(|&k| page[j][k] != other[k]) {
                         diff.push(i * 3 + j);
                     }
@@ -431,7 +471,7 @@ pub fn compare_projected(input: Value) -> Value {
             deltas[field] = json!(b - a);
         }
     }
-    json!({"ok":true,"cards":[compare(&left,&right),compare(&right,&left)],"deltas":deltas})
+    json!({"ok":true,"cards":[compare(&left,&right,0),compare(&right,&left,1)],"pairs":pairs,"deltas":deltas})
 }
 
 impl Game {

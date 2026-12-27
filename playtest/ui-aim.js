@@ -11,7 +11,7 @@ async function exercise(browser, phone, [width, height]) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   assert(await p.evaluate(raw => window.__import(raw, 0), late)); await p.waitForTimeout(800);
   const rune = uid => p.evaluate(uid => { const g = cardHost.game.state.glyphs.find(x => x.uid === uid); return { t: g.t, aim: g.aim, offer: g.offer ?? null, when: g.when, id: g.id }; }, uid);
   // 三枚各走一种选法：同一枚补四份材料，在提升页里选满再确认

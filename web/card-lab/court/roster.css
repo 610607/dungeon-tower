@@ -1,0 +1,15 @@
+nav .words{text-align:right;color:#ffd286}
+.policy{display:flex;align-items:center;gap:10px;color:#d6c8d2;font-size:14px;margin-bottom:14px}
+.policy small{margin-left:auto;color:#efa37f}
+select{font:inherit;color:#ffda93;background:#251e30;border:1px solid #815e4a;padding:5px;min-height:32px;max-width:100%}
+.paper.flying:has(.copy){touch-action:pan-y;container-type:inline-size}
+.copy{position:absolute;inset:48% 6% 18%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#826773 transparent;color:#f6e8d3;font-size:5.35cqw;line-height:1.45;touch-action:pan-y}
+.copy div{padding:1.1cqw 1.6cqw}
+.copy b,.copy button{color:var(--ink);font-weight:400}
+.copy button{color:#ffcf81;border-bottom:1px solid #986638;min-height:32px;margin-right:6px}
+.copy select{margin:0 0 4px 4px}
+.receipt{display:flex;align-items:center;justify-content:space-between;color:#f6e2c1;font-size:14px;margin:10px 0}
+.receipt button{min-height:36px;color:#ffcf81;border-bottom:1px solid #986638}
+.copy.more{mask-image:linear-gradient(black 88%,transparent)}
+.copy canvas{float:right;width:16cqw;height:16cqw;object-fit:contain}
+.line .showcase{color:#ffd286;margin-left:4px;min-height:32px;padding:0 6px;border-bottom:1px solid #875b3c}

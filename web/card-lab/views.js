@@ -3,6 +3,10 @@
 (()=>{
   const has=s=>!!document.querySelector(s);
   const facts={
+    toolsPanel:()=>has("#storeTools:not([hidden])"),
+    railPanel:()=>has(".railActions:not([hidden])"),
+    sorting:()=>has("main.organizing"),
+    receipt:()=>has('#tableRail[data-state="result"]'),
     detail:()=>!$("#read").hidden&&focusCards.length>0,
     pair:()=>focusCards.length===2,
     row:()=>has(".spreadRow:not(.folding):not([hidden])"),
@@ -20,7 +24,7 @@
     handLow:()=>$("#bench").dataset.rest==="low",
     handAway:()=>$("#bench").dataset.rest==="away"
   };
-  const machines={browse:desk.browse,pile:desk.pile,loot:desk.loot,leaf:desk.leaf,unread:desk.unread,dock:desk.dock,page:desk.page,trade:desk.trade,carry:desk.carry,
+  const machines={shelfTools:tableRail.shelfTools,rail:tableRail.machine,browse:desk.browse,pile:desk.pile,loot:desk.loot,leaf:desk.leaf,unread:desk.unread,dock:desk.dock,page:desk.page,trade:desk.trade,carry:desk.carry,
     input:desk.input,layout:desk.layout};
   let frame=0;const moved=new Set();
   function check(){

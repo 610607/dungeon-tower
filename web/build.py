@@ -32,6 +32,11 @@ with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
     tpl = f.read()
 
 party_code = []
+renderers = [arg for arg in ("--pixi", "--canvas") if arg in sys.argv]
+if len(renderers)>1 or (renderers and ("--company" in sys.argv or "--classic" in sys.argv)):
+    raise SystemExit("牌桌构建只能指定一种渲染器")
+# 默认入口包含 PixiJS 和 Canvas 回退。独立对照构建不覆盖正式入口。
+pixi = "--canvas" not in sys.argv
 company = "--company" in sys.argv
 dev = "--dev" in sys.argv  # 设计者用的试玩页：倍速常显（#32）
 
@@ -134,7 +139,7 @@ height = max(y + h for group in libm.values() for x, y, w, h in group)
 table = None
 if not company and "--classic" not in sys.argv:
     table = subprocess.check_output(
-        [sys.executable, os.path.join(ROOT,"web/card-lab/build.py"),"--table"], encoding="utf-8"
+        [sys.executable, os.path.join(ROOT,"web/card-lab/build.py"),"--table"] + (["--pixi"] if pixi else []), encoding="utf-8"
     )
     styles += component("table-host.css")
 out = (
@@ -167,7 +172,7 @@ out = (
 )
 
 os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
-out_path = os.path.join(ROOT, "dist/index.html")
+out_path = os.path.join(ROOT, "dist", renderers[0][2:] + ".html" if renderers else "index.html")
 if company:
     out_path = os.path.join(ROOT, "dist/company.html")
 elif "--classic" in sys.argv:

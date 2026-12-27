@@ -1,0 +1,34 @@
+/* 主牌桌在首帧前载入。城务通过宿主继承同一组时值，关键帧在各自的样式作用域定义。 */
+:root{
+  --motion-plan-in:dealIn .18s ease-out;
+  --motion-action-shift:translate .22s;
+  --motion-field-in:fieldIn .2s ease-out;
+  --motion-review-in:dealIn .22s ease-out;
+  --motion-path-pick:filter .15s,translate .15s;
+  --motion-fade:opacity .15s;
+  --motion-bench-shift:translate .2s cubic-bezier(.3,1.2,.5,1);
+  --motion-bench-space:inset .2s,opacity .2s;
+  --motion-store-dim:filter .18s;
+  --motion-status-open:transform .19s cubic-bezier(.2,1.25,.4,1),opacity .12s;
+  --motion-label-shift:translate .24s ease-out;
+  --motion-hand-arc:translate .19s,rotate .19s;
+  --motion-surface:opacity .18s;
+  --motion-retract:opacity .16s;
+  --motion-reveal-link:revealLink .35s both;
+  --motion-hand-in:handIn .16s ease-out;
+  --motion-rail-fade:opacity .14s;
+  --motion-bench-lift:translate .29s cubic-bezier(.22,.8,.3,1.12);
+  --motion-tools-in:openTools .18s ease-out;
+  --motion-pair-base:filter 165ms ease-out;
+  --motion-pair-marker:transform 185ms cubic-bezier(.2,.75,.22,1);
+  --motion-shade:opacity .17s;
+  --motion-award:award .48s ease-out;
+  --motion-team-in:deal .32s ease-out;
+}
+@keyframes fieldIn{from{opacity:0;transform:translateY(-14px)}}
+@keyframes dealIn{from{opacity:.3;transform:translateY(16px)}}
+@keyframes revealLink{0%,42%{opacity:0}100%{opacity:1}}
+@keyframes handIn{from{opacity:.15}to{opacity:1}}
+@keyframes openTools{from{translate:0 7px;opacity:.4}to{translate:0 0;opacity:1}}
+.handMeasure{position:absolute;visibility:hidden;width:var(--hand-card)}
+.healLayer{position:fixed;inset:0;pointer-events:none;z-index:12}

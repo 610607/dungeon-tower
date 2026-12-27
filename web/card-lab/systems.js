@@ -32,11 +32,16 @@ const systems=(()=>{
   function launch(id,opt={}){
     const reason=lock(id);
     if(reason){notify(reason);return false}
+    // 从确认框跳转时，先让交易机完成本次确认再打开城务牌。
+    if(desk.trade.state==="writing"&&["goal","rune","region","report","hunt","spec","dress"].includes(id)){
+      queueMicrotask(()=>launch(id,opt));return true;
+    }
+    if(court.open(id,null,opt))return true;
     if(["rune","region","set"].includes(id))return foldingDeck.open(id);
     return host.open(id==="codex"?"team":id,{floor:floorIndex,...opt});
   }
-  function expand(keys){
-    const fi=floorIndex,f=game.state.floors[fi],p=L.play,options=[];
+  function expand(keys,fi=floorIndex){
+    const f=game.state.floors[fi],p=L.play,options=[];
     for(const [name,cost,run] of [
       [L.mob,game.mobSlotCost(f),()=>game.buySlot(fi,"mob")],
       [L.item,game.itemSlotCost(f),()=>game.buySlot(fi,"item")],
@@ -46,9 +51,10 @@ const systems=(()=>{
     if(!options.length){notify(p.expand+" B"+(fi+1)+" · "+p.cap);return}
     choose(["ref:floor:"+fi,...keys],p.expand+" B"+(fi+1),p.magic+" "+host.fmt(game.state.magic),options);
   }
-  function skills(keys){
+  function skills(keys,slot){
     const s=game.state,p=L.play,options=[];
     s.slots.forEach((current,i)=>{
+      if(slot!=null&&slot!==i)return;
       for(const id of s.skills)if(!s.slots.includes(id))
         options.push([(i+1)+" · "+host.skill(id),()=>finish(game.setSkill(i,id))]);
     });
@@ -80,16 +86,17 @@ const systems=(()=>{
     if(kind!=="item"&&host.canDress(kind,uid))options.push([p.dress,()=>launch("dress",{kind,uid})]);
     choose([key],p.growth+" · "+txt.names[r.id],p.dust+" "+host.fmt(s.dust||0)+" · "+p.souls+" "+(s.souls||0),options);
   }
-  function open(id,node){
+  function open(id,node,selection={}){
     if(cityLab)return foldingDeck.open("civic:"+id,node);
     const reason=lock(id);
     if(reason){notify(reason);return}
+    if(court.open(id,node))return true;
     const keys=[references.key("city:"+id)],p=L.play;
     if(map(id)||["rune","region","set","hunt"].includes(id))return foldingDeck.open(id,node);
     if(id==="guide")return choose(keys,p.guide,p.guideText,[[p.goal,()=>launch("goal")]]);
-    if(id==="expand")return expand(keys);
-    if(id==="skills")return skills(keys);
+    if(id==="expand")return expand(keys,selection.fi);
+    if(id==="skills")return skills(keys,selection.skill);
     return launch(id,id==="codex"?{view:"words"}:{});
   }
-  return {ids,title,paint,grow,open,art};
+  return {ids,lock,title,paint,grow,open,art};
 })();

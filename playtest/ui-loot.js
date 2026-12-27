@@ -12,7 +12,7 @@ async function exercise(browser, phone, [width, height]) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   assert(await p.evaluate(raw => window.__import(raw, 0), late)); // 后期存档：仓库里牌多
   const wait = n => p.waitForTimeout(n); await wait(700);
   const shot = async id => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `loot-${width}-${id}.png`) }); };
@@ -28,7 +28,13 @@ async function exercise(browser, phone, [width, height]) {
     frames++; requestAnimationFrame(seen); }; seen(); });
   const look = () => f.evaluate(() => ({ loot: desk.loot.state, tray: document.querySelectorAll('.lootTray').length, pile: desk.pile.state, browse: desk.browse.state,
     packs: game.state.packs.length, count: loot.count, bad: bad.length, drops: book.drops.filter(k => catalog[k]).length, held: book.drops.filter(k => loot.holds(k)).length }));
-  const until = s => f.waitForFunction(s => desk.loot.state === s, s, { timeout: 8000 });
+  const until = async s => {
+    await f.waitForFunction(s => desk.loot.state === s, s, { timeout: 8000 });
+    if (s === 'shown') {
+      assert.equal(await f.locator('.lootTray :is(.facedown,.lootSpark,.rewardInk)').count(), 0, '落定后移除牌背和临时特效');
+      assert.equal(await f.evaluate(() => CardKit.present.inspect().some(a => a.channel === 'reward')), false, '落定后没有未结束的奖励动效');
+    }
+  };
   const is = async (want, note) => { const s = await look(); for (const k in want) assert.equal(s[k], want[k], note + ' ' + k + ' ' + JSON.stringify(s)); assert.equal(s.bad, 0, note + ' ' + JSON.stringify(await f.evaluate(() => bad.slice(0, 3)))); return s; };
   const chest = '#formation [data-tool=pack]';
   // 开到有牌的一箱为止，每次都从桌上再开

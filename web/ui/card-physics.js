@@ -126,12 +126,18 @@
         }
       }
       // 容器给出目标尺寸，材料决定接近它的过程。宽高变化不拉伸图像。
-      resize(size,speed,target,dt) {
-        const steps=Math.ceil(dt*180),h=dt/steps;
+      resize(size,speed,target,dt,widthRate=1) {
         const {mass,loss}=this.material;
-        for(const key in size) for(let i=0;i<steps;i++) {
-          speed[key]+=((target[key]-size[key])*720-speed[key]*43*loss)*h/mass;
-          size[key]+=speed[key]*h;
+        const steps=Math.ceil(dt*180);
+        for(const key in size) {
+          // 变形速度只影响牌宽，不改变抓点轨迹或落位时钟。
+          const scaled=key==="w"&&widthRate!==1;
+          const n=scaled?Math.ceil(dt*widthRate*180):steps;
+          const h=scaled?dt*widthRate/n:dt/steps;
+          for(let i=0;i<n;i++){
+            speed[key]+=((target[key]-size[key])*720-speed[key]*43*loss)*h/mass;
+            size[key]+=speed[key]*h;
+          }
         }
       }
       // 抓点落下时保留释放速度。临界阻尼的解析解，不依赖显示帧率。
@@ -151,5 +157,5 @@
       }
     }
 
-    return {Body,material};
+    return {Body,material,segments:N};
   })();

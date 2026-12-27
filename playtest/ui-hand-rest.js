@@ -11,7 +11,7 @@ async function exercise(browser, phone, size) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   const wait = n => p.waitForTimeout(n); await wait(700);
   const cdp = await p.context().newCDPSession(p);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y }] });
@@ -36,6 +36,12 @@ async function exercise(browser, phone, size) {
       return { top: r.top, bottom: r.bottom, angle: parseFloat(getComputedStyle(n).rotate) || 0, form: cardForm(n, false), tab: n.motion.layers[0].blend.tab, foot: q.top + pad + r.width * 74 / 144, end: ink(c, pad) }; }) })); };
   let s = await look();
   assert.deepEqual([s.state, s.count, s.bench], ['away', 0, 0]);
+  // 新档全部在场，收起战场后才能从仓库拿到对应实例。
+  if (await f.evaluate(() => host.rail)) {
+    assert.equal(await f.locator('#grid .tile:not([data-tool])').count(), 0);
+    await f.locator('#battleToggle')[phone ? 'tap' : 'click']();
+    await f.waitForSelector('#grid .tile.pile'); await wait(500);
+  }
   await drag(await at('#grid .tile.pile', 1), [width / 2, height - 25]);
   s = await look(); assert.deepEqual([s.state, s.count], ['low', 1]);
   // 再放两张单牌，凑三张看平排和弧形
@@ -43,9 +49,12 @@ async function exercise(browser, phone, size) {
   await wait(700);
   s = await look(); await shot('low');
   assert.equal(s.state, 'low'); assert.equal(s.top, 0, '整页没有跟着滚');
-  assert(s.cards.every(c => c.angle === 0 && c.bottom > height && c.top < height - 30), JSON.stringify(s.cards));
+  const rail = await f.evaluate(() => host.rail);
+  assert(s.cards.every(c => c.bottom > height && c.top < height - 22), JSON.stringify(s.cards));
   // 名签：边框收口在窗口里
-  const tabs = () => assert(s.cards.every(c => c.form === 'tab' && c.tab === 1 && c.foot <= height && c.foot > height - 12 && Math.abs(c.end - c.foot) < 3), JSON.stringify(s.cards));
+  const tabs = () => rail
+    ? assert(s.cards.every(c => c.form === 'full' && c.tab === 0) && s.cards[0].angle < 0 && s.cards[2].angle > 0, JSON.stringify(s.cards))
+    : assert(s.cards.every(c => c.angle === 0 && c.form === 'tab' && c.tab === 1 && c.foot <= height && c.foot > height - 12 && Math.abs(c.end - c.foot) < 3), JSON.stringify(s.cards));
   tabs();
   // 碰到（手机是点一下）整张弹出，排成弧形；手机这一下不打开
   if (phone) { await p.touchscreen.tap(...await at('#dock>.tile', 2)); } else await p.mouse.move(...await at('#dock>.tile', 1), { steps: 3 });

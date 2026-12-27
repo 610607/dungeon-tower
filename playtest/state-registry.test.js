@@ -135,6 +135,7 @@ test("每个手势分支可达，孔位、横拨、滚动、提牌互斥",()=>{
     [{folio:true,strip:true,horizontal:true},"lift"],
     [{rim:true,rail:true},"rim"],[{pull:true,rail:true,full:true},"lift"],
     [{armed:true,touch:true,verticalScroll:true},"lift"],[{rail:true,full:true},"rail"],
+    [{full:true,title:true,horizontal:true,body:true},"lift"],
     [{full:true,bottom:true,pages:true},"fold"],[{full:true,horizontal:true,body:true},"cycle"],
     [{touch:true,row:true,pannable:true,horizontal:true,track:true},"track"],
     [{touch:true,row:true,pannable:true},"row"],[{touch:true,verticalScroll:true},"shelf"],
@@ -300,4 +301,66 @@ test("同时拿取多选和已选槽失败时，输入与槽位都不提前释�
   m.input.send("press");m.choice.send("select");
   assert(!graph.take(r,m,true));
   assert.deepEqual([m.input.state,m.choice.state,m.carry.state],["pressed","selected","idle"]);
+});
+
+test("工坊、理牌与普通浏览各只接一次点击",()=>{
+  const hit=changes=>decide("railTap",{active:true,sort:false,pinned:false,manual:false,pile:false,
+    work:false,ref:false,receipt:false,...changes});
+  assert.equal(hit({active:false,work:true}),"pass");
+  assert.equal(hit({sort:true,pinned:true,work:true,ref:true}),"pick");
+  assert.equal(hit({sort:true,pinned:true,pile:true,manual:true}),"split");
+  assert.equal(hit({sort:true,pile:true}),"spread");
+  assert.equal(hit({work:true,ref:true}),"switch");
+  assert.equal(hit({ref:true}),"leave");
+  assert.equal(hit({receipt:true}),"pass");
+  assert.equal(hit({}),"pick");
+  for(const [state,edges] of Object.entries(graph.machines.rail)){
+    assert.equal(edges.idle,"idle");
+    assert.equal(edges.made,state==="merge"?"result":undefined);
+  }
+});
+test("抽牌时经过别的堆，最终落点决定是否重新摊开来源",()=>{
+  const resume=(revealed,placed,formation=false)=>decide("resumePile",{fromRow:true,revealed,placed,formation});
+  assert.equal(resume(false,false,true),"skip");
+  assert.equal(resume(false,true),"reopen");
+  assert.equal(resume(true,true),"reopen");
+  assert.equal(resume(true,false),"skip");
+});
+
+test("符文落点由来源和当前占位决定，无效目标优先取消",()=>{
+  for(const pull of [false,true])for(const occupied of [false,true]){
+    const input={pull,occupied,release:false,invalid:false};
+    assert.equal(decide("runeDrop",input),pull?(occupied?"swap":"move"):(occupied?"replace":"insert"));
+    assert.equal(decide("runeDrop",{...input,invalid:true}),"cancel");
+  }
+  assert.equal(decide("runeDrop",{pull:true,occupied:false,release:true,invalid:false}),"remove");
+});
+
+test("符文提交和视觉落位分离，可从落位或归位重新拿起",()=>{
+  const r=registry();
+  r.defineMachine("runeMotion",graph.machines.runeMotion);
+  r.seal();
+  const motion=r.bind("runeMotion");
+  for(const [event,expected] of [
+    ["lift","held"],["aim","preview"],["leave","held"],["aim","preview"],
+    ["commit","landing"],["lift","held"],["cancel","returning"],
+    ["lift","held"],["commit","landing"],["settle","idle"],
+    ["commit","landing"],["settle","idle"]
+  ]){
+    assert(motion.send(event));
+    assert.equal(motion.state,expected);
+  }
+  assert(!motion.send("settle"));
+});
+
+test("牌堆在展开期间可反向收回，交易结束后落位仍可打断",()=>{
+  const {pileMotion,tableFlight}=graph.machines;
+  assert.equal(pileMotion[pileMotion.closed.open].close,"closing");
+  assert.equal(pileMotion.closing.settle,"closed");
+  assert.equal(pileMotion.opening.arrive,"open");
+  for(const event of ["commit","cancel"]){
+    const state=tableFlight.idle[event];
+    assert.equal(tableFlight[state].interrupt,"idle");
+    assert.equal(tableFlight[state].settle,"idle");
+  }
 });

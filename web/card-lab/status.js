@@ -62,15 +62,7 @@ const statusLeaf=(()=>{
     if(key===drawn)return;
     const fresh=!at||at.node!==next.node;
     draw(next);drawn=key;at=next;
-    const r=next.node.getBoundingClientRect(),h=paper.height,s=paper.style;
-    const side=r.right+10+W<innerWidth-6?1:r.left-10-W>6?-1:0;
-    const x=side>0?r.right+10:side<0?r.left-10-W:clamp(r.left+r.width/2-W/2,8,innerWidth-W-8);
-    const y=side?clamp(r.top+r.height*.7-h/2,6,innerHeight-h-8):r.bottom+10+h<innerHeight-8?r.bottom+10:r.top-10-h;
-    if(fresh){
-      s.setProperty("--dx",side*-40+"px");s.setProperty("--dy",side?"0px":"-40px");
-      paper.classList.remove("on");paper.getBoundingClientRect();
-    }
-    s.setProperty("--x",x+"px");s.setProperty("--y",y+"px");
+    CardKit.present.layout.status(paper,next.node,W,fresh);
     machine.send("show");paper.classList.add("on");hidePreview();
   }
   // 局面刷新时跟着改数，状态没了、牌走了就收回。

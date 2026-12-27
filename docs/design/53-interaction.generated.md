@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-  drag --> socket --> face --> fold --> detail --> loot --> spread --> seat --> work --> plans --> selection --> battle --> favorites --> branch --> collection
+  drag --> socket --> face --> fold --> detail --> loot --> spread --> shelfTools --> rail --> seat --> work --> plans --> selection --> battle --> favorites --> branch --> collection
 ```
 
 ## 点按
@@ -61,7 +61,7 @@ flowchart TD
 |---|---|
 | folio | leafSocket → collection |
 | socket | socket |
-| field | work → formation |
+| field | work → formation → collection |
 | hand | work → socket → shelf → formation → unselect → return → collection |
 | inventory | work → socket → shelf → formation → unselect → collection |
 
@@ -83,6 +83,29 @@ flowchart TD
 ## 手势与接收决策
 
 同一行条件全部满足才命中，按顺序取第一项。感叹号表示取反，星号表示默认结果。
+
+### resumePile
+
+| 条件 | 动作 |
+|---|---|
+| `formation` | skip |
+| `!fromRow` | skip |
+| `!revealed` | reopen |
+| `placed` | reopen |
+| `*` | skip |
+
+### railTap
+
+| 条件 | 动作 |
+|---|---|
+| `!active` | pass |
+| `sort manual` | split |
+| `pile` | spread |
+| `sort pinned` | pick |
+| `work` | switch |
+| `ref` | leave |
+| `receipt` | pass |
+| `*` | pick |
 
 ### encounter
 
@@ -266,6 +289,7 @@ flowchart TD
 | `armed` | lift |
 | `rim !pull !full` | rim |
 | `rail !pull` | rail |
+| `title !pull` | lift |
 | `full !pull !horizontal bottom pages !back` | fold |
 | `full !pull horizontal body !back` | cycle |
 | `pull` | lift |
@@ -278,6 +302,17 @@ flowchart TD
 | `touch indexed horizontal horizontalScroll` | dock |
 | `*` | lift |
 
+### pairTap
+
+| 条件 | 动作 |
+|---|---|
+| `!pages` | anchor |
+| `expanded title` | collapse |
+| `expanded bottom` | collapse |
+| `expanded` | read |
+| `portrait !base` | anchor |
+| `*` | expand |
+
 ### detail
 
 | 条件 | 动作 |
@@ -287,6 +322,24 @@ flowchart TD
 | `full bottom !grab expanded` | collapse |
 | `full bottom !grab` | expand |
 | `*` | normal |
+
+### runeDrop
+
+| 条件 | 动作 |
+|---|---|
+| `invalid` | cancel |
+| `pull release` | remove |
+| `pull occupied` | swap |
+| `pull` | move |
+| `occupied` | replace |
+| `*` | insert |
+
+### runeGesture
+
+| 条件 | 动作 |
+|---|---|
+| `touch horizontal` | scroll |
+| `*` | lift |
 
 ### socketTap
 
@@ -459,6 +512,8 @@ flowchart TD
 | reveal | 520 |
 | settle | 240 |
 | slop | 7 |
+| cardSlop | 6 |
+| runeSlop | 6 |
 | pull | 16 |
 | cycle | 38 |
 | floorSwipe | 28 |
@@ -468,6 +523,7 @@ flowchart TD
 
 同一行所有事件一起提交，任意一步非法则全部撤销。
 
+- compareProjection　browse.compare → pile.project
 - inspectProjection　browse.pin → pile.project
 - inspectPile　browse.pin → pile.borrow
 - leaveInspection　browse.clear → pile.release
@@ -481,6 +537,13 @@ flowchart TD
 
 | 状态机 | 状态 | 画面 |
 |---|---|---|
+| shelfTools | closed | !toolsPanel |
+| shelfTools | open | toolsPanel |
+| rail | idle | !railPanel !sorting !receipt |
+| rail | sort | railPanel sorting storePage |
+| rail | merge | railPanel !sorting storePage |
+| rail | scrap | railPanel !sorting storePage |
+| rail | result | railPanel receipt storePage |
 | browse | idle | !detail |
 | browse | peek | !detail |
 | browse | single | detail !pair |
@@ -528,6 +591,52 @@ stateDiagram-v2
   s_pair --> s_pair: replace
   s_pair --> s_single: drop
   s_pair --> s_idle: clear
+```
+
+## tableFlight
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_idle
+  s_idle --> s_landing: commit
+  s_idle --> s_returning: cancel
+  s_landing --> s_idle: settle
+  s_landing --> s_idle: interrupt
+  s_returning --> s_idle: settle
+  s_returning --> s_idle: interrupt
+```
+
+## pileMotion
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_closed
+  s_closed --> s_opening: open
+  s_opening --> s_open: arrive
+  s_opening --> s_closing: close
+  s_open --> s_closing: close
+  s_closing --> s_closed: settle
+```
+
+## runeMotion
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_idle
+  s_idle --> s_held: lift
+  s_idle --> s_landing: commit
+  s_held --> s_preview: aim
+  s_held --> s_landing: commit
+  s_held --> s_returning: cancel
+  s_preview --> s_held: leave
+  s_preview --> s_landing: commit
+  s_preview --> s_returning: cancel
+  s_landing --> s_held: lift
+  s_landing --> s_landing: commit
+  s_landing --> s_idle: settle
+  s_returning --> s_held: lift
+  s_returning --> s_landing: commit
+  s_returning --> s_idle: settle
 ```
 
 ## face
@@ -801,6 +910,43 @@ stateDiagram-v2
   [*] --> s_rest
   s_rest --> s_moving: wake
   s_moving --> s_rest: settle
+```
+
+## shelfTools
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_closed
+  s_closed --> s_open: open
+  s_open --> s_closed: close
+```
+
+## rail
+
+```mermaid
+stateDiagram-v2
+  [*] --> s_idle
+  s_idle --> s_idle: idle
+  s_idle --> s_merge: merge
+  s_idle --> s_scrap: scrap
+  s_idle --> s_sort: sort
+  s_merge --> s_idle: idle
+  s_merge --> s_merge: merge
+  s_merge --> s_scrap: scrap
+  s_merge --> s_sort: sort
+  s_merge --> s_result: made
+  s_scrap --> s_idle: idle
+  s_scrap --> s_merge: merge
+  s_scrap --> s_scrap: scrap
+  s_scrap --> s_sort: sort
+  s_sort --> s_idle: idle
+  s_sort --> s_merge: merge
+  s_sort --> s_scrap: scrap
+  s_sort --> s_sort: sort
+  s_result --> s_idle: idle
+  s_result --> s_merge: merge
+  s_result --> s_scrap: scrap
+  s_result --> s_sort: sort
 ```
 
 ## dock

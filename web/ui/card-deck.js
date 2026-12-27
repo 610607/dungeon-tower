@@ -1,6 +1,6 @@
 // Positions live in viewport space. A card keeps its spring (including velocity)
 // when its destination changes between a full face and a tucked reference.
-function createDeckMotion(stage,paint,quiet){
+function createDeckMotion(stage,paint,quiet,clamp,centerRect){
   const bodies=new Map();
   let frame,previous,finish;
   function measure(n){
@@ -71,7 +71,7 @@ function createDeckMotion(stage,paint,quiet){
         settle(b);continue;
       }
       present(b);
-      if(!frame)frame=CardKit.frame(step);
+      if(!frame)frame=CardKit.present.next(step);
     }
     if(!frame){const done=finish;finish=null;done?.()}
   }
@@ -121,6 +121,7 @@ function createDeckMotion(stage,paint,quiet){
     if(!frame){previous=now;step(now)}
   }
   function reset(){
+    CardKit.present.cancel(frame);frame=null;finish=null;
     for(const b of bodies.values())settle(b);
     bodies.clear();
   }

@@ -12,7 +12,7 @@ async function exercise(browser, [width, height]) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   assert(await p.evaluate(raw => window.__import(raw, 0), late)); await p.waitForTimeout(800);
   const wait = n => p.waitForTimeout(n), shot = async id => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `drop-${width}-${id}.png`) }); };
   const at = (sel, i = 0, u = .5, v = .45) => f.evaluate(([sel, i, u, v]) => { const r = document.querySelectorAll(sel)[i].getBoundingClientRect(); return [r.x + r.width * u, r.y + r.height * v]; }, [sel, i, u, v]);
@@ -20,16 +20,28 @@ async function exercise(browser, [width, height]) {
   await f.evaluate(() => { formation.hidden || closeFormation(); hand.entries = []; handTree = null; showDock();
     const piles = [...grid.querySelectorAll(':scope>.pile')].filter(n => !n.group.children?.length && n.group.keys.length > 3 && ['item', 'mob'].includes(catalog[n.group.keys[0]].kind)); piles[0].id = 'pa'; piles[1].id = 'pb';
     [...grid.querySelectorAll(':scope>.pile')].find(n => catalog[n.group.keys[0]].kind === 'glyph').id = 'pg'; }); await wait(300);
+  // 等战场收起、仓库移到终点再取坐标。
+  await f.evaluate(() => Promise.all(document.querySelector('#surface').getAnimations().map(a => a.finished)));
   // 悬停
   await p.mouse.move(...await at('#pa')); await wait(800);
   assert.equal((await state()).pile, 'warm', '悬停只预热');
   // 点开，抽一张进手牌，那一堆重新摊开
-  const n0 = await f.evaluate(() => document.querySelector('#pa').group.keys.length);
+  const [source, other] = await f.evaluate(() => ['#pa', '#pb'].map(id => document.querySelector(id).group.keys));
   await p.mouse.down(); await p.mouse.up(); await wait(500); assert.equal((await state()).pile, 'open');
   const dock = async () => f.evaluate(() => { const r = document.querySelector('#bench').getBoundingClientRect(); return [r.x + r.width / 2, Math.min(innerHeight - 12, r.y + r.height / 2)]; });
   const drag = async (from, to, stay = 0) => { await p.mouse.move(...from); await p.mouse.down(); await p.mouse.move(from[0], from[1] - 24, { steps: 4 }); await wait(120); await p.mouse.move(...to, { steps: 8 }); await wait(stay || 150); };
-  await drag(await at('.spreadRow>.tile', 1), await dock()); await p.mouse.up(); await wait(900);
-  let s = await state(); assert.equal(s.hand.length, 1, JSON.stringify(s)); assert.equal(s.pile, 'open', '抽完重新摊开'); assert(n0); await shot('reopen');
+  // 宽屏经过第二堆并停到摊开，最后仍放在手牌空位。窄屏直接放入。
+  if (width === 1280) {
+    await drag(await at('.spreadRow>.tile', 1), await at('#pb'));
+    await f.waitForFunction(() => drag?.revealed, null, { timeout: 5000 });
+    await p.mouse.move(...await dock(), { steps: 5 }); await wait(170);
+  } else await drag(await at('.spreadRow>.tile', 1), await dock());
+  await p.mouse.up();
+  await f.waitForFunction(() => desk.pile.state === 'open' && !drag, null, { timeout: 5000 });
+  await wait(400);
+  let s = await state(); assert.equal(s.hand.length, 1, JSON.stringify(s)); assert.equal(s.pile, 'open', '抽完重新摊开'); assert(source.includes(s.hand[0]));
+  // 入手后仓库的堆会重建。用实例编号检查归属，不沿用旧节点。
+  assert(await f.evaluate(k => ![...grid.querySelectorAll(':scope>.tile')].some(n => n.group?.keys.includes(k) || n.dataset.key === k), s.hand[0])); await shot('reopen');
   await p.keyboard.press('Escape'); await wait(500); assert.equal((await state()).pile, 'closed');
   // 拖手牌那一张停在另一堆上：摊开，松在一张上成堆
   const start = await at('#dock>.tile', 0, .5, .2);
@@ -37,11 +49,18 @@ async function exercise(browser, [width, height]) {
   await wait(600); assert.equal((await state()).pile, 'open', '停住摊开'); await shot('dwell');
   await p.mouse.up(); await wait(600);
   // 从仓库拖单张停到另一堆，松在成员上
-  await f.evaluate(() => { spread.close(true); hand.entries = [[...document.querySelector('#pa').group.keys][0]].concat([{ name: 'x', entries: document.querySelector('#pb').group.keys.slice(0, 3) }]); handTree = null; showDock(); }); await wait(500);
+  await f.evaluate(([a, b]) => { spread.close(true); // 测试准备只取未上阵实例，不能直接把已上阵的实例塞进存档。
+    const keys=[...a,...b].filter(k=>!isPlaced(k));
+    hand = { entries: [keys[0], { name: 'x', entries: keys.slice(1, 4) }] }; handTree = null; showDock(); }, [source, other]); await wait(500);
+  assert.equal((await state()).hand[1].entries.length, 3);
   // 手牌里的堆：停住摊开，插进第二张的左半边 → 排在它后面
   await f.evaluate(() => { mode = 'grid'; refreshStore(); }); await wait(500);
   const one = await f.evaluate(() => { const n = [...grid.querySelectorAll(':scope>.tile[data-key]')].find(n => !n.dataset.tool && !n.group && !hand.entries.flatMap(e => e.entries || e).includes(n.dataset.key) && catalog[n.dataset.key]?.kind !== 'glyph'); n.id = 'one'; return n.dataset.key; });
-  await drag(await at('#one'), await dock(), 400); await p.mouse.move(...await at('#dock>.pile'), { steps: 6 }); await wait(900);
+  await drag(await at('#one'), await dock(), 400);
+  await f.waitForFunction(() => desk.dock.state === 'raised', null, { timeout: 5000 });
+  await p.mouse.move(...await at('#dock>.pile'), { steps: 6 });
+  await f.waitForFunction(() => desk.pile.state === 'open' && document.querySelector('#dock .spreadRow:not(.folding)>.tile'), null, { timeout: 5000 });
+  await wait(450);
   assert.equal((await state()).pile, 'open', '手牌的堆停住摊开');
   await p.mouse.move(...await at('#dock .spreadRow>.tile', 1, .25, .4), { steps: 6 }); await wait(300); await shot('insert');
   await p.mouse.up(); await wait(700);
@@ -50,9 +69,11 @@ async function exercise(browser, [width, height]) {
   await f.evaluate(() => { mode = 'stacks'; refreshStore(); openFormation(0); }); await wait(700);
   await f.evaluate(() => { document.querySelector('#pg')?.removeAttribute('id'); const low = formation.getBoundingClientRect().bottom + 10;
     [...grid.querySelectorAll(':scope>.pile')].find(n => catalog[n.group.keys[0]].kind === 'glyph' && n.getBoundingClientRect().top > low).id = 'pg'; });
+  await f.locator('#pg').evaluate(n => n.scrollIntoView({block:'center'}));
+  await wait(450);
   const hole = await f.evaluate(() => { for (const n of document.querySelectorAll('#formation [data-kind=item].tile')) { const r = n.getBoundingClientRect(); for (let y = r.bottom - 1; y > r.bottom - 14; y -= 2) for (let x = r.left + 4; x < r.right; x += 3) if (socketHit(n, x, y, false)) return [x, y]; } });
   assert(hole); await f.evaluate(() => { window.said = []; new MutationObserver(() => said.push(document.querySelector('#notice').textContent)).observe(document.querySelector('#notice'), { childList: true }); }); await drag(await at('#pg'), hole, 300); await shot('runes');
-  assert.equal(await f.evaluate(() => drag.target?.type), 'blocked'); assert(await f.evaluate(() => said.includes(L.pileSocket)), '提示');
+  assert.equal(await f.evaluate(() => drag.target?.type), 'blocked'); assert(await f.evaluate(() => host.rail ? !said.includes(L.pileSocket) : said.includes(L.pileSocket)), '新牌桌拒收只用动效');
   await p.mouse.up(); await wait(500);
   assert.deepEqual(await f.evaluate(() => [desk.carry.state, desk.input.state, desk.trade.state]), ['idle', 'idle', 'idle']);
   assert.deepEqual(errors, []); console.log(width + '×' + height, 'ok'); await p.close();

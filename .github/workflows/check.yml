@@ -25,6 +25,7 @@ jobs:
         with:
           workspaces: core
       - run: pip install pillow
+      - run: npm ci --prefix web/pixi --ignore-scripts
       - run: node playtest/manifest.js --remote
       - run: node --check web/core.js
       # 文字的 AI 腔检查（#160）：规则 playtest/zh-lint.json，判错的进 zh-lint-waivers.json
@@ -58,6 +59,7 @@ jobs:
         with:
           workspaces: core
       - run: pip install pillow
+      - run: npm ci --prefix web/pixi --ignore-scripts
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/art-party.js
       - run: node playtest/art-battle.js
@@ -84,6 +86,7 @@ jobs:
         with:
           workspaces: core
       - run: pip install pillow
+      - run: npm ci --prefix web/pixi --ignore-scripts
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/table-suite.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。

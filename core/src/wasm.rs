@@ -380,10 +380,13 @@ pub fn call(req: &str) -> String {
         let name = r["name"].as_str().unwrap_or("");
         match op {
             "step" => {
+                // 手动编辑只在当前步进批次让自动镶嵌让位，不写入玩家设置。
+                g.editing_sockets = r["editingSockets"].as_bool().unwrap_or(false);
                 let dt = Fx::from_f64(r["dt"].as_f64().unwrap_or(0.1));
                 for _ in 0..r["n"].as_u64().unwrap_or(1) {
                     g.step(dt);
                 }
+                g.editing_sockets = false;
                 "{\"ok\":true}".to_string()
             }
             "state" => full(gi, g),

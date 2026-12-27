@@ -41,8 +41,16 @@ const cardBridge=(()=>{
     dirty=true;back.focus();
     return true;
   }
+  function plain(markup){
+    const fragment=document.createElement("template");
+    fragment.innerHTML=markup.replace(/<br\s*\/?>/gi," ");
+    return fragment.content.textContent;
+  }
   const api={
-    game:G,key,save,open,fmt:nf,seconds:rt,
+    carrying:on=>document.body.classList.toggle("table-carry",on),
+    detail:on=>document.body.classList.toggle("table-detail",on),
+    editing:on=>document.body.classList.toggle('rail-editing',on),
+    rail:!new URLSearchParams(location.search).has("legacyTable"),game:G,key,save,open,fmt:nf,seconds:rt,
     need:route=>TAB_FEAT[route]?featNeedText(TAB_FEAT[route]):"",
     canDress:(kind,uid)=>!!defaultLook(kind,findAny(kind,uid)),
     portrait(kind,uid){
@@ -74,7 +82,27 @@ const cardBridge=(()=>{
       if(r.ok){raidSpeed=ui.speed;setSpeed(1);setFloor(0)}
       return r;
     },
-    text:t,skill:id=>t("skill."+id),skillText,
+    text:t,skill:id=>t("skill."+id),
+    // 牌桌与图鉴共用效果句、掉落来源、人物外观。只跨窗口传纯文字。
+    wardrobeModel,previewActor:dolls.preview,
+    cast(){
+      const kinds=["novice","priest","hunter","mage","knight","bounty"];
+      return dolls.company.map(({name,job,hair,dress},i)=>({
+        name,job,hair,dress,look:dolls.appearance({id:i+1,kind:kinds[i%kinds.length]},S().seed)
+      }));
+    },
+    specDescription,
+    roster:{
+      where:whereFrom,portrait:portraitOf,name:advName,
+      say:(...args)=>plain(sayText(...args)),
+      ability:(...args)=>plain(kindAbility(...args)),
+      act:(...args)=>plain(actText(...args)),
+      line:(o,line)=>[2,1,0].map(p=>plain(posText(p,slotEff(slotOf(line,p),p),o,true))).join(" · ")
+    },
+    skillText(id){
+      // 技能说明的关键词原本带有悬浮提示，牌桌和确认框只接收可读文字。
+      return plain(skillText(id));
+    },
     get paused(){return ui.paused},pause(value){ui.paused=value;dirty=true},
     get speed(){return ui.speed},speedTo:setSpeed,
     available:route=>!TAB_FEAT[route]||G.featOpen(TAB_FEAT[route]),

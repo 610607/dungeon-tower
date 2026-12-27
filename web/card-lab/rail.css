@@ -1,0 +1,273 @@
+#tableRail{z-index:16;position:relative;flex:none;border-top:2px solid #866042;background:linear-gradient(#372633,transparent)}
+#tableRail::before{content:"";position:absolute;inset:0 0 -200px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 65% 60% at 50% 8%,#763b284f,transparent)}
+#tableRail nav{justify-content:center;gap:clamp(4px,2vw,22px)}
+#tableRail button{padding:4px 10px;min-height:38px;min-width:38px;font-size:15px;color:#d4bcc1;border-color:transparent;background:none}
+#tableRail [aria-pressed=true]{color:#ffda92;border-color:#e7a264}
+#tableRail .railActions{text-align:center;color:#f5cf9e;font-size:14px;padding:2px 4px 6px}
+#tableRail [role=status]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:23px}
+#tableRail .railCommit{color:#ffde98;border:1px solid #98623a;background:#4b2b25}
+#tableRail .railDone{color:#ffd688}
+#tableRail :disabled{opacity:.45}
+.railTable:has(#read:not([hidden])) #tableRail{visibility:hidden}
+main.railTable.handRest #bench[data-rest]::before{background:none;box-shadow:none}
+.railTable #formation .railPick,.railTable #dock>.tile.railPick,.railTable #grid .railPick{outline:2px solid #ffcb75;outline-offset:2px;filter:drop-shadow(0 0 6px #e7aa56)}
+.railTable #dock>.tile.railPick{translate:0 -4px}
+main.railTable.handRest:has(#tableRail:not([data-state=idle])) #bench:not(.bare){--base:var(--hand-full)}
+.railTable.handRest #bench[data-rest=low] #dock>.tile{rotate:var(--angle,0deg);translate:0 var(--bow,0px)}
+.railTable #bench>*{transition:var(--motion-bench-lift)}
+.railTable #grid:not([hidden]){grid-template-columns:repeat(auto-fill,minmax(clamp(68px,20vw,92px),1fr));gap:14px 9px;padding-inline:10px}
+.railTable #grid>.tile{width:100%;max-width:98px;justify-self:center}
+@media(max-width:480px){.railTable #grid:not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))}#tableRail button{font-size:14px;padding-inline:7px}}
+@media(max-height:520px){#tableRail button{min-height:27px;font-size:13px}main.railTable.handRest:has(#tableRail:not([data-state=idle])) #bench{--hand-card:48px;--hand-full:89px}}
+@media(prefers-reduced-motion:reduce){.railTable #bench>*{transition:none}}
+#tableRail #forgeToggle{margin-right:auto;color:#f5cc8a;font-weight:normal}
+#tableRail #forgeToggle:before{content:"";display:inline-block;width:20px;height:15px;margin-right:6px;background:#e2ab6c;clip-path:polygon(0 0,100% 0,100% 35%,78% 35%,65% 55%,65% 74%,81% 74%,81% 100%,20% 100%,20% 74%,34% 74%,34% 55%,15% 35%,0 35%)}
+
+/* 战位、仓库和工坊共用一张桌面，各自的标题始终留在桌上。 */
+main.railTable{background:radial-gradient(ellipse at 50% 68%,#254144,#111b26 59%,#0d0c1a 88%);--bar:var(--width);isolation:isolate}
+.railTable .treasury,.railTable>header,.railTable #storeTools{
+  box-sizing:border-box;width:100%;padding:0 max(6px,calc((100% - var(--width))/2));margin:0;
+  display:flex;align-items:center;gap:5px;flex:none;min-height:40px;
+  background:linear-gradient(#211e2d,#151523);border-bottom:1px solid #7a5a40
+}
+.railTable .treasury #battleToggle{order:-2;margin:0;box-shadow:none;font-size:16px;color:#ffe1a1}
+.railTable .treasury button{padding:0 4px;min-height:36px;min-width:36px}
+.railTable .treasury #deskUndo{margin-left:auto}
+.railTable #deskUndo:disabled{color:#90819a}
+.railTable .treasury #trail{display:contents}
+.railTable .treasury #trail>:not(.townLink,.cityQuick:not(.wideOnly)){display:none}
+.railTable .treasury #trail button{font-size:inherit;padding:0 3px}
+.railTable .treasury #trail .townLink{color:#fbce8e}
+.railTable .fieldAnchor{
+  height:auto;background:linear-gradient(180deg,#16102144,#171528 96%),url("HALL_IMAGE") center 47%/cover;
+  image-rendering:pixelated;z-index:3
+}
+.railTable #formation:not([hidden]){position:relative;--unit:clamp(36px,min(12vw,8.2dvh),76px);padding-block:8px 10px}
+.railTable #formation::before{display:none}
+.railTable .fieldAnchor:has(#formation:not([hidden])){box-shadow:0 2px #9d784c,0 5px #251c25;margin-bottom:5px}
+.railTable>header{background:linear-gradient(#302535,#191928);border-top:2px solid #ab7d51;box-shadow:0 4px 6px #08081380;z-index:2;flex-direction:row;flex-wrap:nowrap;justify-content:flex-start}
+.railTable #storeToggle,.railTable #storeMenu,.railTable #types button{border:none;box-shadow:none;background:none;min-height:36px;min-width:36px;padding:0 5px}
+.railTable #storeToggle{font-size:16px;color:#ffdf9e;margin-right:auto}
+.railTable :is(#battleToggle,#storeToggle)::after{content:"▾";font-size:12px;margin-left:6px}
+.railTable :is(#battleToggle,#storeToggle)[aria-expanded=false]::after{content:"▴"}
+.railTable #types{padding:0;margin:0;gap:1px;border:0}
+.railTable #types .active{color:#ffdf95;text-shadow:0 1px 5px #e7ac3d88}
+.railTable #storeMenu{color:#f2cd8f;border-left:1px solid #957242;padding-inline:9px}
+.railTable #storeTools[hidden]{display:none}
+.railTable #storeTools{flex-wrap:wrap;justify-content:space-between}
+.railTable #storeTools #trail{min-height:36px;flex:1 1 330px;min-width:0;margin:0;font-size:14px;gap:4px;padding:0;scrollbar-width:none}
+.railTable #storeTools #trail button{min-height:36px;font-size:14px}
+.railTable #storeTools .lookup{flex:1 1 80px;max-width:240px}
+.railTable #surface{background:repeating-linear-gradient(45deg,#ffffff04 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,#0001 0 1px,transparent 1px 4px);box-shadow:inset 0 -28px 42px #080f1b66}
+.railTable #surface::before{content:"";position:absolute;pointer-events:none;inset:0 2px;border-inline:1px dashed #c0ac7461}
+.railTable #shelf{scrollbar-gutter:auto}
+.railTable #grid:not([hidden]){padding:17px 10px 30px;gap:17px 8px}
+.railTable #grid>.tile.pile{margin-bottom:0}
+.railTable #grid>.pile>span{display:none}
+.railTable :is(#grid,#dock)>.pile[data-count]:not(.unpacked,.taken,.vacant)::before{
+  content:attr(data-count);position:absolute;top:-11px;right:-5px;z-index:3;background:#271e2a;border:1px solid #ebb45f;
+  color:#ffda94;border-radius:16px;font-size:12px;min-width:17px;padding:0 1px;line-height:16px;opacity:1;pointer-events:none
+}
+.railTable #grid>h3{color:#cbbaa1;font-size:14px}
+.railTable #tableRail{background:linear-gradient(#322332,#201925);box-shadow:0 -2px #906849,0 -5px #15111d;border:0}
+.railTable #tableRail>nav{padding:0 max(8px,calc((100% - var(--width))/2));gap:4px}
+#tableRail #forgeToggle{font-size:16px;text-align:left;color:#ffda97;padding-left:0}
+#tableRail #forgeToggle:after{content:"▴";font-size:12px;margin-left:7px}
+#tableRail #forgeToggle[aria-expanded=true]:after{content:"▾"}
+#tableRail [data-rail=plans]{border-left:1px solid #765145}
+.railTable #bench{background:linear-gradient(#201925,#151524 65%,#0e1320);width:100%}
+.railTable.handRest #dock>.tile{margin-inline:calc(var(--hand-card)*-.05)}
+@media(max-width:720px){
+  main.railTable{--width:100%;--hand-card:clamp(56px,17vw,76px)}
+  .railTable .treasury{font-size:13px;gap:1px}
+  .railTable .treasury #deskUndo{display:none}
+  .railTable .treasury #trail .townLink{margin-left:auto}
+  .railTable .treasury>span:not(.rates){min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .railTable header{gap:2px}
+  .railTable #grid:not([hidden]){padding-inline:16px}
+  .railTable #storeTools #trail{flex-basis:100%}
+  .railTable #storeTools{padding-bottom:4px}
+}
+@media(max-width:370px){
+  .railTable #types button,.railTable #storeMenu,.railTable #storeToggle{font-size:13px;padding-inline:3px}
+  .railTable .treasury #battleToggle{font-size:14px}
+}
+@media(max-height:540px){
+  .railTable #formation:not([hidden]){--unit:36px;--side:30px;padding-block:2px}
+  .railTable .treasury,.railTable>header{min-height:32px}
+  .railTable.toolsOpen .fieldAnchor{display:none}
+}
+.railTable .treasury button{flex:none}
+.railTable .treasury .balance{white-space:pre;line-height:16px;font-size:12px;flex-shrink:0}
+.railTable #formation .defenders>.tile{min-width:0}
+.railTable #formation .defenders{padding-inline:2px}
+.railTable #formation .encounters{padding-right:3px}
+.railTable.handRest #dock{gap:4px;padding-inline:13px}
+main.railTable.handRest #bench[data-rest=low]:not(.bare){--base:calc(var(--hand-card)*.79 + 9px);--show:var(--base)}
+main.railTable.handRest #bench[data-rest=raised]:not(.bare){--base:calc(var(--hand-card)*.79 + 9px)}
+main.railTable.handRest:has(#tableRail:not([data-state=idle])) #bench[data-rest=raised]:not(.bare){--base:var(--hand-full)}
+#tableRail .railRecipe:not([hidden]){display:flex;align-items:center;justify-content:safe center;gap:8px;overflow:auto hidden;scrollbar-width:thin;padding:6px}
+#tableRail .railRecipe>*{width:clamp(43px,min(15vw,8dvh),84px);aspect-ratio:144/195;flex:none;box-sizing:border-box;padding:0;border:0}
+#tableRail .railRecipe canvas{position:static;display:block;width:100%;height:100%;image-rendering:pixelated}
+#tableRail .railRecipe>canvas{height:auto;width:clamp(43px,min(15vw,8dvh),84px)}
+#tableRail .railRecipe>.materialSlot{display:grid;place-items:center;color:#ac806a;border:1px dashed #90644f;background:linear-gradient(#17101c,#2b1820);font-size:20px}
+@media(max-width:480px){
+  .railTable .treasury{gap:2px;padding-inline:3px}
+  .railTable .treasury button{padding-inline:1px}
+  .railTable .treasury .balance{font-size:11px}
+  .railTable.handRest #dock>.tile{margin-inline:calc(var(--hand-card)*-.084)}
+  .railTable .treasury .townLink{margin-left:auto}
+}
+@media(max-width:379px){
+  .railTable .treasury #trail .cityQuick{display:none}
+  .railTable .treasury{font-size:12px;gap:1px}
+  .railTable .treasury .balance{font-size:10px}
+}
+@media(max-height:540px){#tableRail .railRecipe:not([hidden]){display:none}}
+.railTable #tableRail .receiving,.railTable #storeToggle.receiving{box-shadow:inset 0 -2px #f7be71;background:#82583944}
+.railTable #grid>.tile:focus-visible{outline:2px solid #f4c073}
+@media(prefers-reduced-motion:no-preference){
+  .railTable #storeTools:not([hidden]),#tableRail .railActions:not([hidden]){animation:var(--motion-tools-in)}
+
+}
+/* 抬牌时工具栏随牌沿上移，不让卡面截获按钮。 */
+main.railTable.handRest:has(#bench[data-rest=raised]:not(.bare)) #tableRail{
+  translate:0 calc(var(--hand-card)*.79 + 9px - var(--hand-full));
+}
+main.railTable.handRest:has(#bench[data-rest=raised]:not(.bare)) #tableRail:not([data-state=idle]){translate:none}
+main.railTable.handRest:has(#bench.bare[data-rest=low]) #tableRail{visibility:hidden}
+main.railTable.handRest #bench[data-rest=raised]::before{inset:0;pointer-events:none}
+.railTable #grid>.emptyShelf{grid-column:1/-1;display:grid;justify-self:center;gap:12px;margin-top:clamp(18px,9vh,90px);padding:18px 26px;align-content:center;color:#baaeb8;text-align:center;background:none;border:0;box-shadow:none;font-size:15px}
+.emptyShelf strong{font-weight:normal;font-size:20px;color:#ffe2a3}
+.emptyShelf span:last-child{padding:12px 18px;border-block:1px solid #93755385;color:#ffdc9e}
+.railTable #formation:not([hidden]){--side:clamp(34px,calc(var(--unit)*.84),58px)}
+.railTable #tableRail{transition:var(--motion-bench-shift)}
+@media(prefers-reduced-motion:reduce){.railTable #tableRail{transition:none}}
+@media(max-width:480px){.railTable .treasury{padding-inline:5px;gap:3px}.railTable .treasury button{min-width:30px;padding-inline:2px}}
+body:has(.railTable) .reviewFan:has(>canvas:nth-child(5):last-child) canvas{width:min(calc(20% - 3px),17vh,110px);margin:0 1px}
+main.railTable.handRest #bench:not(.bare)[data-rest=raised]::before{
+  inset:calc(var(--base) - var(--show)) 0 0;
+  background:linear-gradient(#201925,#151524 65%,#0e1320);
+}
+.railTable:has(#read:not([hidden])) .emptyShelf{visibility:hidden}
+/* 详情与比较共用一个坐标系，标题和换上按钮由当前状态独占。 */
+.railTable:has(#read:not([hidden])) #surface{isolation:auto}
+.railTable #read .fullCard{width:min(72vw,312px,93cqh * var(--shape))}
+.railTable #read:has(.fullCard+.fullCard) .fullCard{width:min(46vw,298px,94cqh * var(--shape))}
+.railTable #detailNav{position:fixed;left:10px;top:3px;z-index:94;gap:5px}
+.railTable #detailNav button,.railTable .inspectMore{color:#f6dba6;background:transparent;min-height:36px;border:0;padding:3px 8px}
+.railTable .inspectMore{top:3px;bottom:auto}
+.railTable #difference:not([hidden]){top:42px;max-width:calc(100vw - 20px);white-space:normal;justify-content:center}
+.railTable #difference .swapIn{flex:none}
+.morphFan .railTable :is(#bench,#shelf .spreadRow){opacity:max(0,1 - 2 * var(--runeFold));pointer-events:none;translate:0 calc(46px * var(--runeFold))}
+.morphFan .railTable #shelf .spreadRow *{pointer-events:none!important}
+.morphFan .railTable #runeFan{display:flex!important;opacity:min(1,2 * var(--runeFold));transform:translateY(calc((1 - var(--runeFold)) * 66px))}
+.railTable #runeFan{display:flex;position:fixed;z-index:96;bottom:0;left:50%;translate:-50% 0;box-sizing:border-box;max-width:100%;width:min(100%,720px);padding:21px 16px 20px;align-items:center;gap:7px;overflow:auto hidden;scrollbar-width:thin;touch-action:none;min-height:110px}
+.railTable #runeFan[hidden],.railTable #detailNav[hidden]{display:none}
+#runeFan>.tile{flex:none;width:clamp(57px,min(23vw,13dvh),104px);touch-action:none}
+#runeFan>.bundle::after{content:attr(data-count);position:absolute;top:-9px;right:-4px;border:1px solid #dbaf69;background:#191624;color:#ffe6aa;border-radius:16px;min-width:19px;line-height:19px;font-size:13px;pointer-events:none}
+#runeFan>.chosen{outline:2px solid #ffd584;translate:0 -5px}
+.railTable:has(#runeFan:not([hidden])) #choice:not([hidden]){position:fixed;top:3px;bottom:auto;left:50%;right:auto;translate:-50% 0;z-index:98;background:#131220;white-space:nowrap}
+.railTable:has(#runeFan:not([hidden])) #choice small{display:none}
+.railTable:has(#choice:not([hidden])) #detailNav button+button{visibility:hidden}
+@media(max-width:380px){.railTable #difference:not([hidden]){font-size:11px;gap:3px}}
+#runeFan>.bundle::before{content:"";position:absolute;inset:1px;border-radius:4px;box-shadow:2px -3px #1c2138,3px -4px #b8acd9,5px -6px #141522,6px -7px #776891;z-index:-1}
+#runeFan .tile{rotate:var(--tilt,0deg)}
+#runeFan .tile:nth-child(4n+1){--tilt:-3deg}
+#runeFan .tile:nth-child(4n){--tilt:3deg}
+.railTable:has(#runeFan:not([hidden])) #choice:not([hidden]){left:58%}
+#runeFan .runeLanding{opacity:0}
+canvas.runeAside{position:fixed;z-index:607;pointer-events:none;image-rendering:pixelated;translate:-50% -50%}
+body>.spreadRow{position:fixed;z-index:85}
+body>.spreadRow>.tile{position:absolute;width:var(--card);margin:0;touch-action:none}
+.railTable #read .fullCard{transform-origin:center}
+.deckHero.railFace .leafBadge{left:10%;top:14%;font-size:5.6cqw;max-width:78%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.railTable #formation .tile[data-kind]{aspect-ratio:144/196}
+
+/* 详情浮在原桌上。保留战位、候选和仓库的测量坐标。 */
+main.railTable:has(#read:not([hidden])) :is(header,#storeTools,#formation,#trail){visibility:visible;filter:none}
+main.railTable:has(#read:not([hidden])) :is(header,#storeTools){opacity:.25;pointer-events:none}
+main.railTable:has(#read:not([hidden])) .treasury{visibility:hidden;opacity:0;pointer-events:none}
+main.railTable:has(#read:not([hidden])) .fieldAnchor{opacity:.42}
+main.railTable:has(#read:not([hidden])) #trail button:first-child{position:static;visibility:hidden}
+main.railTable #surface:has(#read:not([hidden])) #shelf{display:block;overflow:hidden}
+main.railTable #surface:has(#read:not([hidden])) #shelf::before{content:none}
+main.railTable #surface:has(#read:not([hidden])) #grid{filter:none;opacity:.18;padding-bottom:30px}
+main.railTable #surface:has(#read:not([hidden])) #grid.grid>.tile{max-width:98px}
+main.railTable:has(#read:not([hidden])) :is(#grid,#formation,#dock)>.selected,
+main.railTable:has(#read:not([hidden])) #formation .selected{visibility:hidden}
+.railTable #read .fullCard:only-child{translate:0 calc(var(--focusLift,0px) * (var(--runeFold,0) - 1))}
+.railTable:has(#read[hidden]) .inspectMore{display:none}
+
+#court{position:fixed;inset:0;margin:0;border:0;padding:0;max-width:none;max-height:none;width:100%;height:100dvh;background:transparent;overflow:hidden}
+#court::backdrop{background:transparent}
+#plans.cityGroups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-width:410px;margin-inline:auto;padding:5px 15px 19px}
+#plans.cityGroups .cityGroup{grid-column:1/-1;color:#d9b079;font-size:15px;text-align:left;margin:6px 0 0}
+#plans.cityGroups>.tile{width:100%;min-width:0;max-width:104px}
+
+.railTable:not(.inTown) :is(.townTitle,#townArea),.railTable.inTown :is(#storeMenu,#types),.railTable.inTown #storeToggle::after{display:none!important}
+.railTable.inTown>header{display:grid;grid-template-columns:1fr auto 1fr;padding-inline:12px}
+.railTable.inTown #townArea{justify-self:end;color:#b6a5bd}
+.railTable.inTown .townTitle{font-size:15px;font-weight:500;color:#edc17d}
+.railTable.inTown #shelf{background:radial-gradient(ellipse at 50% 15%,#31283b,#161323 65%)}
+#plans.cityGroups .cityGroup{display:flex;align-items:center;gap:10px;color:#e9bd81;font-size:14px;margin:9px 0 1px}
+#plans.cityGroups .cityGroup::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#77503888,transparent)}
+body:has(#court[open]) #folio,body:has(#court[open]) #folio::backdrop{visibility:hidden}
+
+/* 差值作为完整词组换行，保留手指可点的换上区域。 */
+.railTable #difference:not([hidden]){
+  width:max-content;flex-wrap:wrap;gap:4px 12px;padding:5px 9px;box-sizing:border-box
+}
+.railTable #difference>span{white-space:nowrap}
+@media(max-width:530px){
+  .railTable #difference:not([hidden]){font-size:13px;gap:4px 10px}
+  .railTable #difference:has(.swapIn){padding-right:64px;min-height:48px}
+  .railTable #difference .swapIn{position:absolute;right:2px;top:50%;transform:translateY(-50%)}
+  .railTable #detailNav button{padding-inline:4px;font-size:14px}
+}
+
+/* 双牌与差值共用一条中线；基准转移时两列不交换位置。 */
+.railTable #read:has(.fullCard+.fullCard){align-items:flex-start;gap:8px}
+.railTable #read:has(.fullCard+.fullCard) .fullCard{width:var(--pairWidth);transition:var(--motion-pair-base)}
+.railTable .pairRoles:not([hidden]){
+  position:fixed;z-index:92;left:50%;transform:translateX(-50%);display:flex;gap:8px;
+  background:linear-gradient(90deg,transparent,#100e1dd9 15% 85%,transparent)
+}
+.pairRoles button{flex:1;min-height:36px;padding:0;border:none;background:none;color:#c5bbce;font-size:14px;text-shadow:1px 2px #100c1b}
+.pairRoles button[aria-pressed=true]{color:#ffdb97}
+.pairRoles::after{content:"";position:absolute;bottom:1px;left:calc(12.5% - 1px);width:calc(25% - 2px);height:2px;background:#ffd18a;box-shadow:0 0 6px #ffb44788;transition:var(--motion-pair-marker);pointer-events:none}
+.pairRoles.rightBase::after{transform:translateX(calc(200% + 8px))}
+.railTable #difference:not([hidden]){pointer-events:auto;background:#151120ed;border:none;border-radius:0}
+@media(max-width:530px){
+  .railTable #difference:not([hidden]){display:grid;grid-template-columns:1fr 1fr;justify-items:center;min-height:48px}
+  .railTable #difference:not([hidden]):has(span:only-of-type){grid-template-columns:1fr}
+  .railTable #difference .swapIn{right:4px}
+}
+@media(max-width:360px){
+  .railTable:has(.pairRoles:not([hidden])) :is(.inspectMore,#detailNav button){font-size:12px;padding-inline:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  .railTable .pairRoles::after,.railTable #read:has(.fullCard+.fullCard) .fullCard{transition:none}
+}
+
+.railTable .pairRoles .inspectMore{position:absolute;top:0;width:36px;min-height:36px;padding:0;font-size:12px;color:#e6ccb2}
+.railTable .pairRoles .leftMenu{right:calc(50% + 4px)}
+.railTable .pairRoles .rightMenu{right:0}
+.railTable .pairRoles [aria-pressed]{margin-right:36px;padding-left:clamp(0px,9vw - 26px,36px)}
+.railTable .pairRoles::after{left:calc(12.5% - 1px - (36px - clamp(0px,9vw - 26px,36px))/2)}
+.railTable #difference:not([hidden]){left:50%}
+@media(min-width:560px) and (max-height:510px){
+  .railTable:has(.pairRoles:not([hidden])) #detailNav{display:flex;flex-direction:column;align-items:flex-start;top:12%;left:1vw;background:#151120de}
+  .railTable #difference:not([hidden]){left:auto;right:1vw;transform:none;flex-direction:column;gap:7px;font-size:13px;max-width:130px}
+  .railTable .pairRoles [aria-pressed]{font-size:12px;padding-left:0}
+  .railTable .pairRoles::after{left:calc(12.5% - 19px)}
+}
+/* 合成收据保留原槽位的中心。只有成品放大，选料和确认按钮不跟着放大。 */
+#tableRail[data-state=result] .railRecipe>.forgeReceipt{
+  width:clamp(54px,min(21vw,11dvh),96px);
+  isolation:isolate
+}
+#tableRail .forgeReceipt:before{
+  content:"";position:absolute;inset:-6% -28%;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse,var(--ink),transparent 70%);opacity:.32
+}

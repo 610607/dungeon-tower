@@ -1,0 +1,19 @@
+
+header{position:relative;max-height:21dvh;aspect-ratio:390/158}header img{object-position:0 6%}#view{background:radial-gradient(ellipse at 50% 24%,#342535,#131221 75%)}#tree{padding:12px 14px 28px}.group{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 auto}.anchor{position:relative;aspect-ratio:144/195}.route{grid-template-columns:repeat(3,1fr);gap:17px 24px;max-width:354px}.route .anchor:nth-child(4){grid-area:2/3}.route .anchor:nth-child(5){grid-area:2/2}.route .anchor:nth-child(6){grid-area:2/1}.route .anchor:nth-child(-n+2):after,.route .anchor:nth-child(4):after,.route .anchor:nth-child(3):after{content:"";position:absolute;width:24px;height:8px;top:50%;left:100%;background:#bc8758;clip-path:polygon(0 40%,38% 40%,38% 0,66% 50%,38% 100%,38% 60%,0 60%)}.route .anchor:nth-child(4):after{left:-24px;transform:rotate(180deg)}.route .anchor:nth-child(3):after{top:calc(100% + 4px);left:calc(50% - 12px);transform:rotate(90deg);width:24px}.here:before{content:"";position:absolute;inset:-2px;box-shadow:0 0 14px #ffc85766;border:1px solid #e5b366;border-radius:5px}.sectionTitle{display:flex;align-items:center;gap:10px;color:#e5b477;font-size:14px;margin:17px 0 9px}.sectionTitle:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#855434,transparent)}nav span{font-size:13px}.trio{grid-template-columns:repeat(3,1fr);gap:16px}.group:not(.route){padding:0 3px}.trio .anchor{max-width:94px;width:100%;justify-self:center}.paper.flying{touch-action:none}.cost:disabled{cursor:default}.cost.second{left:50%;width:47%}.cost.split{width:47%}.cost[hidden]{display:none}
+.route.hasCamps{position:relative;isolation:isolate}
+.route.hasCamps>.anchor:nth-child(4){grid-area:3/3}
+.route.hasCamps>.anchor:nth-child(5){grid-area:3/2}
+.route.hasCamps>.anchor:nth-child(6){grid-area:3/1}
+.route.hasCamps>.anchor:nth-child(3):after{display:none}
+.route .branch{grid-area:2/1/3/4;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:72%;padding:8px 0 0;margin-left:1%;position:relative}
+.route .branch.border{margin-left:8%}
+.route .branch>.anchor{grid-area:auto}
+.route .branch>.anchor:after{display:none}
+.route .branch>.anchor.activeCamp:before{content:"";position:absolute;inset:-2px;border:1px solid #fac875;box-shadow:0 0 12px #ffb44652;border-radius:4px}
+.route .branch>.anchor.activeCamp:after{content:"";position:absolute;display:block;width:7px;height:7px;top:auto;bottom:-5px;left:calc(50% - 4px);background:#ffcf79;transform:rotate(45deg);clip-path:none}
+.route svg{z-index:-1;overflow:visible}
+.route .anchor{z-index:1}
+.route>.anchor:nth-child(-n+3){z-index:2}
+.route .branch{z-index:1}
+.route .branch .anchor{z-index:auto}
+.route.hasCamps+.sectionTitle{margin-top:13px}

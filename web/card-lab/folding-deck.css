@@ -33,9 +33,9 @@
 .wing.right{left:calc(50% + var(--card)/2 - 7px)}
 .wing>div{display:flex;position:relative;overflow-x:auto;gap:4px;padding:6px 2px;scrollbar-width:none;max-width:min(35vw,392px)}
 #folio .wing .tile{flex:none;width:min(11vw,126px);touch-action:pan-x}
-.deckRail.retract,.wing[inert]{opacity:0;pointer-events:none;transition:opacity .16s}
-.wing>span{display:block;animation:revealLink .35s both}
-@keyframes revealLink{0%,42%{opacity:0}100%{opacity:1}}
+.deckRail.retract,.wing[inert]{opacity:0;pointer-events:none;transition:var(--motion-retract)}
+.wing>span{display:block;animation:var(--motion-reveal-link)}
+
 .deckRail{display:flex;width:min(100%,1040px);overflow:auto;gap:clamp(6px,1.3vw,18px);padding:26px 16px 12px;scrollbar-width:none;justify-content:safe center;scroll-padding:0 12px}
 #folio .deckRail .tile{width:var(--small);flex:none;touch-action:pan-x}
 .deckRail .chosen{filter:drop-shadow(0 0 5px #ffe79eab)}
@@ -73,20 +73,20 @@
 #folio .deckHero,#folio .wing .tile,#folio .deckRail .tile{touch-action:none}
 #folio .deckHero>canvas{cursor:grab;pointer-events:auto}
 #folio .deckHero:has(.leafContent textarea){touch-action:pan-y}
-#folio>#dock{position:fixed;bottom:0;left:0;width:100%;z-index:90;background:linear-gradient(transparent,#171024 22%,#100c19 94%);animation:handIn .16s ease-out}
-#folio>#marker{z-index:100}
+:is(#folio,#court)>#dock{position:fixed;bottom:0;left:0;width:100%;z-index:90;background:linear-gradient(transparent,#171024 22%,#100c19 94%);animation:var(--motion-hand-in)}
+:is(#folio,#court)>#marker{z-index:100}
 #folio.showHand .deckRail{opacity:0;pointer-events:none}
 #folio.showHand .deckStage{filter:brightness(.64)}
 #folio.showHand output{z-index:110;pointer-events:none}
 #folio .folioSource{filter:brightness(.58)}
-#folio .deckRail{transition:opacity .14s}
-@keyframes handIn{from{opacity:.15}to{opacity:1}}
+#folio .deckRail{transition:var(--motion-rail-fade)}
+
 #folio{user-select:none;-webkit-user-select:none}
 #folio textarea{user-select:text;-webkit-user-select:text}
 #folio .deckHero:has(.scrollable,textarea){touch-action:auto}
 #folio .deckHero>canvas,#folio .leafBadge,#folio .leafContent{touch-action:none}
 #folio .leafContent.scrollable,#folio .leafContent:has(textarea){touch-action:pan-y}
-@media(prefers-reduced-motion:reduce){#folio>#dock{animation:none}}
+@media(prefers-reduced-motion:reduce){:is(#folio,#court)>#dock{animation:none}}
 #folio.civic .deckTabs{visibility:hidden;height:0}
 #folio.civic .wing>span:empty{display:none}
 #folio.civic .deckTop span{color:#cca998}

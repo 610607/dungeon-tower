@@ -56,13 +56,13 @@ function createShelfRange(scroller,field){
   const fade=parseFloat(getComputedStyle(scroller).getPropertyValue("--hand-fade"))||0;
   function measure(){
     // 收起时保留已拉出的距离，下一次滚动结束只回收已离开视野的余量。
-    const next=field.hidden?Math.max(0,inset-scroller.scrollTop):field.offsetHeight+24;
+    // 新桌面将战场放在独立行，仓库滚动区始终从零开始。
+    const next=host?.rail?0:field.hidden?Math.max(0,inset-scroller.scrollTop):field.offsetHeight+24;
     if(next===inset)return;
     const y=scroller.scrollTop-inset;
     const atStart=inset>0&&scroller.scrollTop===0;
     inset=next;
-    scroller.style.setProperty("--field-space",inset+"px");
-    scroller.scrollTop=atStart?0:inset+y;
+    CardKit.present.layout.inset(scroller,inset,atStart,y);
   }
   scroller.addEventListener("scrollend",()=>{if(field.hidden)measure()});
   return {measure,fade,get covered(){return covered()},get position(){return scroller.scrollTop-inset},

@@ -2,7 +2,7 @@
 // 摊在桌上的牌（holding）还没进仓库：仓库不画它们。收下是一次转换：离开桌面、出现在仓库里自己的位置，同一步发生，
 // 飞行只是把同一张牌从旧位置带到新位置。
 const loot=(()=>{
-  const machine=desk.loot,T=txt.labels.chest,CAP=16,SIDE=340;
+  const machine=desk.loot,T=txt.labels.chest,CAP=16;
   const holding=new Set();
   let tray=null,row=null,bar=null,rest=[],keys=[],auto=[],last=null,lastChest=null,navKey="",flying=0;
   const packs=()=>game?.state?.packs.length||0;
@@ -54,7 +54,7 @@ const loot=(()=>{
     if(action==="all")return open(packs());
     if(action==="review"){
       const batch=seen?{got:auto.splice(0),bulk:true}:previous();
-      return reveal(batch);
+      return reveal(batch,true);
     }
     notify(L.noBox);
   }
@@ -79,8 +79,6 @@ const loot=(()=>{
       invalidateInventory();skirmish.refresh(true);
     });
     if(!count)return;
-    const skills=host?got.filter(g=>g.kind==="skill").map(g=>host.skill(g.id)):[];
-    if(skills.length)notify(skills.join(" · "));
     last={got,bulk:count>1};
     reveal(last);
   }
@@ -97,28 +95,17 @@ const loot=(()=>{
   }
   function slotFor(k,before=null){
     const slot=el("div",null,null,"lootSlot"+(rar(k)>=3?" bright":""));
-    slot.style.setProperty("--ink",ranks[rar(k)]||ranks[0]);
+    CardKit.present.layout.ink(slot,ranks[rar(k)]||ranks[0]);
     row.insertBefore(slot,before);
     const b=tile(slot,k);
     bind(b,k,()=>activateCard(b,keys.filter(inBag)));
     return slot;
   }
-  // 宝箱右边放得下就放右边，放不下就放在战场下面，盖住仓库开头几行。
-  const room=()=>{const c=chest();return c&&!formation.hidden&&innerWidth>520?innerWidth-c.getBoundingClientRect().right-20:0};
+  // 宝箱留在战场，奖励沿牌桌中线展开。收下、再开和展开余牌都用真实节点。
   function place(){
     if(!tray)return;
-    const field=formation.getBoundingClientRect(),space=room(),below=space<SIDE,s=tray.style;
-    const top=formation.hidden?$("#surface").getBoundingClientRect().top+6:field.bottom+2;
-    tray.classList.toggle("below",below);
-    s.left=s.right=s.top=s.maxWidth=s.maxHeight="";
-    if(below){
-      const w=Math.min(innerWidth-12,460);
-      s.left=(innerWidth-w)/2+"px";s.maxWidth=s.width=w+"px";s.top=top+"px";s.maxHeight=Math.max(150,innerHeight-top-70)+"px";
-      return;
-    }
-    const y=Math.max(4,field.top),open=tray.classList.contains("expanded");
-    s.width="";s.left=chest().getBoundingClientRect().right+12+"px";s.top=y+"px";s.maxWidth=space+"px";
-    s.maxHeight=Math.max(150,(open?innerHeight-12:field.bottom)-y)+"px";
+    const field=formation.hidden?$("#surface").getBoundingClientRect().top:formation.getBoundingClientRect().bottom;
+    CardKit.present.layout.loot(tray,row,field);
   }
   function restTile(){
     const b=btn(row,"",()=>{
@@ -131,55 +118,51 @@ const loot=(()=>{
     el("b",b,T.restAll.replace("{n}",rest.length));
     const by={};
     for(const k of rest)by[rar(k)]=(by[rar(k)]||0)+1;
-    for(const r of Object.keys(by).sort((a,b)=>b-a))el("span",b,rankName(+r)+" "+by[r]).style.color=ranks[r]||ranks[0];
+    for(const r of Object.keys(by).sort((a,b)=>b-a))CardKit.present.layout.label(el("span",b,rankName(+r)+" "+by[r]),ranks[r]||ranks[0]);
     el("em",b,T.peek);
     return b;
   }
   // idle --open--> revealing：牌离开仓库（如果是重看上一批），摊到桌上。
-  function reveal({got,bulk}){
+  function reveal({got,bulk},review=false){
     const cards=[...new Set(got.map(keyOf))].filter(inBag),was=holding.size;
     const from=new Set(holding);
     holding.clear();for(const k of cards)holding.add(k);
     const news=got.filter(c=>c.kind==="mob"&&!c.dup).map(keyOf);
     keys=cards;
     tray=el("section",$("main"),null,"lootTray revealing");
+    const heading=el("div",tray,null,"lootTitle");
+    el("span",heading,review?T.review:T.reward);
     row=el("div",tray,null,"lootCards");
     if(!machine.send("open"))throw Error("loot open");
     // 全开时史诗以上和头一回掉的部下逐张亮，其余叠成一叠；单开全摆出来。
-    const space=room(),below=space<SIDE;
-    const cols=Math.floor(((below?Math.min(innerWidth-12,460):space)-20)/(below?68:78));
-    const rows=below?1:Math.max(1,Math.floor((formation.offsetHeight-80)/104));
-    const fit=clamp(cols*rows-2,1,6);
+    const fit=innerWidth<450?3:5;
     const lit=bulk?cards.filter(k=>rar(k)>=3||news.includes(k)).sort((a,b)=>rar(b)-rar(a)).slice(0,fit):cards.slice(0,8);
     if(bulk&&!lit.length&&cards.length<=fit)lit.push(...cards);
     rest=cards.filter(k=>!lit.includes(k)).sort((a,b)=>rar(b)-rar(a));
     const slots=lit.map(k=>slotFor(k));
     if(rest.length)slots.push(restTile());
     const sums=tally(got);
-    if(sums.length)el("p",tray,sums.join(" · "),"lootTally");
+    if(host)for(const g of got)if(g.kind==="skill")sums.push(host.skill(g.id));
+    if(sums.length){
+      const tally=el("p",tray,null,"lootTally");
+      for(const text of sums)el("span",tally,text);
+    }
     bar=el("nav",tray);navKey="";
     place();badge();
     if(!was||cards.some(k=>!from.has(k)))renderStore();
-    // 牌从宝箱里卡背朝上抽出来，落到位再翻正；史诗以上多停一拍。
-    const c=chest()?.getBoundingClientRect(),token=tray;
-    if(reduced||!c||!slots.length)return land();
-    const play=(n,frames,options)=>n.animate(frames,options).finished;
-    Promise.all(slots.map(async(slot,i)=>{
-      const card=slot.classList.contains("lootSlot"),r=slot.getBoundingClientRect(),a=centerRect(c),b=centerRect(r);
-      if(card)slot.classList.add("facedown");
-      await play(slot,[{transform:"translate("+(a.x-b.x)+"px,"+(a.y-b.y)+"px) scale(.64)",opacity:.1},{opacity:1,offset:.3},{transform:"none",opacity:1}],
-        {duration:240,delay:Math.min(i,5)*20,easing:"cubic-bezier(.2,1.1,.4,1)",fill:"backwards"});
-      if(!card)return;
-      await play(slot,[{transform:"scaleX(1)"},{transform:"scaleX(0)"}],{duration:80,delay:slot.classList.contains("bright")?260:0});
-      slot.classList.remove("facedown");
-      await play(slot,[{transform:"scaleX(0)"},{transform:"scaleX(1)"}],{duration:110});
-    })).catch(()=>{}).then(()=>{if(tray===token)land()});
+    if(reduced||review||(!slots.length&&!sums.length))return land();
+    deal(tray,slots);
+  }
+  // 同一张牌飞出、翻面和落定。跳过时取消整组动画，不让旧回调影响下一箱。
+  async function deal(token,slots){
+    const current=()=>tray===token&&machine.state==="revealing";
+    try{await CardKit.present.rewards.deal(token,slots,chest(),current)}
+    finally{if(current())land()}
   }
   // revealing --land--> shown。翻到一半被点就直接落定。
   function land(){
     if(machine.state!=="revealing")return;
-    for(const a of tray.getAnimations({subtree:true}))a.cancel();
-    for(const n of tray.querySelectorAll(".facedown"))n.classList.remove("facedown");
+    CardKit.present.rewards.clear(tray);
     tray.classList.remove("revealing");
     machine.send("land");
   }
@@ -214,7 +197,7 @@ const loot=(()=>{
         PaperStack.returnFrom(k,origin,shelf,{x:t?.width?clamp(t.left+t.width/2,view.left+30,view.right-30):view.left+view.width/2,y,w:64},false);
       }
     }
-    setTimeout(()=>{if(token===flying)settle()},340);
+    CardKit.present.hold("rewardReturn",()=>{if(token===flying)settle()});
   }
   function settle(){if(machine.state==="stowing")machine.send("settle")}
   // 一笔写入完成：桌上的牌可能刚上场、进了合成或被装进孔里，对应的格子撤下。
@@ -224,7 +207,7 @@ const loot=(()=>{
     for(const k of holding)if(!inBag(k)){holding.delete(k);gone=true}
     for(const n of tray.querySelectorAll(".lootSlot"))if(!holding.has(n.firstElementChild.dataset.key))n.remove();
     rest=rest.filter(k=>holding.has(k));
-    if(gone&&!holding.size)collect();
+    if(gone&&!holding.size)collect();else if(gone)place();
     badge();
   }
   // 自动开箱开出来的直接进仓库，宝箱上记“新 N”，点开再看。

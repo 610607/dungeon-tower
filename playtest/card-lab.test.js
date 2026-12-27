@@ -255,7 +255,10 @@ test("按载荷路由，覆盖仓库、手牌、阵位、孔位和取消，注�
     drop({path},null,undefined);
   }
   drop({field:{}},{...bag,formation:"withdraw"},"withdraw");
-  drop({field:{}},bag,undefined);
+  drop({field:{}},{return:"remove"},undefined);
+  drop({field:{}},{collection:"place"},"place");
+  drop({field:{}},{collection:"pair"},"pair");
+  drop({field:{}},{collection:"place"},"place",true);
   drop({},bag,"compose");
   drop({},{return:"remove"},undefined);
 });
@@ -271,4 +274,247 @@ test("候选行沿牌列连续拨动，向手牌斜拉时提起原牌",()=>{
     assert.equal(axis(dir*184,142),"lift");
     assert.equal(axis(dir*90,1),"browse");
   }
+});
+
+test("收展交接期间关闭命中，反向沿同一条轨迹回到底边",()=>{
+  const src=require("node:fs").readFileSync(__dirname+"/../web/ui/card-kit/marks.js","utf8");
+  const {runePresentation,gemFlight}=require("node:vm").runInNewContext(src+"\n({runePresentation,gemFlight})",
+    {W:320,H:436,clamp:(v,min,max)=>Math.max(min,Math.min(v,max))});
+  const geo={step:41,leaves:[154,304,454].map(y=>({y,a:0,bend:0}))};
+  const frames=[0,.018,.06,.25,.5,.939,.94,1].map(t=>{
+    const {phase,rim,icon}=runePresentation(t);
+    assert.equal(phase,t<=.018?"rim":t<.94?"transfer":"leaf");
+    assert.equal(rim+icon,1);
+    return [t,gemFlight(t,geo,2,1)];
+  });
+  assert.equal(frames[0][1].size,12);
+  assert.equal(frames.at(-1)[1].x,43);
+  assert.equal(frames.at(-1)[1].y,454);
+  for(const [t,at] of frames.reverse())assert.deepEqual(gemFlight(t,geo,2,1),at);
+});
+
+test("符文动效按种类、元素、默认依次选择，方向随提交传入",()=>{
+  const source=require("node:fs").readFileSync(__dirname+"/../web/card-lab/rune-vfx.js","utf8");
+  const create=require("node:vm").runInNewContext(source+"\ncreateRuneVfx");
+  const glyph={kind:"glyph",id:"sense-frost",effect:"ice"};
+  const fx=create({byEffect:{ice:{inRate:.75}},byId:{"sense-frost":{outRate:1.2,fadeMs:200}}});
+  assert.equal(fx.resolve(glyph).outRate,1.2);
+  assert.equal(fx.resolve({...glyph,id:"other"}).inRate,.75);
+  assert.equal(fx.resolve({...glyph,kind:"mob"}),null);
+  assert.equal(fx.resolve({kind:"glyph",effect:"constructor"}),null);
+  assert.equal(create().cue(glyph,true),null);
+  assert.equal(fx.cue(glyph,true).inward,true);
+  assert.equal(fx.cue(glyph,false).inward,false);
+  assert.equal(fx.cue(glyph,true).profile.fadeMs,200);
+  for(const p of [{inRate:NaN},{outRate:0},{fadeMs:601},{paint:1}])
+    assert.throws(()=>create({byEffect:{ice:p}}),/runeVfx/);
+});
+
+test("符文变形倍率只影响牌宽，抓点位置和速度不变",()=>{
+  const source=require("node:fs").readFileSync(__dirname+"/../web/ui/card-physics.js","utf8");
+  const {Body}=require("node:vm").runInNewContext(source+"\nCardPhysics");
+  function run(rate){
+    const body=new Body({},0),p={x:0,y:0,w:90},v={x:0,y:0,w:0};
+    body.resize(p,v,{x:100,y:10,w:34},.016,rate);
+    return [p.w,p.x,p.y,v.x,v.y];
+  }
+  const normal=run(),slow=run(.75),fast=run(1.3);
+  assert.deepEqual(normal,run(1));
+  assert(slow[0]>normal[0]&&normal[0]>fast[0]);
+  assert.deepEqual(normal.slice(1),slow.slice(1));
+  assert.deepEqual(normal.slice(1),fast.slice(1));
+});
+
+test("闪光只读取物理更新后的终态，不会再次推进折页",()=>{
+  const source=["card-layout","card-deck","card-presentation","card-rewards","card-kit"].map(f=>require("node:fs").readFileSync(__dirname+"/../web/ui/"+f+".js","utf8")).join("\n");
+  const calls=[],frames=[];
+  const kit=require("node:vm").runInNewContext(source+"\nCardKit",{
+    cardGPU:{flush:()=>calls.push("flush")},requestAnimationFrame:run=>frames.push(run)
+  });
+  const light=now=>{
+    calls.push("light"+now);
+    if(now===16)kit.present.after(light);
+  };
+  kit.present.after(light);
+  kit.present.frame(now=>{calls.push("fold"+now);kit.present.after(light)});
+  frames.shift()(16);
+  frames.shift()(32);
+  assert.deepEqual(calls,["fold16","light16","flush","light32","flush"]);
+  assert.equal(frames.length,0);
+});
+
+function presentationFixture(timers={}){
+  const frames=[];
+  const source=["card-layout","card-deck","card-rewards","card-presentation","card-kit"].map(name=>
+    require("node:fs").readFileSync(__dirname+"/../web/ui/"+name+".js","utf8")).join("\n");
+  const api=require("node:vm").runInNewContext(source+"\nCardKit.present",{
+    ...timers,performance:{now:()=>0},requestAnimationFrame:f=>frames.push(f),reportError:e=>{throw e}
+  });
+  return {api,frames};
+}
+test("表现层先更新实体再采样效果，同一拍可撤回后续动作",()=>{
+  const {api,frames}=presentationFixture(),order=[];
+  api.after(()=>order.push("光"));
+  api.next(()=>{order.push("牌");api.cancel(ticket)});
+  const ticket=api.next(()=>order.push("旧牌"));
+  assert.equal(frames.length,1);
+  frames.shift()(16);
+  assert.deepEqual(order,["牌","光"]);
+});
+test("反馈被替换后旧回调不清除新反馈，减弱动效时拒绝只闪红",async()=>{
+  const {api}=presentationFixture();
+  const node={isConnected:true,contains:()=>false,animate(keys){
+    let cancel;
+    const finished=new Promise((_,reject)=>cancel=reject);
+    return {keys,finished,cancel};
+  }};
+  api.cue(node,"land");
+  api.cue(node,"reject");
+  await Promise.resolve();
+  assert.equal(api.inspect().length,1);
+  assert.equal(api.inspect()[0].event,"reject");
+  api.setQuiet(()=>true);
+  assert.equal(api.inspect().length,0);
+  const {keys}=api.cue(node,"reject");
+  assert(keys.every(k=>k.translate==="0px 0"));
+  assert(keys.some(k=>k.filter.includes("#ff302a")));
+  api.stop(node);
+  assert.equal(api.inspect().length,0);
+});
+test("翻面只在侧边交接一次，中断后不留边光也不提交完成",()=>{
+  const {api,frames}=presentationFixture(),sides=[],css=new Map();
+  const el={node:{style:{setProperty:(k,v)=>css.set(k,v),removeProperty:k=>css.delete(k)}},canvas:{style:{}}};
+  const start=()=>api.flip(el,"red",false,v=>sides.push(v),()=>sides.push("完成"));
+  const cancel=start();
+  frames.shift()(16);
+  cancel();
+  frames.shift()(32);
+  assert.equal(css.size,0);
+  assert.equal(el.canvas.style.transform,"");
+  assert.deepEqual(sides,[]);
+  start();
+  for(let i=1;frames.length&&i<100;i++)frames.shift()(i*16);
+  assert.deepEqual(sides,[true,"完成"]);
+  assert.equal(css.size,0);
+});
+test("牌桌页面禁止直接创建动画或访问绘制后端，城务共用提牌调度",()=>{
+  const fs=require("node:fs"),base=__dirname+"/../web/card-lab/";
+  for(const file of fs.readdirSync(base,{recursive:true}).filter(n=>n.endsWith(".js"))){
+    const code=fs.readFileSync(base+file,"utf8");
+    assert.doesNotMatch(code,/\.animate\s*\(|\bcardGPU\b|\bPIXI\.|CardKit\.(render|frame|draw|turn)\b/,file);
+    if(!["machines.js","views.js","hand.js"].includes(file))assert.doesNotMatch(code,/\brequestAnimationFrame\b/,file);
+    if(file.startsWith("court/"))assert.doesNotMatch(code,/\bsetTimeout\b/,file);
+    if(/^court\/(ledger|talents|route|bounty)\.js$/.test(file))assert.match(code,/CardKit\.present\.reader\(/,file);
+  }
+});
+test("连续换焦从当前牌位续接，收回与页面退出不再抢焦",()=>{
+  const {api,frames}=presentationFixture(),events=[];
+  const classes={toggle(){},add(){},remove(){}};
+  let selected="a",finish=false;
+  const main={classList:classes,append(){}},section={},shade={};
+  const make=id=>({x:{id},face:{setAttribute(){},focus(){events.push(id)}},
+    node:{style:{},classList:classes},home:{append(){events.push("归"+id)}},
+    body:{resize(p,v,target){if(finish)Object.assign(p,target);else p.x+=10}}});
+  const cards={a:make("a"),b:make("b")};
+  const reader=api.reader({main,section,shade,selected:()=>selected,lookup:id=>cards[id],
+    home:()=>({x:0,y:0,w:40,h:60,f:0}),focus:()=>({x:100,y:20,w:80,h:120,f:1}),
+    draw(){},lock(){},arrive(){},settled(){events.push("静止")}});
+  reader.shift(null,"a");
+  const pose=cards.a.p;
+  selected="b";reader.shift("a","b");
+  assert.equal(cards.a.p,pose);
+  assert.equal(frames.length,1);
+  assert.equal(reader.size,2);
+  finish=true;frames.shift()(16);
+  assert.deepEqual(events,["归a","b"]);
+  assert.equal(section.inert,true);
+  selected=null;reader.shift("b",null);
+  assert.deepEqual(events,["归a","b","归b","静止"]);
+  assert.equal(shade.inert,true);
+  finish=false;selected="a";reader.shift(null,"a");
+  reader.dispose();finish=true;frames.shift()(32);
+  assert.equal(reader.size,0);
+  assert.equal(events.length,4);
+});
+test("共用卡牌组件由表现层调度，拨牌移出边缘即撤回连续滚动",()=>{
+  const fs=require("node:fs"),base=__dirname+"/../web/ui/";
+  const files=["card-browse.js","card-stack.js",...fs.readdirSync(base+"card-kit").filter(n=>n.endsWith(".js")).map(n=>"card-kit/"+n)];
+  for(const file of files){
+    assert.doesNotMatch(fs.readFileSync(base+file,"utf8"),/\.style(?:\.\w+\s*=|\.setProperty\()|\b(?:request|cancel)AnimationFrame\b|\.animate\s*\(|\bcardGPU\b|\bPIXI\./,file);
+  }
+  const {api,frames}=presentationFixture(),row={scrollLeft:0,getBoundingClientRect:()=>({left:0,width:200,right:200})};
+  const create=require("node:vm").runInNewContext(fs.readFileSync(base+"card-browse.js","utf8")+"\ncreateCardBrowse",{
+    CardKit:{present:api},document:{elementFromPoint:()=>null}
+  });
+  const browse=create({stride:()=>30,clear(){}});
+  browse.start(row,100,0,false);
+  browse.move(199,0);
+  assert(row.scrollLeft>0);
+  const x=row.scrollLeft;
+  browse.move(100,0);
+  frames.shift()(16);
+  assert.equal(row.scrollLeft,x);
+  browse.move(199,0);
+  const end=row.scrollLeft;
+  browse.finish();
+  frames.shift()(32);
+  assert.equal(row.scrollLeft,end);
+  assert.equal(frames.length,0);
+});
+
+test("正式牌桌的动态布局和关键帧必须由表现层提供",()=>{
+  const fs=require("node:fs"),dir=__dirname+"/../web/card-lab/";
+  const read=name=>fs.readFileSync(dir+name,"utf8");
+  const css=read("../ui/card-motion.css")+read("../ui/card-court-motion.css");
+  const tokens=new Map([...css.matchAll(/--motion-([\w-]+):([^;]+);/g)].map(m=>[m[1],m[2]]));
+  const referenced=new Set();
+  for(const file of fs.readdirSync(dir,{recursive:true})){
+    if(file.endsWith(".js")){
+      assert.doesNotMatch(read(file),/\.style\b|setAttribute\(["']style["']/,file);
+    }
+    if(!/\.(css|html)$/.test(file))continue;
+    const source=read(file);
+    assert.doesNotMatch(source,/@keyframes\b/,file);
+    for(const [,value] of source.matchAll(/(?:transition|animation)\s*:\s*([^;}]+)/g)){
+      if(/^none(?:!important)?$/.test(value.trim()))continue;
+      const name=value.trim().match(/^var\(--motion-([\w-]+)\)$/)?.[1];
+      assert(tokens.has(name),file+" "+value);
+      referenced.add(name);
+    }
+  }
+  assert.deepEqual(referenced,new Set(tokens.keys()));
+  for(const [,name] of css.matchAll(/@keyframes\s+(\w+)/g)){
+    assert([...tokens.values()].some(value=>value.startsWith(name+" ")),name);
+  }
+});
+test("城务焦点与归位跟随容器重排，符文让位框和实际样式同步",()=>{
+  const {api}=presentationFixture(),layout=api.layout;
+  const main={clientWidth:390,clientHeight:600,getBoundingClientRect:()=>({x:20,y:110})};
+  const card={home:{getBoundingClientRect:()=>({x:50,y:200,width:80,height:110})}};
+  assert.deepEqual({...layout.home(main,card)},{x:70,y:145,w:80,h:110,f:0});
+  const big=layout.focus(main);
+  assert.equal(big.x,195);assert.equal(big.y,300);
+  main.clientHeight=330;
+  assert(layout.focus(main).w<big.w);
+  const paper={style:{}},node={getBoundingClientRect:()=>({left:30,top:7,width:160})};
+  for(const progress of [0,.5,1]){
+    const p=layout.aside(paper,node,{x:60,y:80},progress);
+    assert.deepEqual([p.x,p.y,p.w],[paper.style.left,paper.style.top,paper.style.width].map(parseFloat));
+    assert.equal(p.w,17-3.5*progress);
+  }
+});
+test("停留中途重抓可取消，减弱动效仍执行收尾通知",()=>{
+  const timers=[],canceled=[],events=[];
+  const {api}=presentationFixture({
+    setTimeout(fn,ms){timers.push({fn,ms});return timers.length-1},
+    clearTimeout(id){canceled.push(id)}
+  });
+  const old=api.hold("handSuccess",()=>events.push("旧"));
+  api.cancel(old);
+  api.setQuiet(()=>true);
+  api.hold("handCancel",()=>events.push("归位"));
+  assert.deepEqual(timers.map(t=>t.ms),[650,0]);
+  assert.deepEqual(canceled,[0]);
+  for(const t of timers)t.fn();
+  assert.deepEqual(events,["归位"]);
 });

@@ -32,7 +32,7 @@ function prepareRims(){
       const pages=Array.from({length:assets.groups[r]},(_,i)=>demo.line(sample.id,i));
       const figure=document.createElement("figure"),canvas=document.createElement("canvas");
       const label=document.createElement("figcaption");
-      label.textContent=rank;label.style.color=sample.ink;
+      label.textContent=rank;CardKit.present.layout.label(label,sample.ink);
       figure.append(canvas,label);grid.append(figure);
       painter(canvas)(sample,"station",false,{height:195,pages});
     }

@@ -98,7 +98,7 @@ async function tableScreens(b, res) {
     p.on('pageerror', e => errs.push(e.message));
     await p.goto('file://' + path.join(root, 'dist/index.html'));
     const f = await (await p.waitForSelector('#card-table', { timeout: 30000 })).contentFrame();
-    await f.waitForSelector('#grid .tile', { timeout: 30000 });
+    await f.waitForSelector('#grid .tile, #grid .emptyShelf', { timeout: 30000 });
     const tap = async sel => { await f.locator(sel).first()[phone ? 'tap' : 'click']({ timeout: 5000 }); await p.waitForTimeout(400); };
     await tap('#formation [data-tool=watch]');
     const check = async name => {
@@ -106,7 +106,7 @@ async function tableScreens(b, res) {
       res[`${vp}/table-${name}`] = await f.evaluate(audit, { phone, roots: 'body' });
     };
     await check('stock');
-    for (const [name, label] of [['city', '城务'], ['plans', '预设']]) { await tap(`#trail button:text("${label}")`); await check(name); }
+    for (const [name, label] of [['city', '城务'], ['plans', '预设']]) { await tap(name==="plans" ? "[data-rail=plans]" : `#trail button:text("${label}")`); await check(name); }
     res[`${vp}/table-errors`] = { errors: errs };
     await ctx.close();
   }

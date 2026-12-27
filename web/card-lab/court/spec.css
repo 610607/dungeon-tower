@@ -1,0 +1,36 @@
+nav b{flex:2;letter-spacing:0;font-weight:400}
+nav span{flex:1.4;font-size:13px;white-space:nowrap}
+#tree{padding:6px 5% 18px}
+.group{gap:22px 10px}
+.base,.cross{grid-template-columns:repeat(4,minmax(0,1fr))}
+.base .anchor:nth-child(1),.base .anchor:nth-child(2){grid-row:1;grid-column:span 2;width:calc(50% - 5px);justify-self:center}
+.own,.unique{padding:0 5%;column-gap:8%}
+.edge{position:absolute;border:0 dashed #756484;pointer-events:none}
+.edge.lit{border-style:solid;border-color:#c48e51}
+.base .edge{width:calc(50% + 6px);height:12px;top:-12px;left:50%;border-width:2px 0 0 2px}
+.base .anchor:nth-child(even) .edge{right:50%;left:auto;border-width:2px 2px 0 0}
+.base .edge::before{content:"";position:absolute;bottom:100%;height:12px;right:0;border-left:2px solid #997454}
+.base .anchor:nth-child(even) .edge::before{display:none}
+.own .edge{width:33%;right:100%;top:50%;border-top-width:2px}
+.anchor.related{box-shadow:0 0 12px 3px #ffd07d}
+.draft{padding:6px 12px;color:#ae9eb5;font-size:13px;white-space:nowrap;overflow:auto;background:#191425}
+.draft.dirty{color:#99d9ff}
+footer{padding:0 9px;gap:3px;border-top:1px solid #60434d}
+footer button{min-height:42px;padding:0 4px;font-size:14px;color:#ffdb99}
+footer button:disabled{color:#8d8098}
+footer [data-op=apply]:enabled{color:#ffcf70;border-bottom:2px solid}
+footer[inert]{display:none}
+.confirm span{color:#ffad89}
+.confirm button{font-size:13px}
+.paper.flying:has(.copy){container-type:inline-size;touch-action:pan-y}
+.copy{position:absolute;inset:48% 7% 18%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#826773 transparent;color:#f6e8d3;font-size:5.6cqw;line-height:1.42;touch-action:pan-y}
+.copy b,.copy small{font-size:5cqw;display:block;font-weight:400;color:#cabcd2}
+.copy div{margin:1.3cqw 0}
+.copy .loss{color:#ffa387}
+.copy button{color:#bfb4cf;font-size:5cqw;padding:5px}
+.copy [aria-pressed=true]{color:#ffcb7d;border-bottom:1px solid}
+
+.zoom{display:flex;gap:4px;position:sticky;right:0;order:3;background:#241d30}
+.zoom button{width:34px;height:32px;font-size:18px}
+.zoom button:disabled{color:#776b7f}
+.anchor.dropping{outline:2px dashed #ff966b;outline-offset:2px;box-shadow:0 0 12px #ff7446}

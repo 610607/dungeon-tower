@@ -49,7 +49,7 @@ def bundle(*pages):
     def join(*files):
         return '\n'.join((here/f).read_text() for f in files)
     # 物理实现只在组件闭包中可见，页面只能取得公开接口。
-    kit="const {CardKit,createCardSession,createCardStack,createSpread,createCardArt}=(()=>{\n"+join('../ui/card-physics.js','../ui/card-kit.js','../ui/card-spread-layout.js','../ui/card-stack.js','../ui/card-session.js')
+    kit="const {CardKit,createCardSession,createCardStack,createSpread,createCardArt}=(()=>{\n"+join('../ui/card-physics.js','../ui/card-layout.js','../ui/card-deck.js','../ui/card-presentation.js','../ui/card-rewards.js','../ui/card-kit.js','../ui/card-spread-layout.js','../ui/card-stack.js','../ui/card-session.js')
     art=join(*('../ui/card-kit/'+f+'.js' for f in ('marks','face','leaves','detail','sockets')))
     return kit+'\nfunction createCardArt({txt,assets,images,reduced}){\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+art+'\nreturn {W,H,numberText,painter,tabFace,tabRatio:tabHeight/144,statusTop,statusCell,unlockOrder,makeStack,advanceStack,leafRestY,leafWidth,leafHeight,spacing,rimX,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail};}\nreturn Object.freeze({CardKit,createCardSession,createCardStack,createSpread,createCardArt});})();\n'+join('templates.js',*pages)
 scripts=bundle('model.js','rims.js','lanes.js','glyphs.js','piles.js','table.js')
@@ -65,7 +65,7 @@ txt['runeAncient']=locale['ui']['rune_ancient']
 txt['traits']=[locale['ui'][f'trait_name_{i}'] for i in range(3)]
 txt['affixes']={a['id']:a for a in content['affixes'] if a['id'] in ('ice','burn')}
 txt['tierStep']=balance['tier_step']
-html=(here/'index.html').read_text()
+html=(here/'index.html').read_text().replace('</style>',(web/'ui/card-motion.css').read_text()+'</style>',1)
 for key in ('title','out','cancel'):
     html=html.replace('@'+key,txt[key])
 embedded='--table' in sys.argv
@@ -117,21 +117,33 @@ if '--warehouse' in sys.argv or embedded:
     txt.update(aim=locale['aim_brief'],aimFull=locale['aim'],whenEv=locale['when_ev'],cond=locale['cond'])
     txt.update(areas=locale['region'],reaction=locale['reaction'],skills=locale['skill'])
     txt['brief']=locale['brief']
+    txt['line']=locale['line']
     txt['say']=locale['say']
     txt['fx']=locale['fx']
     txt['lineText']=locale['line']
     txt['events']=locale['ev']
     txt['elements']=locale['tag']
+    txt['courtLoc']={k:locale[k] for k in ('ladder','camp','form','rec','boss','mob','rune','reaction','cond')}
+    styles={p.stem:p.read_text() for p in (here/'court').glob('*.css')}
+    styles['shared']+=(web/'ui/card-court-motion.css').read_text()
     txt['statusNote']={k[3:]:v for k,v in locale['kw_desc'].items() if k.startswith('st_')}
-    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','city-models.js','deck-models.js','deck-motion.js','folding-deck.js','encounter.js','battle.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js','hand-rest.js','loot.js','status.js','unread.js','offer.js','views.js')
+    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+'\nconst courtStyles='+json.dumps(styles)+';\n'+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','court/talents.js','court/route.js','court/bounty.js','court/ledger.js','court/roster.js','court/spec.js','court/stage.js','court/overview.js','court/host.js','city-models.js','deck-models.js','folding-deck.js','encounter.js','battle.js','rune-vfx.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js','hand-rest.js','loot.js','status.js','unread.js','offer.js','rail.js','views.js')
     head=html.split('</style>')[0]
     body=(here/'warehouse.html').read_text()
-    code='const host=parent.cardHost,DATA=host.game.DATA;' if embedded else 'const host=null;const DATA='+json.dumps(content)+';const binary="'+base64.b64encode(wasm).decode()+'";'
-    page=((head+(here/'warehouse.css').read_text()+(here/'catalog.css').read_text()+(here/'actions.css').read_text()+(here/'menu.css').read_text()+(here/'folding-deck.css').read_text()+'</style>'+body)
+    code='const host=parent.cardHost,DATA=host.game.DATA;assets.rail=host.rail;' if embedded else 'const host=null;const DATA='+json.dumps(content)+';const binary="'+base64.b64encode(wasm).decode()+'";'
+    page=((head+(here/'warehouse.css').read_text()+(here/'catalog.css').read_text()+(here/'actions.css').read_text()+(here/'menu.css').read_text()+(here/'folding-deck.css').read_text()+(here/'rail.css').read_text().replace('HALL_IMAGE',data('hall.png','image/png'))+'</style>'+body)
         .replace('@title',txt['labels']['title']).replace('@fontdata',data('fonts/fp12.woff2','font/woff2'))
         .replace('/*txt*/',json.dumps(txt))
         .replace('/*sample*/',json.dumps(sample)).replace('/*assets*/',json.dumps(assets))
         .replace('/*scripts*/',code+scripts))
+    if embedded and "--pixi" in sys.argv:
+        pkg=web/"pixi/node_modules/pixi.js"
+        if not pkg.is_dir():
+            raise SystemExit("请先运行 npm ci --prefix web/pixi --ignore-scripts")
+        lib=(pkg/"dist/pixi.min.js").read_text().split("//# sourceMappingURL=")[0]
+        lib=lib.replace("</script",r"<\/script")
+        addon="/*! "+(pkg/"LICENSE").read_text()+" */\n"+lib+"\n;"+(web/"pixi/cards.js").read_text()
+        page=page.replace("<script>const txt=", "<script>"+addon+"</script>\n<script>const txt=",1)
     if embedded:
         sys.stdout.write(page)
     else:

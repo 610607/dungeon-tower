@@ -11,7 +11,7 @@ async function exercise(browser, phone, [width, height]) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   assert(await p.evaluate(raw => window.__import(raw, 0), late));
   const wait = n => p.waitForTimeout(n), shot = async id => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `status-${width}-${id}.png`) }); };
   // 等到有来客带着两种以上状态，停下来看

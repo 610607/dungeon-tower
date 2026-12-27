@@ -9,7 +9,7 @@ async function exercise(browser,m){
  p.on("pageerror",e=>{console.log(e.message.slice(0,160));errors.push(e.message)});
  await p.goto(process.env.TABLE_URL||"http://127.0.0.1:8713/");
  const f=await (await p.waitForSelector("#card-table")).contentFrame();
- await f.waitForSelector("#grid .tile");await require("./hand-open")(f);
+ await f.waitForSelector("#grid .tile, #grid .emptyShelf");await require("./hand-open")(f);
  // 手牌开局是空的，先把要用的城务牌放进去
  await f.evaluate(()=>{for(const id of ["rune","region","set"])add(references.key("city:"+id))});
  if(!process.env.SEEDED)await p.evaluate(()=>__T.edit(s=>{
@@ -36,51 +36,51 @@ async function exercise(browser,m){
  const close=async()=>{await tap(".deckTop button:first-of-type");await f.waitForFunction(()=>!foldingDeck.active)};
  const focus=async id=>assert.equal(await f.locator(hero).getAttribute("data-id"),id);
  await wait(1200);
- await open("city:rune");await focus("tal:drop_rate_1");
- await tap(action);assert.equal(await p.evaluate(()=>__T.nodeLv("drop_rate_1")),5);
- await tap('.wing:not([inert]) [data-leaf="tal:pack_luck_1"]');
- await focus("tal:pack_luck_1");
- // Reverse mid-flight. Both the outgoing detail and incoming reference should
- // start the next spring at exactly their current screen-space position.
- const displacement=await f.evaluate(async()=>{
-   const center=n=>{
-     const r=n.getBoundingClientRect();
-     return [r.left+r.width/2,r.top+r.height/2,r.width];
-   };
-   const before=()=>document.querySelector(".deckHero:not([inert])");
-   const pick=id=>document.querySelector('.wing [data-leaf="'+id+'"]').click();
-   pick("tal:drop_rate_1");
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const old=before(),start=center(old);
-   const face=center(document.querySelector('.deckFlight[data-id="tal:drop_rate_1"]'));
-   if(face.some((v,i)=>Math.abs(v-start[i])>1))throw Error("Reference and detail lost alignment");
-   pick("tal:pack_luck_1");
-   return Math.max(...center(old).map((v,i)=>Math.abs(v-start[i])));
+ const settled=id=>f.waitForFunction(id=>court.state?.[0]===(id?"详情":"浏览")&&court.state[1]===id,id);
+ const select=async id=>{await tap('#court [data-id="'+id+'"] .face');await settled(id)};
+ const leave=async()=>{await tap("#court #close");await settled(null)};
+ const exit=async()=>{await tap("#court #exit");await f.waitForFunction(()=>!court.active)};
+ const pay="#court .flying .cost";
+ await tap('#dock [data-tool="city:rune"]');
+ await tap('#court [data-branch=loot]');
+ await select("drop_rate_1");
+ await tap(pay);assert.equal(await p.evaluate(()=>__T.nodeLv("drop_rate_1")),5);
+ await leave();
+ await select("pack_luck_1");
+ // 同一张牌在归位途中重新提起，不可换实体或跳到起点。
+ const delta=await f.evaluate(async()=>{
+   const root=document.querySelector("#court>div").shadowRoot;
+   const card=root.querySelector(".flying");
+   root.querySelector("#close").click();
+   await new Promise(r=>requestAnimationFrame(r));
+   const a=card.getBoundingClientRect();
+   card.querySelector(".face").click();
+   const b=card.getBoundingClientRect();
+   return Math.hypot(a.x-b.x,a.y-b.y,a.width-b.width);
  });
- assert(displacement<1,"Interrupted card moved "+displacement+" px");
- await f.waitForFunction(()=>!document.querySelector(".deckFlight"));
- assert.equal(await f.locator(".deckHero").count(),1);
- await focus("tal:pack_luck_1");
- await tap(hero+" .deckPin");
+ assert(delta<1);await settled("pack_luck_1");
+ assert.equal(await f.locator("#court .flying").count(),1);
+ await tap("#court .pin");
  assert(await f.evaluate(()=>handTree.keys.includes("ref:leaf:tal:pack_luck_1")));
- await close();
- await open("leaf:tal:pack_luck_1");await focus("tal:pack_luck_1");await close();
- await open("city:region");
- await tap('.wing:not([inert]) [data-leaf="camp:woods"]');await focus("camp:woods");
- await tap(action);assert.equal(await p.evaluate(()=>__T.campOf("village")),"woods");
- await tap(".wing.right:not([inert]) .tile");
- await tap(action);assert(await p.evaluate(()=>__T.huntInfo("village").key));
- await tap('.wing [data-leaf="camp:woods"]');await focus("camp:woods");
- await tap('.wing [data-leaf="map:village"]');await focus("map:village");
- await tap('[data-section="region/heat"]');
+ await leave();await exit();
+ await tap('#dock [data-tool="leaf:tal:pack_luck_1"]');await settled("pack_luck_1");
+ await leave();await exit();
+ await tap('#dock [data-tool="city:region"]');
+ await select("camp:woods");await tap(pay);await settled(null);
+ assert.equal(await p.evaluate(()=>__T.campOf("village")),"woods");
+ await tap('#court [data-id^="loot:"] .face');
+ await tap(pay);assert(await p.evaluate(()=>__T.huntInfo("village").key));
+ await leave();await select("map:village");await leave();
+ await select("heat");
  const heat=await p.evaluate(()=>__T.heatOf("village"));
- await tap(action);
+ await tap(pay+".second");
  assert.equal(await p.evaluate(()=>__T.heatOf("village")),heat+1);
- await close();
+ await leave();await exit();
  await open("city:set");await tap(action);
  assert(await p.evaluate(()=>__T.state.autoOpenOn));
  await tap('.deckRail [data-leaf="auto_scrap"]');await tap(action);
- await tap(".deckTop button:last-child");await focus("auto_scrap");
+ await f.waitForFunction(()=>court.state?.[0]==="详情"&&court.state[1].startsWith("auto_scrap"));
+ await leave();await exit();await focus("auto_scrap");
  await tap('[data-section="set/prefs"]');
  await tap('.deckRail [data-leaf="quick"]');await tap(action);
  assert(!await f.evaluate(()=>host.quick));

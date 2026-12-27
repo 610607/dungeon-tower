@@ -7,6 +7,17 @@ const interactionGraph=(()=>{
   }
   define("browse",{idle:{peek:"peek",pin:"single"},peek:{leave:"idle",pin:"single"},
     single:{compare:"pair",clear:"idle"},pair:{anchor:"pair",replace:"pair",drop:"single",clear:"idle"}});
+  define("tableFlight",{idle:{commit:"landing",cancel:"returning"},
+    landing:{settle:"idle",interrupt:"idle"},returning:{settle:"idle",interrupt:"idle"}});
+  define("pileMotion",{closed:{open:"opening"},opening:{arrive:"open",close:"closing"},
+    open:{close:"closing"},closing:{settle:"closed"}});
+  define("runeMotion",{
+    idle:{lift:"held",commit:"landing"},
+    held:{aim:"preview",commit:"landing",cancel:"returning"},
+    preview:{leave:"held",commit:"landing",cancel:"returning"},
+    landing:{lift:"held",commit:"landing",settle:"idle"},
+    returning:{lift:"held",commit:"landing",settle:"idle"}
+  });
   define("face",{front:{flip:"back"},back:{flip:"front"}});
   define("fold",{closed:{open:"open"},open:{close:"closed"}});
   // 展开来自桌面，借用后归还。临时候选随浏览会话释放。
@@ -54,7 +65,10 @@ const interactionGraph=(()=>{
   define("gauges",{hidden:{show:"frozen"},frozen:{resume:"live",hide:"hidden"},live:{freeze:"frozen",hide:"hidden"}});
   // 卡牌物理：有牌在动才有帧循环，全部停稳回到 rest。
   define("motion",{rest:{wake:"moving"},moving:{settle:"rest"}});
-  // 手牌的高低：空着收起，有牌压低，碰到再抬起。
+  // 工具共用一个操作区，只有合成可转入产物状态。
+  const tools={idle:"idle",merge:"merge",scrap:"scrap",sort:"sort"};
+  define("shelfTools",{closed:{open:"open"},open:{close:"closed"}});
+  define("rail",{idle:tools,merge:{...tools,made:"result"},scrap:tools,sort:tools,result:tools});
   define("dock",{raised:{lower:"low",hide:"away"},low:{raise:"raised",hide:"away"},away:{raise:"raised",lower:"low"}});
   define("actions",{closed:{hold:"pressed",open:"open"},pressed:{release:"open",close:"closed"},
     open:{more:"more",close:"closed",run:"closed",choose:"choosing"},more:{back:"open",choose:"choosing",close:"closed",run:"closed"},
@@ -66,7 +80,7 @@ const interactionGraph=(()=>{
   const routes={
     folio:["leafSocket","collection"],
     socket:["socket"],
-    field:["work","formation"],
+    field:["work","formation","collection"],
     hand:["work","socket","shelf","formation","unselect","return","collection"],
     inventory:["work","socket","shelf","formation","unselect","collection"]
   };
@@ -77,8 +91,13 @@ const interactionGraph=(()=>{
     item:["host","equip","lock","junk","merge","scrap"],glyph:["attach","lock","scrap"]
   };
   const lanes={mob:"fight",item:"equip",boss:"lead"};
-  const timing={arm:195,menu:500,scrub:190,aim:155,reveal:520,settle:240,slop:7,pull:16,cycle:38,floorSwipe:28,pinch:32};
+  const timing={arm:195,menu:500,scrub:190,aim:155,reveal:520,settle:240,slop:7,cardSlop:6,runeSlop:6,pull:16,cycle:38,floorSwipe:28,pinch:32};
   const tables={
+    // 理牌时手里的功能牌也可以收回。工坊不把预设或工具当成耗材。
+    // 中途停过别的堆，最终仍放到手牌空位时，恢复抽牌来源。
+    resumePile:[["formation","skip"],["!fromRow","skip"],["!revealed","reopen"],["placed","reopen"],["*","skip"]],
+    railTap:[["!active","pass"],["sort manual","split"],["pile","spread"],["sort pinned","pick"],
+      ["work","switch"],["ref","leave"],["receipt","pass"],["*","pick"]],
     encounter:[["live marked","unmark"],["live !open","inspect"],["live !allowed","closed"],["live full","full"],
       ["live","mark"],["!priced","release"],["!unlocked","locked"],["!enough","poor"],["duplicate leader","soul"],["leader","boss"],["*","mob"]],
     source:[["folio","folio"],["pull","socket"],["field","field"],["path","hand"],["*","inventory"]],
@@ -107,14 +126,18 @@ const interactionGraph=(()=>{
     gesture:[
       ["folio touch strip horizontal","strip"],["folio","lift"],
       ["armed","lift"],["rim !pull !full","rim"],["rail !pull","rail"],
-      ["full !pull !horizontal bottom pages !back","fold"],["full !pull horizontal body !back","cycle"],
+      ["title !pull","lift"],["full !pull !horizontal bottom pages !back","fold"],["full !pull horizontal body !back","cycle"],
       ["pull","lift"],["full","lift"],["field","lift"],["temporary","lift"],
       ["row touch horizontal !pile track","track"],["row touch pannable","row"],
       ["touch !indexed !horizontal verticalScroll","shelf"],["touch indexed horizontal horizontalScroll","dock"],
       ["*","lift"]
     ],
+    pairTap:[["!pages","anchor"],["expanded title","collapse"],["expanded bottom","collapse"],
+      ["expanded","read"],["portrait !base","anchor"],["*","expand"]],
     detail:[["full back","flip"],["full corner","flip"],["full bottom !grab expanded","collapse"],
       ["full bottom !grab","expand"],["*","normal"]],
+    runeDrop:[["invalid","cancel"],["pull release","remove"],["pull occupied","swap"],["pull","move"],["occupied","replace"],["*","insert"]],
+    runeGesture:[["touch horizontal","scroll"],["*","lift"]],
     socketTap:[["!hit !glyph","normal"],["hit !open","blocked"],["same","clear"],["complement","attach"],["*","select"]],
     leafSocket:[["compatible","insert"],["*","blocked"]],
     // 拔出的符文：松在仓库、手牌任何地方，或战场的空白处，都回仓库。
@@ -152,7 +175,7 @@ const interactionGraph=(()=>{
   };
   const targetStates={direct:"ready",review:"confirm"};
   const deferred=["applyPlan","snapshot","consume","allocate"];
-  const back=["drag","socket","face","fold","detail","loot","spread","seat","work","plans","selection","battle","favorites","branch","collection"];
+  const back=["drag","socket","face","fold","detail","loot","spread","shelfTools","rail","seat","work","plans","selection","battle","favorites","branch","collection"];
   const tap=[
     ["socket","normal"],["temporary","open"],["member","open"],["outside","normal"],
     ["shortcut","toggle"],["idle","normal"],["corner","toggle"],["pile","open"],["otherwise","toggle"]
@@ -163,6 +186,8 @@ const interactionGraph=(()=>{
   // 状态和画面一一对应。每个状态写明此刻看得到什么；转换是原子的：状态变了，画面在同一帧里跟着变。
   // views.js 在每次转换后的下一帧核对，对不上当场报错。没列的机器不直接管画面。
   const views={
+    shelfTools:{closed:"!toolsPanel",open:"toolsPanel"},
+    rail:{idle:"!railPanel !sorting !receipt",sort:"railPanel sorting storePage",merge:"railPanel !sorting storePage",scrap:"railPanel !sorting storePage",result:"railPanel receipt storePage"},
     browse:{idle:"!detail",peek:"!detail",single:"detail !pair",pair:"detail pair"},
     pile:{closed:"!row",warm:"!row",open:"row",borrowed:"row",projected:"row"},
     loot:{idle:"!tray !held",revealing:"tray",shown:"tray",stowing:"!tray !held"},
@@ -176,6 +201,7 @@ const interactionGraph=(()=>{
   // 过场状态：只在一次提交里经过，不会停到下一帧。
   const fleeting={trade:["writing","failed","result"],input:["ending"],layout:["measuring"]};
   const transactions={
+    compareProjection:[["browse","compare"],["pile","project"]],
     inspectProjection:[["browse","pin"],["pile","project"]],
     inspectPile:[["browse","pin"],["pile","borrow"]],
     leaveInspection:[["browse","clear"],["pile","release"]],
@@ -190,6 +216,7 @@ const interactionGraph=(()=>{
   // registry commit. Cutting a pair down to one never releases the row.
   function inspect(registry,bindings,event){
     const {browse,pile}=bindings;
+    if(event==="compareRow")return transact(registry,bindings,"compareProjection");
     if(event==="project")return transact(registry,bindings,"inspectProjection");
     if(event==="pin"&&pile.state==="open")return transact(registry,bindings,"inspectPile");
     if(event==="remove")event=browse.state==="pair"?"drop":"clear";

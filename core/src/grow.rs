@@ -1595,7 +1595,7 @@ impl Game {
                 self.push_fx(json!({"type":"auto","id":"auto_merge","n":n}));
             }
         }
-        if self.auto_on("auto_socket") && self.s.preset_wait.is_none() {
+        if !self.editing_sockets && self.auto_on("auto_socket") && self.s.preset_wait.is_none() {
             let n = self.socket_all();
             if n > 0 {
                 self.push_fx(json!({ "type": "auto", "id": "auto_socket", "n": n }));

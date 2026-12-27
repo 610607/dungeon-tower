@@ -136,7 +136,12 @@ const onPlans=()=>!$("#plans").hidden;
 const scrollPositions=new Map();
 let city=false;
 function switchPage(next,town=false){
+  if(next&&tableRail.active()){
+    tableRail.toggle("idle");
+    if(tableRail.active())return;
+  }
   if(next===onPlans()&&town===city)return;
+  tableRail.tools(false);
   scrollPositions.set(city?"city":onPlans()?"plans":"store",shelfRange.position);
   city=town;
   if(focusCards.length)dismiss();
@@ -148,13 +153,23 @@ function switchPage(next,town=false){
     working=null;clearPosition();renderFormation();
     drawPlans();
   }else renderStore();
-  controls();crumbs();paintMarks();shelfRange.position=scrollPositions.get(town?"city":next?"plans":"store")??-shelfRange.covered;
+  controls();crumbs();paintMarks();tableRail.draw();shelfRange.position=scrollPositions.get(town?"city":next?"plans":"store")??-shelfRange.covered;
 }
 function togglePlans(){switchPage(true)}
+const cityGroups=["region hunt goal report","expand rune skills team jail","chain codex guide set"].map(s=>s.split(" "));
+const overviewIds=["expand","skills","chain","codex","guide"];
 function drawPlans(){
   const panel=$("#plans");
   if(panel.hidden)return;
   panel.replaceChildren();
+  panel.classList.toggle("cityGroups",!!(city&&host?.rail));
+  if(city&&host?.rail){
+    for(const [i,ids] of cityGroups.entries()){
+      el("div",panel,L.courtGroups[i],"cityGroup");
+      for(const id of ids)referenceTile(panel,"city:"+id);
+    }
+    return;
+  }
   if(city){for(const id of systems.ids())referenceTile(panel,"city:"+id);return}
   for(const ref of references.page())referenceTile(panel,ref.id);
   if(game.presets().wait!=null)btn(panel,workText.stopWait,()=>desk.write(()=>{game.presetCancel();savePlans()}));
@@ -174,7 +189,7 @@ function saveLive(id){
   const tower=id==="live",name=references.get(references.key(id)).name;
   const floors=tower?game.state.floors.map((_,i)=>snapshotFloor(i)):[snapshotFloor(indexOfTool(id))];
   review(name,floors.flatMap(slotKeys),workText.snapshot,L.saveShelf,()=>{
-    pinPlan(tower?snapshotTower(floors,name):makePlan(slotKeys(floors),name));
+    pinPlan(tower?snapshotTower(floors,name):makePlan(slotKeys(floors[0]),name));
   });
 }
 function activateTool(id,node){
@@ -186,6 +201,7 @@ function activateTool(id,node){
   if(id==="new")return newPlan();
   if(id==="live"||floorId(id))return saveLive(id);
 
+  if(host?.rail){tableRail.toggle(id);return}
   switchPage(false);startWork(id);
 }
 function tokenActions(id,node){
@@ -217,18 +233,28 @@ function tokenActions(id,node){
   return [[[workText[id],()=>activateTool(id)],pin,...(id==="new"?[]:[[workText.reorder,()=>desk.write(()=>{book.order.reverse();savePlans();renderStore()})]])]];
 }
 let stage=0;
-function openFormation(i){
-  if(focusCards.length)dismiss();
+function openFormation(i,keepDetail=false){
+  if(!keepDetail&&focusCards.length)dismiss();
+  const top=tableRail.shelfTop();
   clearPosition();stage=0;
   floorIndex=clamp(i,0,game.state.floors.length-1);formation.hidden=false;
-  renderFormation();controls();
+  renderFormation();controls();tableRail.shiftFrom(top);
 }
 function closeFormation(){
+  const top=tableRail.shelfTop();
   if(!host)skirmish.stop();
-  clearPosition();stage=0;formation.hidden=true;formation.replaceChildren();controls();
+  clearPosition();stage=0;formation.hidden=true;formation.replaceChildren();syncSeats();controls();tableRail.shiftFrom(top);
 }
 function locateFloor(i){openFormation(i)}
 function toggleBattle(){
+  if(tableRail.state==="sort"){
+    if(formation.hidden)locateFloor(floorIndex);else closeFormation();
+    tableRail.draw();return;
+  }
+  if(tableRail.active()){
+    tableRail.toggle("idle");
+    if(tableRail.active()||!formation.hidden)return;
+  }
   if(formation.hidden)locateFloor(floorIndex);
   else closeFormation();
 }

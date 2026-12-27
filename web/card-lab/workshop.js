@@ -23,7 +23,7 @@ function refreshAll(){
 }
 function illustration(parent,key){
   const source=face(key),n=el("canvas",parent);
-  n.width=source.width;n.height=source.height;n.getContext("2d").drawImage(source,0,0);
+  CardKit.present.face(n,source);
   n.title=references.get(key)?.name||txt.names[catalog[key].id];return n;
 }
 function review(title,keys,summary,action,apply,cancel,options={}){
@@ -139,8 +139,10 @@ function processCards(op,keys){
     pruneRefs(new Set(p.selected));working=null;
     multi.complete(p.selected);
     refreshAll();
+    tableRail.settled(result,p.selected.length);
+    if(tableRail.state==="result")return;
     if(result.results){
-      const start=grid.querySelector('[data-tool="merge"]').getBoundingClientRect();
+      const start=(host?.rail?$('#tableRail [data-rail="merge"]'):grid.querySelector('[data-tool="merge"]')).getBoundingClientRect();
       for(const r of result.results){
         const key=r.kind+":"+r.uid;
         const dest=[...grid.querySelectorAll(".tile")].find(n=>n.dataset.key===key||n.group?.keys.includes(key));
@@ -194,14 +196,14 @@ function acceptSelection(d){
 function workTarget(d,over){
   if(!over)return null;
   const tile=over.closest(".tile"),parent=planById(d.node.planId);
-  const node=over.closest("[data-tool]"),ref=references.get(d.entry);
-  const id=node?.dataset.tool,keys=cargoKeys(d),plan=planById(id);
+  const node=over.closest("[data-tool],#tableRail [data-rail=merge],#tableRail [data-rail=scrap]"),ref=references.get(d.entry);
+  const id=node?.dataset.tool||node?.dataset.rail,keys=cargoKeys(d),plan=planById(id);
   const peer=parent&&tile?.planId===parent.id;
   const r=plan&&node.getBoundingClientRect();
   const center=r&&Math.abs(d.x-r.left-r.width/2)<r.width*.26&&d.pointerY<r.bottom-12;
   const inDock=dock.contains(over),shelved=shelf.contains(over);
   const facts={
-    peer,other:tile!==d.node,parent,back:over.closest("#trail button:first-child")||shelved&&!over.closest(".spreadRow,[data-tool]"),
+    peer,other:tile!==d.node,parent,back:over.closest("#storeToggle,#trail button:first-child")||shelved&&!over.closest(".spreadRow,[data-tool]"),
     excluded:(inDock&&!center)||over.closest(".favorites,.spreadRow"),ref,battle:over.closest("#formation"),
     create:id==="new",saved:ref?.type==="saved",floor:floorId(ref?.id),live:ref?.type==="live",
     path:d.path,shelf:shelved,target:node,operation:id==="scrap"||id==="merge",
@@ -210,7 +212,7 @@ function workTarget(d,over){
   const type=decideInput("work",facts);
   if(type==="pass")return null;
   if(type==="reorder"||type==="extractPlan"){
-    return {type,node:peer?tile:$("#trail button:first-child"),id:parent.id,version:parent.version,
+    return {type,node:peer?tile:($("#storeToggle")||$("#trail button:first-child")),id:parent.id,version:parent.version,
       at:peer?tile.planIndex:null,from:d.node.planIndex};
   }
   if(type==="check"){
@@ -253,13 +255,13 @@ function hintWork(d,t){
 }
 function clearHint(){if(hintNode)delete hintNode.dataset.hint;hintNode=null}
 function showFloatingTools(d){
+  if(host?.rail&&!onPlans()&&readout.hidden)return;
   if(d.extract||d.batch||d.node.planId||d.pull||d.field||cargoKeys(d).some(k=>references.get(k))||catalog[d.entry]?.kind==="boss")return;
   const r=(onPlans()?$("#plans [data-tool=new]"):grid.firstElementChild)?.getBoundingClientRect(),s=shelf.getBoundingClientRect();
   if(r&&r.top>=s.top&&r.bottom<=s.bottom&&!d.row&&readout.hidden)return;
   const nav=el("nav",document.body,null,"floatingTools");
   // 战场是独立落区，临时操作卡只能覆盖仓库。
-  if(readout.hidden)nav.style.top=Math.max(s.top,formation.getBoundingClientRect().bottom)+"px";
-  nav.style[d.start<innerWidth/2?"right":"left"]="12px";
+  CardKit.present.layout.tools(nav,s,formation,readout.hidden,d.start);
   for(const id of onPlans()?["new"]:book.order)referenceTile(nav,id);
 }
 function clearFloatingTools(){$(".floatingTools")?.remove()}

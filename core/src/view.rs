@@ -125,6 +125,7 @@ impl Game {
             nest: Default::default(),
             trace: Default::default(),
             away: false,
+            editing_sockets: false,
             fallen: None,
             rx_count: 0,
             cd_cut: Fx::ZERO,

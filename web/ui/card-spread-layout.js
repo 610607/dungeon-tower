@@ -49,3 +49,20 @@ function spreadGeometry({width,height,cx,cy,cardWidth,count,single,left,right,in
   const panX=overflow>.5,panY=!rail&&tall-visible>.5;
   return {rect,w,h,cards,pitch,stride,rail,overflow,panX,panY};
 }
+
+// 牌桌按顶牌在左的顺序摊开。长堆换行，保留垂直滚动。
+function tableSpreadGeometry(width,height,cx,cy,count,hand,baseTop){
+  const low=hand?Math.max(100,baseTop-18):height-12,high=hand?36:0;
+  const w=Math.min(110,width*.233,innerHeight*.21,Math.max(45,(low-high)/1.48)),h=w*152/112;
+  const step=Math.min(w*.97,(width-w-38)/Math.max(1,count-1));
+  const long=step<w*.5,cols=long?Math.max(2,Math.floor((width-12)/(w+9))):count;
+  const pitch=long?w+9:step,stride=h+9,span=w+pitch*(cols-1);
+  const x=Math.max(4,Math.min(width-span-4,(long?width/2:cx)-span/2));
+  const y=long?Math.max(high,low-innerHeight*.48):Math.max(high,Math.min(low-w*1.4,hand?low-w*1.42:cy-w*.68));
+  const cards=Array.from({length:count},(_,i)=>{
+    const t=(i-(count-1)/2)/Math.max(1,(count-1)/2);
+    return {x:i%cols*pitch+4,y:Math.floor(i/cols)*stride+6,a:long?0:t*(hand?7:4)*Math.PI/180,dy:0};
+  });
+  const total=Math.ceil(count/cols)*stride+3,visible=Math.min(total,low-y+12);
+  return {rect:{x:x-4,y:y-6,w:span+8,h:visible},w,h,cards,pitch,stride,rail:false,overflow:0,panX:false,panY:visible<total};
+}

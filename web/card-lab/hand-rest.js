@@ -1,5 +1,5 @@
 // 手牌的高低：状态机 dock（raised 抬起、low 名签、away 收起），每次事实变了按决策表 dock 走一次。桌面和手机一样。
-// 压低时换成名签（决策表 form）：左边图、右边名字，平排；抬起时长成整张，排成弧形。手指第一下点手牌只抬起，再点才打开。
+// 牌桌压低时保留弧形牌头，战场快捷引用和旧布局用名签；抬起时长成整张，排成弧形。手指第一下点手牌只抬起，再点才打开。
 // 收起时手牌一点高都不占；拖着牌时浮出来盖在仓库上，仓库不重排，松手以后才让位。
 const handRest=(()=>{
   const bench=$("#bench"),machine=desk.dock,main=document.querySelector("main"),goal={raise:"raised",lower:"low",hide:"away"};
@@ -16,14 +16,14 @@ const handRest=(()=>{
   }
   function update(){
     const base=spread.snapshot()?.base,empty=!hand.entries.length;
-    const act=decideInput("dock",{near,empty,carrying:!!drag?.held,picking:multi.active,opened:!!base&&bench.contains(base),
+    const act=decideInput("dock",{near,empty,carrying:!!drag?.held,picking:multi.active||(!empty&&tableRail.active()),opened:!!base&&bench.contains(base),
       menu:menu.active&&!!bench.querySelector(".actSource"),focus:!!dock.querySelector(":focus-visible")});
     if(goal[act]!==machine.state)machine.send(act);
     const {state}=machine;
     if(bare!==empty){
       // 占不占地方变了，牌本身的位置不变，不要滑一下。
       bare=empty;bench.classList.add("still");bench.classList.toggle("bare",empty);
-      requestAnimationFrame(()=>requestAnimationFrame(()=>bench.classList.remove("still")));
+      CardKit.present.frame(()=>CardKit.present.frame(()=>bench.classList.remove("still")));
     }
     if(bench.dataset.rest!==state){
       bench.dataset.rest=state;requestArc();
@@ -51,6 +51,6 @@ const handRest=(()=>{
   new MutationObserver(update).observe($("#multi"),{attributes:true,attributeFilter:["hidden"]});
   // 拿起、放下（carrying）和手牌重画都会到这里。
   new MutationObserver(update).observe(dock,{attributes:true,attributeFilter:["class"],childList:true});
-  requestAnimationFrame(update);
+  CardKit.present.frame(update);
   return {update,get peeked(){return peeked}};
 })();

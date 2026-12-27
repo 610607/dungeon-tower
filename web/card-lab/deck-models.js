@@ -59,7 +59,7 @@ const deckModels=(()=>{
       register("set","prefs",d.prefs,id,motion?t("set_rm"):d.quick,motion?14:21,()=>{
         const fixed=motion&&host.systemQuiet;
         return {lines:[fixed?t("set_rm_sys"):motion?d.motion:d.quickTip],actions:[action(on()?d.stop:d.start,()=>{
-          const r=host.preference(id);reduced=host.quiet;PaperStack.reduce(reduced);return r;
+          const r=host.preference(id);reduced=host.quiet;CardKit.present.setQuiet(()=>reduced);PaperStack.reduce(reduced);return r;
         },fixed)]};
       },{tag:()=>on()?d.on:d.off});
     }

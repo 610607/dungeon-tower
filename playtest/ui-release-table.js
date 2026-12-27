@@ -12,7 +12,7 @@ async function exercise(browser,phone){
   p.setDefaultTimeout(9000);
   const ready=async()=>{
     const f=await (await p.waitForSelector("#card-table")).contentFrame();
-    await f.waitForSelector("#grid .tile");
+    await f.waitForSelector("#grid .tile, #grid .emptyShelf, #grid h3");
     return f;
   };
   await p.goto(url);
@@ -47,9 +47,9 @@ async function exercise(browser,phone){
   assert(await f.evaluate(()=>!hand.entries.length&&!document.querySelector("#bench").offsetHeight&&desk.dock.state==="away"));
   await tap('#trail button:text("入门")');
   await tap("#review .active");
-  await p.waitForSelector("#return-table");assert((await p.locator("#page-body").innerText()).length);
-  assert.equal(await gauges(),"hidden");
-  await back();
+  await f.waitForSelector('#court[data-page=ledger] .paper');
+  assert(!await p.locator("#return-table").isVisible());
+  await tap("#court #exit");
   assert.equal(await gauges(),"live");
   await shot("table");
   await tap("#formation [data-kind=boss]");
@@ -66,23 +66,27 @@ async function exercise(browser,phone){
   })]);
   const before=await geometry();
   await tap("#battleToggle");
-  assert.deepEqual(await geometry(),before);
+  const compact=await geometry();
+  assert.equal(compact[0],before[0]);
+  assert(compact[2]<before[2]&&compact[4]>before[4],"收起战场后仓库获得更多高度");
   assert(await f.evaluate(()=>formation.hidden&&city));
   assert.equal(await gauges(),"hidden");
   await tap("#battleToggle");
   assert(await f.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect();
     const row=box(".defenders");
-    return city&&!formation.hidden&&box("#formation").top>=box("#trail").bottom&&box("#formation").bottom>box("#shelf").top&&
+    return city&&!formation.hidden&&box("#formation").top>=box(".treasury").bottom&&box("#formation").bottom<=box("header").top&&box("header").bottom<=box("#shelf").top&&
       box(".encounters").bottom<=row.top&&box(".fieldItems").right<=row.left&&
       box(".battleCards").left>=row.right;
   }));
   assert.deepEqual(await geometry(),before);
   await tap("#battleToggle");
   await tap("#plans "+key("chain"));
+  await tap("#court .enter");
   await back();
   assert(await p.evaluate(t=>__T.state.time>t,time));
   await tap("#plans "+key("expand"));
+  await tap("#court .enter");
   const n=await p.evaluate(()=>__T.state.magic);
   await tap("#review button:first-child");
   assert(await p.evaluate(t=>__T.state.magic>=t,n));
@@ -100,8 +104,10 @@ async function exercise(browser,phone){
   await p.reload();f=await ready();
   assert.deepEqual(await f.evaluate(()=>({id:book.plans.at(-1).id,hand:hand.entries})),saved);
   assert(await f.evaluate(()=>library.list.some(e=>e.name==="A")));
-  await tap(".treasury button:last-child");
-  await p.waitForSelector("#modal.on");
+  await tap(".treasury > button:last-child");
+  await f.waitForSelector('#court[data-page=ledger] [data-id=summary0]');
+  await tap('#court [data-id=summary0] .face');
+  await f.waitForFunction(()=>court.state[0]==="详情");
   await shot("summary");
   assert.deepEqual(errors,[]);
   console.log(phone?"touch":"desktop","ok");

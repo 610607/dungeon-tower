@@ -401,3 +401,18 @@ fn reserve_uses_live_clock_without_opening_table() {
     assert_eq!(g.s.bosses[0].revive, Fx::ZERO);
     assert!(g.s.bosses[0].hp > Fx::ZERO);
 }
+
+#[test]
+fn compare_reordered_duplicate_effects_and_missing_rows() {
+    let page = |id: &str, when: &str, v: u32| json!([{"id":when},{"id":"one"},{"id":id,"v":v}]);
+    let a =
+        json!({"uid":1,"pages":[page("burn","hit",1),page("ice","hit",1),page("burn","down",2)]});
+    let b = json!({"uid":2,"pages":[page("burn","down",1),page("burn","hit",1)]});
+    let compare = |x, y| tower::collections::compare_projected(json!([x, y]));
+    let forward = compare(&a, &b);
+    let reverse = compare(&b, &a);
+    assert_eq!(forward["pairs"], json!([[0, 1], [2, 0]]));
+    assert_eq!(reverse["pairs"], json!([[1, 0], [0, 2]]));
+    assert_eq!(forward["cards"][0]["diff"], json!([3, 4, 5, 8]));
+    assert_eq!(forward["cards"][1]["diff"], json!([2]));
+}

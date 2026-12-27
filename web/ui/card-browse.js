@@ -13,7 +13,7 @@ function browseKey(keys,key,delta,blocked){
 function createCardBrowse({stride,change,show,clear}){
   let gesture,frame;
   function stop(){
-    cancelAnimationFrame(frame);
+    CardKit.present.cancel(frame);
     if(gesture?.node)gesture.node.classList.remove("tracking");
     gesture=null;clear();
   }
@@ -32,12 +32,12 @@ function createCardBrowse({stride,change,show,clear}){
       g.node?.classList.remove("tracking");g.node=hit;
       hit.classList.add("tracking");show(hit,bounds);
     }
-    if(dx)frame=requestAnimationFrame(()=>{if(gesture===g)track(g)});
+    if(dx)frame=CardKit.present.next(()=>{if(gesture===g)track(g)});
   }
   function move(x,y){
     const g=gesture;if(!g)return;
     g.x=x;g.y=y;
-    cancelAnimationFrame(frame);
+    CardKit.present.cancel(frame);
     if(!g.rail){track(g);return}
     const raw=(g.start-x)/g.step;
     const index=Math.round(raw);

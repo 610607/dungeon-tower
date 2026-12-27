@@ -1,0 +1,7 @@
+:host{display:block;background:transparent}
+main{height:100dvh;min-height:0;padding-top:var(--battle);background:transparent;box-shadow:none}
+section{background:#141122}
+.pin{position:absolute;top:4px;right:9px;color:#ffdb95;font-size:22px;width:38px;height:36px}
+.paper.flying::after{content:"";position:absolute;top:2%;bottom:2%;left:var(--edge-x,50%);width:2px;background:linear-gradient(var(--tint),#fff7dd 24% 76%,var(--tint));opacity:var(--edge,0);box-shadow:0 0 4px var(--tint);pointer-events:none}
+@media(min-width:441px){:host{background:linear-gradient(transparent var(--battle),#100d19 var(--battle))}}
+.folioSource{visibility:hidden}

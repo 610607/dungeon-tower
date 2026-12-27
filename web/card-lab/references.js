@@ -48,13 +48,19 @@ function referenceFace(ref){
   const canvas=el("canvas"),g=canvas.getContext("2d");
   canvas.width=112;canvas.height=152;g.imageSmoothingEnabled=false;
   const {type,id,name,layouts}=ref,live=type==="live";
-  const tower=towerPlan(planById(id));
+  const tower=id==="live"||towerPlan(planById(id));
   const ink=tower?"#a9afff":type==="action"?(id==="scrap"?"#bba1d2":"#e5b973"):live?"#80d5c1":"#ffc572";
+  if(type==="action"&&host?.rail){
+    painter(canvas)({kind:"reference",name,ink,glow:ink,action:id==="new"?1:id==="merge"?2:3,slotsView:[]},"reference",false,{});
+    return canvas;
+  }
   if(type!=="action"){
     const keys=type==="saved"?layouts.flat():layouts.flatMap(slotKeys);
     const cover=keys.find(k=>catalog[k]);
     const card=cover?displayCard(cover).card:null;
-    painter(canvas)({kind:"reference",name,ink,glow:ink,cover:card,live,badge:tower?workText.tower:null,slotsView:layouts.slice(0,3).map(f=>Array.isArray(f)?f.slice(0,7).map(Boolean):seats(f).map(s=>!!s.key))},"reference",false,{});
+    const badge=host?.rail?(tower?L.rail.scopeTower:L.rail.scopeFloor):tower?workText.tower:null;
+    const slotsView=layouts.map(f=>Array.isArray(f)?f.map(Boolean):seats(f).map(s=>!!s.key));
+    painter(canvas)({kind:"reference",name,ink,glow:ink,cover:card,live,badge,slotsView},"reference",false,{});
     return canvas;
   }
   g.fillStyle=id==="scrap"?"#87699c":"#9f7955";

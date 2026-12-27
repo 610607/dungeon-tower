@@ -120,8 +120,7 @@ const encounters=(()=>{
     if(!chip?.isConnected){chip=btn(formation,"",()=>rail.scrollBy({left:rail.clientWidth*.8,behavior:"smooth"}),"railMore")}
     const text="+"+n;
     if(chip.textContent!==text){chip.textContent=text;chip.title=T().more.replace("{n}",n);chip.setAttribute("aria-label",chip.title)}
-    const f=formation.getBoundingClientRect();
-    chip.style.left=box.right-f.left-chip.offsetWidth*.7+"px";chip.style.top=box.top-f.top+formation.scrollTop+(box.height-chip.offsetHeight)/2+"px";
+    CardKit.present.layout.badge(chip,formation,box);
     if(!rail.onscroll)rail.onscroll=()=>more(rail);
   }
   function quote({v,role}){
@@ -206,5 +205,5 @@ const encounters=(()=>{
       }
     });
   }
-  return {init,sync,dress,face,material:key=>rows.get(key)?.v,has:key=>rows.has(key),motion:id=>rows.get("person:"+id)?.node.motion};
+  return {init,sync,identity,dress,face,material:key=>rows.get(key)?.v,has:key=>rows.has(key),motion:id=>rows.get("person:"+id)?.node.motion};
 })();

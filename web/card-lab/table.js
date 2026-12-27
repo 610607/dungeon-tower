@@ -140,7 +140,7 @@ function socketBox(parent,i,open){
   const y=open?(leaf.y+dx*Math.sin(a)+dy*Math.cos(a))/geo.height:.5;
   return box(parent.x+x*parent.w,parent.y+(y-.5)*parent.h,parent.w*.106,parent.w*.106,a);
 }
-function wake(){if(!frame)frame=requestAnimationFrame(draw)}
+function wake(){if(!frame)frame=CardKit.present.frame(draw)}
 function refresh(){
   showPeek(null);layout();
   const socket=table.target;
@@ -403,7 +403,7 @@ function render(v,dt,now){
   }
   if(held||v.hidden||v.mode!=="mini")v.anchor=null;
   CardKit.advance(b,p,v.vel,dest,now,dt,{reduced,lift:up,u:uv.u,v:uv.v,curl:d?0:up,held:!!held});
-  const tilt=CardKit.turn(v,dt,reduced),showBack=tilt<0;
+  const tilt=CardKit.present.turn(v,dt,reduced),showBack=tilt<0;
   let mode=cells.has(table.places.get(v.card.id))&&v.mode!=="open"?"station":
     held&&!v.card.slots?(preview>=0||d.rim?"mini":"small"):v.mode;
   if(v.pile?.open&&!held)mode="fan";
@@ -475,31 +475,22 @@ function render(v,dt,now){
   const visible=position<0?1:clamp((geo.centers[position]+group.bend-117*Math.sin(group.a)-group.edge+17)/34,0,1);
   const hide=nested&&(v.hidden||visible<.03||Math.abs(host().turn)>.04);
   const cut=24+v.pos.h*(1-visible);
-  v.paper.style.clipPath=visible<1?"inset("+cut+"px 0 0)":"none";
-  v.hit.style.pointerEvents=nested&&visible<.85?"none":"auto";
   v.hit.hidden=hide||!!v.dim||!!v.landing||!!(v.pile?.j&&!v.pile.open);
   v.opacity??=v.dim?0:1;
   const opacity=v.dim?0:nested&&host().mode!=="open"?clamp(host().detail.t,0,1):1;
   v.opacity+=reduced?opacity-v.opacity:(opacity-v.opacity)*(1-Math.exp(-dt*22));
-  v.paper.style.opacity=v.opacity;
   v.paper.hidden=hide;
   const flying=v.card.slots&&(Math.hypot(p.x-dest.x,p.y-dest.y)>2||mode==="travel");
   const z=held||v.landing?50:nested?host().layer+1:v.z+(hover===v||givingWay||flying?7:0);
   v.layer=z;
-  const w=p.w,h=p.h,zoom=b.zoom;
-  const angle=p.a+b.tilt;
-  const transform=`translate(${p.x}px,${p.y-b.lift*7}px) rotate(${angle}rad) scale(${zoom*Math.max(.008,Math.abs(tilt))},${zoom}) translate(-50%,-50%)`;
-  const hit=v.hit.style;
-  hit.width=w+"px";hit.height=h+"px";hit.transform=`translate(${p.x}px,${p.y}px) rotate(${p.a}rad) translate(-50%,-50%)`;
-  hit.zIndex=10+v.z;hit.cursor=held?"grabbing":"grab";
-  const el=v.paper,style=el.style,pad=24;
-  style.width=w+pad*2+"px";style.height=h+pad*2+"px";style.transform=transform;style.zIndex=z;
-  style.filter=`drop-shadow(0 ${5+10*b.lift}px ${2+b.lift*5}px #050312ac)`+(table.source===v.card.id?" drop-shadow(0 0 6px #ffd47a)":"");
+  const w=p.w,h=p.h;
+  const el=v.paper,pad=24;
+  CardKit.present.layout.sample(v,p,b,held,tilt,z,pad,table.source===v.card.id,visible,cut,nested);
   const g=el.getContext("2d");
   const px=Math.ceil(w+pad*2)*2,py=Math.ceil(h+pad*2)*2;
   const stable=!v.previous&&!b.deformed&&b.curl<.002;
   const stamp=stable?[mode,key,px,py,hide].join("|"):null;
-  if(!stamp||stamp!==v.stamp)CardKit.draw(g,tex,b,pad,w,h,px,py,hide);
+  if(!stamp||stamp!==v.stamp)CardKit.present.draw(g,tex,b,pad,w,h,px,py,hide);
   v.stamp=stamp;
   return (!reduced&&hover===v&&(up>0||Math.abs(b.curl)>.002))||!!v.pulse||mode==="travel"||!!v.previous||Math.abs(v.opacity-opacity)>.002||v.geometry?.moving||v.fold.t!==target||Object.keys(p).some(k=>Math.abs(p[k]-dest[k])>.02||Math.abs(v.vel[k])>.15)||
     Math.abs(v.turn-(+v.back))>.001||Math.abs(b.lift-(reduced?0:up))>.001||b.deformed||Math.abs(b.angle)>.002;

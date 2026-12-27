@@ -77,6 +77,7 @@ const skirmish=(()=>{
   }
   function consume(events){
     if(host){syncClock();campaign.ledger()}
+    court.consume(events);
     loot.opened(events);
     // 换状态的那一下补刷一次（暂停时停在最新读数，重新露出时对上局面），之后只有 live 才跟着刷。
     const turned=gauge();
@@ -86,6 +87,28 @@ const skirmish=(()=>{
     }
     refresh();
   }
+  let heal;
+  function drawHeal(now){
+    const {node,t,fi,canvas}=heal,d=Math.max(0,now-t);
+    const r=node.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height*.55-7*d/320;
+    if(d>=320||fi!==floorIndex||!node.isConnected||gauges.state!=="live"||drag||reduced||
+       document.elementFromPoint(x,y)?.closest("[data-person]")!==node){
+      canvas.remove();heal=null;return;
+    }
+    const c=canvas.getContext("2d");
+    canvas.width=innerWidth;canvas.height=innerHeight;
+    const rects=[];
+    const dot=(x,y,w,h,col)=>rects.push([Math.round(x),Math.round(y),w,h,col]);
+    c.globalAlpha=Math.min(1,Math.min(1,d/64)*(1-d/320)**1.4*1.7);
+
+   for(const [s,col] of [[2,'#12332d'],[0,'#7cffa8']]){
+    dot(x-6-s,y-2-s,12+s*2,4+s*2,col);dot(x-2-s,y-6-s,4+s*2,12+s*2,col)
+   }
+   dot(x-2,y-2,4,4,'#f1fff3')
+   for(const side of [-1,1])dot(x+side*10,y+side*3-d/50,2,3,'#8effc6')
+    CardKit.present.pixels(c,rects);
+    CardKit.present.frame(drawHeal);
+  }
   function field(events){
     desk.permit(gauges,["live","frozen"],"战场挂件");
     if(host)campaign.update(events);
@@ -94,6 +117,15 @@ const skirmish=(()=>{
       if(e.fi!==floorIndex)continue;
       const station=formation.querySelector('[data-kind][data-key$=":'+e.uid+'"]')?.motion;
       const visitor=encounters.motion(e.vid);
+      if(e.type==="vskill"&&e.id==="heal"&&!reduced&&visitor&&gauges.state==="live"&&!drag){
+        const node=visitor.node,r=node.getBoundingClientRect();
+        if(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest("[data-person]")===node){
+          const canvas=heal?.canvas||el("canvas",document.body);
+          canvas.classList.add("healLayer");
+          heal={node,t:performance.now(),fi:e.fi,canvas};
+          CardKit.present.frame(drawHeal);
+        }
+      }
       if(e.type==="mob_atk"||e.type==="boss_atk"||e.type==="boss_skill")station?.strike(-1);
       if(e.type==="v_atk"){
         visitor?.strike(1);
@@ -119,7 +151,7 @@ const skirmish=(()=>{
     gauge();
     if(host){
       syncClock();refresh(true);campaign.mount();
-      host.attach({openDeck:foldingDeck.open,surface,consume,locate:locateFloor,blocked:()=>$("#review").open,refresh:campaign.reconcile,busy:()=>foldingDeck.active||!!drag||desk.trade.state!=="idle"||menu.active});
+      host.attach({openDeck:foldingDeck.open,surface,consume,locate:locateFloor,blocked:()=>$("#review").open,refresh:campaign.reconcile,busy:()=>court.active||foldingDeck.active||!!drag||desk.trade.state!=="idle"||menu.active});
       return
     }
     setInterval(()=>tick(performance.now()),120);

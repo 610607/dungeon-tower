@@ -65,7 +65,7 @@ function shelfDialog(original=null){
         if(!catalog[key])continue;
         const b=el("button",list);b.title=L.removeRef;
         b.setAttribute("aria-label",L.removeRef+" "+title("id",catalog[key].id));
-        const c=el("canvas",b),tex=face(key);c.width=tex.width;c.height=tex.height;c.getContext("2d").drawImage(tex,0,0);
+        const c=el("canvas",b);CardKit.present.face(c,face(key));
         b.onclick=()=>{cards=cards.filter(x=>x!==key);b.remove()};
       }
       if(!cards.length)el("p",body,L.emptyShelf);

@@ -76,10 +76,10 @@
     // 推完不马上并：拿着对象跨过推进的，先读一次 G.state（或任何查找）再看对象里的数
     // opts.lag（毫秒，网页用）：只是推进了的话，局面最多这么久并一次；操作、写回以后马上并
     const lag = opts.lag || 0, clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
-    let pend = 0, pendDt = 0.1, stale = 2, S = null, whole = false, at = -1e9;
+    let editingSockets = false, pend = 0, pendDt = 0.1, stale = 2, S = null, whole = false, at = -1e9;
     // fxNew：推进或操作过以后才可能有新的效果；没有就不去问 wasm（网页每帧都来取一次）
     let fxNew = true;
-    function flush() { if (pend) { call({ op: "step", n: pend, dt: pendDt }); pend = 0; stale = Math.max(stale, 1); memo.clear(); fxNew = true; } }
+    function flush() { if (pend) { call({ op: "step", n: pend, dt: pendDt, editingSockets }); pend = 0; stale = Math.max(stale, 1); memo.clear(); fxNew = true; } }
     function state() {
       flush();
       if (stale === 2 || (stale === 1 && (!lag || clock() - at >= lag))) {
@@ -236,6 +236,7 @@
       loaded: !!made.loaded,
       // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
       get loadErr() { return lastLoadErr; },
+      setSocketEditing(on) { if (editingSockets !== on) { flush(); editingSockets = on; } },
       step, drainFx, setTrace, drainTrace, exportSave, loadSave, catchUp, edit, free,
       // 行为记录（opts.log）
       logMark, logGet: () => LOG ? LOG.slice() : [], logPut: l => { if (LOG && Array.isArray(l)) { LOG.length = 0; LOG.push(...l.slice(-LOG_MAX)); } },

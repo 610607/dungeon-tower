@@ -1,3 +1,15 @@
+// 只移动真实手牌和落点标记。归还时保留拖动期间的滚动位置。
+function borrowDeckHand(dialog,done){
+  const marker=$("#marker"),slot=el("div");
+  CardKit.present.layout.reserve(slot,dock);
+  const left=dock.scrollLeft;
+  dock.replaceWith(slot);dialog.append(dock,marker);dock.scrollLeft=left;
+  return ()=>{
+    const x=dock.scrollLeft;
+    dock.inert=false;slot.replaceWith(dock);document.body.append(marker);dock.scrollLeft=x;
+    dialog.classList.remove("showHand");done();
+  };
+}
 // A view over reference cards. It owns no inventory and never advances time.
 const foldingDeck=(()=>{
   const state=desk.registry.bind("deck"),memory=new Map();
@@ -44,17 +56,9 @@ const foldingDeck=(()=>{
         return !e.target.closest("button,textarea,.leafActions")&&(!area||area.scrollHeight<=area.clientHeight);
       },
       lift(d){
-        state.send("lift");clearTimeout(hideHand);
+        state.send("lift");CardKit.present.cancel(hideHand);
         if(!restoreHandLayer){
-          const marker=$("#marker"),slot=el("div");
-          slot.style.height=dock.offsetHeight+"px";
-          const left=dock.scrollLeft;
-          dock.replaceWith(slot);dialog.append(dock,marker);dock.scrollLeft=left;
-          restoreHandLayer=()=>{
-            const x=dock.scrollLeft;
-            dock.inert=false;slot.replaceWith(dock);document.body.append(marker);dock.scrollLeft=x;
-            dialog.classList.remove("showHand");restoreHandLayer=null;
-          };
+          restoreHandLayer=borrowDeckHand(dialog,()=>restoreHandLayer=null);
         }
         dock.inert=false;dialog.classList.add("showHand");
         d.flightRoot=dialog;
@@ -65,7 +69,7 @@ const foldingDeck=(()=>{
         dock.inert=true;state.send("release");d.node.classList.remove("folioSource");
         updatePin();
         if(outcome?.target.container==="collection")status.textContent=L.decks.pinned;
-        hideHand=setTimeout(()=>{restoreHandLayer?.();status.textContent=""},reduced?0:outcome?650:240);
+        hideHand=CardKit.present.hold(outcome?"handSuccess":"handCancel",()=>{restoreHandLayer?.();status.textContent=""});
       }
     };
   }
@@ -78,25 +82,14 @@ const foldingDeck=(()=>{
     back.hidden=true;
     tabs=el("nav",dialog,null,"deckTabs");
     stage=el("section",dialog,null,"deckStage");
-    motion=createDeckMotion(stage,paint,()=>reduced);
+    motion=CardKit.present.layout.deck(stage,paint);
     status=el("output",dialog);status.setAttribute("aria-live","polite");
     rail=el("section",dialog,null,"deckRail");
     for(const n of [tabs,rail])n.onwheel=e=>{
       if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();n.scrollLeft+=e.deltaY}
     };
     dialog.oncancel=e=>{e.preventDefault();if(drag?.folio)finishDrag();else close()};
-    // A release after Escape can synthesize a click on the common ancestor.
-    // Only a gesture started and completed on the backdrop closes a layer.
-    let backdrop=null;
-    dialog.onpointerdown=e=>{
-      backdrop=e.isPrimary&&!e.button&&[dialog,stage].includes(e.target)?e.target:null;
-    };
-    dialog.onpointercancel=()=>{backdrop=null};
-    dialog.onclick=e=>{
-      const own=backdrop===e.target;
-      backdrop=null;
-      if(own)close();
-    };
+    bindDetailBackground(dialog,()=>state.state==="open"?selected:null,close);
     dialog.onkeydown=e=>{
       if(e.key==="Escape"&&drag){e.preventDefault();finishDrag();return}
       if(e.target===field||drag)return;
@@ -114,7 +107,7 @@ const foldingDeck=(()=>{
     return list.includes(memory.get(group.section))?memory.get(group.section):list.find(k=>get(k).preferred?.())||list[0];
   }
   function open(id,node){
-    if(active())return;
+    if(active()||court.open(id,node))return;
     const root=id==="hunt"||id.startsWith("map:")?"region":get(id)?.root||id;
     if(root!=="civic"&&!host.available(root)){notify(host.need(root));return}
     if(!dialog)mount();
@@ -133,7 +126,7 @@ const foldingDeck=(()=>{
     const hub=get(selected)?.hub;
     if(hub&&state.state==="open")return select(hub,stage.querySelector(".wing.left .tile"));
     if(!state.send("close"))return;
-    clearInterval(timer);clearTimeout(hideHand);restoreHandLayer?.();
+    clearInterval(timer);CardKit.present.cancel(hideHand);restoreHandLayer?.();
     motion.snapshot();
     rail.classList.add("retract");
     for(const w of stage.querySelectorAll(".wing"))w.inert=true;
@@ -193,9 +186,10 @@ const foldingDeck=(()=>{
       field?.removeAttribute("id");
     }
     for(const wing of stage.querySelectorAll(".wing"))wing.remove();
-    hero=el("article",stage,null,"deckHero");hero.dataset.id=id;hero.style.setProperty("--ink",entry.ink);
+    hero=el("article",stage,null,"deckHero");hero.dataset.id=id;CardKit.present.layout.ink(hero,entry.ink);
     hero.dataset.key=ref(id);
     bind(hero,ref(id),()=>{},null,dragSource());
+    hero.classList.toggle("railFace",!!host.rail);
     hero.append(paint(id,true));hero.classList.toggle("scenic",!!assets.scenes.tiles[entry.art]);
     el("b",hero,entry.tag?.(),"leafBadge");
     pin=btn(hero,"＋",togglePin,"deckPin");
@@ -295,12 +289,14 @@ const foldingDeck=(()=>{
     if(a.demo){
       a.demo();
       stamp="";update();
-      if(!reduced)hero.animate([{filter:"brightness(1.28)"},{filter:"brightness(1)"}],{duration:240});
+      CardKit.present.cue(hero,"demo");
       return;
     }
     if(a.jump){
       const e=get(a.jump);
       if(e.root!=="civic"&&!host.available(e.root)){status.textContent=host.need(e.root);return}
+      // 设置里的解锁条件也打开同一棵天赋树，保留当前设置牌和横向位置。
+      if(e.root!==get(selected).root&&court.open(a.jump,hero))return;
       if(e.root!==get(selected).root)returnKey=selected;
       return select(a.jump,[...stage.querySelectorAll(".wing .tile")].find(n=>n.dataset.leaf===a.jump)||hero);
     }
@@ -326,7 +322,7 @@ const foldingDeck=(()=>{
       }
       hero.querySelector("canvas").replaceWith(paint(selected,true));
       stamp="";update();
-      if(!reduced)hero.animate([{filter:"brightness(1.25)"},{filter:"brightness(1)"}],{duration:240});
+      CardKit.present.cue(hero,"change");
       return true;
     }
     if(!a.confirm)return desk.write(perform);

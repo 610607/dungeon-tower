@@ -9,7 +9,7 @@ async function exercise(browser,m){
  p.on("pageerror",e=>{console.log(e.message.slice(0,160));errors.push(e.message)});
  await p.goto(process.env.TABLE_URL||"http://127.0.0.1:8713/");
  const f=await (await p.waitForSelector("#card-table")).contentFrame();
- await f.waitForSelector("#grid .tile");await require("./hand-open")(f);
+ await f.waitForSelector("#grid .tile, #grid .emptyShelf");await require("./hand-open")(f);
  // 手牌开局是空的，先把要用的城务牌放进去
  await f.evaluate(()=>{for(const id of ["rune","region","set"])add(references.key("city:"+id))});
  if(!process.env.SEEDED)await p.evaluate(()=>__T.edit(s=>{
@@ -31,35 +31,29 @@ async function exercise(browser,m){
    if(!m&&rec){await n.hover();await wait(220)}
    await n[m?"tap":"click"]();await wait(rec?950:450);
  };
- const hero=".deckHero:not([inert])",action=hero+" .leafActions button:last-child";
- const open=async id=>{await tap('#dock [data-tool="'+id+'"]');await f.waitForFunction(()=>foldingDeck.state==="open")};
- const close=async()=>{await tap(".deckTop button:first-of-type");await f.waitForFunction(()=>!foldingDeck.active)};
- const focus=async id=>assert.equal(await f.locator(hero).getAttribute("data-id"),id);
+ const hero="#court .flying .face";
+ const focus=id=>f.waitForFunction(id=>court.state?.[0]==="详情"&&court.state[1]===id,id);
+ const select=async id=>{await tap('#court [data-id="'+id+'"] .face');await focus(id)};
+ const back=async()=>{await tap('#court #close');await f.waitForFunction(()=>court.state[0]==="浏览")};
  await wait(1200);
- await open("city:rune");await focus("tal:drop_rate_1");
+ await tap('#dock [data-tool="city:rune"]');await tap("#court [data-branch=loot]");await select("drop_rate_1");
  const cd=m?await p.context().newCDPSession(p):null;
  const send=(type,x,y)=>m?cd.send("Input.dispatchTouchEvent",{type:"touch"+type[0].toUpperCase()+type.slice(1),touchPoints:type==="end"||type==="cancel"?[]:[{x,y}]}):
    type==="start"?p.mouse.down():type==="move"?p.mouse.move(x,y):p.mouse.up();
  const count=()=>f.evaluate(()=>handTree.keys.length);
  const dragCard=async(selector,mode="place")=>{
    const b=await f.locator(selector).first().boundingBox(),initial=await count();
-   let x=b.x+b.width*.5,y=b.y+b.height*.36;
+   let x=b.x+b.width*.5,y=b.y+b.height*.12;
    const glide=async(a,b,n)=>{
      for(let i=1;i<=n;i++){await send("move",x+(a-x)*i/n,y+(b-y)*i/n);await wait(rec?26:12)}
      x=a;y=b;
    };
    if(!m)await p.mouse.move(x,y);
    await send("start",x,y);await wait(100);
-   if(mode==="pan"){
-     await glide(x-160,y+9,12);await glide(x-10,y+36,4);
-     await send("end");await wait(440);
-     assert(await f.evaluate(()=>document.querySelector(".deckRail").scrollLeft>50));
-     assert.equal(await count(),initial);await focus("tal:drop_rate_1");return;
-   }
    await glide(x,y+(y>size.height-205?-65:62),5);
    await wait(220);
-   assert.equal(await f.evaluate(()=>foldingDeck.state),"carrying");
-   const dock=await f.locator("#folio #dock").boundingBox();
+   assert(await f.evaluate(()=>drag?.held));
+   const dock=await f.locator("#court #dock").boundingBox();
    assert(dock,"hand not shown");
    const target=await f.locator("#dock [data-entry]").first().boundingBox();
    await glide(mode==="pair"?target.x+target.width/2:size.width*.51,mode==="cancel"?size.height*.38:mode==="pair"?target.y+target.height*.5:dock.y+12,14);
@@ -70,17 +64,15 @@ async function exercise(browser,m){
    if(process.env.SHOTS)await p.screenshot({path:"/tmp/drag64"+(m?"m":"d")+mode+".png"});
    await send(mode==="cancel"&&m?"cancel":"end");await wait(1050);
    assert.equal(await count(),initial+(["cancel","repeat"].includes(mode)?0:1));
-   await focus("tal:drop_rate_1");
+   assert.equal(await f.evaluate(()=>court.state[0]),"详情");
  };
+ await dragCard(hero,"cancel");
  await dragCard(hero);
- await dragCard('.wing .tile');
- if(m)await dragCard('.deckRail .tile:nth-child(3)',"pan");
- await dragCard('.deckRail .tile:nth-child('+(m?4:3)+')',"pair");
  await dragCard(hero,"repeat");
- await dragCard('.deckRail .tile:nth-child('+(m?5:4)+')',"cancel");
- await close();
- await open("leaf:tal:pack_luck_1");await focus("tal:pack_luck_1");
- await close();
+ await back();await select("pack_luck_1");
+ await dragCard(hero,"pair");
+ await back();await tap("#court #exit");
+ assert(await f.evaluate(()=>!court.active&&document.querySelector("#bench").contains(dock)));
  assert.deepEqual(errors,[]);
  await wait(650);
  await p.close();

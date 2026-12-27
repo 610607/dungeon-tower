@@ -43,10 +43,8 @@ function renderSocketPeek(now,dt,peek,peekPanel,board,line){
   const offset=(progress-1)*48;
   paper.hidden=false;
   const pad=12;
-  paper.style.width=w+2*pad+"px";paper.style.height=h+2*pad+"px";
-  paper.style.opacity=progress;
-  paper.style.transform="translate("+(x-pad+side*offset)+"px,"+(y-pad+(side?0:below?offset:-offset))+"px) rotate("+body.tilt+"rad)";
-  CardKit.draw(paper.getContext("2d"),texture,body,pad,w,h,Math.ceil(w+2*pad)*2,Math.ceil(h+2*pad)*2,false);
+  CardKit.present.layout.socket(paper,w,h,pad,progress,x,y,side,offset,below,body.tilt);
+  CardKit.present.draw(paper.getContext("2d"),texture,body,pad,w,h,Math.ceil(w+2*pad)*2,Math.ceil(h+2*pad)*2,false);
   return Math.abs(target-pos.t)>.002||body.deformed||Math.abs(body.angle)>.002;
 }
 
@@ -72,13 +70,13 @@ function createSocketInteraction(){
     frame=0;
     const more=renderSocketPeek(now,clamp((now-last)/1000,.002,.036),peek,panel,screen,(v,i)=>v.stack[i]);
     last=now;
-    if(more)frame=requestAnimationFrame(draw);
+    if(more)frame=CardKit.present.frame(draw);
   }
   function show(hit,rune){
     if(!hit&&!peek)return;
     if(hit&&peek&&peek.node===hit.node&&peek.index===hit.index&&peek.rune===rune&&peek.fine===hit.fine)return;
     peek=hit?{...hit,rune}:null;
-    if(!frame)frame=requestAnimationFrame(draw);
+    if(!frame)frame=CardKit.present.frame(draw);
   }
   function locate(node,item,x,y,touch,aim,margin=0){
     const r=node.getBoundingClientRect();

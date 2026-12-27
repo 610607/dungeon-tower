@@ -11,7 +11,7 @@ async function exercise(browser, phone, [width, height]) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   assert(await p.evaluate(raw => window.__import(raw, 0), late)); await p.waitForTimeout(800);
   const look = () => f.evaluate(() => ({ state: desk.selection.state, bar: !document.querySelector('#multi').hidden, marked: document.querySelectorAll('[data-pick=all],[data-pick=some]').length }));
   const pick = async () => { for (let i = 0; i < 3; i++) await f.evaluate(i => multi.toggle([...grid.querySelectorAll('.tile.pile')][i]), i); await p.waitForTimeout(500); };

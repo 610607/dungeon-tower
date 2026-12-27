@@ -11,7 +11,7 @@ async function exercise(browser, phone, [width, height]) {
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(url);
   const f = await (await p.waitForSelector('#card-table')).contentFrame();
-  await f.waitForSelector('#grid .tile.pile');
+  await f.waitForSelector('#grid .tile, #grid .emptyShelf');
   assert(await p.evaluate(raw => window.__import(raw, 0), late)); await p.waitForTimeout(800);
   const wait = n => p.waitForTimeout(n), shot = async id => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `swap-${width}-${id}.png`) }); };
   const tap = async sel => { const q = await f.evaluate(sel => { const n = document.querySelector(sel), r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .3]; }, sel); if (phone) await p.touchscreen.tap(...q); else await p.mouse.click(...q); };

@@ -2,6 +2,10 @@
 
 **先看** [牌桌和收编：哪些算数](70-status.md)
 
+[统一表现层与原生布局](77-presentation.md) · [逐帧验收矩阵](76-render-acceptance.md)
+
+[视觉反馈规范、Riot VFX 指南摘要与符文动效接口](75-vfx.md)
+
 [悬赏专属装备（建议）](71-bounty-gear.md)
 
 [职业固有槽（建议）](72-innate-slots.md)

@@ -17,48 +17,9 @@ const menu=(()=>{
     if(!current)return;
     const n=current.node,r=n.getBoundingClientRect(),w=innerWidth,h=innerHeight;
     if(!n.isConnected||!r.width||r.right<0||r.left>w||r.top>h||r.bottom<0){close();return}
-    const box=(node,x,y)=>{node.style.left=x+"px";node.style.top=y+"px"};
-    box(spot,r.left-3,r.top-3);
-    spot.style.width=r.width+6+"px";spot.style.height=r.height+6+"px";
-    const x=r.left+r.width/2,above=r.top-8,below=h-r.bottom-8;
-    const heights=rows.map(b=>b.offsetHeight),sum=heights.reduce((a,b)=>a+b+6,0);
-    const split=above>heights[0]+6&&below>(heights[1]||0)+6;
-    let top=above>=sum?above-sum:r.bottom+8;
-    if(!split&&Math.max(above,below)<sum)top=clamp((h-sum)/2,6,h-sum-6);
-    for(const [i,b] of rows.entries()){
-      const width=b.offsetWidth;
-      let left=clamp(x-width/2,6,w-width-6),y=split?(i?r.bottom+9:r.top-heights[i]-9):top;
-      if(!split&&Math.max(above,below)<sum){
-        if(r.left>width+16)left=r.left-width-9;
-        else if(w-r.right>width+16)left=r.right+9;
-        else y=i?h-heights[i]-7:7;
-      }
-      box(b,left,y);top+=heights[i]+6;
-    }
-    const glyph=layer.querySelector(".actGlyph");
-    if(glyph)box(glyph,clamp(x-32,5,w-69),clamp(r.top+(r.height-glyph.offsetHeight)/2,5,h-glyph.offsetHeight-5));
+    CardKit.present.layout.menu(spot,rows,layer,r,w,h);
   }
-  // 与摊牌和符文页共用时钟与阻尼。收栏只保留失去命中能力的最后几帧。
-  function slide(bar,opening){
-    if(reduced){if(!opening)bar.remove();return}
-    const pos=bar.pose??={y:bar.dir};
-    const velocity=bar.velocity??={y:0};
-    const target={y:opening?0:bar.dir};
-    const spring=CardKit.body();
-    let last=performance.now();
-    bar.goal=target;
-    function tick(now){
-      if(!bar.isConnected||bar.goal!==target)return;
-      spring.resize(pos,velocity,target,clamp((now-last)/1000,.004,.08));
-      last=now;
-      bar.style.translate="0 "+pos.y+"px";
-      bar.style.opacity=clamp(1-pos.y/bar.dir,0,1);
-      if(Math.abs(pos.y-target.y)>.2||Math.abs(velocity.y)>8)CardKit.frame(tick);
-      else if(!opening)bar.remove();
-      else{bar.style.translate="";bar.style.opacity=""}
-    }
-    tick(last);
-  }
+  const slide=CardKit.present.layout.slide;
   // run：点了一项并执行；close：没选就关。
   function close(event){
     if(!current)return;
@@ -98,7 +59,7 @@ const menu=(()=>{
     if(!current)return;
     for(const b of rows){
       b.dir=current.node.getBoundingClientRect().top>b.offsetTop?24:-24;
-      b.style.setProperty("--accent",layer.style.getPropertyValue("--accent")||"#ffc56f");
+      CardKit.present.layout.accent(b,CardKit.present.layout.actionInk(layer));
       slide(b,true);
     }
     if(machine.state!=="pressed")layer.querySelector("input,button")?.focus({preventScroll:true});
@@ -234,7 +195,7 @@ const menu=(()=>{
     let projection=null;
     if(keys.length>1){
       const holder=anchor.holder=el("div",shelf,null,"actAnchor");
-      holder.style.top=shelf.scrollTop+shelf.clientHeight/2+"px";
+      CardKit.present.layout.center(holder,shelf);
       const group={keys:keys.slice().reverse(),name:txt.names[r.id]};
       const base=tile(holder,key,group);base.entry=snapshot(group);
       base.tabIndex=-1;projection={base,branch:{group,entry:base.entry}};
@@ -359,7 +320,7 @@ const menu=(()=>{
     layer=el("section",document.body,null,"actLayer");
     layer.setAttribute("role","menu");layer.setAttribute("aria-label",A.title);
     spot=el("div",layer,null,"actSpot");
-    if(c.card)layer.style.setProperty("--accent",ranks[c.card.rarity]);
+    if(c.card)CardKit.present.layout.accent(layer,ranks[c.card.rarity]);
     if(hit)illustration(layer,c.key).className="actGlyph";
     main(c);
   }
@@ -430,7 +391,9 @@ function updateMore(){
   document.querySelectorAll(".inspectMore").forEach(n=>n.remove());
   focusCards.forEach((c,i)=>{
     const label=L.actions.more+(focusCards.length>1?" "+(i+1):"");
-    const b=btn($("main"),label,()=>menu.open(c.node),"inspectMore");
+    const pair=host?.rail&&focusCards.length===2;
+    const b=btn(pair?pairRoles:$("main"),pair?"•••":label,()=>menu.open(c.node),"inspectMore");
+    if(pair)b.classList.add(i?"rightMenu":"leftMenu");
     b.setAttribute("aria-label",txt.names[catalog[c.key].id]+" "+label);
   });
 }
@@ -454,9 +417,9 @@ function markedFace(tex,node,layer){
   const {mark,pick,floor}=node.dataset;
   if(layer.depth||!mark&&!pick&&!floor)return tex;
   if(layer.original===tex&&layer.stamp===node.stamp)return layer.marked;
-  const canvas=el("canvas");canvas.width=tex.width;canvas.height=tex.height;
+  const canvas=el("canvas");CardKit.present.face(canvas,tex);
   const g=canvas.getContext("2d");
-  g.drawImage(tex,0,0);g.scale(tex.width/112,tex.height<tex.width*1.3?tex.width/112:tex.height/152);
+  g.scale(tex.width/112,tex.height<tex.width*1.3?tex.width/112:tex.height/152);
   g.textAlign="center";g.textBaseline="middle";g.font="bold 14px pixel";
   const ink="#23172f",gold="#ffdb87";
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};

@@ -48,20 +48,26 @@ const campaign=(()=>{
     last=performance.now();
     const s=game.state,metrics=game.metrics(),p=L.play;
     money.textContent=p.magic+" "+host.fmt(s.magic)+"  ·  "+p.dust+" "+host.fmt(s.dust||0);
+    if(host?.rail){
+      money.title=money.textContent;
+      money.textContent=p.magic+" "+host.fmt(s.magic)+"\n"+p.dust+" "+host.fmt(s.dust||0);
+    }
     chest.hidden=!formation.hidden||!s.packs.length;
     chest.textContent=txt.labels.chest.bar.replace("{n}",s.packs.length);
+    const pack=$("#grid .nextPack");
+    if(pack)pack.textContent=s.packs.length?txt.labels.chest.bar.replace("{n}",s.packs.length):p.next+" "+Math.ceil(host.seconds(metrics.packIn))+p.seconds;
     region.textContent=txt.areas[s.region]+"  B"+(floorIndex+1);
     rate.textContent="+"+host.fmt(metrics.magicPerMin*(DATA.balance.time_scale||1))+" "+p.per+"  ·  "+p.rates+" "+Math.round(metrics.stopRate)+"%  ·  "+p.next+" "+Math.ceil(host.seconds(metrics.packIn))+p.seconds;
   }
   function mount(){
     bar=$(".treasury");
-    region=btn(bar,"",()=>host.open("goal",{floor:floorIndex}));
-    money=el("span",bar);
+    region=btn(bar,"",()=>systems.open("goal"));
+    money=el("span",bar,null,"balance");
     rate=el("span",bar,null,"rates");
     // 战场收着时看不到宝箱牌，顶栏给一个入口：展开战场并开箱。
     chest=btn(bar,"",()=>{toggleBattle();loot.tap()},"chestCount");
     bar.append($("#battleToggle"));
-    report=btn(bar,L.play.report,()=>host.open("report",{floor:floorIndex}));
+    report=btn(bar,L.play.report,()=>systems.open("report"));
     update([]);ledger();
   }
   function reconcile(){

@@ -12,9 +12,10 @@ function filterLabel(f){
   return (f.op==="min"||f.op==="max"?L[f.op]:"")+title(f.field,f.value);
 }
 function controls(){
+  tableRail.draw();
   const types=$("#types"),layouts=$("#layouts");
   types.replaceChildren();layouts.replaceChildren();
-  for(const type of ["","mob","item","glyph","boss"]){
+  for(const type of host?.rail?["","mob","boss","item","glyph"]:["","mob","item","glyph","boss"]){
     const b=btn(types,L[type||"all"],()=>{if(picking){clearPosition();renderFormation()}kind=type;refreshStore()},visibleKind()===type?"active":"");
     b.dataset.type=type;
     const k=Object.keys(catalog).find(k=>catalog[k].kind===type);
@@ -36,7 +37,7 @@ const cityLinks=["guide","goal","expand","rune","region","set"];
 function crumbs(){
   const bar=$("#trail");bar.replaceChildren();
   btn(bar,L.root,()=>{if(focusCards.length){dismiss();return}if(working){startWork(working);return}if(onPlans()){switchPage(false);return}openShelf(null)},library.active||onPlans()?"":"active");
-  if(host)btn(bar,L.play.town,()=>switchPage(true,true),city?"active":"");
+  if(host)btn(bar,L.play.town,()=>switchPage(true,true),city?"active":"").classList.add("townLink");
   btn(bar,workText.plan,togglePlans,onPlans()&&!city?"active":"");
   if(trayToggle)bar.append(trayToggle);
   for(const entry of library.list){
