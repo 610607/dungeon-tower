@@ -32,8 +32,8 @@ func draw(b,r):
     var y=r.end.y+8
     if recipe.has("offer"):
         var a=b.txt.l.aim
-        b.button("",a.old+recipe.old,Rect2(0,y,w,28))
-        b.button("",a.new+recipe.offer,Rect2(0,y+28,w,28))
+        b.button("",a.old+b.words.aim(recipe.old.id,recipe.old.n,true),Rect2(0,y,w,28))
+        b.button("",a.new+b.words.aim(recipe.offer.id,recipe.offer.n,true),Rect2(0,y+28,w,28))
         b.button("keepAim",a.keep,Rect2(0,y+62,w*.5,42))
         b.button("takeAim",a.take,Rect2(w*.5,y+62,w*.5,42))
         return

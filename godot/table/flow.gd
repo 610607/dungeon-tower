@@ -556,7 +556,9 @@ func tap(h):
         return
     if id.begins_with("snapshot/"):
         b.pending_plan={}
-        command(["snapshot",b.fi if id=="snapshot/0" else -1])
+        var whole=id!="snapshot/0"
+        var floors=range(b.model.floors.size()) if whole else [b.fi]
+        command(["snapshot",-1 if whole else b.fi,b.words.plan_names(floors,b.model.plans.size(),whole)])
         return
     if id.begins_with("plan/"):
         var plan=b.model.plans[int(id.split("/")[1])]
@@ -639,7 +641,7 @@ func tap(h):
         "floor":
             b.fi=(b.fi+1)%b.model.floors.size()
             b.pending_plan={}
-            b.live=JSON.parse_string(b.host.tick(0,b.fi))
+            b.live=b.words.live(JSON.parse_string(b.host.tick(0,b.fi)))
             b.rebuild()
         "pack":
             var result=command(["pack"])

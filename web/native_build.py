@@ -65,8 +65,7 @@ def build(data, loc, engine, atlas=None):
     parts = ('standard.js','skeleton.js','rig.js','adapter.js')
     source = '\n'.join((WEB/'company48'/part).read_text() for part in parts)
     dolls = '\n;const nativeDolls=(()=>{\n'+source+'\n'+(WEB/'party48.js').read_text()+'\n'+(WEB/'native-dolls.js').read_text()+'\nreturn nativeDolls})();'
-    terms = (WEB/'card-lab/terms.js').read_text()
-    host = (WEB/'native-host.js').read_text().replace('/* terms */',terms)
+    host = (WEB/'native-host.js').read_text()
     host = host.replace('/* stat icons */', (WEB/'ui/card-kit/stat-icons.js').read_text())
     packet.append({card['id']:card['glow'] for card in read('card-lab/sample.json') if 'glow' in card})
     packet.append(ids)

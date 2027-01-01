@@ -25,7 +25,7 @@ flowchart TD
 ## 默认入口和模块
 
 - `web/build.py` 的默认产物 `dist/index.html` 与 `dist/native.html` 字节一致。Godot 管理视口、输入、命中、滚动、排版、字体、着色器和最终合成。嵌入式对照版 `dist/embedded.html` 保留原网页控制器，仍有单牌回写。两个入口只在新入口尚无存档时共享初始数据，之后各自存储。
-- `web/native-host.js` 将 Rust 规则、存档和投影提供给视口。城务各页和工坊选材在核心算（`core/src/court.rs`、`workshop.rs`，[约定](../view-api.md)），文字和图由 `godot/table/court_words.gd` 配，`native-dolls.js` 提供装扮像素。`card-lab/terms.js` 由两个入口共享。角色和牌面均在 Godot 内排版与绘制。
+- `web/native-host.js` 将 Rust 规则、存档和投影提供给视口。城务各页和工坊选材在核心算（`core/src/court.rs`、`workshop.rs`，[约定](../view-api.md)），文字和图由 `godot/table/court_words.gd` 配，`native-dolls.js` 提供装扮像素。牌面、来客、搜索的文字由 `godot/table/card_words.gd` 拼，`card-lab/terms.js` 只剩嵌入式对照版用。角色和牌面均在 Godot 内排版与绘制。
 - `godot/table/table.gd` 以实体键复用节点，分配层级、裁切与位置。`cache.gd` 保留静态仓库，滚动、内容或布局变化才刷新。战斗计量和技能反馈由 `battle.gd`、`field.gd` 管理。卡牌动效、展开、菜单、搜索与升阶拆到 `tile.gd`、`leaves.gd`、`actions.gd`、`search.gd` 和 `refine.gd`。
 - `flow.gd` 读取网页原有状态边。城务在 `city.gd` 中单独持有一份浏览状态，依次经过提牌、详情、可选翻面、归位。归位锁定期间保留命中表，最后一拍恢复点击。牌外退出不触发当前按钮，翻面中退出等待本次翻面结束。衣橱试穿由 `stage.gd` 保留草稿，确认才写入。符文落定单独计时，粒子尾迹和其他牌的弹簧不会延后解锁。
 

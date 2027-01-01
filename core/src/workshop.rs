@@ -63,7 +63,7 @@ impl Game {
         self.s.glyphs.iter().map(|g| g.uid).chain(set).collect()
     }
     /// 一块符文和它镶在哪（哪件、第几孔），没镶是 None。
-    fn glyph_at(&self, uid: Uid) -> Option<(&Glyph, Option<(Uid, usize)>)> {
+    pub(crate) fn glyph_at(&self, uid: Uid) -> Option<(&Glyph, Option<(Uid, usize)>)> {
         if let Some(i) = self.find_glyph(uid) {
             return Some((&self.s.glyphs[i], None));
         }
@@ -95,7 +95,8 @@ impl Game {
             return json!({});
         };
         if let Some(offer) = target.offer {
-            return json!({ "owner": owner, "offer": offer, "old": target.aim });
+            let aim = |id: crate::id::Id| json!({ "id": id, "n": self.term(id.as_str(), Fx::ONE, 1)["n"] });
+            return json!({ "owner": owner, "offer": aim(offer), "old": aim(target.aim) });
         }
         if target.t >= self.tier_max() {
             return json!({});

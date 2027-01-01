@@ -5,6 +5,7 @@ const Layer = preload("res://table/layer.gd")
 const Flow = preload("res://table/flow.gd")
 const Battle=preload("res://table/battle.gd")
 var sky=preload("res://table/field.gd").new()
+var words=preload("res://table/card_words.gd").new()
 var flow = Flow.new()
 var refinery=preload("res://table/refine.gd").new()
 var search=preload("res://table/search.gd").new()
@@ -109,6 +110,7 @@ func _ready():
     Input.use_accumulated_input=false
     host=JavaScriptBridge.get_interface("TowerNative")
     txt=JSON.parse_string(host.labels())
+    words.bind(txt)
     prepare(host,txt)
     flow.board=self
     flow.start()
@@ -177,9 +179,9 @@ func probe(args):
             lettering=null
 
 func reload():
-    model=JSON.parse_string(host.snapshot())
+    model=words.cards(JSON.parse_string(host.snapshot()))
     search.refresh()
-    live=JSON.parse_string(host.tick(0,fi))
+    live=words.live(JSON.parse_string(host.tick(0,fi)))
     inventory=live.inventory
     details.clear()
     for node in actors.values():
@@ -239,7 +241,7 @@ func rebuild():
 
 func info(k):
     if not details.has(k):
-        details[k]=JSON.parse_string(host.details(k))
+        details[k]=words.detail(JSON.parse_string(host.details(k)))
     return details[k]
 
 func _process(dt):
@@ -271,7 +273,7 @@ func _process(dt):
         combat_probe=false
     if stepped:
         var old_live=live
-        live=JSON.parse_string(host.tick(elapsed,fi))
+        live=words.live(JSON.parse_string(host.tick(elapsed,fi)))
         for winner in live.wins:court.bounty.award(self,winner)
         Battle.play(self,live.events)
         elapsed=0
