@@ -10,6 +10,7 @@ pub mod away;
 pub mod balance;
 pub mod bot;
 pub mod collections;
+pub mod court;
 pub mod data;
 pub mod fight;
 pub mod fx;
@@ -29,6 +30,7 @@ pub mod util;
 pub mod view;
 mod visitors;
 pub mod wasm;
+pub mod workshop;
 
 pub use game::Game;
 

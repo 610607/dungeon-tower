@@ -26,9 +26,14 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     return JSON.stringify({...r,pages:r.pages?.map(page=>page.map(q=>({...q,
       text:effect(q.id,q.v,q.pos%3,r.kind==="mob"),phrase:effect(q.id,q.v,q.pos%3,r.kind==="mob",true),amount:termAmount(q)})))});
   }
-  const workbench=nativeWork(game,data,aimText,()=>rows,book);
+  // 界面自己记的预设里用着的牌，选料时交给核心避开。
+  const kept=()=>book.plans.flatMap(p=>p.entries.filter(k=>!k.startsWith("ref:")));
+  const recipe=k=>{
+    const r=game.recipe(k,kept());
+    return r.offer?{offer:aimText(r.offer,false),old:aimText(r.old,false)}:r;
+  };
   const dolls=await nativeDolls(costumes);
-  const city=nativeCity(game,data,loc,names,portraits,items,people,icons,dolls,courtArt);
+  const wearer=key=>game.findBoss(+key)||game.findMob(+key);
   function save() {
     if (window.__nativeReview) return true;
     if (raw && !game.loaded) return false;
@@ -96,7 +101,7 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
   function snapshot() {
     const v = game.warehouseProjection({query:{groups:["id"],sort:"rarity",desc:true,filters:[]},
       hand:{entries:hand},includeRows:true});
-    rows = v.rows;cache.clear();
+    rows = v.rows;
     const cards = {},fan=new Map(),looks=new Map();
     for(const [kind,units] of [["boss",game.state.bosses],["mob",game.state.mobs]])
       for(const o of units)if(o.costumes)looks.set(kind+":"+o.uid,dolls.equipped(game,o,loc.ui));
@@ -121,19 +126,20 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     const [op,...args] = JSON.parse(raw);
     let result;
     switch(op) {
-      case "city": result=city.run(args[0]); break;
+      case "court": result=game.court(args[0]); break;
+      case "dress": {
+        const [uid,draft,reset]=args,o=wearer(uid);
+        result=o&&dolls.wardrobe(game,o,draft,loc.ui)?.apply(reset);
+        break;
+      }
       case "snapshot": {
-        const tool=loc.warehouseLab.rail, whole=args[0]<0, floors=game.state.floors;
+        const tool=loc.warehouseLab.rail, whole=args[0]<0, floors=game.lineup();
         const add=(entries,name)=>{
           const id=crypto.randomUUID();
           book.plans.push({id,entries,name,version:1});
           return "ref:"+id;
         };
-        const floor=i=>{
-          const f=floors[i];
-          return add([...f.mobs.map(n=>n&&"mob:"+n),f.boss&&"boss:"+f.boss,...f.items.map(n=>n&&"item:"+n)].filter(Boolean),
-            "B"+(i+1)+" "+loc.warehouseLab.work.plan+" "+(book.plans.length+1));
-        };
+        const floor=i=>add(floors[i],"B"+(i+1)+" "+loc.warehouseLab.work.plan+" "+(book.plans.length+1));
         if(whole)add(floors.map((_,i)=>floor(i)),tool.scopeTower+" "+(book.plans.length+1));
         else floor(args[0]);
         result={ok:true};break;
@@ -156,12 +162,11 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
       case "awake": result=game.awaken(args[0]); break;
       case "watch": result=game.watchVisitor(args[0]); break;
       case "pack": result=game.openPack(); break;
-      case "learn": result=game.buyRune(args[0]); break;
       case "refine": result=game.refine(args[0],...(rows["glyph:"+args[0]]?.owner||[0,0]),args[1]); break;
       case "aim": result=game.takeAim(...args); break;
       case "work": {
         const req=args[0];
-        if(["scrap","merge"].includes(req.op))req.protected=[...new Set([...(req.protected||[]),...workbench.reserved()])];
+        if(["scrap","merge"].includes(req.op))req.protected=[...(req.protected||[]),...kept()];
         result=game.cardWork(req);break;
       }
       default: return '{"ok":false}';
@@ -169,25 +174,24 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     if (result?.ok && !args[0]?.preview) result.saved=save();
     return JSON.stringify(result||{ok:false});
   }
-  const cache=new Map();
-  function candidates(key){
-    if(!cache.has(key)){
-      const all=Object.keys(rows).filter(k=>k!==key&&rows[k].kind===rows[key].kind);
-      const field=all.filter(k=>rows[k].place);
-      const bag=all.filter(k=>!rows[k].place).map(k=>[k,game.power(rows[k].kind,rows[k])])
-        .sort((a,b)=>b[1]-a[1]).slice(0,40).map(x=>x[0]);
-      cache.set(key,JSON.stringify(rows[key].place?[...bag,...field]:[...field,...bag]));
-    }
-    return cache.get(key);
-  }
   /* stat icons */
-  const labels = {elements:loc.tag,emptyTerm:loc.line.empty,chainFull:loc.ui.chain_full.replace("{name}",loc.rune.chain),statPixels,scenes,clips:dolls.clips,clipNames:Object.fromEntries(Object.keys(dolls.clips).map(k=>[k,loc.ui["crew_"+k]])),graph,t:loc.nativeTable,l:loc.warehouseLab,rar:loc.rar,people:loc.kind,
+  // 牌面用的图在各张图集里排第几
+  const art={portraits,people,talents:icons,court:courtArt,
+    items:Object.fromEntries([...items.map((id,i)=>[id,i]),...data.items.filter(x=>items.includes(x.borrow||x.id)).map(x=>[x.id,items.indexOf(x.borrow||x.id)])])};
+  const labels = {loc,art,crew:dolls.crew.map(({id,name,job,look})=>({id,name,job,look})),elements:loc.tag,emptyTerm:loc.line.empty,chainFull:loc.ui.chain_full.replace("{name}",loc.rune.chain),statPixels,scenes,clips:dolls.clips,clipNames:Object.fromEntries(Object.keys(dolls.clips).map(k=>[k,loc.ui["crew_"+k]])),graph,t:loc.nativeTable,l:loc.warehouseLab,rar:loc.rar,people:loc.kind,
     talents:loc.rune,desc:loc.rune_desc,branches:loc.rune_branch,ev:loc.ev,acts:loc.reaction,aim:loc.aim_brief,names,
     signs:Object.keys(signs),faces:people};
   window.TowerNative = {
     asset:k=>assets[k]||decodeURIComponent(signs[k].split(",").slice(1).join(",")),
     labels:()=>JSON.stringify(labels), snapshot, command,
-    portrait:dolls.portrait,pixels:dolls.pixels, city:(route,fi,draft)=>JSON.stringify(city.page(route,fi,JSON.parse(draft))),
+    portrait:dolls.portrait,pixels:dolls.pixels,
+    court:(route,fi)=>{const [page,key]=route.split("/");return JSON.stringify(game.courtPage(page,fi,key))},
+    wardrobe(uid,draft){
+      const o=wearer(uid),w=o&&dolls.wardrobe(game,o,JSON.parse(draft),loc.ui);
+      return JSON.stringify(w?{id:o.id,choices:w.choices,look:w.look}:null);
+    },
+    wearers:()=>JSON.stringify([...game.state.bosses.map(o=>["boss:",o]),...game.state.mobs.map(o=>["mob:",o])]
+      .filter(([,o])=>dolls.base(game,o)).map(([kind,o])=>kind+o.uid)),
     search(query){
       const q=query.trim().toLowerCase();
       return JSON.stringify(Object.keys(rows).filter(k=>{
@@ -196,17 +200,14 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
           .some(t=>String(t).toLowerCase().includes(q));
       }));
     },
-    recipe:k=>JSON.stringify(workbench.recipe(k)),
-    fill:(op,keys)=>JSON.stringify(workbench.fill(op,JSON.parse(keys))),
+    recipe:k=>JSON.stringify(recipe(k)),
+    fill:(op,keys)=>JSON.stringify(game.workFill(op,JSON.parse(keys),kept())),
     growth(k){
-      const r=rows[k], boss=r.kind==="boss", unit=boss?game.findBoss(r.uid):game.findGear(r.uid);
-      const result={dress:!!(unit&&dolls.base(game,unit))};
-      if(boss&&unit&&game.awCost(unit)!=null)result.awake=game.awCost(unit);
-      if(!boss&&unit&&game.ilvlUpCost(unit))result.raise=game.ilvlUpCost(unit);
-      result.refine=r.kind==="glyph"&&Object.keys(workbench.recipe(k)).length>0;
-      return JSON.stringify(result);
+      const {kind,uid}=rows[k], unit=kind==="boss"?game.findBoss(uid):kind==="mob"?game.findMob(uid):null;
+      return JSON.stringify({dress:!!(unit&&dolls.base(game,unit)),...game.growth(k)});
     },
-    candidates, compare:(a,b)=>JSON.stringify({...game.compareProjected([rows[a],rows[b]]),power:[a,b].map(k=>Math.round(game.power(rows[k].kind,rows[k])))}),
+    candidates:k=>JSON.stringify(game.candidates(k)),
+    compare:(a,b)=>JSON.stringify(game.compareCards([rows[a],rows[b]])),
     details,
     tick(dt,i) {
       pending+=dt; elapsed+=dt;
