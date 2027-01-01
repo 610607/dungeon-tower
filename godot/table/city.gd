@@ -37,6 +37,7 @@ func veil(b):
     return "#090818a8" if b.tab=="hunt" else "#0b0918b3" if uses_folio(b) else "#08071b99"
 
 var stage=preload("res://table/stage.gd").new()
+var words=preload("res://table/court_words.gd").new()
 var pending=-1
 var projection={}
 var revision=[]
@@ -57,6 +58,13 @@ func leave(b):
     else:
         b.flow.switch("store")
 
+func read(b):
+    if words.loc.is_empty():words.bind(b.txt)
+    words.looks=b.model.cards
+    if b.tab=="team":words.wearers=JSON.parse_string(b.host.wearers())
+    var dress=JSON.parse_string(b.host.wardrobe(b.tab.get_slice("/",1),JSON.stringify(stage.draft))) if b.tab.begins_with("dress/") else null
+    return words.page(b.tab,JSON.parse_string(b.host.court(b.tab,b.fi)),b.fi,dress)
+
 func refresh(b):
     var key=[b.tab,b.generation,b.fi]
     if b.tab=="tree":key.append(b.live.magic)
@@ -66,7 +74,7 @@ func refresh(b):
     elif revision.slice(0,3)==key:return projection
     if key!=revision:
         pending=-1
-        projection=JSON.parse_string(b.host.city(b.tab,b.fi,JSON.stringify(stage.draft)))
+        projection=read(b)
         revision=key
     return projection
 
@@ -133,8 +141,8 @@ func act(b,i):
         b.actors[k].queue_redraw()
         return
     pending=-1
-    var request=["city",action.get("token")]
-    if b.tab=="tree":request=["learn",row.id]
+    var request=["dress",b.tab.get_slice("/",1),stage.draft,action.get("wear")]
+    if action.has("op"):request=["court",{"page":b.tab.get_slice("/",0),"key":b.tab.get_slice("/",1) if "/" in b.tab else "","fi":b.fi,"op":action.op,"args":action.args}]
     if b.flow.command(request).ok:
         if b.tab=="tree":
             revision=[]
@@ -142,8 +150,9 @@ func act(b,i):
             b.dirty=true
             return
         if b.tab=="hunt":
-            bounty.action(action.op)
-            if action.op in ["cancel","stop"]:
+            var order=action.args[0]
+            bounty.action(order)
+            if order in ["cancel","stop"]:
                 revision=[]
                 b.dirty=true
                 return
