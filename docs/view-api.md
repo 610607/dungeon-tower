@@ -42,6 +42,7 @@
 | `compareCards([a, b])` | 两张牌的投影差，加取整后的战力 `power` | 对比 |
 | `lineup()` | 每层上阵的牌的键 | 存阵容 |
 | `huntInfo(rid)` | `{options, key, sources, count, misses}`：能追踪的掉落和现在追踪的 | 远征 |
+| `battleView(fi)` | 一层战场：战位、来客、牢房、悬赏，加上 `meters`（读条，0 到 1：`{p, walk?, revive?}`）、`capture`、`leader`、`full`、`ransom`。网页每拍读一次，走单独的入口 `battle` | 战场 |
 | `digCost()`、`metrics()`、`power(kind, o)` 等 | 见 `core/src/view.rs` 的 `query` | 各页 |
 
 ## 城务页（`core/src/court.rs`，#341）
@@ -62,7 +63,7 @@
 
 ## 待挪的（第 2 步后续）
 
-- 战场读条（`native-host.js` 的 `live`）和牌面词条的文字（`card-lab/terms.js`）
+- 来客的名字、能力等文字（`native-host.js` 的 `live`）和牌面词条的文字（`card-lab/terms.js`）：数值已在核心，只剩拼字，等 Godot 那边的字体改完一起挪
 
 - 合成预览（`cubeOdds` 已在核心，合成台的候选排序还在网页）
 

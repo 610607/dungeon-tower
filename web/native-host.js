@@ -49,40 +49,28 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     const s = game.battleView(i), units = {};
     if(!s)throw new RangeError("floor "+i);
     const status=o=>Object.keys(o.st||{}).filter(k=>o.st[k]);
-    // Mirror campaign.meter using the core clock, including items and lord-dependent revivals.
-    const meters={},step=n=>Math.round(40*Math.min(1,Math.max(0,n)))/40;
-    let health;
-    function meter(v,period,key){
-      const walk=v.state==="walk",down=v.revive>0;
-      const p=down?0:walk?v.progress:period?1-(v.cd??v.atkT??v.cdT??period)/period:0;
-      const bar={p:step(p),ink:walk?"#a8dbfa":"#ffd376"};
-      if(down){
-        health??=game.unitHealth().units;
-        const left=health[key]?.revive;
-        bar.fall=true;
-        bar.revive=left?.total>0?step(1-left.left/left.total):0;
-      }
-      return bar;
+    // 进度归核心，这里只分格、挑颜色。
+    const meters={},turns={},step=n=>Math.round(40*n)/40;
+    for(const [k,v] of Object.entries(s.meters)){
+      const bar=(k.startsWith("visitor:")?turns:meters)[k]={p:step(v.p),ink:v.walk?"#a8dbfa":"#ffd376"};
+      if(v.revive!=null){bar.fall=true;bar.revive=step(v.revive)}
     }
-    for(const [k,v] of Object.entries(s.seats)){
-      const row=rows[k];
-      meters[k]=meter(v,row?.cooldown||row?.stats?.delay||data.balance.item_cd_s,k);
+    for(const [k,v] of Object.entries(s.seats))
       if(!k.startsWith("item:"))units[k]=[v.hp,v.atkT,v.revive,status(v),v.st?.ice||0,v.st||{}];
-    }
     const visitors=[];
     function guest(v,captive){
       const id=captive?v.visitorId:v.id;
       const base=data.kinds.find(k=>k.id===v.kind)?.borrow||v.kind;
-      visitors.push({charge:captive?null:meter(v,v.aspd,"visitor:"+id),portrait:dolls.visitor(v,s.seed,captive?"captive":"visitor"),key:"visitor:"+id,uid:id,name:loc.adv_names[v.nm%loc.adv_names.length]||loc.kind[v.kind],kind:"visitor",id:v.kind,
+      visitors.push({charge:captive?null:turns["visitor:"+id],portrait:dolls.visitor(v,s.seed,captive?"captive":"visitor"),key:"visitor:"+id,uid:id,name:loc.adv_names[v.nm%loc.adv_names.length]||loc.kind[v.kind],kind:"visitor",id:v.kind,
         art:people.indexOf(base)+9*((s.seed%97+id)%3),rarity:v.rar,level:v.ilvl,hp:v.hp,max:v.hpMax,sp:v.sp,limit:v.spMax,
         leader:!!v.leader,persona:loc.persona[v.persona]||"—",
         ability:(v.lines||[]).map(q=>names[q.do?.def]||loc.ev[q.do?.def]).filter(Boolean).join(" · ")||"—",
-        ransom:captive?game.ransomOf(v.id):0,prisonId:captive?v.id:null,
+        ransom:captive?s.ransom[v.id]:0,prisonId:captive?v.id:null,
         captive,st:status(v),badge:captive?loc.warehouseLab.encounter.prisoner:s.watch===id?loc.warehouseLab.encounter.marked:String(v.ilvl)});
     }
     for(const v of s.jail||[])guest(v,true);
     for(const v of s.visitors)guest(v,false);
-    return {units,meters,visitors,chainCut:s.chainCut||0,kills:s.kills,watch:s.watch,capture:game.captureOpen(),leader:game.leaderOpen(),full:(s.jail||[]).length>=game.jailCap(),events:events.filter(e=>e.fi===i).slice(-32),inventory:s.inventory.join("/"),region:loc.region[s.region],magic:s.magic,dust:s.dust,packs:s.packs,
+    return {units,meters,visitors,chainCut:s.chainCut||0,kills:s.kills,watch:s.watch,capture:s.capture,leader:s.leader,full:s.full,events:events.filter(e=>e.fi===i).slice(-32),inventory:s.inventory.join("/"),region:loc.region[s.region],magic:s.magic,dust:s.dust,packs:s.packs,
       wins:events.filter(e=>e.type==="contract_won").map(e=>e.kind),
       contract:[s.contract?.active,s.contract?.running,s.contract?.left,s.contract?.attempted,s.jail?.length||0],maps:s.maps,crew:s.contract?.crew||[],log:s.log||[],time:s.time};
   }

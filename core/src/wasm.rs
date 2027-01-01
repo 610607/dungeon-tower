@@ -227,6 +227,65 @@ fn full(gi: usize, g: &mut Game) -> String {
     text
 }
 
+/// 读条，键和 `seats` 一样，来客是 `visitor:编号`：`{p}` 是 0 到 1 的出手进度，
+/// `walk` 是还在路上（`p` 是走了多少），`revive` 是倒着、离站起来走了多少。
+/// 部下倒下要等层主拉，没有时间，`revive` 一直是 0。
+fn meters(g: &Game, fi: usize) -> serde_json::Map<String, serde_json::Value> {
+    let share = |x: Fx| x.max(Fx::ZERO).min(Fx::ONE);
+    // 离下一次还剩 left，一轮 period
+    let charge = |left: Fx, period: Fx| {
+        let p = if period > Fx::ZERO {
+            share(Fx::ONE - left / period)
+        } else {
+            Fx::ZERO
+        };
+        json!({ "p": p })
+    };
+    let fallen = |p: Fx| json!({ "p": 0, "revive": share(p) });
+    let mut out = serde_json::Map::new();
+    let f = &g.s.floors[fi];
+    for &uid in f.items.iter().flatten() {
+        if let Some(v) = g.item_ref(uid) {
+            let period = g.item_cd(v.id.as_str());
+            out.insert(
+                format!("item:{uid}"),
+                charge(v.cd_t.unwrap_or(period), period),
+            );
+        }
+    }
+    for &uid in f.mobs.iter().flatten() {
+        if let Some(v) = g.mob_ref(uid) {
+            let bar = if v.revive > Fx::ZERO {
+                fallen(Fx::ZERO)
+            } else {
+                charge(v.atk_t, g.mob_max(v).aspd)
+            };
+            out.insert(format!("mob:{uid}"), bar);
+        }
+    }
+    if let Some(v) = f.boss.and_then(|uid| g.boss_ref(uid)) {
+        let bar = if v.revive > Fx::ZERO {
+            fallen(Fx::ONE - v.revive / v.revive_max.unwrap_or(v.revive))
+        } else {
+            charge(v.cd, g.boss_max(v).cd)
+        };
+        out.insert(format!("boss:{}", v.uid), bar);
+    }
+    for v in g.s.visitors.iter().filter(|v| seen(v, fi)) {
+        let bar = if v.state == "walk" {
+            json!({ "p": share(v.progress), "walk": true })
+        } else {
+            charge(v.atk_t, v.aspd)
+        };
+        out.insert(format!("visitor:{}", v.id), bar);
+    }
+    out
+}
+/// 这名来客在这层看得到。
+fn seen(v: &crate::state::Visitor, fi: usize) -> bool {
+    !v.done && v.fi == fi && v.progress >= Fx::ZERO
+}
+
 /// The live table reads one floor. Leave the full-state diff cursor untouched so
 /// later inventory commands can still observe all changes since their last read.
 fn battle_view(g: &Game, fi: usize) -> String {
@@ -259,7 +318,7 @@ fn battle_view(g: &Game, fi: usize) -> String {
     let visitors: Vec<_> = s
         .visitors
         .iter()
-        .filter(|v| !v.done && v.fi == fi && v.progress >= Fx::ZERO)
+        .filter(|v| seen(v, fi))
         .map(|v| {
             json!({
                 "id":v.id,"kind":v.kind,"nm":v.nm,"ilvl":v.ilvl,"elite":v.elite,
@@ -278,6 +337,10 @@ fn battle_view(g: &Game, fi: usize) -> String {
     json!({
         "seats":seats,"visitors":visitors,"jail":s.jail,"seed":s.seed,"watch":s.watch,
         "chainCut":s.chain_cut,"kills":s.kills,"region":s.region,"magic":s.magic,"dust":s.dust,
+        "meters":meters(g, fi),
+        "capture":g.capture_open(),"leader":g.leader_open(),
+        "full":Fx::from(s.jail.as_ref().map_or(0, Vec::len)) >= g.jail_cap(),
+        "ransom":s.jail.iter().flatten().map(|e| (e.id.to_string(), json!(g.ransom_of(e.id)))).collect::<serde_json::Map<_, _>>(),
         "packs":s.packs.len(),"maps":s.maps,"time":s.time,"contract":contract,
         "log":f.log.as_ref().map(|log| &log.now),
         "inventory":[s.items.len(),s.mobs.len(),s.bosses.len(),s.glyphs.len(),s.floors.len()]
