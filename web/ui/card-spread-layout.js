@@ -52,6 +52,12 @@ function spreadGeometry({width,height,cx,cy,cardWidth,count,single,left,right,in
 
 // 牌桌按顶牌在左的顺序摊开。长堆换行，保留垂直滚动。
 function tableSpreadGeometry(width,height,cx,cy,count,hand,baseTop){
+  if(count>0&&typeof CardPhysics!=="undefined"&&CardPhysics.stage){
+    const out=CardPhysics.stage.solve(0,"spread",[width,height,cx,cy,count,+!!hand,baseTop,innerHeight]);
+    const [x,y,rw,rh,w,h,pitch,stride,panY]=out;
+    const cards=Array.from({length:count},(_,i)=>({x:out[9+3*i],y:out[10+3*i],a:out[11+3*i],dy:0}));
+    return {rect:{x,y,w:rw,h:rh},w,h,cards,pitch,stride,rail:false,overflow:0,panX:false,panY:!!panY};
+  }
   const low=hand?Math.max(100,baseTop-18):height-12,high=hand?36:0;
   const w=Math.min(110,width*.233,innerHeight*.21,Math.max(45,(low-high)/1.48)),h=w*152/112;
   const step=Math.min(w*.97,(width-w-38)/Math.max(1,count-1));

@@ -11,3 +11,4 @@ node_modules/
 
 # Rust 编译产物
 core/target/
+/godot/.godot/

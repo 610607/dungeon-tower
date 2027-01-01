@@ -26,34 +26,8 @@ function render(el){
  el.can=ok
  const ink=need.length?'#9088a1':x.lv?'#fac26c':ok?'#7ce0cd':'#afabce'
  const c={kind:'reference',ink,glow:ink,name:x.name,badge:x.lv+' / '+x.max,slotsView:[],cover:{portrait:icons[x.stat]}}
- painter(el.mini)(c,'reference',false,{})
- painter(el.big)(c,'folio',false,{})
- const g=el.big.getContext('2d')
- function label(s,l,t,size,color,max=266,align='left'){
-  g.font=size+'px pixel, sans-serif';g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,l,t,max)
- }
- label(branches[branch]+' · '+c.badge,32,74,18,ink,139)
- const lines=[];let line=''
- g.font='20px pixel,sans-serif'
- for(const char of x.desc){
-  if(g.measureText(line+char).width>265&&!/[。，、；]/.test(char)){lines.push(line);line=''}
-  line+=char
- }
- lines.push(line)
- lines.forEach((s,i)=>label(s,28,223+i*29,20,'#f5e6ce'))
- const rule=g.createLinearGradient(20,0,300,0)
- rule.addColorStop(0,ink+'00');rule.addColorStop(.5,ink);rule.addColorStop(1,ink+'00')
- g.fillStyle=rule;g.fillRect(20,352,280,1)
- g.save();g.translate(160,352);g.rotate(Math.PI/4);g.fillRect(-3,-3,6,6);g.restore()
  const note=ok?(x.lv?words.upgrade:words.learn):x.lv>=x.max?words.max:!G.runeOpen(x.id)?host.text('rune_open_need',{name:txt.areas[x.open]}):need.length?words.need+need.map(p=>p.name+' '+x.req[p.id]+words.level).join('、'):words.short+fmt(cost-gold)+words.goldUnit
- if(ok){
-  label(note,130,385,23,ink,80,'right')
-  g.fillStyle='#b37633';g.fillRect(153,378,14,15);g.fillStyle='#ffd56d';g.fillRect(155,376,10,16);g.fillStyle='#fff4ac';g.fillRect(155,379,3,8)
-  label(fmt(cost),177,385,22,'#ffd37e',113)
- }else label(note,160,385,19,ink,270,'center')
- el.buy.textContent=note+(ok?' '+fmt(cost)+words.goldUnit:'')
- el.buy.disabled=phase!=='详情'||focusId!==x.id||!ok
- el.face.setAttribute('aria-label',x.name+' '+c.badge)
+ paintCourtFolio(el,c,{talent:true,detailBadge:branches[branch]+' · '+c.badge,desc:x.desc,note,ok,cost:ok?fmt(cost):'',unit:words.goldUnit},phase==='详情'&&focusId===x.id)
  draw(el)
 }
 function draw(el){

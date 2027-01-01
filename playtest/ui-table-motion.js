@@ -6,11 +6,10 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
     const p=await b.newPage({viewport:{width:390,height:844}});
     const errors=[];
     p.on("pageerror",e=>errors.push(e.message));
-    await p.route("http://localhost/**",r=>r.fulfill({path:"dist/index.html",contentType:"text/html"}));
     const time=new Date("2026-12-24T04:00:00Z");
     await p.clock.install({time});await p.clock.pauseAt(new Date(+time+1000));
     const tick=n=>p.clock.runFor(n*16);
-    await p.goto("http://localhost/");await tick(6);
+    await require("./open-table")(p,tick);await tick(6);
     const f=await (await p.$("#card-table")).contentFrame();
     assert(await p.evaluate(raw=>__import(raw,0),fs.readFileSync("web/preview/late.save","utf8")));
     await tick(42);

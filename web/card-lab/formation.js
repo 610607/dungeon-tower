@@ -106,7 +106,7 @@ function giveWay(d,t){
   // 两张牌共用上一帧的积分起点，避免事件到帧回调之间的零头延迟让位。
   if(!d.peer)peer.time=(d.cargo||d.node.motion)?.time??performance.now();
   d.peer=peer;
-  peer.pose({hover:false,yieldPose:{x:.23*dx-.12*dy,y:.23*dy+.12*dx,a:Math.sign(dy||dx)*.055}});
+  peer.pose({hover:false,yieldPose:CardKit.present.layout.yieldPose(dx,dy)});
 }
 // 仅在规则层确认换位后接手让位牌。重建战位和仓库投影时保留它的速度。
 function releasePeer(d,t){

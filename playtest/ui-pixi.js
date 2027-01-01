@@ -1,5 +1,6 @@
 // 用正式版后期档确认实际使用网格，不能让静默降级掩盖测试失败。
 const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=require("playwright");
+const backend=process.argv.includes("--godot")?"godot":"pixi";
 async function exercise(browser,mode){
   const p=await browser.newPage({viewport:{width:390,height:844},reducedMotion:mode==="quiet"?"reduce":"no-preference"});
   const errors=[];
@@ -11,16 +12,16 @@ async function exercise(browser,mode){
       return name.startsWith("webgl")?null:get.call(this,name,...args);
     };
   });
-  await p.route("http://localhost/**",r=>r.fulfill({path:process.env.TABLE_HTML||"dist/index.html",contentType:"text/html"}));
-  await p.goto("http://localhost/");
+  await require("./open-table")(p);
   const f=await (await p.waitForSelector("#card-table")).contentFrame();
+  await f.waitForSelector("#grid>*");
   assert(await p.evaluate(raw=>__import(raw,0),fs.readFileSync("web/preview/late.save","utf8")));
   const field=f.locator('#formation [data-kind=mob][data-pos="0"]');
   await f.waitForFunction(()=>cardGPU.stats.mode!=="starting");
   await field.waitFor();
   await p.waitForTimeout(800);
-  assert.equal(await f.evaluate(()=>cardGPU.stats.mode),mode==="canvas"?"canvas":"pixi");
-  if(mode==="pixi"){
+  assert.equal(await f.evaluate(()=>cardGPU.stats.mode),mode==="canvas"?"canvas":backend);
+  if(mode===backend){
     // 同一纹理先复用，再变更内容。检查缓存失效、半透明粒子和局部裁切。
     assert(await f.evaluate(()=>{
       const make=()=>Object.assign(document.createElement("canvas"),{width:24,height:24});
@@ -53,14 +54,14 @@ async function exercise(browser,mode){
     const before=await field.getAttribute("data-key");
     await field.hover();await p.mouse.down();
     await p.mouse.move(178,420,{steps:10});
-    await f.waitForFunction(()=>cardGPU.stats.meshes>0&&document.querySelector(".pixiOwner")&&cardGPU.count>0);
+    await f.waitForFunction(()=>cardGPU.stats.meshes>0&&document.querySelector(".pixiOwner,.godotOwner")&&cardGPU.count>0);
     await p.keyboard.press("Escape");await p.mouse.up();
-    await f.waitForFunction(()=>!cardGPU.count&&!document.querySelector(".pixiOwner"));
+    await f.waitForFunction(()=>!cardGPU.count&&!document.querySelector(".pixiOwner,.godotOwner"));
     assert.equal(await field.getAttribute("data-key"),before);
   }
   await field.click();
   const face=f.locator("#read canvas").first();
-  if(mode==="pixi"){
+  if(mode===backend){
     await f.waitForFunction(()=>desk.browse.state==="single"&&desk.motion.state==="rest");
     assert.equal(await f.evaluate(()=>cardGPU.stats.foils),0);
     await f.locator(".compareCards").click();
@@ -73,14 +74,14 @@ async function exercise(browser,mode){
     await field.click();
   }
   await face.hover();
-  if(mode==="pixi"){
+  if(mode===backend){
     await f.waitForFunction(()=>cardGPU.stats.foils>0&&cardGPU.count>0);
     await p.mouse.move(5,500);
     await f.waitForFunction(()=>!cardGPU.count);
     await face.hover();
     await f.waitForFunction(()=>cardGPU.count>0);
     await f.evaluate(()=>{
-      const c=document.querySelector("#pixiCards");
+      const c=document.querySelector("#pixiCards")||parent.document.querySelector("#godot-stage");
       (c.getContext("webgl2")||c.getContext("webgl")).getExtension("WEBGL_lose_context").loseContext();
     });
     await f.waitForFunction(()=>cardGPU.stats.mode==="canvas"&&!cardGPU.count);
@@ -93,6 +94,6 @@ async function exercise(browser,mode){
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-  try{for(const mode of ["pixi","quiet","canvas"])await exercise(browser,mode)}
+  try{for(const mode of [backend,"quiet","canvas"])await exercise(browser,mode)}
   finally{await browser.close()}
 })();

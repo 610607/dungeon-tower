@@ -1,4 +1,5 @@
 {
+  "nativeTable": {"field":"战场","store":"仓库","court":"城务","report":"战报","hunt":"悬赏","tree":"天赋树","take":"收下","accept":"接取","flip":"翻面","gold":"赏金","time":"时机","target":"目标","effect":"效果","filter":"筛选","hp":"生命","atk":"攻击","delay":"间隔","fail":"存档未写入","deck":"牌堆"},
   "warehouseLab": {
     "courtText": {
       "returnTo":"返回","all":"‹ 全部城务","group":"同组","enter":"进入","underground":"地下 ","floor":" 层","floors":"楼层",

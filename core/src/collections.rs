@@ -51,6 +51,14 @@ fn collect(ops: &[Op], tags: &mut BTreeSet<String>) {
         collect(&op.else_, tags);
     }
 }
+// 筛选、理牌和分面只读集合字段。完整集合保留原始词条，仓库按行取生效值。
+#[derive(Clone, Copy)]
+enum CardDetail {
+    Index,
+    Lines,
+    Pages,
+}
+
 impl Game {
     /// 符文名 = 时机类-效果类（界面按这个分堆、取名）。
     pub(crate) fn glyph_name(&self, g: &Glyph) -> String {
@@ -61,7 +69,7 @@ impl Game {
         };
         format!("{wc}-{}", self.db.affix(g.id).ec)
     }
-    fn card_rows(&self) -> Rows {
+    fn card_rows(&self, detail: CardDetail) -> Rows {
         let mut rows = Rows::new();
         for g in &self.s.glyphs {
             glyph(&mut rows, g, self.glyph_name(g), None)
@@ -130,9 +138,28 @@ impl Game {
                 .iter()
                 .filter(|&&k| lines[k / 3].pos(k % 3).rune.is_none())
                 .count();
-            rows.insert(format!("{kind}:{uid}"),json!({"uid":uid,"kind":kind,"id":id,"visitorId":self.mob_ref(uid).and_then(|m|m.visitor_id),"tags":tags,"level":level.to_i64(),
+            let mut row = json!({"uid":uid,"kind":kind,"id":id,"visitorId":self.mob_ref(uid).and_then(|m|m.visitor_id),"tags":tags,"level":level.to_i64(),
                 "location":if place.is_some(){"field"}else{"bag"},"place":place,"rarity":self.gear_rar(gear).to_i64(),
-                "junk":match gear {Gear::Mob(u)=>self.mob_ref(u).unwrap().junk, Gear::Item(u)=>self.item_ref(u).unwrap().junk}.unwrap_or(false),"locked":locked,"empty":empty,"open":slots,"stats":stats,"attack":stats["atk"],"lines":lines}));
+                "junk":match gear {Gear::Mob(u)=>self.mob_ref(u).unwrap().junk, Gear::Item(u)=>self.item_ref(u).unwrap().junk}.unwrap_or(false),"locked":locked,"empty":empty,"open":slots,"stats":stats,"attack":stats["atk"]});
+            match detail {
+                CardDetail::Index => {}
+                CardDetail::Lines => row["lines"] = json!(lines),
+                CardDetail::Pages => {
+                    let mut pages = Vec::with_capacity(lines.len());
+                    for (i, line) in lines.iter().enumerate() {
+                        let page=[2,1,0].map(|pos|{
+                            let slot=line.pos(pos);
+                            let addr=3*i+pos;
+                            let (id,v,_)=slot.eff(pos);
+                            let rune=slot.rune.as_ref().map(|r|r.uid);
+                            json!({"pos":addr,"open":slots.contains(&addr),"id":id,"v":v,"rune":rune})
+                        });
+                        pages.push(Value::Array(page.into()));
+                    }
+                    row["pages"] = Value::Array(pages);
+                }
+            }
+            rows.insert(format!("{kind}:{uid}"), row);
         }
         // 层主占独立战位。没有随机词条、装配孔或垃圾标记。
         for b in &self.s.bosses {
@@ -183,7 +210,7 @@ impl Game {
         let Ok(spec) = serde_json::from_value::<Spec>(input) else {
             return json!({"ok":false});
         };
-        let rows = self.card_rows();
+        let rows = self.card_rows(CardDetail::Lines);
         match SCHEMA.query(&rows, &spec) {
             Ok(tree) => json!({"ok":true,"tree":tree,"rows":rows,"fields":SCHEMA.names()}),
             Err(_) => json!({"ok":false}),
@@ -245,7 +272,7 @@ impl Game {
 
 impl Game {
     pub fn move_hand(&self, mut req: Value) -> Value {
-        let mut rows = self.card_rows();
+        let mut rows = self.card_rows(CardDetail::Index);
         if let Some(labels) = req.as_object_mut().and_then(|r| r.remove("labels")) {
             let Ok(labels) = serde_json::from_value(labels) else {
                 return json!({"ok":false});
@@ -350,7 +377,12 @@ impl Game {
         let Ok(req) = serde_json::from_value::<WarehouseRequest>(request) else {
             return json!({"ok":false});
         };
-        let mut rows = self.card_rows();
+        let detail = if req.include_rows {
+            CardDetail::Pages
+        } else {
+            CardDetail::Index
+        };
+        let mut rows = self.card_rows(detail);
         apply_labels(&mut rows, &req.labels);
         let (Ok(store), Ok(hand)) = (
             SCHEMA.query(&rows, &req.query),
@@ -360,31 +392,6 @@ impl Game {
         };
         let mut result = json!({"ok":true,"store":store,"hand":hand,"fields":SCHEMA.names()});
         if req.include_rows {
-            for row in rows.values_mut() {
-                let Some(Value::Array(lines)) = row.get("lines") else {
-                    continue;
-                };
-                let mut pages = Vec::with_capacity(lines.len());
-                for (i, line) in lines.iter().enumerate() {
-                    let page = [(2, "when"), (1, "cond"), (0, "do")].map(|(pos, name)| {
-                        let addr = i * 3 + pos;
-                        let slot = &line[name];
-                        let rune = &slot["rune"];
-                        let open = row["open"]
-                            .as_array()
-                            .is_some_and(|v| v.contains(&json!(addr)));
-                        let (id, v) = if rune.is_null() {
-                            (&slot["def"], &slot["dv"])
-                        } else {
-                            (&rune[["id", "aim", "when"][pos]], &rune["v"])
-                        };
-                        json!({"pos":addr,"open":open,"id":id,"v":v,"rune":rune["uid"]})
-                    });
-                    pages.push(page);
-                }
-                row.as_object_mut().unwrap().remove("lines");
-                row["pages"] = json!(pages);
-            }
             result["rows"] = Value::Object(rows.into_iter().collect());
         }
         result
@@ -477,6 +484,6 @@ pub fn compare_projected(input: Value) -> Value {
 impl Game {
     // 只在打开归类菜单时枚举，拖动和绘制无需遍历整仓。
     pub fn warehouse_facets(&self) -> Value {
-        SCHEMA.facets(&self.card_rows())
+        SCHEMA.facets(&self.card_rows(CardDetail::Index))
     }
 }

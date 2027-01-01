@@ -1,6 +1,6 @@
 """独立单文件，无旧版脚本、样式或存档。运行 python3 web/card-lab/build.py。"""
 from pathlib import Path
-import json,sys,base64
+import json,sys,base64,re
 here=Path(__file__).resolve().parent
 web=here.parent
 sys.path.insert(0,str(web))
@@ -50,7 +50,21 @@ def bundle(*pages):
         return '\n'.join((here/f).read_text() for f in files)
     # 物理实现只在组件闭包中可见，页面只能取得公开接口。
     kit="const {CardKit,createCardSession,createCardStack,createSpread,createCardArt}=(()=>{\n"+join('../ui/card-physics.js','../ui/card-layout.js','../ui/card-deck.js','../ui/card-presentation.js','../ui/card-rewards.js','../ui/card-kit.js','../ui/card-spread-layout.js','../ui/card-stack.js','../ui/card-session.js')
-    art=join(*('../ui/card-kit/'+f+'.js' for f in ('marks','face','leaves','detail','sockets')))
+    if "--godot" in sys.argv:
+        kit=join("../ui/godot-paper.js","../ui/godot-tracks.js","../ui/godot-timeline.js")+"\n"+kit
+    art=join(*('../ui/card-kit/'+f+'.js' for f in ('marks','plate','stat-icons','face','leaves','detail','sockets')))
+    # 命令编号只在 Godot 定义。显式值或重复枚举必须先核对协议。
+    schema=(web.parent/'godot/card/plate.gd').read_text()
+    tables={}
+    for name, fields in re.findall(r'enum (\w+)\s*\{([^}]+)\}',schema):
+        names=[v.strip() for v in fields.split(',')]
+        if len(set(names))!=len(names) or not all(v.isidentifier() for v in names):
+            raise ValueError(f'牌面指令表 {name} 无效')
+        tables[name]={v:i for i,v in enumerate(names)}
+    if set(tables)!={'Mode','Op','TextSlot','Paint'} or art.count('__PLATE_IDS__')!=1:
+        raise ValueError('请检查 Godot 牌面指令接口')
+    art=art.replace('__PLATE_IDS__',json.dumps(tables))
+
     return kit+'\nfunction createCardArt({txt,assets,images,reduced}){\nconst clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n'+art+'\nreturn {W,H,numberText,painter,tabFace,tabRatio:tabHeight/144,statusTop,statusCell,unlockOrder,makeStack,advanceStack,leafRestY,leafWidth,leafHeight,spacing,rimX,markGap,groupGap,createSocketInteraction,rimIndex,renderSocketPeek,fineSlot,cardDetail};}\nreturn Object.freeze({CardKit,createCardSession,createCardStack,createSpread,createCardArt});})();\n'+join('templates.js',*pages)
 scripts=bundle('model.js','rims.js','lanes.js','glyphs.js','piles.js','table.js')
 out=web.parent/'dist/card-lab.html'
@@ -127,7 +141,7 @@ if '--warehouse' in sys.argv or embedded:
     styles={p.stem:p.read_text() for p in (here/'court').glob('*.css')}
     styles['shared']+=(web/'ui/card-court-motion.css').read_text()
     txt['statusNote']={k[3:]:v for k,v in locale['kw_desc'].items() if k.startswith('st_')}
-    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+'\nconst courtStyles='+json.dumps(styles)+';\n'+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','court/talents.js','court/route.js','court/bounty.js','court/ledger.js','court/roster.js','court/spec.js','court/stage.js','court/overview.js','court/host.js','city-models.js','deck-models.js','folding-deck.js','encounter.js','battle.js','rune-vfx.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js','hand-rest.js','loot.js','status.js','unread.js','offer.js','rail.js','views.js')
+    scripts=(web/'party48.js').read_text()+'\n'+('' if embedded else (web/'core.js').read_text())+'\n'+runtime+(here/'registry.js').read_text()+(web/'ui/interaction-policy.js').read_text()+(here/'interaction-graph.js').read_text()+(here/'machines.js').read_text()+'\nconst courtStyles='+json.dumps(styles)+';\n'+bundle('../ui/card-focus.js','../ui/card-browse.js','../ui/card-viewport.js','library.js','catalog.js','recovery.js','campaign.js','systems.js','court/folio.js','court/talents.js','court/route.js','court/bounty.js','court/ledger.js','court/roster.js','court/spec.js','court/stage.js','court/overview.js','court/host.js','city-models.js','deck-models.js','folding-deck.js','encounter.js','battle.js','rune-vfx.js','terms.js','warehouse.js','flow.js','hand.js','socket-host.js','formation.js','favorites.js','workshop.js','references.js','../ui/card-selection.js','multi.js','plans.js','actions.js','hand-rest.js','loot.js','status.js','unread.js','offer.js','rail.js','views.js')
     head=html.split('</style>')[0]
     body=(here/'warehouse.html').read_text()
     code='const host=parent.cardHost,DATA=host.game.DATA;assets.rail=host.rail;' if embedded else 'const host=null;const DATA='+json.dumps(content)+';const binary="'+base64.b64encode(wasm).decode()+'";'
@@ -136,13 +150,17 @@ if '--warehouse' in sys.argv or embedded:
         .replace('/*txt*/',json.dumps(txt))
         .replace('/*sample*/',json.dumps(sample)).replace('/*assets*/',json.dumps(assets))
         .replace('/*scripts*/',code+scripts))
-    if embedded and "--pixi" in sys.argv:
-        pkg=web/"pixi/node_modules/pixi.js"
-        if not pkg.is_dir():
-            raise SystemExit("请先运行 npm ci --prefix web/pixi --ignore-scripts")
-        lib=(pkg/"dist/pixi.min.js").read_text().split("//# sourceMappingURL=")[0]
-        lib=lib.replace("</script",r"<\/script")
-        addon="/*! "+(pkg/"LICENSE").read_text()+" */\n"+lib+"\n;"+(web/"pixi/cards.js").read_text()
+    if embedded and ("--pixi" in sys.argv or "--godot" in sys.argv):
+        surface=(web/"ui/card-surface.js").read_text()
+        if "--godot" in sys.argv:
+            addon=surface+(web/"godot-cards.js").read_text()
+        else:
+            pkg=web/"pixi/node_modules/pixi.js"
+            if not pkg.is_dir():
+                raise SystemExit("请先运行 npm ci --prefix web/pixi --ignore-scripts")
+            lib=(pkg/"dist/pixi.min.js").read_text().split("//# sourceMappingURL=")[0]
+            lib=lib.replace("</script",r"<\/script")
+            addon="/*! "+(pkg/"LICENSE").read_text()+" */\n"+lib+"\n;"+surface+(web/"pixi/cards.js").read_text()
         page=page.replace("<script>const txt=", "<script>"+addon+"</script>\n<script>const txt=",1)
     if embedded:
         sys.stdout.write(page)

@@ -5,7 +5,7 @@ const path = require('node:path');
 const P = require('./ui-page.js');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   let fail = 0;
   for (const vp of ['desktop', 'phone']) {
     const { p, errs, ctx } = await P.open(b, vp, { pause: true });

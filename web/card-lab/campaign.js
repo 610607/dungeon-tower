@@ -17,6 +17,7 @@ const campaign=(()=>{
       for(const [k,n] of list)if(memo.counts&&n!==true&&n>(memo.counts[k]||0)){memo.pop=k;memo.until=now+200}
       memo.counts=Object.fromEntries(list);
       out.st=list.map(([k,n])=>[k,statusLeaf.tier(n)]);
+      // 冻结保留当前采样的图标姿态。恢复后用绝对截止时间判断，不能重放过期反馈。
       if(!reduced&&now<memo.until)out.pop=memo.pop;
       if(!reduced&&out.st.some(s=>s[1]===2))out.dim=Math.floor(now/600)%2;
     }else memo.counts={};
@@ -93,6 +94,8 @@ const campaign=(()=>{
       if(focusCards.length)details(true);
       shelfRange.position=y;
     }
+    // 暂停时换档不会再次经过 live → frozen。新战位重建后只补读一次，不能沿用旧实例的读数。
+    if(host?.paused&&!formation.hidden&&desk.gauges.state!=="hidden")update([]);
     multi.reconcile();
   }
   return {mount,update,ledger,react,meters,meter,reconcile,forget:k=>memos.delete(k)};

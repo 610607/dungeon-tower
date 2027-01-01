@@ -7,8 +7,7 @@ module.exports=async function reader(browser,phone){
   const errors=[];
   p.setDefaultTimeout(15000);
   p.on("pageerror",e=>{errors.push(e.message);console.error(e.stack.slice(0,310))});
-  await p.route("http://localhost/**",r=>r.fulfill({path:process.env.TABLE_HTML||"dist/index.html",contentType:"text/html"}));
-  await p.goto("http://localhost/");
+  await require("./open-table")(p);
   const f=await(await p.waitForSelector("#card-table")).contentFrame();
   await f.waitForSelector("#grid>*");
   assert(await p.evaluate(raw=>__import(raw,0),fs.readFileSync("web/preview/late.save","utf8")));

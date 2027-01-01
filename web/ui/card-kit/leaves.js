@@ -17,6 +17,32 @@ function leafRestY(count,index,reading=false){
 }
 function advanceStack(v,t,dt,now){
   const count=v.layout?.count??v.stack.length;
+  if(CardPhysics.stage){
+    const m=v.body.target,ordered=v.ordered||v.stack;
+    const input=[count,+!!v.reading,t,dt,now,+!!reduced,m.mass,m.loss,m.rigidity,m.damping];
+    for(const leaf of ordered){
+      const {body,index}=leaf;
+      const mounted=v.readLine(index).map(row=>row.rune?.id);
+      const impact=leaf.mounted&&t>.9?mounted.findIndex((id,j)=>id&&id!==leaf.mounted[j]):-1;
+      leaf.mounted=mounted;
+      input.push(body.actorId,index,v.layout?.terms[index].row??index,impact,clamp((now-body.time)/1000,.001,.035),leaf.pos.y);
+      if(!reduced)body.time=now;
+    }
+    const poses=CardPhysics.stage.solve(0,"leaves",input);
+    const [lh,step,base,height,cover]=poses,leaves=[],centers=[];
+    let moving=false,i=5;
+    for(const {index,body,pos} of ordered){
+      const [y,a,bend,active,edge,deformed,inkStep]=poses.subarray(i,i+7);
+      body.leafBent=!!deformed;
+      leaves[index]={y,a,bend,active:!!active,edge,inkStep};
+      moving||=!!active;
+      for(let j=0;j<3;j++)centers[index*3+j]=poses[i+7+j];
+      pos.y=poses[i+10];i+=11;
+    }
+    const icon=poses[i+1],reveal={phase:["rim","transfer","leaf"][poses[i]],icon,rim:1-icon,landed:!!poses[i+2]};
+    v.geometry={lh,step,base,height,cover,leaves,centers,moving,reveal};
+    return;
+  }
   const lh=v.reading?readingLayout.leaf:leafHeight,step=v.reading?readingLayout.spacing:spacing;
   const base=v.reading?readingLayout.height:H;
   const height=v.reading?base+((count===1?276:84)+count*(lh+10)-base)*t:stackHeight(count,t);
@@ -58,29 +84,43 @@ function advanceStack(v,t,dt,now){
 function drawStack(g,v,state){
   const geo=v.geometry,leafHeight=geo.lh;
   // 主卡已绘制。依次把每张牌压在上一张背面，遮挡由不透明牌面决定。
-  g.save();
-  g.globalCompositeOperation="destination-over";
+  const visible=[];
   for(const leaf of v.ordered||v.stack){
     const {index,texture,paper,body}=leaf;
     const {y,a,active}=geo.leaves[index];
     if(y+leafHeight/2+12<geo.cover)continue;
     const room=y+leafHeight/2-geo.leaves[index].edge;
     const reveal=clamp(Math.min((room-85)/42,(state.unfold-.56)/.30),0,1);
-    const inkStep=Math.round(16*reveal*reveal*(3-2*reveal));
-    const key=JSON.stringify([state.layout?.terms[index],state.layout?.terms[index].label?state.markStep:0,inkStep,state.flow,state.returnCard?.uid,state.echo,leafHeight,state.source,state.pages[index],state.ready,state.preview,state.lit,state.rune?.id,state.rune?.uid,state.insetArt,state.diff]);
+    const inkStep=geo.leaves[index].inkStep??Math.round(16*reveal*reveal*(3-2*reveal));
+    // 预览移到相邻折页时只重画旧页和新页。回声的衰减也只属于命中的那一页。
+    const local=slot=>Math.floor(slot/3)===index?slot:-1;
+    const preview=local(state.preview),source=local(state.source);
+    const term=state.layout?.terms[index];
+    const key=JSON.stringify([term,term?.label?state.markStep:0,inkStep,state.flow,
+      source>=0?state.returnCard?.uid:null,state.echo?.group===index?state.echo:null,leafHeight,source,
+      state.pages[index],state.ready,preview,local(state.lit),preview>=0?state.rune?.id:null,
+      preview>=0?state.rune?.uid:null,state.insetArt,state.diff]);
     if(leaf.key!==key){
       leaf.paint(v.card,"leaf",false,{...state,index,inkStep,reading:v.reading});
       leaf.key=key;
     }
-    let source=texture,pad=0;
-    if(active&&body.deformed){
-      pad=12;
-      // 子卡本身就是像素纹理。按最终显示密度分配中间画布。
-      const density=g.canvas.clientWidth*devicePixelRatio>W?2:1;
-      CardKit.present.draw(paper.getContext("2d"),texture,body,pad,leafWidth,leafHeight,
-        density*(leafWidth+2*pad),density*(leafHeight+2*pad),false,density);
-      source=paper;
+    visible.push(leaf);
+  }
+  // 先把本拍所有叶片排入同一批，完成后依次合成。命中坐标与画面使用同一份结果。
+  const density=g.canvas.clientWidth*devicePixelRatio>W?2:1;
+  CardKit.present.batch(()=>{
+    for(const {index,texture,paper,body} of visible){
+      if(!geo.leaves[index].active||!body.deformed)continue;
+      CardKit.present.draw(paper.getContext("2d"),texture,body,12,leafWidth,leafHeight,
+        density*(leafWidth+24),density*(leafHeight+24),false,density);
     }
+  });
+  CardKit.present.drain();
+  g.save();
+  g.globalCompositeOperation="destination-over";
+  for(const {index,texture,paper,body} of visible){
+    const {y,a,active}=geo.leaves[index];
+    const pad=active&&body.deformed?12:0,source=pad?paper:texture;
     g.save();
     g.translate(W/2,y);g.rotate(a);
     g.drawImage(source,-leafWidth/2-pad,-leafHeight/2-pad,leafWidth+2*pad,leafHeight+2*pad);

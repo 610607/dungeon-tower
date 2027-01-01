@@ -86,7 +86,7 @@ function commitSocket(d,target){
     PaperStack.returnFrom(key,sockets.landing(target),out?d.pull.node:visible||$("#types button:last-child"),out);
   }
   // 保持当前手牌路径、拨牌焦点和仓库滚动位置。已镶嵌的引用仍指向同一实体。
-  invalidateInventory();
+  invalidateInventory(true);
   for(const n of document.querySelectorAll(".tile")){
     if(!n.motion||n.motion.flight||n.motion.destination)continue;
     if(n.motion.layers.some(l=>[target?.gear,from?.[0]].includes(catalog[l.key]?.uid))){
@@ -396,9 +396,10 @@ function undoRune(){
   if(drag||menu.active||!runeUndo.length||desk.trade.state!=="idle")return;
   const op=runeUndo.at(-1);
   desk.write(()=>{
-    if(!game.transferGlyph(op).ok){runeUndo.length=0;tableRail.reject(detailNav)}
+    const accepted=game.transferGlyph(op).ok;
+    if(!accepted){runeUndo.length=0;tableRail.reject(detailNav)}
     else runeUndo.pop();
-    selectCard(null);invalidateInventory();details(true);tableRail.draw();
+    selectCard(null);invalidateInventory(accepted);details(true);tableRail.draw();
     if(!op.to)prioritizeRune("glyph:"+op.uid);
   });
 }

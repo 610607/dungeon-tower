@@ -128,6 +128,15 @@
     };
 
     function step(dt) { if (dt !== pendDt) { flush(); pendDt = dt; } pend++; }
+    // Unlike a state() read, this leaves the inventory diff pending. Only
+    // the resource total in the battle projection uses the large-number codec.
+    function battleView(fi) {
+      if (!Number.isSafeInteger(fi) || fi < 0) return null;
+      flush();
+      const view = JSON.parse(call({ op: "battle", fi }));
+      if (view && typeof view.magic === "string") view.magic = Number(view.magic);
+      return view;
+    }
     function drainFx() { flush(); if (!fxNew) return []; fxNew = false; return JSON.parse(call({ op: "fx" })); }
     // 事实记录（docs/facts.md）：开着时规则里每件事记一条，回放和演出读。默认关，不影响局面。
     function setTrace(on) { flush(); call({ op: "trace_on", on: on !== false }); }
@@ -237,7 +246,7 @@
       // 没读成的原因（文字键 err.save.*），读成或没给存档是 null
       get loadErr() { return lastLoadErr; },
       setSocketEditing(on) { if (editingSockets !== on) { flush(); editingSockets = on; } },
-      step, drainFx, setTrace, drainTrace, exportSave, loadSave, catchUp, edit, free,
+      step, battleView, drainFx, setTrace, drainTrace, exportSave, loadSave, catchUp, edit, free,
       // 行为记录（opts.log）
       logMark, logGet: () => LOG ? LOG.slice() : [], logPut: l => { if (LOG && Array.isArray(l)) { LOG.length = 0; LOG.push(...l.slice(-LOG_MAX)); } },
       // 查找

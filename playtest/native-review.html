@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>牌桌逐帧复核</title>
+<style>
+:root{color-scheme:dark;background:#11101b;color:#eadfcd;font:15px/1.5 system-ui}
+body{margin:0 auto;padding:12px;width:min(96%,860px);box-sizing:border-box}
+header,nav,section{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,section{justify-content:space-between}
+header{margin:0 0 10px}strong{color:#ffce86;font-size:18px}
+select,button{background:#252335;border:1px solid #514960;color:inherit;padding:7px;border-radius:4px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+section span{text-align:center;flex:1;color:#c4bcd1}
+video{display:block;width:100%;max-height:calc(100dvh - 295px);min-height:260px;margin:auto;background:#0b0a11}
+input{width:100%;margin:12px 0;accent-color:#e9b471}
+output{font-variant-numeric:tabular-nums;color:#9cd4fa}
+p{font-size:13px;color:#b6aeca;margin:6px 0}
+#events{margin-top:9px;font-size:13px}
+#events button,#events select{padding:4px 8px}
+#detail{font:12px/1.6 monospace;color:#c4bcd1;overflow-wrap:anywhere}
+#chart{display:block;width:100%;height:30px;cursor:crosshair}
+#history{fill:#87674e}
+#cursor{stroke:#ffdf99;stroke-width:2;vector-effect:non-scaling-stroke}
+#action{max-width:14em}
+#film{position:relative}
+#traces{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#trace[aria-pressed=true]{color:#ffce86;border-color:currentColor}
+input{margin:4px 0}
+</style>
+<header><strong>牌桌逐帧复核</strong><select aria-label="场景" id="scene"></select><span id="summary"></span></header>
+<section><span>原版 · PixiJS</span><span>整桌 · Godot</span></section>
+<div id="film"><video muted playsinline preload="auto"></video>
+<svg id="traces" viewBox="0 0 780 844" aria-hidden="true"></svg></div>
+<svg aria-label="每帧差异像素占比" id="chart" preserveAspectRatio="none">
+<path id="history"></path><line id="cursor" y1="0" y2="100"></line>
+</svg>
+<input type="range" min="0" value="0" aria-label="帧">
+<nav>
+<button id="prev">上一帧</button><button id="play">播放</button><button id="next">下一帧</button>
+<select id="speed" aria-label="速度"><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1">原速</option></select>
+<output></output>
+</nav>
+<nav id="events">
+<select id="band" aria-label="差异区域">
+<option value="4" data-height="844">整屏</option>
+<option value="9" data-height="40">顶栏</option>
+<option value="10" data-height="160">战场</option>
+<option value="11" data-height="39">仓库标题</option>
+<option value="12" data-height="504">中段</option>
+<option value="13" data-height="101">底部</option>
+</select>
+<select id="action" aria-label="跳转到动作"></select>
+<button id="worst">本段最大差异</button>
+<button id="mismatch">下一处状态差异</button>
+<button id="trace" aria-pressed="false">显示轨迹</button>
+</nav>
+<div id="coords"></div>
+<div id="detail"></div>
+<p>左右键逐帧，空格播放。每拍 16 毫秒。差异比例来自压缩前的截图，按最大通道差超过 16 统计。区域坐标固定，面板移动时也不变。字段一致只代表所比状态相同。</p>
+<script>
+const movies=/*MOVIES*/;
+const el=s=>document.querySelector(s), video=el('video'), seek=el('input'), scene=el('#scene');
+movies.forEach((m,i)=>scene.add(new Option(m.title,i)));
+const action=el('#action'),band=el('#band');
+function score(row){return +row[band.value]*100/(390*band.selectedOptions[0].dataset.height)}
+let segments=[], last=-1;
+function setTimeline(rows){
+  action.replaceChildren();
+  segments=[];
+  last=-1;
+  let d='M 0 100';
+  for(const [i,row] of rows.entries()){
+    if(!i||row[1]!==rows[i-1][1]){
+      action.add(new Option((i+1)+' · '+row[1],i));
+      segments.push({start:i,peak:i});
+    }
+    const part=segments.at(-1);
+    if(score(row)>score(rows[part.peak]))part.peak=i;
+    d+=' V '+(100-score(row))+' H '+(i+1);
+  }
+  el('#chart').setAttribute('viewBox','0 0 '+rows.length+' 100');
+  el('#history').setAttribute('d',d+' V 100 Z');
+  el('#mismatch').disabled=!rows.some(row=>row[2]);
+}
+function drawTraces(i){
+  const layer=el('#traces'),labels=el('#coords');
+  layer.replaceChildren();labels.replaceChildren();
+  if(el('#trace').getAttribute('aria-pressed')!=='true')return;
+  const {paths,original}=movies[scene.value];
+  function mark(points,offset,color){
+    const pos=points[i];
+    if(!pos)return;
+    const history=points.slice(Math.max(0,i-17),i+1);
+    const line=history.slice(history.lastIndexOf(null)+1).map(([x,y])=>(offset+x)+','+y);
+    for(const [kind,attrs] of [
+        ['polyline',{points:line.join(' '),stroke:color,'stroke-width':2,fill:'none'}],
+        ['circle',{cx:offset+pos[0],cy:pos[1],r:4,fill:color,stroke:'#11101b'}]]){
+      const mark=document.createElementNS('http://www.w3.org/2000/svg',kind);
+      for(const [k,v] of Object.entries(attrs))mark.setAttribute(k,v);
+      layer.append(mark);
+    }
+  }
+  labels.append(Object.keys(original).length?'左侧原版 · 右侧 Godot · 中心距离  ':'Godot 可见矩形中心  ');
+  Object.entries(paths).forEach(([key,points],n)=>{
+    const color=n?'#ffac65':'#72e7ff',pos=points[i],source=original[key];
+    if(!pos)return;
+    mark(points,390,color);
+    if(source)mark(source,0,color);
+    const span=document.createElement('span');
+    span.style.color=color;
+    span.textContent=key+' ('+pos.join(', ')+') '+(source?.[i]?source[i][2].toFixed(2)+' px  ':'  ');
+    labels.append(span);
+  });
+}
+function show(i){
+  const rows=movies[scene.value].rows;
+  i=Math.max(0,Math.min(i,rows.length-1));
+  if(last===i)return;
+  last=i;
+  seek.value=i;
+  drawTraces(i);
+  action.selectedIndex=segments.findLastIndex(s=>s.start<=i);
+  for(const x of ['x1','x2'])el('#cursor').setAttribute(x,i+.5);
+  el('#detail').textContent=movies[scene.value].details[i]||'';
+  const [,label,diff]=rows[i];
+  el('output').textContent=`第 ${i+1}/${rows.length} 帧 · ${label} · ${diff||'字段一致'} · ${band.selectedOptions[0].text}差异 ${score(rows[i]).toFixed(1)}%`;
+  el('#prev').disabled=i===0;
+  el('#next').disabled=i===rows.length-1;
+}
+function jump(i){
+  video.pause();
+  show(i);
+  video.currentTime=(Number(seek.value)+.5)*.016;
+}
+function toggle(){
+  if(!video.paused)return video.pause();
+  if(video.ended||seek.value===seek.max)jump(0);
+  video.playbackRate=Number(el('#speed').value);
+  video.play();
+}
+scene.onchange=()=>{
+  const m=movies[scene.value];
+  video.pause();
+  video.src='data:video/mp4;base64,'+m.video;
+  seek.max=m.rows.length-1;
+  el('#trace').hidden=!Object.keys(m.paths).length;
+  el('#trace').setAttribute('aria-pressed','false');
+  el('#trace').textContent='显示轨迹';
+  band.disabled=m.rows[0].length<14;
+  if(band.disabled)band.value="4";
+  setTimeline(m.rows);
+  el('#summary').textContent=`字段一致 ${m.stats.fields_equal} 帧 · RGB 一致 ${m.stats.identical} 帧`;
+  if(m.stats.meters_equal!=null){
+    const s=m.stats;
+    el('#summary').textContent+=' · 读条差异 '+s.meters_changed+' 项 · 缺值 '+(s.meters_unavailable+s.meters_missing)+' 项';
+  }
+  show(0);
+};
+el('#trace').onclick=e=>{
+  const on=e.target.getAttribute('aria-pressed')!=='true';
+  e.target.setAttribute('aria-pressed',String(on));
+  e.target.textContent=on?'隐藏轨迹':'显示轨迹';
+  drawTraces(Number(seek.value));
+};
+el('#speed').onchange=e=>video.playbackRate=Number(e.target.value);
+el('#play').onclick=toggle;
+el('#prev').onclick=()=>jump(Number(seek.value)-1);
+el('#next').onclick=()=>jump(Number(seek.value)+1);
+band.onchange=()=>{
+  const frame=Number(seek.value);
+  setTimeline(movies[scene.value].rows);
+  show(frame);
+};
+action.onchange=()=>jump(+action.value);
+el('#worst').onclick=()=>jump(segments[action.selectedIndex].peak);
+el('#mismatch').onclick=()=>{
+  const rows=movies[scene.value].rows;
+  for(let i=1;i<=rows.length;i++){
+    const target=(Number(seek.value)+i)%rows.length;
+    if(rows[target][2])return jump(target);
+  }
+};
+el('#chart').onclick=e=>{
+  const rect=e.currentTarget.getBoundingClientRect();
+  jump(Math.floor((e.clientX-rect.left)/rect.width*(Number(seek.max)+1)));
+};
+seek.oninput=()=>jump(Number(seek.value));
+video.onpause=()=>el('#play').textContent='播放';
+video.onplay=()=>el('#play').textContent='暂停';
+video.onended=()=>show(+seek.max);
+function track(){
+  if(!video.paused)show(Math.floor(video.currentTime/.016));
+  requestAnimationFrame(track);
+}
+document.onkeydown=e=>{
+  if(e.target.matches('select,input')||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowLeft')el('#prev').click();
+  else if(e.key==='ArrowRight')el('#next').click();
+  else if(e.key===' ')toggle();
+  else return;
+  e.preventDefault();
+};
+scene.onchange();track();
+</script>
+</html>

@@ -23,22 +23,30 @@ function createCardViewport({host,root,mount,protectedView}){
   }
   for(const type of ["pointerenter","pointerdown","focus","click"])host.addEventListener(type,ensure,true);
   function reconcile(rows,make,update){
-    const old=new Map();
-    for(const n of host.children)old.set(n.viewId,n);
-    let cursor=host.firstElementChild;
-    const occurrences=new Map();
-    for(const row of rows){
+    const old=new Map(),occurrences=new Map();
+    let index=0;
+    for(const node of host.children)old.set(node.viewId,{node,index:index++});
+    const targets=rows.map(row=>{
       const i=occurrences.get(row.id)||0;
       occurrences.set(row.id,i+1);
-      const id=JSON.stringify([row.id,i]);
-      const n=old.get(id)||make(row);
-      n.viewId=id;old.delete(id);update(n,row);
-      if(n!==cursor)host.insertBefore(n,cursor);
-      cursor=n.nextElementSibling;
-      if(row.key)observer.observe(n);
+      const id=JSON.stringify([row.id,i]),entry=old.get(id);
+      old.delete(id);
+      return {row,id,node:entry?.node,previous:entry?.index??-1};
+    });
+    const keep=CardKit.present.layout.retainOrder(targets.map(t=>t.previous));
+    for(const {node} of old.values()){
+      observer.unobserve(node);live.delete(node);node.remove();
     }
-    for(const n of old.values()){
-      observer.unobserve(n);live.delete(n);n.remove();
+    for(const t of targets){
+      const n=t.node??=make(t.row);
+      n.viewId=t.id;update(n,t.row);
+      if(t.row.key&&t.previous<0)observer.observe(n);
+    }
+    let cursor=null;
+    for(let i=targets.length-1;i>=0;i--){
+      const n=targets[i].node;
+      if(!keep?.[i]&&(n.parentNode!==host||n.nextElementSibling!==cursor))host.insertBefore(n,cursor);
+      cursor=n;
     }
   }
   function snapshot(){
@@ -50,17 +58,18 @@ function createCardViewport({host,root,mount,protectedView}){
     return positions;
   }
   function layout(origins,spawn){
-    const bounds=root.getBoundingClientRect(),visible=[];
+    const bounds=root.getBoundingClientRect(),items=[];
     for(const n of host.children){
       if(!n.dataset.key)continue;
       const r=n.getBoundingClientRect();
-      if(r.bottom<=bounds.top||r.top>=bounds.bottom||r.right<=bounds.left||r.left>=bounds.right)hide(n);
-      else visible.push([n,r]);
+      items.push({n,r,from:origins.get(n.dataset.key)||spawn||r});
     }
-    for(const [n,r] of visible){
+    const poses=CardKit.present.layout.shelf(bounds,items);
+    for(const [i,{n,r,from}] of items.entries()){
+      const visible=poses?poses[3*i]:r.bottom>bounds.top&&r.top<bounds.bottom&&r.right>bounds.left&&r.left<bounds.right;
+      if(!visible){hide(n);continue}
       show(n);
-      const from=origins.get(n.dataset.key)||spawn;
-      n.motion.arrange(from.left-r.left,from.top-r.top,r.width);
+      n.motion.arrange(poses?.[3*i+1]??from.left-r.left,poses?.[3*i+2]??from.top-r.top,r.width);
     }
   }
   return {snapshot,reconcile,layout};

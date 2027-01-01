@@ -84,9 +84,14 @@ function cardDetail({foil=false,allowFoil=()=>true,visual,faceMachine,card,pages
     const t=canvas.progress=clamp(fold.t,0,1);
     if(view.stack)advanceStack(view,t,dt,now);
     canvas.rowRadius=(view.geometry?.step||41)*.47;
-    const {phase}=runePresentation(t);
+    const {phase,landed}=view.geometry?.reveal??runePresentation(t);
     canvas.rimActive=target===0&&phase==="rim";
-    canvas.slotRows=phase==="leaf"&&target===1&&view.stack.every((l,i)=>Math.abs(l.pos.y-(leafRestY(view.layout?.count??view.stack.length,view.layout?.terms[i].row??i,view.reading)))<spacing/4)&&!canvas.turning&&!view.back?view.geometry.centers.map(y=>y/view.geometry.height):null;
+    const settled=()=>view.stack.every((leaf,i)=>{
+      const goal=leafRestY(view.layout?.count??view.stack.length,view.layout?.terms[i].row??i,view.reading);
+      return Math.abs(leaf.pos.y-goal)<spacing/4;
+    });
+    const canSocket=phase==="leaf"&&target===1&&!canvas.turning&&!view.back&&(landed??settled());
+    canvas.slotRows=canSocket?view.geometry.centers.map(y=>y/view.geometry.height):null;
     const echo=canvas.isConnected?visual?.echo(now):null;
     const goal=visual&&!view.reading&&!visual.editing&&!ready&&lit<0&&!echo&&!visual.busy()?1:0;
     flow=!visual||reduced?goal:flow+clamp(goal-flow,-dt*5,dt*5);

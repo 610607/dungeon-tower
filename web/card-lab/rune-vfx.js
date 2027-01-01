@@ -41,6 +41,7 @@ function elementPaint(kind){
  return ({g,tone,inward,progress:u})=>{
   const t=inward?1-u:u
   g.globalAlpha*=Math.min(1,(1-u)*2.2)
+  if(CardKit.present.runePixels?.(g,kind,tone,inward,u))return
   const rects=[]
   const pixel=(x,y,w,h,col=tone)=>rects.push([Math.round(x),Math.round(y),w,h,col])
   const white='#fff6d8'

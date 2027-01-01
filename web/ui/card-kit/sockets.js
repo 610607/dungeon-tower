@@ -86,9 +86,20 @@ function createSocketInteraction(){
     const uv={u:(x-r.left)/r.width,v:(y-r.top)/r.height};
     // 容器和底边使用相同的 CSS 像素格。旋转回正时，指针与 DOMRect 可能在同一格内相差小数。
     if(Math.floor(y)>Math.floor(r.bottom+margin)&&!aim?.fine)return null;
-    let index=node.slotRows?node.slotRows.findIndex(row=>Math.abs(uv.v-row)<(node.rowRadius||19)/itemHeight(node)):
+    let index;
+    const stage=CardPhysics.stage;
+    if(stage){
+      const fine=aim?.node===node&&aim.fine&&Math.abs(y-r.bottom)<32;
+      const ratio=view.mode==="open"?W/2:144;
+      [index]=stage.solve(0,"hit",[x,y,(uv.u-.5)*ratio,r.bottom,item.pages.length,+!!touch,
+        uv.v,node.slotRows?(node.rowRadius||19)/itemHeight(node):0,+!!fine,aim?.x||0,aim?.index||0,
+        aim?.current||0,screen.clientWidth,r.width,...(node.slotRows||[])]);
+      if(fine)aim.current=index;
+    }else{
+      index=node.slotRows?node.slotRows.findIndex(row=>Math.abs(uv.v-row)<(node.rowRadius||19)/itemHeight(node)):
       rimIndex(view,uv,touch);
-    if(aim?.node===node&&aim.fine&&Math.abs(y-r.bottom)<32)index=fineSlot(aim,x,screen);
+      if(aim?.node===node&&aim.fine&&Math.abs(y-r.bottom)<32)index=fineSlot(aim,x,screen);
+    }
     if(index<0)return null;
     const line=item.pages[Math.floor(index/3)][index%3];
     return {node,index,view,line,fine:!!aim?.fine};

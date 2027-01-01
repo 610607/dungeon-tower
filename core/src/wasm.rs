@@ -7,6 +7,7 @@
 //! - `{"op":"free","g":编号}` → 关掉这一局
 //! - `{"op":"step","n":步数,"dt":秒}` → `{"ok":true}`
 //! - `{"op":"state"}` → 局面 S
+//! - `{"op":"battle","fi":楼层索引}` → 当前战位与战斗读数，不消费 state/diff 的变化
 //! - `{"op":"diff"}` → `{"set":{键:值},"del":[键]}`：和上一次 state/diff 给出去的比，只给变了的顶层键（网页每帧用这个）
 //! - `{"op":"fx"}` → 攒下的效果
 //! - `{"op":"cmd","name":…,"args":[…]}` → 操作结果
@@ -226,6 +227,64 @@ fn full(gi: usize, g: &mut Game) -> String {
     text
 }
 
+/// The live table reads one floor. Leave the full-state diff cursor untouched so
+/// later inventory commands can still observe all changes since their last read.
+fn battle_view(g: &Game, fi: usize) -> String {
+    let s = &g.s;
+    let Some(f) = s.floors.get(fi) else {
+        return "null".to_string();
+    };
+    let mut seats = serde_json::Map::new();
+    for &uid in f.items.iter().flatten() {
+        if let Some(v) = g.item_ref(uid) {
+            seats.insert(format!("item:{uid}"), json!({"cdT":v.cd_t}));
+        }
+    }
+    for &uid in f.mobs.iter().flatten() {
+        if let Some(v) = g.mob_ref(uid) {
+            seats.insert(
+                format!("mob:{uid}"),
+                json!({"hp":v.hp,"atkT":v.atk_t,"revive":v.revive,"st":v.st}),
+            );
+        }
+    }
+    if let Some(uid) = f.boss {
+        if let Some(v) = g.boss_ref(uid) {
+            seats.insert(
+                format!("boss:{uid}"),
+                json!({"hp":v.hp,"atkT":v.atk_t,"revive":v.revive,"st":v.st,"cd":v.cd}),
+            );
+        }
+    }
+    let visitors: Vec<_> = s
+        .visitors
+        .iter()
+        .filter(|v| !v.done && v.fi == fi && v.progress >= Fx::ZERO)
+        .map(|v| {
+            json!({
+                "id":v.id,"kind":v.kind,"nm":v.nm,"ilvl":v.ilvl,"elite":v.elite,
+                "rar":v.rar,"leader":v.leader,"persona":v.persona,"lines":v.lines,
+                "hp":v.hp,"hpMax":v.hp_max,"sp":v.sp,"spMax":v.sp_max,"st":v.st,
+                "state":v.state,"progress":v.progress,"aspd":v.aspd,"atkT":v.atk_t
+            })
+        })
+        .collect();
+    let contract = s.contract.as_ref().map(|c| {
+        json!({
+            "active":c.active,"running":c.running,"left":c.left,"attempted":c.attempted,
+            "crew":c.crew.iter().map(|v| v.kind).collect::<Vec<_>>()
+        })
+    });
+    json!({
+        "seats":seats,"visitors":visitors,"jail":s.jail,"seed":s.seed,"watch":s.watch,
+        "chainCut":s.chain_cut,"kills":s.kills,"region":s.region,"magic":s.magic,"dust":s.dust,
+        "packs":s.packs.len(),"maps":s.maps,"time":s.time,"contract":contract,
+        "log":f.log.as_ref().map(|log| &log.now),
+        "inventory":[s.items.len(),s.mobs.len(),s.bosses.len(),s.glyphs.len(),s.floors.len()]
+    })
+    .to_string()
+}
+
 /// 只给变了的：`{"set":{键:值},"del":[键],"arr":{键:{"keys":[实体键],"set":{实体键:实体}}}}`。
 /// 实体列表只给变了的那几个，加上现在的先后。
 fn diff(gi: usize, g: &mut Game) -> String {
@@ -391,6 +450,11 @@ pub fn call(req: &str) -> String {
             }
             "state" => full(gi, g),
             "diff" => diff(gi, g),
+            "battle" => r["fi"]
+                .as_u64()
+                .and_then(|i| usize::try_from(i).ok())
+                .map(|i| battle_view(g, i))
+                .unwrap_or_else(|| "null".to_string()),
             "fx" => serde_json::to_string(&g.drain_fx()).unwrap(),
             "trace_on" => {
                 g.set_trace(r["on"].as_bool().unwrap_or(true));

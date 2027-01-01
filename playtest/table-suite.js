@@ -9,25 +9,28 @@ const RUN = ['ui-release-table', 'ui-pixi', 'ui-table-exchange', 'ui-table-rail'
   'ui-court', 'ui-roster', 'ui-court-spec', 'ui-court-stage', 'ui-deck-drag', 'ui-drop-spread', 'ui-expedition', 'ui-folding-deck', 'ui-hand-rest', 'ui-loot', 'ui-pick-clear', 'ui-recruit', 'ui-rune-exchange', 'ui-status', 'ui-swap', 'ui-table-compare', 'ui-table-notes', 'ui-unread'];
 const STALE = ['ui-card-hand', 'ui-card-lab', 'ui-card-machines', 'ui-card-overlay', 'ui-card-piles', 'ui-card-refs', 'ui-card-return',
   'ui-card-rims', 'ui-card-stock', 'ui-shelf-range', 'ui-return-flow'];
-const TYPES = { '.html': 'text/html; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json' };
+const TYPES = { '.js':'text/javascript', '.html': 'text/html; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json' };
 
+const godot = process.argv.includes('--godot');
 const pixi = process.argv.includes('--pixi');
+if(godot&&pixi)throw Error("请选择一个牌桌后端");
 const pixiTests = ['ui-pixi', 'ui-table-rail', 'ui-court', 'ui-roster', 'ui-court-spec', 'ui-court-stage', 'ui-hand-rest', 'ui-table-compare', 'ui-table-exchange', 'ui-rune-exchange'];
-for (const args of pixi ? [['web/build.py', '--pixi']] : [['web/build.py'], ['web/card-lab/build.py', '--warehouse']]) {
+for (const args of godot ? [['web/build.py','--godot']] : pixi ? [['web/build.py', '--pixi']] : [['web/build.py'], ['web/card-lab/build.py', '--warehouse']]) {
   const r = spawnSync('python3', [path.join(root, args[0]), ...args.slice(1)], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
   if (r.status !== 0) { console.error('python3 ' + args.join(' ') + ' 失败'); process.exit(1); }
 }
+const isGodot = godot || (!pixi && fs.readFileSync(path.join(dist,"embedded.html"),"utf8").includes('id="godot-stage"'));
 const server = http.createServer((req, res) => {
-  const name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
-  const file = path.join(dist, name);
+  const name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'embedded.html';
+  const file = path.join(dist, name==='godot/'?'godot/index.html':name);
   if (!file.startsWith(dist) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
 });
 server.listen(0, '127.0.0.1', async () => {
   const base = `http://127.0.0.1:${server.address().port}/`;
-  const env = { ...process.env, TABLE_URL: pixi ? base+'pixi.html' : base, TABLE_HTML: pixi ? 'dist/pixi.html' : 'dist/index.html', WAREHOUSE_URL: base + 'warehouse.html' };
-  const pick = process.argv.slice(2).filter(a=>a!=='--pixi'), list = pick.length ? pick : pixi ? pixiTests : RUN, bad = [];
+  const env = { ...process.env, TABLE_URL: godot ? base+'godot/' : pixi ? base+'pixi.html' : base, TABLE_HTML: pixi ? 'dist/pixi.html' : 'dist/embedded.html', WAREHOUSE_URL: base + 'warehouse.html' };
+  const pick = process.argv.slice(2).filter(a=>a!=='--pixi'&&a!=='--godot'), list = pick.length ? pick : godot ? ['ui-godot','ui-godot-policy','ui-table-motion','ui-card-faces','ui-godot-plates',...pixiTests.slice(1)] : pixi ? pixiTests : RUN.flatMap(name=>isGodot&&name==='ui-pixi'?['ui-godot','ui-godot-policy','ui-table-motion','ui-card-faces','ui-godot-plates']:name), bad = [];
   for (const name of list) {
     const t = Date.now();
     // 仓库样机的脚本有的自己拼 ?sample=1，有的要地址里带着：照各自默认地址的写法给

@@ -231,6 +231,8 @@ function tablePose(d,t){
   const sample=handTarget?dock.querySelector(":scope>.tile"):grid.querySelector(":scope>.tile");
   const w=sample?.offsetWidth||(handTarget?handMeasure.offsetWidth:d.width);
   if(!w)return null;
+  const native=CardKit.present.layout.carry(d,t,w,dock,sample,handTarget);
+  if(native)return native;
   const x=d.x+(.5-d.u)*w,y=d.pointerY+(t.type==="swap"?(.5-d.downY)*w*1.36:0)-(d.touch?18:0);
   if(!handTarget)return {x,y,w,a:0};
   const r=dock.getBoundingClientRect();
@@ -257,7 +259,9 @@ function aim(d){
   revealFormation(d,over);
   dwellPile(d,over);
   previewCarry(d,over);
-  requestAnimationFrame(()=>aim(d));
+  // 符文预览在本拍牌身绘制完毕后交接，下一拍同时替换原槽和目标词条。
+  if(d.runeFlight)CardKit.present.after(()=>aim(d));
+  else CardKit.present.frame(()=>aim(d));
 }
 // 停在牌堆上多久了，照决策表 dwell。手一挪就重新计时。
 function dwell(d,node){

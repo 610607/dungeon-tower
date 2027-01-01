@@ -54,32 +54,7 @@ function spec(id){
 function render(el){
  const id=el.x.id,o=spec(id),ink=o.locked?'#9991aa':o.ink
  const c={kind:'reference',ink,glow:ink,name:labelOf(id),badge:o.badge,slotsView:[],cover:assets.scenes.tiles[id]?{scene:id,locked:o.locked}:{portrait:icons[id]}}
- painter(el.mini)(c,'reference',false,{})
- painter(el.big)(c,'folio',false,{})
- const g=el.big.getContext('2d')
- function label(s,l,t,size,color,max=266,align='left'){
-  g.font=size+'px pixel,sans-serif';g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,l,t,max)
- }
- label(o.badge,32,73,18,ink,139)
- let lines=[]
- for(const text of o.lines.filter(Boolean)){
-  let line=''
-  for(const word of text.split(/(?<=、)/)){if(line.length+word.length>15&&line){lines.push(line);line=''}line+=word}
-  lines.push(line)
- }
- const step=Math.min(32,137/lines.length)
- lines.forEach((s,i)=>label(s,27,217+i*step,Math.min(20,step-3),i?'#f5e6ce':ink))
- const rule=g.createLinearGradient(20,0,300,0)
- rule.addColorStop(0,ink+'00');rule.addColorStop(.5,ink);rule.addColorStop(1,ink+'00')
- g.fillStyle=rule;g.fillRect(20,352,280,1)
- const n=o.acts.length
- el.buttons.forEach((b,i)=>{
-  const a=o.acts[i];b.disabled=!a?.run||phase!=='详情'||id!==focusId
-  CardKit.present.layout.choices(b,i,n);b.textContent=a?.name||''
-  if(a)label(a.name,10+300*(i+.5)/n,385,22,a.run?'#ffcf81':'#afa3b5',285/n,'center')
-  if(i&&a){g.fillStyle='#806149';g.fillRect(10+300*i/n,374,1,22)}
- })
- el.face.setAttribute('aria-label',labelOf(id)+' '+o.badge)
+ paintCourtFolio(el,c,o,phase==='详情'&&id===focusId)
  el.home.classList.toggle('active',lineup===id)
  el.home.classList.toggle('dim',targets.includes(id)&&!!lead()&&id!==lead())
  draw(el)

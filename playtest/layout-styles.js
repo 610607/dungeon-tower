@@ -30,7 +30,7 @@ function sheets(file){
   }
   return result;
 }
-const [before,after="dist/index.html"]=process.argv.slice(2);
+const [before,after="dist/embedded.html"]=process.argv.slice(2);
 if(!before)throw Error("请传入迁移前的正式版单文件");
 assert.notEqual(fs.realpathSync(before),fs.realpathSync(after));
 const a=sheets(before),b=sheets(after);

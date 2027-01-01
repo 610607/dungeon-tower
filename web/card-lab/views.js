@@ -43,6 +43,6 @@
   }
   desk.registry.subscribe(batch=>{
     for(const e of batch)if(machines[e.name])moved.add(e.name);
-    if(moved.size&&!frame)frame=requestAnimationFrame(check);
+    if(moved.size&&!frame)frame=CardKit.present.after(check);
   });
 })();

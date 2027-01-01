@@ -1,5 +1,5 @@
 // 界面巡检（#139 第 1 步）：四种宽度 × 七页（加几个选中状态），查出界、文字被截、整页横向滚动、页面报错，
-// 旧页面开旧入口 dist/classic.html，牌桌开 dist/index.html（三个分页）。两页都要先打：python3 web/build.py --classic && python3 web/build.py
+// 旧页面开旧入口 dist/classic.html，牌桌开 dist/embedded.html（三个分页）。两页都要先打：python3 web/build.py --classic && python3 web/build.py
 // 手机上再查点按目标小于 36 像素。和 playtest/ui-audit.json 的基线比，哪一项比基线多就失败。
 //   node playtest/ui-audit.js            检查（先 python3 web/build.py --dev）
 //   node playtest/ui-audit.js --bless    有意改了界面后重记基线，和改动一起提交，合并请求里写为什么变
@@ -88,7 +88,7 @@ const STATES = {
   'bag-sel': async p => { await p.locator('#page-nav [data-w=bag]').click(); await p.waitForTimeout(300); await p.locator('#stash .wk-grid .cell[data-uid], #page-body .wk-grid .cell[data-uid]').nth(1).click({ timeout: 1500 }); }
 };
 
-// 牌桌入口（dist/index.html，2026-12-20 起的正式入口）：新开局停表，仓库、城务、预设三个分页各查一遍出界、截断、小目标。
+// 牌桌入口（dist/embedded.html，嵌入版 DOM 对照）：新开局停表，仓库、城务、预设三个分页各查一遍出界、截断、小目标。
 // 牌桌在 #card-table 这个内嵌文档里，颜色和字号有自己的一套，风格闸门先不查它。
 async function tableScreens(b, res) {
   for (const vp of ['desktop', 'phone', 'tablet', 'wide']) {
@@ -96,7 +96,7 @@ async function tableScreens(b, res) {
     const ctx = await b.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
     const p = await ctx.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message));
-    await p.goto('file://' + path.join(root, 'dist/index.html'));
+    await p.goto(process.env.UI_BASE_URL?new URL('embedded.html',process.env.UI_BASE_URL).href:'file://' + path.join(root, 'dist/embedded.html'));
     const f = await (await p.waitForSelector('#card-table', { timeout: 30000 })).contentFrame();
     await f.waitForSelector('#grid .tile, #grid .emptyShelf', { timeout: 30000 });
     const tap = async sel => { await f.locator(sel).first()[phone ? 'tap' : 'click']({ timeout: 5000 }); await p.waitForTimeout(400); };
@@ -114,7 +114,7 @@ async function tableScreens(b, res) {
 
 (async () => {
   const { chromium } = require('playwright');
-  const b = await chromium.launch({ args: ['--no-sandbox'] });
+  const b = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH, args: ['--no-sandbox'] });
   const res = {};
   try {
     for (const vp of ['desktop', 'phone', 'tablet', 'wide']) {

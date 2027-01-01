@@ -5,7 +5,11 @@ const CardKit=(()=>{
   const folios=new WeakMap();
   const render=Object.freeze({
     init:()=>gpu?.init(),
-    get enabled(){return gpu?.stats.mode==="pixi"},
+    skin:(...args)=>gpu?.skin?.(...args),
+    runePixels:(...args)=>gpu?.rune?.(...args),
+    batch:fn=>gpu?.batch?gpu.batch(fn):fn(),
+    drain:()=>gpu?.drain?.(),
+    get enabled(){return ["pixi","godot"].includes(gpu?.stats.mode)},
     foil:(node,phase)=>gpu?.foil(node,phase),
     after:fn=>frame(fn,effects),
     face(canvas,tex){
@@ -40,13 +44,21 @@ const CardKit=(()=>{
     }
   });
   // 纸张、摊牌与详情共用一个时钟。同一回调每帧最多执行一次。
+  // Godot 在宿主页发帧，输入和状态机时间戳属于牌桌。每拍按当前文档的时间原点换算。
+  const stage=typeof CardPhysics!=="undefined"?CardPhysics.stage:null;
+  function tableTime(now){
+    return now+(window.parent.performance.timeOrigin-performance.timeOrigin);
+  }
   const queue=new Set(),effects=new Set();
   let pending=false;
   function frame(fn,phase=queue){
     phase.add(fn);
     if(!pending){
       pending=true;
-      requestAnimationFrame(now=>{
+      const schedule=stage
+        ?fn=>stage.request(now=>fn(tableTime(now)))
+        :requestAnimationFrame;
+      schedule(now=>{
         pending=false;
         const jobs=[...queue];queue.clear();
         for(const run of jobs){
@@ -63,8 +75,10 @@ const CardKit=(()=>{
     return true;
   }
   const body=status=>new CardPhysics.Body(status||{});
-  function advance(b,pos,vel,target,now,dt,{reduced=false,lift=0,u=.5,v=.5,curl=lift,held=false,widthRate=1}={}){
+  function advance(b,pos,vel,target,now,dt,{reduced=false,lift=0,u=.5,v=.5,curl=lift,held=false,widthRate=1,shape}={}){
     if(reduced){Object.assign(pos,target);return}
+    if(b.stride&&Object.keys(pos).length===4&&["x","y","w","a"].every(k=>k in pos&&k in target))
+      return b.stride(pos,vel,target,dt,widthRate,now,lift,u,v,curl,held,shape);
     const {x,y}=pos;
     b.resize(pos,vel,target,dt,widthRate);
     b.step(now,lift,u,v,pos.x-x,pos.y-y,curl,+held);
@@ -107,12 +121,21 @@ function drawPaper(g,tex,b,pad,w,h,px,py,hide,density=2){
 }
 
   function snap(at,rim,allowed){
+    if(stage){
+      const [x,y,w]=stage.solve(0,"socket",[at.x,at.y,at.w,+!!rim,+!!allowed]);
+      return {x,y,w,h:w,a:0};
+    }
     const size=rim?(allowed?26:38):at.w*1.12;
     return {x:at.x,y:at.y+(rim?size*.65+4:0),w:size,h:size,a:0};
   }
+  const turns=new WeakMap();
   function turn(view,dt,reduced){
     if(reduced)view.turn=+view.back;
-    else for(let n=0;n<6;n++){
+    else if(stage){
+      let id=view.body?.actorId??turns.get(view);
+      if(!id){id=stage.body(view);turns.set(view,id)}
+      [view.turn,view.spin]=stage.solve(id,"turn",[view.turn,view.spin,+view.back,dt]);
+    }else for(let n=0;n<6;n++){
       view.spin+=((+view.back-view.turn)*180-21*view.spin)*dt/6;
       view.turn+=view.spin*dt/6;
     }
@@ -144,5 +167,5 @@ function drawPaper(g,tex,b,pad,w,h,px,py,hide,density=2){
     };
   }
   let present;
-  return Object.freeze({get present(){return present??=createCardPresentation(render,frame,turn,drawPaper)},get segments(){return CardPhysics.segments},body,hoverMotion,advance,paperProfile,paperStrips,snap,mix});
+  return Object.freeze({get present(){return present??=createCardPresentation(render,frame,turn,drawPaper,stage)},get segments(){return CardPhysics.segments},body,hoverMotion,advance,paperProfile,paperStrips,snap,mix});
 })();

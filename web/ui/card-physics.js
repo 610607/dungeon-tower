@@ -92,12 +92,16 @@
       }
       get zoom(){return 1+.08*this.lift;}
       get tilt(){return (this.u-.5)*.018*this.curl+.16*Math.tanh(this.angle/.16);}
-      step(now,up,u,v,dx=0,dy=0,curl=0,held=0) {
+      advanceMaterial(now) {
         const dt=clamp((now-this.time)/1000,.001,.035);
         this.time=now;
         const m=this.material;
         const mix=1-Math.exp(-dt*14);
         for(const k of properties) m[k]+=(this.target[k]-m[k])*mix;
+        return dt;
+      }
+      step(now,up,u,v,dx=0,dy=0,curl=0,held=0) {
+        const dt=this.advanceMaterial(now),m=this.material;
         // 抓点速度发生改变时，材料保持原来的世界速度。匀速、刹车与反向共用同一组方程。
         const vx=clamp(dx/dt,-1500,1500),vy=clamp(dy/dt,-1500,1500);
         const ax=vx-this.vx,ay=vy-this.vy;
@@ -157,5 +161,6 @@
       }
     }
 
-    return {Body,material,segments:N};
+    const stage=typeof godotPaper==="function"&&window.parent.TowerStage?.active?window.parent.TowerStage:null;
+    return {Body:stage?godotPaper(Body,stage):Body,material,segments:N,stage};
   })();

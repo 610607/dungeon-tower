@@ -1,7 +1,8 @@
 // 牌桌共用的表现层。只读取主体、目标姿态和已接受的事件，不访问游戏、存档或交易机。
-function createCardPresentation(render,frame,turn,draw){
+function createCardPresentation(render,frame,turn,draw,stage){
   let quiet=()=>false;
-  const layout=createCardLayout(()=>quiet());
+  const timeline=stage?createGodotTimeline(stage,frame):null;
+  const layout=createCardLayout(()=>quiet(),stage,timeline);
   const live=new Set();
   const idle={finished:Promise.resolve(),cancel(){}};
   function stop(root,channel){
@@ -17,6 +18,7 @@ function createCardPresentation(render,frame,turn,draw){
     stop(node,channel);
     if(quiet()&&event!=="reject"){cleanup?.();return idle}
     const animation=node.animate(frames,{id:event,duration,...options});
+    timeline?.track(animation);
     const job={node,event,channel,animation,cleanup};
     live.add(job);
     const finish=()=>{if(live.delete(job))cleanup?.()};
@@ -201,7 +203,7 @@ function createCardPresentation(render,frame,turn,draw){
   }
   // 与低层绘制共享同一后端，任何入口都不创建第二个时钟或 WebGL 上下文。
   return Object.freeze(Object.assign(Object.create(render),{
-    layout,frame,next,cancel,hold,inspectCSS,detail,reader,flip,cue,stop,draw,turn,
+    timeline,layout,frame,next,cancel,hold,inspectCSS,detail,reader,flip,cue,stop,draw,turn,
     rewards:createCardRewards(play,stop,()=>quiet(),render),
     setQuiet(fn){quiet=fn;if(quiet())stop()},
     inspect:()=>Array.from(live,({event,channel,node})=>({event,channel,key:node.dataset?.key||node.id}))

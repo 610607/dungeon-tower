@@ -7,7 +7,7 @@ const defaults=()=>({groups:["id"],sort:"rarity",desc:true,filters:[]});
 let game,catalog,query=defaults(),mode="stacks",kind="",trail=[],hand={entries:[]},handTree;
 let drag=null,saveKey=host?.key||"tower.card-lab.collections.1";
 const fieldHeight=host?.rail?196:220;
-const PaperStack=createCardStack({fieldHeight,runeTransit,runeProfile:key=>runeVfx.resolve(catalog[key]),material:paperState,face,mini,extended,reduced,decorate:markedFace,form:cardForm,tab,tabRatio,gate:{
+const PaperStack=createCardStack({fieldHeight,runeTransit,runeProfile:key=>runeVfx.resolve(catalog[key]),material:paperState,face,mini,extended,takeFace,reduced,decorate:markedFace,form:cardForm,tab,tabRatio,gate:{
   wake(){if(desk.motion.state==="rest")desk.motion.send("wake")},
   check(){desk.permit(desk.motion,["moving"],"卡牌物理")},
   settle(){desk.motion.send("settle")}}});
@@ -46,21 +46,41 @@ function save(){
   try{localStorage.setItem(saveKey,JSON.stringify({query,mode,kind,hand,searchText,handFree:true}))}catch{}
 }
 // 业务变更只读取一个一致的投影。普通查询保留已缓存的实例和纹理。
-function project(includeRows=false){
+// 只有镶嵌交易可复用不变的符文。宿主、战位、功能牌和详情页仍按最新投影重建。
+// 符文的 owner、级别或任何显示字段变化都会使对应的纹理和小图失效。
+function replaceProjection(rows,afterSocket){
+  host?.projected();
+  for(const sheet of recentSheets.values())sheet.disposeFace();
+  recentSheets.clear();facets=null;
+  if(afterSocket){
+    const retained=new Set();
+    for(const key of displayCards.keys()){
+      if(rows[key]?.kind==="glyph"&&same(catalog[key],rows[key]))retained.add(key);
+      else displayCards.delete(key);
+    }
+    for(const key of textures.keys()){
+      if(!retained.has(key.startsWith("mini/")?key.slice(5):key))textures.delete(key);
+    }
+  }else{
+    displayCards.clear();textures.clear();
+  }
+  catalog=rows;
+}
+function project(includeRows=false,afterSocket=false){
   const spec=params(),r=projectCards({query:spec,hand,includeRows,labels:book.labels});
   if(!r.ok)return false;
-  if(r.rows){host?.projected();for(const sheet of recentSheets.values())sheet.disposeFace();recentSheets.clear();facets=null;catalog=r.rows;displayCards.clear();textures.clear()}
+  if(r.rows)replaceProjection(r.rows,afterSocket);
   fields=r.fields.filter(k=>k!=="terms");
   handTree=r.hand;
   trail=[{node:r.store,spec,name:L.root,top:shelfRange.position}];
   return true;
 }
-function invalidateInventory(){
+function invalidateInventory(afterSocket=false){
   persistBook();syncHealth();syncReferences();
   queueMicrotask(refreshReferenceViews);
   const prior=trail[0].node,oldHand=handTree;
   reconcileSeats();
-  if(!project(true))throw Error(L.error);
+  if(!project(true,afterSocket))throw Error(L.error);
   // 只在集合成员或顺序实际变化时替换节点。不能在指针捕获期间重建来源。
   const storeChanged=!same(prior,trail[0].node),handChanged=!same(oldHand,handTree);
   if(storeChanged||handChanged){
@@ -119,37 +139,13 @@ function displayCard(k){
   if(unit){
     card.pages=pages.slice(1);
     card.hp=r.stats?.hp;card.atk=r.stats?.atk;card.delay=r.stats?.delay;
-    if(!["skeleton","fox","snow_wolf","brazier","spikes"].includes(r.id)){
-      const def=DATA[r.kind+"s"].find(o=>o.id===r.id);
-      const say=def?.say?.[0],ops=say?.do||def?.fx||[];
-      const when=txt.say["at_"+say?.at+(say?.self?"_self":"")]||txt.events[say?.at]||numberText(txt.every,def?.cd||DATA.balance.item_cd_s);
-      const target=(say?.who==="self"?ops.some(o=>o.raise)?L.fallenMob:L.self:txt.say["who_"+say?.who]??txt.floorAll)+(say?.if?" · "+title("tags",say.if):"");
-      const describe=o=>o.tag?txt.brief.do_tag.replace("{tag}",txt.names[o.tag]).replace("{n}",o.n||1):
-        o.hit?txt.fx.hit.replace("{tag}",txt.elements[o.hit]).replace(o.n==null?"{n} ":"{n}",o.n??""):o.if?txt.fx.if.replace("{cond}",title("tags",o.if))+o.then.map(describe).join(" · "):
-        o.emit?txt.brief.do_event.replace("{ev}",txt.events[o.emit]):o.stun?numberText(txt.fx.stun,o.stun):o.base_x?numberText(txt.fx.base_x,o.base_x):
-        o.eat?numberText(txt.brief.eat,o.n).replace("{tag}",txt.names[o.eat]):
-        o.raise?numberText(txt.fx.raise,o.raise):o.sac?numberText(txt.fx.sac,o.sac):"";
-      card.base=[when.replace(/，$/,""),target,ops.map(describe).filter(Boolean).join(" · ")||"—"];
-    }
-    if(r.id==="skeleton")card.base=[L.down,L.killer,numberText(L.blade,DATA.mobs.find(m=>m.id===r.id).say[0].do[0].n)];
-    if(r.id==="spikes")card.base=[numberText(txt.every,DATA.balance.item_cd_s),txt.floorAll,numberText(L.blade,DATA.items.find(m=>m.id===r.id).fx[0].n)];
+    unitBase(r,card);
   }else{
     card.trait=txt.traits[r.talent];
     card.effects=[r.when,r.aim,r.effect].map((id,i)=>effect(id,r.v,2-i));
   }
   if(unit&&host?.rail){
-    const [when,who,value]=card.base;
-    const fmt=L.rail;
-    let first=fmt.sentence.replace("{when}",when).replace("{who}",who.replace(/^对/,""));
-    let second=value;
-    if(r.id==="snow_wolf")first=fmt.wolfAttack;
-    if(r.id==="fox"){first=fmt.foxAttack;second=fmt.again.replace("{value}",value)}
-    if(r.id==="ghoul"||r.id==="altar")first=fmt.eventPart.replace("{when}",when);
-    if(r.id==="skeleton"||r.id==="spikes")second=fmt.damage.replace("{value}",value);
-    const parts=who.split(" · ");
-    if(parts.length===2)first=r.kind==="mob"?fmt.hitWhen.replace("{condition}",parts[1]):
-      fmt.eventPart.replace("{when}",when)+parts[1]+"，";
-    card.summary=[first,fmt.resultPart.replace("{value}",second.replace(/。$/,""))];
+    unitSummary(r,card);
   }
   const item={card,pages};displayCards.set(k,item);return item;
 }
@@ -203,6 +199,13 @@ function extended(k){
   }
   return textures.get(key);
 }
+// 只交出独立的普通牌面。先撤销共享缓存，确保下一次取面不会读到正在变形的实体。
+function takeFace(k,canvas){
+  if(canvas.parentNode||textures.get(k)!==canvas||references.get(k)||encounters.has(k)||pulses.has(k))return false;
+  textures.delete(k);
+  canvas.tabs=null;
+  return true;
+}
 function face(k){
   if(encounters.has(k))return encounters.face(k);
   if(textures.has(k))return textures.get(k);
@@ -210,34 +213,6 @@ function face(k){
   const {card,pages}=displayCard(k),canvas=el("canvas");
   painter(canvas)(card,card.slots||card.kind==="boss"?"station":"small",false,{pages,height:195,ready});
   textures.set(k,canvas);return canvas;
-}
-// 一行读成短话：pos 0 效果、1 目标、2 时机。mob 不给就是符文本身，不知道会镶在谁身上。
-function effectScale(v){
-  const scale=1+((v||1)-1)*txt.tierStep;
-  return {times:n=>Math.round(n*scale*10)/10,layers:n=>Math.max(1,Math.round(n*scale))};
-}
-function effect(id,v,pos,mob,full=false){
-  if(!id||id==="pulse")return pos!==2?txt.lineText.empty:txt.lineText[mob==null?"when_pulse":mob?"when_none_mob":"when_none_item"];
-  if(pos===1)return aimText(id,true);
-  const a=DATA.affixes.find(x=>x.id===id),scale=effectScale(v);
-  const times=n=>scale.times(n)+"×",layers=scale.layers;
-  if(!a){
-    const r=DATA.rare_defs.find(x=>x.id===id);
-    return (txt.lineText["rare_"+id]||id).replace("{n}",r?.nth||(r?.elem?times(r.n||1):layers(r?.n||1)));
-  }
-  const event=a.fam==="event";
-  const which=pos===2?(event?"when_event":"when_state"):
-    event?"do_event":a.elem==="gold"?"do_gold":a.elem?"do_hit":"do_tag";
-  return (full&&txt.line?.[which]||txt.brief[which]).replace("{ev}",pos===2?txt.whenEv[id]:txt.events[id])
-    .replace("{tag}",txt.names[id]).replace("{elem}",txt.elements[a.elem])
-    .replace("{n}",a.elem?times(a.n||1):layers(a.n||1));
-}
-// 只比较文字实际采用的倍率或层数。固定次数和舍入后相同的效果不显示差额。
-function termAmount(slot){
-  const def=DATA.affixes.find(x=>x.id===slot.id)||DATA.rare_defs.find(x=>x.id===slot.id);
-  if(!def||def.nth||def.fam==="event")return null;
-  const amount=effectScale(slot.v);
-  return def.elem?amount.times(def.n||1):amount.layers(def.n||1);
 }
 function compareTerms(comparison,order,baseIndex){
   const pages=order.map(c=>catalog[c.key].pages);
@@ -268,10 +243,6 @@ function compareTerms(comparison,order,baseIndex){
     });
     comparison.cards[side].layout={count,terms,base:side===0};
   });
-}
-function aimText(id,brief){
-  const a=DATA.aims.find(x=>x.id===id);
-  return ((brief?txt.aim:txt.aimFull)[id]||txt.lineText.empty).replace("{foe}",txt.lineText.foe_adv).replace("{n}",a?.n||1);
 }
 const foldGroup=createFoldGroup(desk.registry.bind("fold"),syncDetail),focusCards=[],readout=$("#read");
 // 只复用本次比较内的详情，随库存投影、退出比较或翻面失效。

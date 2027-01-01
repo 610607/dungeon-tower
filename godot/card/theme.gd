@@ -1,0 +1,30 @@
+extends RefCounted
+## 卡牌图层的样式表。一次交给像素字和图集适配器，单帧命令只带语义槽位和几何。
+const DATA = {
+    "plate":{"BADGE":"#ffe2a0","COUNT":"#fff6dc","LEVEL":"#eee3d5","CONDITION":"#f9ce8c",
+        "FIRST":"#f4e9d8","SINGLE":"#fff0dc","CLOSE":"#c9bdd6","DOMAIN":"#eee7de","FROST":"#99d6ff","FIRE":"#ffad7c",
+        "STAT_HP":"#fff0d5","STAT_ATK":"#fff0d5","STAT_DELAY":"#fff0d5",
+        "READ_RULE":"#493851","DARK":"#141323","DIM":"#443a54","HOLE_INNER":"#16122a","BACK_INNER":"#1b152d",
+        "METER_HEALTH":"#76d78e","METER_BG":"#0d0a16","METER_GLINT":"#c6ffb0","SHADOW":"#100b1d","LIFE":"#77de99",
+        "LIT":"#fff1ae","SOCKET_INNER":"#100e20","PLUS":"#e6c799","CLOSED":"#8b809c","CLOSED_MIDDLE":"#191425",
+        "DIFFERENCE":"#ffd18a","ROW_SOURCE":"#273b5c","ROW_PREVIEW":"#633327","ROW_RULE":"#473951",
+        "ROW_LIT":"#fff7bb","ROW_INNER":"#100e1f","ROW_MIDDLE":"#342b43","ROW_CENTER":"#0d0d1a"},
+    "summaryInk":{"wolf":"FROST","fox":"FIRE"},
+    "comparison":{"positive":"#84edb0","negative":"#ff9987","equal":"#d8cdeb","base":"#211832"},
+    "socket":{"highlight":"#161326","highlightMix":0.78,"ready":"#f7d695","idle":"#86708a","read":"#937350","word":"#f6ead7","label":"#bbafce",
+        "old":"#b7adbf","short":"#bcb1ca","tall":"#cdbfd8","value":"#fff1d0","changed":"#ffce6a",
+        "focus":"#171428","focusMix":0.77,"edge":"#211a30","edgeMix":0.56},
+    "font":"pixel,sans-serif", "baseline":"middle", "titleStroke":"#100e1fd9", "titleFill":"#fff1d8",
+    "titleWidth":0.16, "textShadow":"#0a0817", "shadowOffset":2, "textInk":"#ffebbf",
+    "hot":"#ff7630", "lord":"#a06bdc", "night":"#0b0a1b", "nightMix":0.91,
+    "radius":1.55, "halo":["59","40"], "locked":"#1814286b",
+    "shade":[[0,"#0d0a1beb"],[0.25,"#18132888"],[0.45,"#18142300"],[0.66,"#18142300"],[0.91,"#0f0c20db"],[1,"#0f0c20fa"]],
+    "side":[[0,"#110e244d"],[0.55,"#110e2400"],[1,"#110e2422"]],
+    "wash":[[[0,"#100d2000"],[1,"#100d20ed"]],[[0,"#14132300"],[0.25,"#141323"],[1,"#141323"]]],
+    "ground":{"height":0.455,"scale":0.21,"halo":0.8,"cast":0.48,"rx":0.32,"ry":0.22,"rise":0.16,"radius":0.64,
+        "haloAlpha":"68","castInk":"#10081bf5","ink":"#100819af","backAlpha":"88"},
+    "divider":{"edge":4,"cut":1.6,"shade":"#171527","mix":0.42,"outer":[25,-14,64,29,6],"inner":[27,-12,60,25,5],
+        "fill":"#19162a","x":57,"size":17,"ink":"#fff0d4"},
+    "stamp":{"left":-13,"y":2,"w":26,"h":15,"cut":3,"shadow":"#100e20","light":"#fff6d8","mix":0.55,
+        "teeth":[[-10,6,4,7],[-2,3,4,7],[6,6,4,7]],"bar":[-10,9,20,5],"gem":[11,2]}
+}

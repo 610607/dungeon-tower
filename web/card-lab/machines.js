@@ -1,5 +1,5 @@
 // 交互图只在初始化时提交。输入和目标共享提交边界，比较与展开保持独立。
-const decideInput=compileDecisions(interactionGraph.tables);
+const decideInput=compileDecisions(interactionGraph.tables,typeof window!=="undefined"&&window.parent.TowerStage);
 const desk=(()=>{
   const registry=createRegistry(graphBinary);
   for(const [name,graph] of Object.entries(interactionGraph.machines))registry.defineMachine(name,graph);
@@ -87,7 +87,7 @@ function observeTable(){
       drag.geometryGuard={target:drag.target,x:drag.x,y:drag.pointerY};
       drag.socketAim=null;
     }
-    if(!frame)frame=requestAnimationFrame(flush);
+    if(!frame)frame=CardKit.present.frame(flush);
   }
   function fade(){
     shelf.parentElement.classList.toggle("more",shelf.scrollHeight-shelf.clientHeight-shelf.scrollTop>8);

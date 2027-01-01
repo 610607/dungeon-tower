@@ -1,4 +1,4 @@
-function createCardStack({fieldHeight=220,material=()=>null,runeTransit=null,runeProfile=()=>null,face,mini,extended,decorate=(tex)=>tex,reduced=false,onSettle=()=>{},gate=null,form=()=>"full",tab=null,tabRatio=1}){
+function createCardStack({fieldHeight=220,material=()=>null,runeTransit=null,runeProfile=()=>null,face,mini,extended,takeFace=null,decorate=(tex)=>tex,reduced=false,onSettle=()=>{},gate=null,form=()=>"full",tab=null,tabRatio=1}){
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // 每个视图保留自己的纸张、速度和抓点。换容器只改变约束坐标。
 const motions=new Set();
@@ -11,7 +11,28 @@ function requestMotion(view){
 function stepMotions(now){
   motionFrame=0;
   gate?.check();
-  for(const view of motions)if(!view.step(now))motions.delete(view);
+  const placed=new Set();
+  if(CardPhysics.stage){
+    const values=[],layers=[];
+    for(const view of motions){
+      if(!view.placing||view.flight||view.destination||!view.node.isConnected)continue;
+      const dt=clamp((now-view.time)/1000,.003,.038);
+      for(const l of view.layers){
+        const {pos:p,vel:v,body,depth:i}=l;
+        values.push(dt,body.material.mass,body.material.loss,p.x,v.x,2*i,1,p.y,v.y,-3*i,1,p.a,v.a,.022*i,1,p.w,v.w,p.w,1);
+        layers.push(l);
+      }
+      placed.add(view);
+    }
+    if(layers.length){
+      const out=CardPhysics.stage.solve(0,"arrange",values);
+      let k=0;
+      for(const {pos,vel} of layers){
+        for(const axis of ["x","y","a","w"]){pos[axis]=out[k++];vel[axis]=out[k++]}
+      }
+    }
+  }
+  CardKit.present.batch(()=>{for(const view of motions)if(!view.step(now,placed.has(view)))motions.delete(view)});
   if(motionFrame)return;
   if(motions.size)motionFrame=CardKit.present.frame(stepMotions);
   else gate?.settle();
@@ -39,7 +60,7 @@ class PaperStack{
     });
     this.time=performance.now();this.u=this.v=.5;
     this.hoverMotion=CardKit.hoverMotion();this.hover=false;this.receiving=false;this.shift=0;
-    this.init();
+    this.init(true);
   }
   // 观察的是容器分配的牌位。脱离布局的飞行层保留自身尺寸。
   static observe(root){
@@ -70,13 +91,22 @@ class PaperStack{
     observer.observe(root,{childList:true,subtree:true});
     return ()=>{observer.disconnect();sizes.disconnect()};
   }
-  init(){
+  init(first=false){
+    const row=first&&takeFace&&CardPhysics.stage&&!this.pile&&this.node.parentElement?.classList.contains("spreadRow");
     for(const layer of this.layers){
       // 停着的牌直接用这一态的牌面：名签或整张，由 form 说了算。
-      const low=form(this.node,false)==="tab",c=layer.canvas;
+      const low=form(this.node,false)==="tab";
+      let c=layer.canvas;
       layer.blend.tab=+low;layer.rate.tab=0;
       const tex=decorate(low?tab(layer.key,this.node,layer):this.node.extended?extended(layer.key):face(layer.key),this.node,layer);
-      CardKit.present.layout.stack.reset(c,low);CardKit.present.face(c,tex);if(layer.depth)dimSheet(c);
+      // 摊牌时独占未挂载的静态卡面。首次挂载后画布属于该层，重绘、拖动和归还沿用这个节点。
+      if(row&&!layer.depth&&!low&&!this.node.extended&&takeFace(layer.key,tex)){
+        c.replaceWith(tex);
+        c=layer.canvas=tex;
+      }
+      CardKit.present.layout.stack.reset(c,low);
+      if(c!==tex)CardKit.present.face(c,tex);
+      if(layer.depth)dimSheet(c);
       CardKit.present.layout.stack.depth(c,layer.depth);
     }
   }
@@ -101,11 +131,11 @@ class PaperStack{
     }
     requestMotion(this);
   }
-  place(dt){
+  place(dt,placed){
     let moving=false;
     for(const {body,pos,vel,depth,canvas} of this.layers){
       const x=depth*2,y=-depth*3,a=depth*.022;
-      body.resize(pos,vel,{x,y,a,w:pos.w},dt);
+      if(!placed)body.resize(pos,vel,{x,y,a,w:pos.w},dt);
       if(Math.abs(pos.x-x)+Math.abs(pos.y-y)+Math.abs(vel.x)+Math.abs(vel.y)<.25){
         Object.assign(pos,{x,y,a});Object.assign(vel,zeroPose());
       }else moving=true;
@@ -243,14 +273,14 @@ class PaperStack{
     this.destination=null;this.landingPoint=null;
     done();
   }
-  step(now){
+  step(now,placed){
     if(this.runeDone&&!this.destination?.isConnected){this.finishRune();return false}
     const flying=this.flight||this.destination;
     if(!flying&&!this.node.isConnected)return false;
     // 换位中的位置与落位共用同一段时间。首帧仍限制突跳，后续慢帧由 resize 分步追赶。
     const limit=this.exchangeSide&&this.destination&&this.exchangeAge>0 ? .085 : .038;
     const dt=clamp((now-this.time)/1000,.003,limit);this.time=now;
-    if(this.placing&&!flying)return this.place(dt);
+    if(this.placing&&!flying)return this.place(dt,placed);
     const d=this.flight,landing=this.destination;
     // 库存重排可能耗掉整段墙钟时间。落位、纹理交接、淡出共用弹簧实际走过的时间。
     if(this.exchangeSide&&landing)this.exchangeAge+=dt*1000;
@@ -287,42 +317,60 @@ class PaperStack{
         style.pose?.(dest,Math.sin(Math.min(1,pass.age/185)*Math.PI),pass.age);
       }
       const p=l.pos??={x:2*depth,y:-3*depth,w,a:depth*.022};
+      const long=+!!(d?d.target?.type==="deploy"||(!d.tablePose&&d.field):landing?landing.extended:this.node.extended);
+      const low=+(form(landing?.motion?landing:this.node,!!d)==="tab");
+      let shape,projected;
+      if(CardPhysics.stage){
+        const {blend,rate}=l,arc=this.arc&&anchor,start=this.startPoint;
+        shape=[reduced?-1:dt*morphRate,blend.t,rate.t,reduced?icon:mixGoal,blend.long,rate.long,long,
+          blend.tab,rate.tab,low,fieldHeight,tabRatio,age||0,landing?this.exchangeSide||0:0,+!!this.absorb,w,
+          this.exchangeSide&&this.sheet?this.sheet.height/this.sheet.width:0,
+          arc?clamp((now-this.arrival)/this.arc,0,1):-1,start?.x??0,start?.y??0,start?.w??0,
+          anchor?.x??0,anchor?.y??0,anchor?.w??0];
+      }
       // 整叠共用刚体位移。只有层间距参与摊开，纸张不受抓取力。
       if(this.pile){
         if(reduced)Object.assign(p,dest);
         else body.resize(p,vel,dest,dt*(d?1.48:1));
-      }else CardKit.advance(body,p,vel,dest,now,dt*(d&&!d.tablePose?1.48:1),{
-        reduced,lift:level,u:this.u,v:this.v,curl:d?0:level*.45,held:!!d,widthRate:morphRate
+      }else projected=CardKit.advance(body,p,vel,dest,now,dt*(d&&!d.tablePose?1.48:1),{
+        reduced,lift:level,u:this.u,v:this.v,curl:d?0:level*.45,held:!!d,widthRate:morphRate,shape
       });
-      // 退回的符文沿弧线落向原槽或符文栏。拖动层仍使用纸张弹簧。
-      if(this.arc&&anchor){
-        const t=clamp((now-this.arrival)/this.arc,0,1),s=t*t*(3-2*t);
-        const start=this.startPoint,h=Math.sin(t*Math.PI);
-        p.x=start.x+(anchor.x-start.x)*s-Math.min(32,Math.max(0,start.x-21))*h;
-        p.y=start.y+(anchor.y-start.y)*s;
-        p.w=start.w+(anchor.w-start.w)*s;
+      const pad=10;
+      let mix,elongation,lowness,width,whole,height;
+      if(shape){
+        // 静态牌堆与减弱动效不走纸张积分，形态和归还路径仍取自同一原生组件。
+        projected??=CardPhysics.stage.solve(0,"shape",shape.concat(body.material.mass,body.material.loss,p.x,p.y,p.w));
+        [l.blend.t,l.rate.t,l.blend.long,l.rate.long,l.blend.tab,l.rate.tab,
+          p.x,p.y,p.w,this.exchangeOffset,mix,elongation,lowness,width,whole,height]=projected;
+      }else{
+        // 退回的符文沿弧线落向原槽或符文栏。拖动层仍使用纸张弹簧。
+        if(this.arc&&anchor){
+          const t=clamp((now-this.arrival)/this.arc,0,1),s=t*t*(3-2*t);
+          const start=this.startPoint,h=Math.sin(t*Math.PI);
+          p.x=start.x+(anchor.x-start.x)*s-Math.min(32,Math.max(0,start.x-21))*h;
+          p.y=start.y+(anchor.y-start.y)*s;
+          p.w=start.w+(anchor.w-start.w)*s;
+        }
+        if(this.exchangeSide&&landing){
+          const u=clamp(age/(this.absorb?265:315),0,1);
+          // 两条弧线只改变绘制位置，不向物理弹簧累积偏移。
+          this.exchangeOffset=this.exchangeSide*Math.sin(Math.PI*u)*Math.min(21,w*.22);
+        }
+        if(reduced)Object.assign(l.blend,{t:icon,long,tab:low});
+        else body.resize(l.blend,l.rate,{t:mixGoal,long,tab:low},dt*morphRate);
+        if(Math.abs(l.blend.tab-low)<.004&&Math.abs(l.rate.tab)<.1){l.blend.tab=low;l.rate.tab=0}
+        if(Math.abs(l.blend.long-long)<.002&&Math.abs(l.rate.long)<.08){l.blend.long=long;l.rate.long=0}
+        if(Math.abs(l.blend.t-mixGoal)<.002&&Math.abs(l.rate.t)<.08){l.blend.t=mixGoal;l.rate.t=0}
+        mix=clamp(l.blend.t,0,1);
+        elongation=clamp(l.blend.long,0,1);
+        lowness=clamp(l.blend.tab,0,1)*(1-mix);
+        // 名签和整张上沿对齐，往下长。画布按整张的大小开，中途不改尺寸。
+        width=Math.max(1,p.w);
+        const ratio=1+(1-mix)*(40/112+elongation*(fieldHeight/144-152/112));
+        const unfold=this.exchangeSide&&this.sheet?clamp(1-age/120,0,1):0;
+        whole=width*(unfold?ratio+(this.sheet.height/this.sheet.width-ratio)*unfold:ratio);
+        height=whole+(width*tabRatio-whole)*lowness;
       }
-      if(this.exchangeSide&&landing){
-        const u=clamp(age/(this.absorb?265:315),0,1);
-        // 两条弧线只改变绘制位置，不向物理弹簧累积偏移。
-        this.exchangeOffset=this.exchangeSide*Math.sin(Math.PI*u)*Math.min(21,w*.22);
-      }
-      const long=+!!(d?d.target?.type==="deploy"||(!d.tablePose&&d.field):landing?landing.extended:this.node.extended);
-      const low=+(form(landing?.motion?landing:this.node,!!d)==="tab");
-      if(reduced)Object.assign(l.blend,{t:icon,long,tab:low});
-      else body.resize(l.blend,l.rate,{t:mixGoal,long,tab:low},dt*morphRate);
-      if(Math.abs(l.blend.tab-low)<.004&&Math.abs(l.rate.tab)<.1){l.blend.tab=low;l.rate.tab=0}
-      if(Math.abs(l.blend.long-long)<.002&&Math.abs(l.rate.long)<.08){l.blend.long=long;l.rate.long=0}
-      if(Math.abs(l.blend.t-mixGoal)<.002&&Math.abs(l.rate.t)<.08){l.blend.t=mixGoal;l.rate.t=0}
-      const mix=clamp(l.blend.t,0,1);
-      const elongation=clamp(l.blend.long,0,1);
-      const lowness=clamp(l.blend.tab,0,1)*(1-mix);
-      // 名签和整张上沿对齐，往下长。画布按整张的大小开，中途不改尺寸。
-      const width=Math.max(1,p.w),pad=10;
-      const ratio=1+(1-mix)*(40/112+elongation*(fieldHeight/144-152/112));
-      const unfold=this.exchangeSide&&this.sheet?clamp(1-age/120,0,1):0;
-      const whole=width*(unfold?ratio+(this.sheet.height/this.sheet.width-ratio)*unfold:ratio);
-      const height=whole+(width*tabRatio-whole)*lowness;
       const front=decorate(lowness?tab(l.key,this.node,l,1-lowness):face(l.key),this.node,l);
       const base=elongation?CardKit.mix(l.shape,front,extended(l.key),elongation):front;
       let texture=mix?CardKit.mix(l,base,mini(l.key),mix):base;
@@ -339,7 +387,7 @@ class PaperStack{
       const aligned=d?.tablePose||landing&&this.alignedLanding;
       CardKit.present.layout.stack.flight(canvas,width,whole,pad,ox,oy,p.a,body,aligned,mix,this,now,landing,age);
       CardKit.present.draw(canvas.getContext("2d"),texture,body,pad,width,height,Math.ceil((width+pad*2)*dense),Math.ceil((whole+pad*2)*dense),false,dense);
-      if(depth&&canvas.parentNode===this.node)dimSheet(canvas);
+      if(depth&&canvas.parentNode===this.node){CardKit.present.drain();dimSheet(canvas)}
       moving||=!reduced&&(body.pending.length>0||Math.abs(body.motion.x)+Math.abs(body.motion.vx)+Math.abs(body.motion.vy)+Math.abs(body.motion.y-3*body.motion.rest)>.1);
       moving||=Object.keys(dest).some(k=>Math.abs(p[k]-dest[k])>.035||Math.abs(vel[k])>.2)||!this.pile&&(body.deformed||(level===0&&Math.abs(body.curl)>.002)||Math.abs(body.lift-level)>.002||Math.abs(body.angle)>.002);
     }
@@ -408,6 +456,23 @@ function createSpread({machine,pileMotion,render,blocked,hidePreview,singleRow,t
     frame=0;
     // resize 内部按 180 Hz 细分，低帧率下也按经过的时间追上落点。
     const dt=clamp((now-last)/1000,.004,.10);last=now;
+    const batched=!reduced&&CardPhysics.stage;
+    if(batched){
+      const values=[dt*.71,spring.material.mass,spring.material.loss],pending=[];
+      for(const [el,t] of tracks){
+        if(!el.isConnected||t.from)continue;
+        for(const k of Object.keys(t.pos)){
+          if(t.pos[k]===t.target[k]&&t.vel[k]===0)continue;
+          values.push(t.pos[k],t.vel[k],t.target[k]);
+          pending.push([t,k]);
+        }
+      }
+      if(pending.length){
+        const out=batched.solve(0,"tracks",values);
+        let i=0;
+        for(const [t,k] of pending){t.pos[k]=out[i++];t.vel[k]=out[i++]}
+      }
+    }
     for(const [el,t] of tracks){
       if(!el.isConnected){tracks.delete(el);continue}
       const {pos,vel,target}=t;
@@ -415,7 +480,7 @@ function createSpread({machine,pileMotion,render,blocked,hidePreview,singleRow,t
       if(t.from){
         const e=ease(progress);
         for(const k of Object.keys(target))pos[k]=t.from[k]+(target[k]-t.from[k])*e;
-      }else if(!reduced)spring.resize(pos,vel,target,dt*.71);
+      }else if(!reduced&&!batched)spring.resize(pos,vel,target,dt*.71);
       const done=reduced||(t.from?progress===1:Object.keys(pos).every(k=>Math.abs(pos[k]-target[k])<.001&&Math.abs(vel[k])<.04));
       if(done){Object.assign(pos,target);rest.set(el,pos);tracks.delete(el)}
       CardKit.present.layout.stack.offset(el,pos);

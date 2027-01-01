@@ -6,9 +6,8 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
     const p=await b.newPage({viewport:{width:390,height:844}});
     const errors=[];
     p.on("pageerror",e=>errors.push(e.message));
-    await p.route("http://localhost/**",r=>r.fulfill({path:process.env.TABLE_HTML||"dist/index.html",contentType:"text/html"}));
     const tick=n=>p.waitForTimeout(n*20);
-    await p.goto("http://localhost/");await tick(6);
+    await require("./open-table")(p);await tick(6);
     const f=await (await p.$("#card-table")).contentFrame();
     assert(await p.evaluate(raw=>__import(raw,0),fs.readFileSync("web/preview/late.save","utf8")));
     await tick(42);
@@ -50,7 +49,21 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
     assert.equal(poison[1].find(t=>t.changed).label,"-1层");
     assert.equal(short[1].filter(t=>t.sign===1).length,3);
     const before=await seats();
+    // 原生摊牌接手尚未挂载的牌面。后续取面必须取得独立画布，不能写到在场实体。
+    const native=await f.evaluate(()=>!!parent.TowerStage?.active);
+    if(native)await f.evaluate(k=>{
+      const key=candidates(k)[0];
+      window.checkFaceOwner={key,source:face(key)};
+    },before[0]);
     await click(field(0));await check("single");await shot("single");
+    if(native)assert.deepEqual(await f.evaluate(()=>{
+      const {key,source}=window.checkFaceOwner;
+      const card=[...document.querySelectorAll(".spreadRow>.tile")].find(n=>n.dataset.key===key);
+      const canvas=card?.motion?.layers[0].canvas;
+      const other=face(key);
+      delete window.checkFaceOwner;
+      return [canvas===source,canvas?.parentNode===card,other!==source,other===face(key),!other.isConnected];
+    }),[true,true,true,true,true]);
     await click(".compareCards");await check("pair");await shot("pair");
     assert.equal(await f.locator(".swapIn").count(),1);
     assert(await f.evaluate(()=>[...document.querySelectorAll("#difference span")].every(n=>n.offsetHeight<25)));
@@ -61,8 +74,12 @@ const fs=require("node:fs"),assert=require("node:assert/strict"),{chromium}=requ
     }));
     const folded=async open=>{
       await check("pair");
-      assert(await f.evaluate(open=>foldGroup.expanded===open&&runeFan.hidden&&!chosen&&
-        focusCards.every(c=>Math.abs(c.node.progress-Number(open))<.02),open));
+      // 意图应已生效。仅允许两张牌的表现进度继续收敛，不重发点击。
+      const state=()=>f.evaluate(()=>[foldGroup.expanded,runeFan.hidden,!!chosen]);
+      assert.deepEqual(await state(),[open,true,false]);
+      await f.waitForFunction(open=>focusCards.length===2&&
+        focusCards.every(c=>Math.abs(c.node.progress-Number(open))<.02),open,{timeout:4000});
+      assert.deepEqual(await state(),[open,true,false]);
     };
     const start=await aligned();
     await click(await pos(left,.5,.97));await folded(true);await shot("pair-open");

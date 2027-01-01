@@ -6,8 +6,7 @@ async function exercise(browser,width,height){
   const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch})
   const errors=[]
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack.slice(0,350))})
-  await p.route('http://localhost/**',r=>r.fulfill({path:process.env.TABLE_HTML||'dist/index.html',contentType:'text/html'}))
-  await p.goto('http://localhost/')
+  await require("./open-table")(p)
   const f=await (await p.waitForSelector('#card-table')).contentFrame()
   await f.waitForSelector('#grid>*')
   assert(await p.evaluate(raw=>__import(raw,0),fs.readFileSync('web/preview/late.save','utf8')))
@@ -46,10 +45,12 @@ async function exercise(browser,width,height){
   assert((await f.locator('#read .fullCard').boundingBox()).width<=Math.min(312,width*.75)+1)
   await shot('face')
   await tap('#detailNav button:nth-child(2)')
-  await f.waitForFunction(()=>readout.firstChild?.slotRows?.length===9)
+  // 慢机上固定等待可能停在最后一个插值子步。严格等待原状态机到达端点。
+  await f.waitForFunction(()=>readout.firstChild?.slotRows?.length===9&&readout.firstChild.flow===1,null,{timeout:4000})
   await shot('open')
   assert.equal(await f.evaluate(()=>readout.firstChild.flow),1)
   await tap('#detailNav button:nth-child(2)')
+  await f.waitForFunction(()=>readout.firstChild?.flow===0,null,{timeout:4000})
   assert.equal(await f.evaluate(()=>readout.firstChild.flow),0)
   await shot('edit')
   const base=await ids()

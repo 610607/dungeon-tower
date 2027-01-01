@@ -24,7 +24,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: core
-      - run: pip install pillow
+      - uses: ./.github/actions/godot
+      - run: pip install pillow fonttools brotli
       - run: npm ci --prefix web/pixi --ignore-scripts
       - run: node playtest/manifest.js --remote
       - run: node --check web/core.js
@@ -34,10 +35,13 @@ jobs:
       - run: python3 content/tables.py check
       - run: python3 docs/design/tools/export.py --check
       - run: python3 web/build.py
+      - run: timeout 30 godot --headless --path godot -s ../playtest/native-card.gd
+      - run: timeout 30 godot --headless --path godot -s ../playtest/native-layout.gd
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js
       - run: TOWER_NO_BUILD=1 node --test playtest/late-save.test.js
+      - run: TOWER_NO_BUILD=1 node --test playtest/battle-view.test.js
       # 调数对照工具：同种子同数一模一样，旋钮表对得上内容表
       - run: TOWER_NO_BUILD=1 node --test playtest/arms.test.js
       # 牌桌：状态机登记表、判定表、交易门（不用浏览器）；状态机拷贝和引擎依赖的那份一致
@@ -58,7 +62,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: core
-      - run: pip install pillow
+      - uses: ./.github/actions/godot
+      - run: pip install pillow fonttools brotli
       - run: npm ci --prefix web/pixi --ignore-scripts
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/art-party.js
@@ -66,6 +71,10 @@ jobs:
       # 上面两条只打了旧入口和六人试玩页；巡检还要正式入口（牌桌）
       - run: python3 web/build.py
       # 界面巡检（出界、截断、小目标，和 playtest/ui-audit.json 比）和流畅度预算（CPU 降速 4 倍），#139
+      - run: OUT="$RUNNER_TEMP/table-touch" node playtest/native-touch.js
+      - run: node playtest/native-release.js
+      - run: node playtest/native-refresh.js
+      - run: OUT="$RUNNER_TEMP/native-table" SCENES=hand,pile,field,store,court,pair,bounty,loot,runes,exchange,repeat,roster,prison,actions,workshop,refine,search,guests,longhand,restack,handpile,pilecarry,organize,edgepan,insert,pairTap,runeInterrupt node playtest/native-table.js
       - run: node playtest/ui-audit.js
       - run: node playtest/ui-perf.js
       # 部件库：部件和老的拼字符串函数画出来一致，预览页 ?kit 不报错
@@ -85,10 +94,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: core
-      - run: pip install pillow
+      - uses: ./.github/actions/godot
+      - run: pip install pillow fonttools brotli
       - run: npm ci --prefix web/pixi --ignore-scripts
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/table-suite.js
+      - run: node playtest/ui-pixi.js --godot
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest

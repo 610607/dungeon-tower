@@ -30,6 +30,8 @@
 
 [卡牌状态机与注册接口](49-card-machines.md)
 
+[Godot 构建与验收](78-godot.md) · [原生卡牌与逐帧复核](79-native-card.md) · [Godot 整桌](80-native-table.md) · [城务与整桌复核](81-native-city.md) · [战场来客与手牌](82-encounters.md) · [牌堆与归位](83-pile.md) · [理牌与手牌顺序](84-hand-order.md) · [战场功能牌和来客](85-field-cards.md) · [详情属性和头像](86-face-fidelity.md) · [逐牌归位](87-flight.md) · [战场和符文让位](88-yield.md) · [战位、桌面和符文色](89-surface.md) · [符文回填](90-rune-return.md) · [双牌点击和候选](91-pair-input.md) · [连锁上限提示](92-chain-notice.md) · [符文选中和落点](93-rune-choice.md) · [战斗刷新与符文余辉](94-battle-refresh.md) · [战斗读数](95-battle-view.md) · [战斗反馈与遮挡顺序](96-battle-layers.md) · [桌布、牌影与叠牌](97-table-material.md) · [宝箱发牌与收下](98-loot-stage.md) · [战场计量条与对照牌](99-live-bars.md) · [双牌入场与折页](100-pair-motion.md) · [双牌折页与符文交接](101-pair-leaves.md) · [单牌折页](102-single-fold.md) · [详情重复绘制](103-reader-overdraw.md) · [空手牌落区](104-empty-dock.md) · [已装符文](105-socket-stock.md) · [候选排](106-candidate-strip.md) · [候选牌面](107-candidate-face.md) · [符文飞行](108-rune-flight.md) · [战位归还](109-seat-return.md) · [仓库布局复用](110-stock-layout.md) · [来客横滚](111-encounter-row.md) · [来客行尾与功能牌](112-encounter-tail.md) · [城务归位](113-city-return.md) · [悬赏队列](114-bounty-board.md) · [战报读牌](115-report-folio.md)
+
 [卡牌状态清单与注册边界](48-card-states.md) · [全游戏操作流与交互矩阵](48b-game-flows.md)
 
 [操作流程、系统复盘与改动检查](47-card-flows.md) · [仓库路线](46-warehouse.md)
@@ -182,3 +184,5 @@ python3 docs/design/tools/growth.py            # 每档成长的读数表和 cha
 2. 设计者定了：标“已定”，记进 `decisions.md`，开 issue 写代码。
 3. 代码合并后：重导 `data/`，把 `plan/` 里已经做完的行删掉。
 4. 机器人读数明显变了（时间表、流派占比）：重跑 `longrun.js` 和 `curves.py`，一起提交。
+
+[天赋树学习与归位](116-talents.md) · [Godot 迁移交接与分工](117-godot-handoff.md)

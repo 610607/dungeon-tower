@@ -10,6 +10,7 @@ def data_uri(path):
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import court
+import godot_build
 # 数值表（content/tables/*.csv）是数的源头：打包前先写回 content/tower.json
 import subprocess
 subprocess.run([sys.executable, os.path.join(ROOT, "content/tables.py"), "push"], check=True)
@@ -31,12 +32,24 @@ with open(os.path.join(ROOT, "web/core.js"), encoding="utf-8") as f:
 with open(os.path.join(ROOT, "web/template.html"), encoding="utf-8") as f:
     tpl = f.read()
 
+if "--native" in sys.argv:
+    if len(sys.argv) != 2:
+        raise SystemExit("--native 单独使用")
+    import native_build
+    godot_build.export()
+    native_build.build(data, loc, engine_js, (liba,libm))
+    sys.exit(0)
+
 party_code = []
-renderers = [arg for arg in ("--pixi", "--canvas") if arg in sys.argv]
+renderers = [arg for arg in ("--pixi", "--canvas", "--godot") if arg in sys.argv]
 if len(renderers)>1 or (renderers and ("--company" in sys.argv or "--classic" in sys.argv)):
     raise SystemExit("牌桌构建只能指定一种渲染器")
-# 默认入口包含 PixiJS 和 Canvas 回退。独立对照构建不覆盖正式入口。
-pixi = "--canvas" not in sys.argv
+# 正式入口固定为 Godot，缺少模板时不能覆盖成旧版。
+normal = not renderers and "--company" not in sys.argv and "--classic" not in sys.argv
+godot = "--godot" in sys.argv or normal
+pixi = not godot and "--canvas" not in sys.argv
+if godot and not godot_build.installed():
+    raise SystemExit("正式牌桌需要 Godot 4.7.2 与匹配的 Web 导出模板，安装方法见 docs/design/78-godot.md")
 company = "--company" in sys.argv
 dev = "--dev" in sys.argv  # 设计者用的试玩页：倍速常显（#32）
 
@@ -85,6 +98,8 @@ for filename in ("party48.js", "party-layer.js"):
         party_code.append(f.read())
 
 def component(name):
+    if godot and name == "card-physics.js":
+        return component("godot-paper.js")+"\n"+read(Path(ROOT)/"web/ui"/name)
     with open(os.path.join(ROOT, "web", "ui", name), encoding="utf-8") as f:
         return f.read()
 
@@ -139,7 +154,7 @@ height = max(y + h for group in libm.values() for x, y, w, h in group)
 table = None
 if not company and "--classic" not in sys.argv:
     table = subprocess.check_output(
-        [sys.executable, os.path.join(ROOT,"web/card-lab/build.py"),"--table"] + (["--pixi"] if pixi else []), encoding="utf-8"
+        [sys.executable, os.path.join(ROOT,"web/card-lab/build.py"),"--table"] + (["--pixi"] if pixi else []) + (["--godot"] if godot else []), encoding="utf-8"
     )
     styles += component("table-host.css")
 out = (
@@ -173,7 +188,13 @@ out = (
 
 os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
 out_path = os.path.join(ROOT, "dist", renderers[0][2:] + ".html" if renderers else "index.html")
-if company:
+if godot:
+    out = godot_build.build(out)
+    # 同一次导出保留可回退的嵌入版，默认入口直接运行整桌视口。
+    import native_build
+    native_build.build(data, loc, engine_js, (liba,libm))
+    out_path = os.path.join(ROOT, "dist/embedded.html")
+elif company:
     out_path = os.path.join(ROOT, "dist/company.html")
 elif "--classic" in sys.argv:
     # 旧入口单独一页，和牌桌入口并存到牌桌补齐为止（设计者 2026-12-20）；旧页面的巡检和美术检查都开这页
@@ -181,3 +202,11 @@ elif "--classic" in sys.argv:
 with open(out_path, "w", encoding="utf-8") as f:
     f.write(out)
 print(f"Built {out_path} ({os.path.getsize(out_path)} bytes)")
+
+if godot:
+    dist = Path(ROOT) / "dist"
+    index = dist / "index.html"
+    temp = dist / "index.html.tmp"
+    temp.write_bytes((dist / "native.html").read_bytes())
+    temp.replace(index)
+    print(f"Built {index} ({index.stat().st_size} bytes)")

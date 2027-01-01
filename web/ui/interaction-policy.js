@@ -1,6 +1,6 @@
 // No knowledge of entities, DOM or input device. Predicates are a conjunction
 // of named facts. Missing facts are errors, including negated predicates.
-function compileDecisions(tables){
+function compileDecisions(tables,stage){
   const programs=new Map();
   for(const [name,rows] of Object.entries(tables)){
     if(rows.at(-1)?.[0]!=="*"||rows.slice(0,-1).some(([test])=>test==="*"))
@@ -9,6 +9,7 @@ function compileDecisions(tables){
       terms:test==="*"?[]:test.split(" ").map(t=>[t.replace(/^!/,""),!t.startsWith("!")]),result
     })));
   }
+  if(stage?.active)return stage.policy(programs);
   return (name,facts)=>{
     const program=programs.get(name);
     if(!program)throw Error("Unknown decision "+name);

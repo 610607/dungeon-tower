@@ -1,7 +1,14 @@
 // 原生布局后端。按调用顺序同步读写，命中检测和同拍的下一次测量必须看到新几何。
-function createCardLayout(quiet){
+function createCardLayout(quiet,stage,timeline){
   const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
   const centerRect=r=>({x:r.left+r.width/2,y:r.top+r.height/2});
+  const folioPlans=new Map();
+  function courtFace(kind,rows,count){
+    if(!stage)return null;
+    const key=[kind,rows,count].join(",");
+    if(!folioPlans.has(key))folioPlans.set(key,stage.solve(0,"courtFace",[kind,rows,count]));
+    return folioPlans.get(key);
+  }
 
   function detail({readout,info,shelf,runeFan,pairRoles,formation,railTable,seatY,cards}){
     readout.classList.toggle("withDelta",!info.hidden);
@@ -21,11 +28,16 @@ function createCardLayout(quiet){
     if(railTable&&cards.length===2){
       // 按较长一列预留折页，换基准、展开均不改变列宽和标题的坐标。
       const ratio=Math.max(1.4,...cards.map(c=>(c.pages*150+94)/320));
-      const side=innerWidth>=560&&innerHeight<=510;
-      const room=Math.max(110,bottom-6),minTop=side?3:42;
-      const stats=info.hidden||side?0:Math.max(innerWidth<530?56:42,info.offsetHeight);
-      const width=Math.max(36,Math.min(side?innerWidth/2-142:innerWidth*.46,298,(room-minTop-stats-38)/ratio));
-      const top=Math.max(minTop,(room-stats-38-width*ratio)/2);
+      let side,room,stats,width,top;
+      if(stage){
+        [side,room,stats,width,top]=stage.solve(0,"pair",[innerWidth,innerHeight,bottom,+info.hidden,info.offsetHeight,ratio]);
+      }else{
+        side=innerWidth>=560&&innerHeight<=510;
+        room=Math.max(110,bottom-6);const minTop=side?3:42;
+        stats=info.hidden||side?0:Math.max(innerWidth<530?56:42,info.offsetHeight);
+        width=Math.max(36,Math.min(side?innerWidth/2-142:innerWidth*.46,298,(room-minTop-stats-38)/ratio));
+        top=Math.max(minTop,(room-stats-38-width*ratio)/2);
+      }
       info.style.top=(side?Math.max(4,(room-info.offsetHeight)/2):top)+"px";
       pairRoles.style.top=(top+stats)+"px";
       pairRoles.style.width=(2*width+8)+"px";
@@ -35,14 +47,20 @@ function createCardLayout(quiet){
     }else info.style.top="";
     if(railTable){
       // 用战位中心作锚点，保留定稿版标题到队列的距离。比较和词条展开仍使用可用高度。
-      const w=innerWidth,h=innerHeight-(innerHeight<=510?48:120);
-      const scale=Math.min(1.14,(h-104)/(w<690?694:722),w/(w<690?360:760));
-      const cy=Math.max(54,(h-54-700*scale)/2)+272*scale;
       const seat=formation.querySelector(".defenders .tile");
       const offset=seat?.offsetWidth?centerRect(seat.getBoundingClientRect()).y-seatY():0;
       const card=cards[0]?.node,area=readout.getBoundingClientRect();
-      const target=cy+offset+(card?.offsetHeight-448*scale)*.41;
-      const lift=card&&info.hidden?clamp(area.top+area.height/2-target,0,Math.max(0,(area.height-card.offsetHeight)/2-10)):0;
+      let lift=0;
+      if(card&&info.hidden){
+        if(stage)[lift]=stage.solve(0,"lift",[innerWidth,innerHeight,offset,card.offsetHeight,area.top,area.height]);
+        else{
+          const w=innerWidth,h=innerHeight-(innerHeight<=510?48:120);
+          const scale=Math.min(1.14,(h-104)/(w<690?694:722),w/(w<690?360:760));
+          const cy=Math.max(54,(h-54-700*scale)/2)+272*scale;
+          const target=cy+offset+(card?.offsetHeight-448*scale)*.41;
+          lift=clamp(area.top+area.height/2-target,0,Math.max(0,(area.height-card.offsetHeight)/2-10));
+        }
+      }
       readout.style.setProperty("--focusLift",lift+"px");
     }
     const narrow=!railTable&&cards.length===2&&readout.clientWidth<530&&readout.clientHeight>readout.clientWidth*1.25;
@@ -53,6 +71,14 @@ function createCardLayout(quiet){
     const nodes=[...dock.querySelectorAll(":scope > [data-entry]")];
     if(!nodes.length||!dock.clientWidth)return;
     const centers=nodes.map(n=>n.offsetLeft+n.offsetWidth/2-dock.scrollLeft);
+    if(stage){
+      const poses=stage.solve(0,"hand",[dock.clientWidth,nodes[0].offsetWidth,...centers]);
+      nodes.forEach((n,i)=>{
+        n.style.setProperty("--bow",poses[2*i].toFixed(2)+"px");
+        n.style.setProperty("--angle",poses[2*i+1].toFixed(4)+"rad");
+      });
+      return;
+    }
     const left=Math.max(0,centers[0]),right=Math.min(dock.clientWidth,centers.at(-1));
     const mid=(left+right)/2,half=Math.max(1,(right-left)/2);
     const drop=Math.min(nodes[0].offsetWidth*.14,half*.063);
@@ -64,6 +90,17 @@ function createCardLayout(quiet){
   }
 
   function loot(tray,row,field){
+    if(stage){
+      const out=stage.solve(0,"loot",[innerWidth,innerHeight,field,row.childElementCount,+tray.classList.contains("expanded")]);
+      const [top,width,height,left,card,fan]=out;
+      tray.classList.toggle("fan",!!fan);
+      tray.style.cssText="top:"+top+"px;width:"+width+"px;max-height:"+height+"px;left:"+left+"px";
+      tray.style.setProperty("--loot-w",card+"px");
+      Array.from(row.children).forEach((v,i)=>{
+        v.style.rotate=out[6+i*2]+"deg";v.style.top=out[7+i*2]+"px";
+      });
+      return;
+    }
     const y=Math.min(field,Math.max(0,innerHeight-236)),w=Math.min(550,innerWidth-8);
     const room=innerHeight-y;
     const n=row.childElementCount,fan=n<=3&&!tray.classList.contains("expanded");
@@ -80,9 +117,13 @@ function createCardLayout(quiet){
 
   function status(paper,node,W,fresh){
     const r=node.getBoundingClientRect(),h=paper.height,s=paper.style;
-    const side=r.right+10+W<innerWidth-6?1:r.left-10-W>6?-1:0;
-    const x=side>0?r.right+10:side<0?r.left-10-W:clamp(r.left+r.width/2-W/2,8,innerWidth-W-8);
-    const y=side?clamp(r.top+r.height*.7-h/2,6,innerHeight-h-8):r.bottom+10+h<innerHeight-8?r.bottom+10:r.top-10-h;
+    let side,x,y;
+    if(stage)[side,x,y]=stage.solve(0,"status",[r.left,r.top,r.right,r.bottom,W,h,innerWidth,innerHeight]);
+    else{
+      side=r.right+10+W<innerWidth-6?1:r.left-10-W>6?-1:0;
+      x=side>0?r.right+10:side<0?r.left-10-W:clamp(r.left+r.width/2-W/2,8,innerWidth-W-8);
+      y=side?clamp(r.top+r.height*.7-h/2,6,innerHeight-h-8):r.bottom+10+h<innerHeight-8?r.bottom+10:r.top-10-h;
+    }
     if(fresh){
       s.setProperty("--dx",side*-40+"px");s.setProperty("--dy",side?"0px":"-40px");
       paper.classList.remove("on");paper.getBoundingClientRect();
@@ -94,6 +135,14 @@ function createCardLayout(quiet){
     const box=(node,x,y)=>{node.style.left=x+"px";node.style.top=y+"px"};
     box(spot,r.left-3,r.top-3);
     spot.style.width=r.width+6+"px";spot.style.height=r.height+6+"px";
+    if(stage){
+      const glyph=layer.querySelector(".actGlyph");
+      const pos=stage.solve(0,"menu",[r.left,r.top,r.right,r.bottom,w,h,glyph?.offsetHeight||0,
+        ...rows.flatMap(b=>[b.offsetWidth,b.offsetHeight])]);
+      if(glyph)box(glyph,pos[0],pos[1]);
+      rows.forEach((b,i)=>box(b,pos[2*i+2],pos[2*i+3]));
+      return;
+    }
     const x=r.left+r.width/2,above=r.top-8,below=h-r.bottom-8;
     const heights=rows.map(b=>b.offsetHeight),sum=heights.reduce((a,b)=>a+b+6,0);
     const split=above>heights[0]+6&&below>(heights[1]||0)+6;
@@ -136,13 +185,15 @@ function createCardLayout(quiet){
   }
 
   function treeLayout(view,tree,levelsNow,els,paths){
-    const w=Math.min(80,(view.clientWidth-46)/4),h=w*195/144,gap=30
+    const poses=stage?.solve(0,"tree",[view.clientWidth,...levelsNow.map(row=>row.length)]);
+    const w=poses?.[0]??Math.min(80,(view.clientWidth-46)/4),h=poses?.[1]??w*195/144,gap=30;
+    let at=3
     levelsNow.forEach((row,i)=>row.forEach((x,j)=>{
-      const el=els[x.id],u=view.clientWidth/2+(j-(row.length-1)/2)*(w+9),t=18+i*(h+gap)
+      const el=els[x.id],u=poses?.[at++]??view.clientWidth/2+(j-(row.length-1)/2)*(w+9),t=poses?.[at++]??18+i*(h+gap)
       el.u=u;el.t=t
       el.home.style.cssText='left:'+(u-w/2)+'px;top:'+t+'px;width:'+w+'px;height:'+h+'px'
     }))
-    tree.style.height=levelsNow.length*(h+gap)+6+'px'
+    tree.style.height=(poses?.[2]??levelsNow.length*(h+gap)+6)+'px'
     for(const [p,x,line] of paths){
       const a=els[p.id],b=els[x.id],m=b.t-gap/2
       line.setAttribute('d','M'+a.u+' '+(a.t+h)+'C'+a.u+' '+m+' '+b.u+' '+m+' '+b.u+' '+b.t)
@@ -154,12 +205,17 @@ function createCardLayout(quiet){
     return {x:r.x-b.x+r.width/2,y:r.y-b.y+r.height/2,w:r.width,h:r.height,f:0}
   }
   function focus(main){
+    if(stage){
+      const [x,y,w,h]=stage.solve(0,"focus",[main.clientWidth,main.clientHeight]);
+      return {x,y,w,h,f:1};
+    }
     const w=Math.min(304,main.clientWidth*.72,(main.clientHeight-110)*320/426)
     return {x:main.clientWidth/2,y:main.clientHeight/2,w,h:w*426/320,f:1}
   }
 
   function bounty(scene,settled){
     let motion,clock=0,startTime=0
+    let previous,poses
     function board(now=performance.now()){
       const {tree,els,targets,crew,keyFor,lineup,leaving}=scene()
       motion=0
@@ -170,7 +226,12 @@ function createCardLayout(quiet){
       const lower=base+leaderW*h+89
       let busy=false
       const msg=tree.querySelector('.message')
-      const statusY=a?base+leaderW*h+13:base+rowW*h*1.78+57
+      const key=[w,targets.indexOf(a),+!!leaving,crew.length]
+      if(stage&&previous!==key.join("/")){
+        poses=stage.solve(0,"bounty",key)
+        previous=key.join("/")
+      }
+      const statusY=poses?.[0]??(a?base+leaderW*h+13:base+rowW*h*1.78+57)
       if(msg.y==null||quiet()){msg.y=statusY;msg.v=0}
       const pos={y:msg.y},v={y:msg.v}
       els.knight.body.resize(pos,v,{y:statusY},dt*.76)
@@ -178,7 +239,7 @@ function createCardLayout(quiet){
       msg.style.top=msg.y+'px'
       msg.style.opacity=quiet()?1:clamp((elapsed-155)/145,0,1)
       if(Math.abs(msg.y-statusY)>.08||(!quiet()&&elapsed<305))busy=true
-      tree.style.height=(a?lower+w*.305*h+22:base+rowW*h*1.78+129)+'px'
+      tree.style.height=(poses?.[1]??(a?lower+w*.305*h+22:base+rowW*h*1.78+129))+'px'
       function move(id,x,y,width,z,opacity=1,delay=0){
         const e=els[id],isCrew=crew.includes(id),to={x:x*w,y:y+width*h*.5,w:width,o:opacity}
         const initial=!e.pose
@@ -200,13 +261,19 @@ function createCardLayout(quiet){
         const top=!a||primary?base:lower
         const prizeW=!a?rowW*.78:primary?w*.278:w*.12
         const prizeTop=!a?top+size*h+37:primary?lower+7:lower+size*h+11
-        move(k,x,top,size,primary?3:2,1,off)
-        move(keyFor(k),x,prizeTop,prizeW,1,1,off)
+        if(poses){
+          move(k,...poses.subarray(2+i*12,8+i*12))
+          move(keyFor(k),...poses.subarray(8+i*12,14+i*12))
+        }else{
+          move(k,x,top,size,primary?3:2,1,off)
+          move(keyFor(k),x,prizeTop,prizeW,1,1,off)
+        }
         const l=els[k].pose,r=els[keyFor(k)].pose,line=els[k].link,t=l.y+l.w*h/2
         const len=r.y-r.w*h/2-t
         line.style.cssText='left:'+l.x+'px;top:'+t+'px;height:'+Math.max(0,len)+'px;opacity:'+(a&&primary||len<6||Math.abs(l.x-r.x)>2?0:1)
       }
-      for(const [i,k] of crew.entries())move(k,a?(i?.83:.17):.5,base+leaderW*h*.5-wingW*h*.5,wingW,1,a?1:0,a?92+i*35:0)
+      for(const [i,k] of crew.entries())if(poses)move(k,...poses.subarray(38+i*6,44+i*6))
+      else move(k,a?(i?.83:.17):.5,base+leaderW*h*.5-wingW*h*.5,wingW,1,a?1:0,a?92+i*35:0)
       if(busy)motion=CardKit.present.next(board)
       else settled()
     }
@@ -227,6 +294,11 @@ function createCardLayout(quiet){
 
   function aside(paper,node,at,progress){
     const rect=node.getBoundingClientRect(),scale=rect.width/320;
+    if(stage){
+      const [x,y,w,a]=stage.solve(0,"aside",[rect.left,rect.top,rect.width,at.x,at.y,progress]);
+      Object.assign(paper.style,{left:x+"px",top:y+"px",width:w+"px",rotate:a+"rad"});
+      return {x,y,w,socket:true};
+    }
     const t=progress*progress*(3-2*progress);
     const x=rect.left+(at.x-39*t)*scale,y=rect.top+(at.y-7*t)*scale,w=(34-7*t)*scale;
     Object.assign(paper.style,{left:x+"px",top:y+"px",width:w+"px",rotate:(-.16*t)+"rad"});
@@ -234,6 +306,13 @@ function createCardLayout(quiet){
   }
 
   function preview(a,node,touch){
+    if(stage){
+      const r=touch?node:node.getBoundingClientRect();
+      const [x,y]=stage.solve(0,"preview",[r.left,r.top,innerWidth,innerHeight,+!!touch,
+        +(!touch&&node===node.parentElement.firstElementChild),r.right,r.width]);
+      a.style.left=x+"px";a.style.top=y+"px";
+      return;
+    }
     if(touch){
       const bounds=node;
       a.style.left=clamp(bounds.left+bounds.width/2-100,4,innerWidth-204)+"px";
@@ -272,6 +351,7 @@ function createCardLayout(quiet){
     node.style.width=94/count+'%';node.style.left=3+94*i/count+'%';
   }
   function court(root,group,styles){
+    timeline?.watch(root);
     const sheet=document.createElement('style');
     const ledger=["roster","spec","stage"].includes(group)?styles.ledger:"";
     sheet.textContent=styles.shared+ledger+(styles[group]||"")+styles.host;
@@ -333,6 +413,11 @@ function createCardLayout(quiet){
 
   return Object.freeze({
     sample,
+    yieldPose(dx,dy){
+      if(!stage)return {x:.23*dx-.12*dy,y:.23*dy+.12*dx,a:Math.sign(dy||dx)*.055};
+      const [x,y,a]=stage.solve(0,"yield",[dx,dy]);
+      return {x,y,a};
+    },
     baseline(node,y){node.style.top=y+"px"},
     slot(node,p){Object.assign(node.style,{left:p.x-p.w/2+"px",top:p.y-p.h/2+"px",width:p.w+"px",height:p.h+"px"})},
     stack,socket,shape(canvas){canvas.style.setProperty("--shape",canvas.width/canvas.height)},
@@ -347,6 +432,24 @@ function createCardLayout(quiet){
     center(holder,shelf){holder.style.top=shelf.scrollTop+shelf.clientHeight/2+"px"},
     reserve(slot,dock){slot.style.height=dock.offsetHeight+"px"},
     battle(dialog,y){dialog.style.setProperty("--battle",Math.max(0,Math.min(y,innerHeight-300))+"px")},
-    detail,hand,loot,status,menu,slide,tree:treeLayout,home,focus,bounty,
+    carry(d,t,w,dock,sample,handTarget){
+      if(!stage)return null;
+      const r=handTarget?dock.getBoundingClientRect():null;
+      const peer=handTarget&&t.type!=="place"?t.node:null;
+      const cx=peer?centerRect(peer.getBoundingClientRect()).x:r?centerRect(r).x:0;
+      const [x,y]=stage.solve(0,"carry",[d.x,d.pointerY,w,d.u,d.downY,+(t.type==="swap"),+!!d.touch,
+        +handTarget,cx,+(!!peer||!sample),r?.left||0,r?.right||0,r?.top||0,innerHeight]);
+      return {x,y,w,a:0};
+    },
+    retainOrder(previous){
+      return stage&&previous.length?stage.solve(0,"retain_order",previous):null;
+    },
+    shelf(bounds,items){
+      if(!stage)return null;
+      const packed=[bounds.left,bounds.top,bounds.right,bounds.bottom];
+      for(const {r,from} of items)packed.push(r.left,r.top,r.right,r.bottom,from.left,from.top);
+      return items.length?stage.solve(0,"shelf",packed):null;
+    },
+    courtFace,detail,hand,loot,status,menu,slide,tree:treeLayout,home,focus,bounty,
     deck:(stage,paint)=>createDeckMotion(stage,paint,quiet,clamp,centerRect)});
 }

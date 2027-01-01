@@ -54,31 +54,7 @@ function spec(id){
 function render(el){
  const id=el.x.id,o=spec(id),ink=o.locked?'#9991aa':o.ink
  const c={kind:'reference',ink,glow:ink,name:names[id],badge:o.badge,slotsView:[],cover:assets.scenes.tiles[id]?{scene:id,locked:o.locked}:{portrait:icons[id]}}
- painter(el.mini)(c,'reference',false,{})
- painter(el.big)(c,'folio',false,{})
- const g=el.big.getContext('2d')
- function label(s,l,t,size,color,max=266,align='left'){
-  g.font=size+'px pixel,sans-serif';g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,l,t,max)
- }
- label(o.badge,32,73,18,ink,139)
- let lines=[]
- for(const text of o.lines.filter(Boolean)){
-  let line=''
-  for(const word of text.split(/(?<=、)/)){if(line.length+word.length>15&&line){lines.push(line);line=''}line+=word}
-  lines.push(line)
- }
- const step=Math.min(32,137/lines.length)
- lines.forEach((s,i)=>label(s,27,217+i*step,Math.min(20,step-3),i?'#f5e6ce':ink))
- const rule=g.createLinearGradient(20,0,300,0)
- rule.addColorStop(0,ink+'00');rule.addColorStop(.5,ink);rule.addColorStop(1,ink+'00')
- g.fillStyle=rule;g.fillRect(20,352,280,1)
- el.buy.classList.toggle('split',o.acts.length===2)
- el.second.hidden=o.acts.length!==2
- o.acts.forEach(({name,run},i)=>{
- const b=i?el.second:el.buy;b.textContent=name;b.disabled=!run||phase!=='详情'||id!==focusId
- label(name,o.acts.length===1?160:i?232:88,385,22,run?'#ffcf81':'#afa3b5',o.acts.length===1?270:130,'center')
- })
- el.face.setAttribute('aria-label',names[id]+' '+o.badge)
+ paintCourtFolio(el,c,o,phase==='详情'&&id===focusId)
  el.home.classList.toggle('activeCamp',id.startsWith('camp:')&&o.badge===words.campHere)
  el.home.classList.toggle('here',id==='map:'+G.state.region)
  draw(el)

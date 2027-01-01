@@ -44,9 +44,22 @@ function tabFace(full,grow=0,name=null){
 // 144 像素原画。状态行下给读数和底边符文留位，点击也读同一坐标。
 const statusTop=person=>assets.rail?(person?132:136):(person?107:135);
 const statusCell=(count,i,person)=>{
+  const cell=cardGeometry("statusCell",[count,i,+!!person,+!!assets.rail]);
+  if(cell)return {x:cell[0],y:cell[1],size:cell[2]};
   const size=Math.min(24,Math.floor(124/count)-3);
   return {x:10+i*(size+3),y:statusTop(person)+Math.round((24-size)/2),size};
 };
+// 只缓存与文字内容无关的测量几何，避免每帧重复跨越渲染边界。
+const geometryCache=new Map();
+function cardGeometry(op,input){
+  if(!CardPhysics.stage)return null;
+  const key=op+"/"+input.join("/");
+  if(geometryCache.has(key))return geometryCache.get(key);
+  const pose=CardPhysics.stage.solve(0,op,input);
+  if(geometryCache.size>=512)geometryCache.delete(geometryCache.keys().next().value);
+  geometryCache.set(key,pose);
+  return pose;
+}
 const signs=new Map();
 // 图标先画成位图存着，卡面重画时不再每次缩放矢量图。
 function signOf(k,size){
@@ -61,18 +74,14 @@ function signOf(k,size){
 }
 const SKULL="..#######..|.#########.|###.###.###|##...#...##|###.###.###|.####.####.|.#########.|..#.#.#.#..".split("|");
 let portraitLayer;
+const faceTheme=assets.rail&&typeof CardPhysics!=="undefined"?CardPhysics.stage?.cardTheme:null;
 function painter(canvas) {
   const g=canvas.getContext("2d");
   g.imageSmoothingEnabled=false;
   function rect(x,y,w,h,c) {g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
   function statIcon(i,x,y){
-    const glyph=[
-      ["01110001110","12331012221","13222122221","12222222221","12222222221","01222222210","00122222100","00012221000","00001210000","00000100000"],
-      ["00000000111","00000001331","00000013221","00000132210","01001322100","02113221000","00212210000","00012100000","00110210000","03100020000","11000000000"],
-      ["00011111000","00122222100","01200300210","12000300021","12000300021","12000333021","12000000021","12000000021","01200000210","00122222100","00011111000"]
-    ][i]
-    const pal=[["#9c3755","#ff697b","#ffe0c2"],["#bb7741","#ffcd77","#fff5ca"],["#6d89c8","#95ccff","#edfaff"]][i]
-    glyph.forEach((line,j)=>[...line].forEach((v,k)=>{if(+v)rect(x+2*k,y-11+2*j,2,2,pal[v-1])}))
+    if(CardKit.present.skin("stat",g,i,x,y,statPixels))return;
+    for(const [left,top,color] of statPixels[i])rect(x+left,y-11+top,2,2,color)
   }
   // 顶部的名字和等级始终留在手牌露出的部分。
   function wash(x,y,w,h,stops,side=false){
@@ -86,23 +95,32 @@ function painter(canvas) {
   }
   function field(c,w,h,edge){
     const big=w>200,region=c.scene!=null,rune=c.kind==="rune",hot=c.id==="fox"||c.id==="brazier"||c.art==="burn",lord=c.kind==="boss"
-    const tone=hot?"#ff7630":lord?"#a06bdc":(c.glow||c.ink),night=mixColor(tone,"#0b0a1b",.91)
-    const m=big?6:3
-    g.save();g.beginPath();g.roundRect(m,m,w-2*m,h-2*m,m*1.55);g.clip()
+    const tone=hot?(faceTheme?.hot??"#ff7630"):lord?(faceTheme?.lord??"#a06bdc"):(c.glow||c.ink)
+    const night=mixColor(tone,faceTheme?.night??"#0b0a1b",faceTheme?.nightMix??.91)
+    const sky=region?null:cardGeometry("field",[w,edge??-1,+rune]);
+    const m=sky?.[0]??(big?6:3)
+    g.save();g.beginPath();g.roundRect(m,m,w-2*m,h-2*m,m*(faceTheme?.radius??1.55));g.clip()
     rect(0,0,w,h,night)
     if(region){
       const {size:[tw,th],cols,tiles}=assets.scenes,{at,focus}=tiles[c.scene];
-      const sw=Math.min(tw,Math.round(th*w/h));
+      const crop=cardGeometry("region",[w,h,tw,th,cols,at,focus,1]);
+      const sw=crop?.[2]??Math.min(tw,Math.round(th*w/h));
       const sx=clamp(focus-Math.floor(sw/2),0,tw-sw);
-      g.drawImage(images.sceneSheet,at%cols*tw+sx,Math.floor(at/cols)*th,sw,th,0,0,w,h);
-      if(c.locked)rect(0,0,w,h,"#1814286b");
-      wash(0,0,w,h,[[0,"#0d0a1beb"],[.25,"#18132888"],[.45,"#18142300"],[.66,"#18142300"],[.91,"#0f0c20db"],[1,"#0f0c20fa"]])
-      wash(0,0,w,h,[[0,"#110e244d"],[.55,"#110e2400"],[1,"#110e2422"]],true)
+      g.drawImage(images.sceneSheet,crop?.[0]??at%cols*tw+sx,crop?.[1]??Math.floor(at/cols)*th,sw,th,0,0,w,h);
+      if(c.locked)rect(0,0,w,h,faceTheme?.locked??"#1814286b");
+      wash(0,0,w,h,faceTheme?.shade??[[0,"#0d0a1beb"],[.25,"#18132888"],[.45,"#18142300"],[.66,"#18142300"],[.91,"#0f0c20db"],[1,"#0f0c20fa"]])
+      wash(0,0,w,h,faceTheme?.side??[[0,"#110e244d"],[.55,"#110e2400"],[1,"#110e2422"]],true)
       g.restore();return
     }
-    const u=big?2:1,y=edge??(big?218:w===112?145:150)
+    const u=big?2:1,y=sky?.[1]??edge??(big?218:w===112?145:150)
     const pad=m
     g.beginPath();g.roundRect(pad,pad,w-2*pad,y-pad,0);g.clip()
+    if(sky){
+      lightPool(sky[2],sky[3],sky[4],tone+(faceTheme?.halo[0]??"59"))
+      lightPool(sky[2],sky[3],sky[5],tone+(faceTheme?.halo[1]??"40"))
+      for(let i=6;i<sky.length;i+=4)rect(sky[i],sky[i+1],sky[i+2],sky[i+2],tone+sky[i+3].toString(16))
+      g.restore();return
+    }
     const f=big?134:w===112?92:104
     lightPool(w*.64,f,w*.82,tone+"59")
     lightPool(w*.64,f,w*.44,tone+"40")
@@ -121,18 +139,33 @@ function painter(canvas) {
     g.restore()
   }
   function rule(c,w,y,tag){
-    const u=w>200?2:1,x=u*4,k=mixColor(c.ink,"#171527",.42);
+    const style=faceTheme?.divider;
+    const u=w>200?2:1,x=u*(style?.edge??4),k=mixColor(c.ink,style?.shade??"#171527",style?.mix??.42);
     rect(x,y,w-x*2,u,k);
-    for(const dx of [x,w-x])diamond(dx,y,u*1.6,c.ink);
+    for(const dx of [x,w-x])diamond(dx,y,u*(style?.cut??1.6),c.ink);
     if(tag){
       const labels=txt.labels.rail.types;
       const label=c.kind==="boss"?labels.boss:c.captain?labels.captain:labels[c.kind]||labels.unit;
+      if(style){
+        const chip=([x,dy,w,h,r],color)=>panel(x,y+dy,w,h,color,r);
+        chip(style.outer,k);chip(style.inner,style.fill);
+        return text(label,style.x,y,style.size,style.ink);
+      }
       panel(25,y-14,64,29,k,6)
       panel(27,y-12,60,25,"#19162a",5)
       text(label,57,y,17,"#fff0d4")
     }
   }
   function grounded(c,x,y,size){
+    const style=faceTheme?.ground;
+    if(style){
+      g.save();g.translate(x,y+size*style.height);g.scale(1,style.scale);
+      lightPool(0,0,size*style.halo,c.glow+style.haloAlpha);
+      lightPool(0,0,size*style.cast,style.castInk);
+      g.fillStyle=style.ink;g.beginPath();g.ellipse(0,0,size*style.rx,size*style.ry,0,0,Math.PI*2);g.fill();
+      g.restore();
+      return lightPool(x,y-size*style.rise,size*style.radius,c.glow+style.backAlpha);
+    }
     const yy=y+size*.455
     g.save();g.translate(x,yy);g.scale(1,.21)
     lightPool(0,0,size*.8,c.glow+"68")
@@ -143,17 +176,17 @@ function painter(canvas) {
   }
 
   function heading(c,x,y,n,max){
-    g.save();g.font=n+"px pixel,sans-serif";g.textAlign="left";g.textBaseline="middle";
-    g.lineJoin="round";g.lineWidth=n*.16;g.strokeStyle="#100e1fd9";
-    g.strokeText(c.name,x,y,max);g.fillStyle="#fff1d8";g.fillText(c.name,x,y,max);g.restore();
+    g.save();g.font=n+"px "+(faceTheme?.font??"pixel,sans-serif");g.textAlign="left";g.textBaseline=faceTheme?.baseline??"middle";
+    g.lineJoin="round";g.lineWidth=n*(faceTheme?.titleWidth??.16);g.strokeStyle=faceTheme?.titleStroke??"#100e1fd9";
+    g.strokeText(c.name,x,y,max);g.fillStyle=faceTheme?.titleFill??"#fff1d8";g.fillText(c.name,x,y,max);g.restore();
   }
   function panel(x,y,w,h,c,b=4){
     rect(x+b,y,w-2*b,h,c);rect(x,y+b,w,h-2*b,c);
     if(b>=4)rect(x+b/2,y+b/2,w-b,h-b,c);
   }
-  function text(s,x,y,n,c="#ffebbf",align="center",max=300){
-    g.font=n+"px pixel,sans-serif";g.textAlign=align;g.textBaseline="middle";
-    g.fillStyle="#0a0817";g.fillText(s,x,y+2,max);g.fillStyle=c;g.fillText(s,x,y,max);
+  function text(s,x,y,n,c=faceTheme?.textInk??"#ffebbf",align="center",max=300){
+    g.font=n+"px "+(faceTheme?.font??"pixel,sans-serif");g.textAlign=align;g.textBaseline=faceTheme?.baseline??"middle";
+    g.fillStyle=faceTheme?.textShadow??"#0a0817";g.fillText(s,x,y+(faceTheme?.shadowOffset??2),max);g.fillStyle=c;g.fillText(s,x,y,max);
   }
   function diamond(x,y,r,c){
     for(let d=-r;d<=r;d+=2)rect(x-r+Math.abs(d),y+d,2*(r-Math.abs(d))+2,2,c);
@@ -166,6 +199,7 @@ function painter(canvas) {
   }
   function frame(c,w,h,u){
     if(assets.rail){
+      if(CardKit.present.skin("frame",g,w,h,u,c.ink,mixColor(c.ink,"#262639",.44)))return;
       panel(0,0,w,h,"#070815",6*u);
       panel(u,u,w-2*u,h-2*u,mixColor(c.ink,"#262639",.44),5*u);
       panel(2*u,2*u,w-4*u,h-5*u,"#141323",4*u);
@@ -205,7 +239,15 @@ function painter(canvas) {
   function crest(c,w,u){
     const dark="#100e20",light=mixColor(c.ink,"#fff6d8",.55);
     if(c.kind==="boss"||c.captain){
-      const x=w/2;
+      const x=w/2,stamp=faceTheme?.stamp;
+      if(stamp){
+        const glow=mixColor(c.ink,stamp.light,stamp.mix);
+        panel(x+stamp.left*u,stamp.y*u,stamp.w*u,stamp.h*u,stamp.shadow,stamp.cut*u);
+        const stripe=([l,t,width,height],color)=>rect(x+l*u,t*u,width*u,height*u,color);
+        for(const tooth of stamp.teeth)stripe(tooth,glow);
+        stripe(stamp.bar,c.ink);
+        return diamond(x,stamp.gem[0]*u,stamp.gem[1]*u,glow);
+      }
       panel(x-13*u,2*u,26*u,15*u,dark,3*u);
       for(const d of [-1,0,1])rect(x+(d*8-2)*u,(d?6:3)*u,4*u,7*u,light);
       rect(x-10*u,9*u,20*u,5*u,c.ink);
@@ -215,10 +257,12 @@ function painter(canvas) {
   function art(c,x,y,size){
     if(assets.rail&&c.art==="treasury"&&size>=68)grounded(c.glow?c:{...c,glow:"#eaca88"},x,y,size);
     // 只淡出角色肩部，露出原来的品质底色。道具保留投影，收成小头像时恢复完整轮廓。
-    const depth=assets.rail&&(c.portrait||c.art==="portrait"||c.art==="party")?Math.min(size*.32,Math.max(0,size-48)*.65):0;
+    if(!assets.rail||!(c.portrait||c.art==="portrait"||c.art==="party"))return drawArt(g,c,x,y,size);
+    const fade=cardGeometry("shoulder",[size]);
+    const depth=fade?.[0]??Math.min(size*.32,Math.max(0,size-48)*.65);
     if(!depth)return drawArt(g,c,x,y,size);
     portraitLayer??=document.createElement("canvas");
-    const n=Math.ceil(size)+2;
+    const n=fade?.[1]??Math.ceil(size)+2;
     if(portraitLayer.width<n||portraitLayer.height<n)portraitLayer.width=portraitLayer.height=n;
     const ctx=portraitLayer.getContext("2d"),left=Math.floor(x-size/2),top=Math.floor(y-size/2);
     ctx.clearRect(0,0,n,n);
@@ -226,15 +270,30 @@ function painter(canvas) {
     drawArt(ctx,c,x-left,y-top,size);
     const bottom=y-top+size/2;
     const mask=ctx.createLinearGradient(0,bottom-depth,0,bottom);
+    if(fade){
+      for(let i=2;i<fade.length;i+=2)mask.addColorStop(fade[i],"#000000"+fade[i+1].toString(16).padStart(2,"0"));
+    }else{
     mask.addColorStop(0,"#000");
     mask.addColorStop(.25,"#000e");
     mask.addColorStop(.75,"#0002");
     mask.addColorStop(1,"#0000");
+    }
     ctx.globalCompositeOperation="destination-in";ctx.fillStyle=mask;ctx.fillRect(0,0,n,n);
     ctx.restore();
     g.drawImage(portraitLayer,0,0,n,n,left,top,n,n);
   }
   function drawArt(g,c,x,y,size){
+    if(faceTheme&&!c.portrait){
+      const kind=c.art==="portrait"?1:c.art==="party"?2:c.art==="treasury"?3:0;
+      if(kind){
+        const n=kind===1?c.at??assets.at:kind===2?c.sprite:c.itemAt??assets.brazierAt;
+        const [sx,sy,w,h,flip]=cardGeometry("sprite",[kind,n,assets.cols,assets.size]);
+        if(flip){g.save();g.translate(x,y);g.scale(-1,1);x=0;y=0}
+        g.drawImage(images[c.art],sx,sy,w,h,x-size/2,y-size/2,size,size);
+        if(flip)g.restore();
+        return;
+      }
+    }
     if(c.portrait){g.drawImage(c.portrait,x-size/2,y-size/2,size,size)}else if(c.art==="portrait"){
       const {cols,size:n}=assets,at=c.at??assets.at;
       g.save();g.translate(x,y);g.scale(-1,1);
@@ -249,8 +308,9 @@ function painter(canvas) {
   // 地区牌、营地牌的场景：大牌铺满图窗，小牌对着 focus 取中间一截
   function scene(c,x,y,w,h){
     const {size:[tw,th],cols,tiles}=assets.scenes,{at,focus}=tiles[c.scene];
+    const crop=cardGeometry("region",[w,h,tw,th,cols,at,focus,0]);
     const left=Math.min(tw-w,Math.max(0,focus-(w>>1)));
-    g.drawImage(images.sceneSheet,at%cols*tw+left,Math.floor(at/cols)*th,w,h,x,y,w,h);
+    g.drawImage(images.sceneSheet,crop?.[0]??at%cols*tw+left,crop?.[1]??Math.floor(at/cols)*th,w,h,x,y,w,h);
     if(c.locked){g.fillStyle="#141126a8";g.fillRect(x,y,w,h)}
   }
   function seal(c,x,y,r) {
@@ -330,8 +390,10 @@ function painter(canvas) {
     if(c.note)text(c.note,13,169,16,"#fff1d0","left",118);
     else if(c.slotsView.length){
       const lines=c.slotsView,step=Math.min(10,30/lines.length);
+      const slots=cardGeometry("preset",lines.map(line=>line.length));
       lines.forEach((line,j)=>{
-        const dx=Math.min(17,118/line.length);
+        const dx=slots?.[3*j+1]??Math.min(17,118/line.length);
+        if(slots)return line.forEach((on,i)=>rect(15+dx*i,slots[3*j],dx-4,slots[3*j+2],on?ink:"#443a54"));
         line.forEach((on,i)=>rect(15+dx*i,169+(j-(lines.length-1)/2)*step-step/2,dx-4,lines.length===1?12:Math.max(2,step-2),on?ink:"#443a54"));
       });
     }
@@ -339,13 +401,15 @@ function painter(canvas) {
   // 同一张封面在详情和词条头部之间连续收起。数值、词条和比较色来自正式局面。
   function coverFace(c,state,cap,t,unitFace,wolf,accent){
     const multi=state.layout?state.layout.count>1:c.pages.length;
-    const tuck=multi?t:0,fade=Math.max(0,1-5*tuck);
+    const pose=cardGeometry("cover",[t,+!!multi,+!!c.slots,cap,+!!unitFace]);
+    const tuck=multi?t:0,fade=pose?.[0]??Math.max(0,1-5*tuck);
     g.save();
     const single=c.slots&&!multi;
-    const edge=single?218-43*t:c.slots?218+Math.max(0,cap-218)*clamp(t*4,0,1):218;
+    const edge=pose?.[1]??(single?218-43*t:c.slots?218+Math.max(0,cap-218)*clamp(t*4,0,1):218);
     field(c,W,cap,edge);
     if(!state.background){
-      if(single)art(c,199,130-43*t,169-37*t);
+      if(pose)art(c,pose[2],pose[3],pose[4]);
+      else if(single)art(c,199,130-43*t,169-37*t);
       else art(c,32+167*(1-tuck)**2,134-112*tuck*tuck,(unitFace?169:122)-138*tuck);
       g.globalAlpha=fade;rule(c,W,single?edge:218,true);
     }
@@ -360,7 +424,7 @@ function painter(canvas) {
       if(c.condition.label)text(c.condition.label,32,101,15,"#f9ce8c","left",78);
     }
     g.restore();
-    if(!state.background)heading(c,32+31*Math.min(1,tuck*1.8),36-13*tuck,30-8*tuck,158);
+    if(!state.background)heading(c,pose?.[5]??32+31*Math.min(1,tuck*1.8),pose?.[6]??36-13*tuck,pose?.[7]??30-8*tuck,158);
     if(state.reading)return;
     if(!unitFace){
       text(c.trait||txt.labels.rail.socketable,32,257,18,c.ink,"left",258);
@@ -389,6 +453,11 @@ function painter(canvas) {
       return;
     }
     const [first,second]=c.summary||[c.base.slice(0,2).join("，"),c.base[2]];
+    const words=cardGeometry("summary",[single?t:tuck,+!!single,first.length,+!!c.domain,cap,+!!wolf]);
+    if(words){
+      text(first,words[0],words[1],words[2],single?"#fff0dc":"#f4e9d8","left",words[3]);
+      if(single){text(second,words[4],words[5],words[2],accent,"left",words[6]);return}
+    }
     if(single){
       const progress=t*t*(3-2*t);
       text(first,30-2*progress,299-90*progress,21-2*progress,"#fff0dc","left",262);
@@ -396,14 +465,14 @@ function painter(canvas) {
       return;
     }
     const q=Math.min(1,tuck*1.6),width=clamp(first.length*16,105,157);
-    const y=c.domain?294:cap-134+114*tuck-(wolf?0:15)*(1-tuck);
-    const size=Math.round(22-5*tuck);
-    text(first,30-10*q,y,size,"#f4e9d8","left",260-(260-width)*q);
-    const sx=30+(width-10)*q;
+    const y=words?.[1]??(c.domain?294:cap-134+114*tuck-(wolf?0:15)*(1-tuck));
+    const size=words?.[2]??Math.round(22-5*tuck);
+    if(!words)text(first,30-10*q,y,size,"#f4e9d8","left",260-(260-width)*q);
+    const sx=words?.[4]??30+(width-10)*q;
     const clauses=second.split(" · ");
     const lines=!c.domain&&second.length>13?(clauses.length===2?clauses:second.match(/.{1,13}/gu)):[second];
-    const split=lines.length===2&&tuck<.4;
-    (split?lines:[second]).forEach((v,i)=>text(v,sx,y+39*clamp((1-tuck)*2.5,0,1)+i*29,size,c.id==="wolf"?"#99d6ff":c.id==="fox"?"#ffad7c":accent,"left",Math.min(251,300-sx)));
+    const split=lines.length===2&&(words?words[7]:tuck<.4);
+    (split?lines:[second]).forEach((v,i)=>text(v,sx,(words?.[5]??y+39*clamp((1-tuck)*2.5,0,1))+i*29,size,c.id==="wolf"?"#99d6ff":c.id==="fox"?"#ffad7c":accent,"left",words?.[6]??Math.min(251,300-sx)));
     if(c.domain){
       const words=txt.labels.domain+"  "+c.domain;
       const lines=words.match(/.{1,14}/gu);
@@ -416,11 +485,13 @@ function painter(canvas) {
       g.restore();
     }
   }
+  const plate=createPlatePainter(g,{frame,field,heading,text,art,crest,rule,wash,rect,diamond,seal,hole,statIcon,panel});
   function paint(c,mode,back,state,view){
     if(["station","small","reference"].includes(mode)){canvas.recipe={c};canvas.tabs=null}
     if(mode==="tab"){
       if(assets.rail){
         canvas.width=144;canvas.height=Math.round(tabHeight+(fullHeight-tabHeight)*state.grow);
+        if(plate)return plate(c,state,[Plate.TAB,canvas.height]);
         frame(c,144,canvas.height,1);field(c,144,canvas.height,canvas.height-3);
         heading(c,11,25,26,121);text(c.badge??c.level??c.rank??"",12,54,18,c.ink,"left",116);
       }else tabCard(c,state.grow);
@@ -432,6 +503,7 @@ function painter(canvas) {
     const t=big&&c.slots&&!back?state.unfold:0;
     if(mode==="folio"){
       canvas.width=320;canvas.height=426;g.imageSmoothingEnabled=false;
+      if(plate)return plate(c,state,[Plate.FOLIO,+!!c.cover.scene]);
       frame(c,320,426,2);
       if(assets.rail){
         field({...c,...c.cover},320,426,198);
@@ -452,6 +524,12 @@ function painter(canvas) {
       return;
     }
     if(mode==="reference"){
+      if(plate){
+        canvas.width=144;canvas.height=195;g.imageSmoothingEnabled=false;
+        const rows=c.slotsView;
+        return plate(c,state,[Plate.REFERENCE,+!!c.cover?.scene,c.action||0,+!!c.cover,+(c.cover?.art==="portrait"),
+          +!!c.badge,+!!c.note,rows.length,...rows.map(row=>row.length),...rows.flatMap(row=>row.map(v=>+!!v))]);
+      }
       if(assets.rail)return toolFace(c);
       canvas.width=144;canvas.height=195;g.imageSmoothingEnabled=false;
       frame(c,144,195,1);
@@ -493,7 +571,7 @@ function painter(canvas) {
         const cue=echo?.cue
         const progress=cue?Math.min(1,echo.step*25/cue.profile.fadeMs):echo?.step/24
         const level=isHere?1:echo?1-progress:0
-        if(level>0){g.save();g.globalAlpha=level;rect(12,15,3,110,tone);g.restore()}
+        if(!plate&&level>0){g.save();g.globalAlpha=level;rect(12,15,3,110,tone);g.restore()}
         const words=lines.map((line,j)=>{
           const value=line.phrase||line.text,fmt=txt.labels.rail;
           if(value===txt.lineText.empty)return value;
@@ -505,7 +583,7 @@ function painter(canvas) {
         const term=state.layout?.terms[state.index];
         const gutter=term?.label?68:0;
         const limit=276-gutter;
-        if(gutter){
+        if(!plate&&gutter){
           const color=term.sign>0?"#84edb0":term.sign<0?"#ff9987":"#d8cdeb";
           const settle=(1-state.markStep/8)**2;
           rect(79,30,2,80,mixColor(color,"#211832",.56-.42*settle));
@@ -514,19 +592,42 @@ function painter(canvas) {
         let n=22
         const widthsAt=size=>words.map((w,i)=>Math.ceil(measure(w,size))+(lines[i].rune?size+8:0))
         while(n>19 && widthsAt(n)[0]+widthsAt(n)[1]>limit)n--
-        const widths=widthsAt(n).map(w=>Math.min(w,limit))
-        const pair=!term&&widths[0]+widths[1]<=limit
-        const tail=!term&&!pair&&widths[1]+widths[2]<=limit
-        const center=w=>Math.round(160+(gutter-w)/2)
-        const xs=widths.map(center)
-        if(pair){xs[0]=center(widths[0]+widths[1]);xs[1]=xs[0]+widths[0]}
-        if(tail){xs[1]=center(widths[1]+widths[2]);xs[2]=xs[1]+widths[1]}
-        const ys=pair?[50,50,90]:tail?[50,90,90]:[33,70,107]
-        canvas.seals=lines.map((line,j)=>{
-          const left=xs[j],gap=line.rune?n+8:0
-          xs[j]+=gap
-          return {x:left+(n+3)/2,y:ys[j]-70,side:n+5,left,width:widths[j],textWidth:widths[j]-gap}
-        })
+        const measured=widthsAt(n)
+        const phrase=[gutter,+!!term,...measured,n,...lines.map(line=>line.rune?n+8:0)];
+        if(plate){
+          const slot=value=>(value??-1)-3*state.index;
+          const flags=lines.map((line,j)=>{
+            const different=term?term.changed?.[j]&&!(j===2&&term.label):state.diff?.includes(3*state.index+j);
+            return +!!line.open+2*!!different;
+          });
+          canvas.seals=[];
+          plate(c,state,[Plate.LEAF,...phrase,p,+!!state.fine,state.markStep??8,level,
+            slot(state.preview),slot(state.returnIndex),slot(state.lit),echo?.slot??-1,+!!state.ready,...flags,+!!cue?.profile.paint],
+            {lines,words,echo,tone,cue,level,progress,term});
+        }else{
+        const layout=cardGeometry("phrase",phrase)
+        let xs=[],ys=[]
+        if(layout){
+          canvas.seals=lines.map((line,j)=>{
+            const [tx,ty,x,y,side,left,width,textWidth]=layout.subarray(8*j,8*j+8)
+            xs.push(tx);ys.push(ty)
+            return {x,y,side,left,width,textWidth}
+          })
+        }else{
+          const widths=measured.map(w=>Math.min(w,limit))
+          const pair=!term&&widths[0]+widths[1]<=limit
+          const tail=!term&&!pair&&widths[1]+widths[2]<=limit
+          const center=w=>Math.round(160+(gutter-w)/2)
+          xs=widths.map(center)
+          if(pair){xs[0]=center(widths[0]+widths[1]);xs[1]=xs[0]+widths[0]}
+          if(tail){xs[1]=center(widths[1]+widths[2]);xs[2]=xs[1]+widths[1]}
+          ys=pair?[50,50,90]:tail?[50,90,90]:[33,70,107]
+          canvas.seals=lines.map((line,j)=>{
+            const left=xs[j],gap=line.rune?n+8:0
+            xs[j]+=gap
+            return {x:left+(n+3)/2,y:ys[j]-70,side:n+5,left,width:widths[j],textWidth:widths[j]-gap}
+          })
+        }
         lines.forEach((line,j)=>{
           const k=3*state.index+j,y=rowY(j),incoming=k===state.returnIndex?state.returnCard:state.rune
           const preview=k===state.preview||k===state.returnIndex,lit=preview||k===state.lit
@@ -586,6 +687,11 @@ function painter(canvas) {
           }
           g.restore()
         })
+        }
+      }else if(plate){
+        const lines=state.pages[state.index],local=value=>(value??-1)-3*state.index;
+        plate(c,state,[Plate.INSET,+!!state.reading,+!!state.fine,readingLayout.spacing,leafHeight,
+          local(state.preview),local(state.lit),local(state.source),...lines.map(line=>+!!line.open+2*!!line.rune)],{lines});
       }else state.pages[state.index].forEach((line,j)=>row(rowY(j),j,line,3*state.index+j));
       if(state.inspect||state.insetArt){
         for(const [j,line] of state.pages[state.index].entries()){
@@ -607,7 +713,8 @@ function painter(canvas) {
     if(mode==="travel"){
       const d=state.detail,full=view.geometry.height,short=state.height;
       const mix=(a,b)=>a+(b-a)*d;
-      const h=canvas.height=Math.round(mix(short*W/144,full));
+      const pose=assets.rail&&cardGeometry("travel",[d,full,short,+!!state.battle,+!!c.pages.length,state.unfold]);
+      const h=canvas.height=pose?pose[0]:Math.round(mix(short*W/144,full));
       canvas.width=W;g.imageSmoothingEnabled=false;
       view.layers??=["station","open"].map(kind=>{
         const plane=document.createElement("canvas");
@@ -621,6 +728,13 @@ function painter(canvas) {
         g.globalCompositeOperation="lighter";
       }
       g.restore();
+      if(pose){
+        g.save();g.beginPath();g.rect(12,12,296,pose[1]);g.clip();
+        art(c,pose[2],pose[3],pose[4]);
+        g.globalAlpha=d;rule(c,W,pose[5],false);g.restore();
+        heading(c,pose[6],pose[7],pose[8],pose[9]);
+        return;
+      }
       const stretch=state.battle?1:0,tuck=c.pages.length?state.unfold:0;
       const label=198+((c.pages.length?37:205)-198)*state.unfold;
       if(assets.rail){
@@ -650,20 +764,24 @@ function painter(canvas) {
       // 卡面分两层：底图（框、头像、等级、名牌）只在内容变了才重画，按内容缓存；
       // 挂件（血条、士气条、冷却条、状态字）画在底图上面，各按自己的节奏变，不带着底图重画。
       if(!state.baseOnly)g.drawImage(stationBase(c,state),0,0);
-      else{
+      else if(plate){
+        return plate(c,state,[Plate.STATION,+(c.sp!=null),+!!state.formation,+!!state.battle,+wolf,h,+!!state.background,+(c.level>=100)]);
+      }else{
         frame(c,144,h,1);
         if(assets.rail){
           field(c,144,h,h-3);
           if(!state.background){
             const person=c.sp!=null;
             // 画面下沿固定在状态行上方，状态变化时头像不跳动。
-            const edge=person||state.formation?statusTop(person)-4:h-6;
+            const pose=cardGeometry("portrait",[+person,+!!state.formation,+!!state.battle,+!!wolf,h]);
+            const edge=pose?.[0]??(person||state.formation?statusTop(person)-4:h-6);
             const size=person?87:state.formation?94:state.battle?111:128;
             g.save();
             if(person||state.formation){g.beginPath();g.rect(4,5,136,edge-5);g.clip()}
-            art(c,person?85:state.formation&&wolf?81:80,person?84:state.formation?85:state.battle?98:118,size);
+            if(pose)art(c,pose[2],pose[3],pose[1]);
+            else art(c,person?85:state.formation&&wolf?81:80,person?84:state.formation?85:state.battle?98:118,size);
             g.restore();
-            const fade=person||state.formation?edge-13:h-(state.battle?54:33);
+            const fade=pose?.[4]??(person||state.formation?edge-13:h-(state.battle?54:33));
             wash(4,fade,136,h-fade-4,[[0,"#100d2000"],[1,"#100d20ed"]]);
             heading(c,11,25,26,121);
             text(c.badge??c.level,c.level>=100?30:25,54,18,"#ffe2a0","center",45);
@@ -699,14 +817,16 @@ function painter(canvas) {
         }
         return;
       }
+      const rail=assets.rail?cardGeometry("station",[h,+(c.sp!=null),+!!state.formation,state.meter?.st?.length||0]):null;
       if(assets.rail){
         const bar=(y,value,ink)=>{
+          if(CardKit.present.skin("meter",g,y,Math.round(122*clamp(value,0,1)),ink))return;
           rect(10,y,124,7,"#0d0916");
           rect(11,y+1,Math.round(122*clamp(value,0,1)),5,ink);
         };
         const revive=state.meter?.revive;
-        if(c.sp!=null)bar(h-29,c.sp,"#91b4ff");
-        if(c.condition||state.formation&&wolf)bar(h-(state.formation?29:20),revive??c.condition?.ratio??1,revive!=null?"#aba0cc":"#76d78e");
+        if(c.sp!=null)bar(rail?.[0]??h-29,c.sp,"#91b4ff");
+        if(c.condition||state.formation&&wolf)bar(rail?.[1]??h-(state.formation?29:20),revive??c.condition?.ratio??1,revive!=null?"#aba0cc":"#76d78e");
       }else if(c.condition&&!state.battle){
         if(c.sp!=null){rect(10,h-54,124,7,"#0d0916");rect(11,h-53,Math.round(122*c.sp),5,"#91b4ff")}
         rect(10,h-46,124,7,"#0d0916");
@@ -720,22 +840,24 @@ function painter(canvas) {
       }
       const meter=state.meter;
       if(meter){
-        const y=assets.rail?h-(c.sp!=null?38:20):state.battle?(wolf?174:151):h-62,person=c.sp!=null;
-        if(meter.p>0){
+        const y=rail?.[2]??(assets.rail?h-(c.sp!=null?38:20):state.battle?(wolf?174:151):h-62),person=c.sp!=null;
+        const statusY=rail?.[3]??statusTop(person);
+        if(meter.p>0&&!(rail&&CardKit.present.skin("charge",g,y,meter.p,meter.ink))){
           panel(10,y,124,7,"#0e0b1b",2);
           panel(12,y+1,Math.max(4,Math.round(120*meter.p)),5,meter.ink,2);
         }
         if(meter.fall){
-          rect(8,8,128,statusTop(person)-10,"#0f0d1c99");
-          SKULL.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==="#")rect(12+i*2,statusTop(person)+4+j*2,2,2,"#cfc6e6")}));
+          rect(8,8,128,statusY-10,"#0f0d1c99");
+          if(!(rail&&CardKit.present.skin("fallen",g,statusY)))SKULL.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==="#")rect(12+i*2,statusY+4+j*2,2,2,"#cfc6e6")}));
         }
         // 层数看亮度：1–4 层暗，5–9 层亮，10 层起描边并一明一暗；加层时弹一下。具体数在悬停的详情里。
         meter.st?.forEach(([k,tier],i)=>{
-          const {x,y,size}=statusCell(meter.st.length,i,person),grow=meter.pop===k?3:0;
+          const at=4+i*5;
+          const {x,y,size}=rail?{x:rail[at],y:rail[at+1],size:rail[at+2]}:statusCell(meter.st.length,i,person),grow=meter.pop===k?3:0;
           rect(x-1,y-1,size+2,size+2,"#100e20");
           g.save();
           if(!tier)g.globalAlpha=.62;
-          const top=assets.rail&&person?Math.min(y-grow,h-39-size-2*grow):y-grow;
+          const top=rail?rail[at+(grow?4:3)]:assets.rail&&person?Math.min(y-grow,h-39-size-2*grow):y-grow;
           g.drawImage(signOf(k,size),x-grow,top,size+2*grow,size+2*grow);
           if(tier===2){
             g.globalAlpha=meter.dim?.4:1;g.strokeStyle=assets.runeGlow[k]||"#ffd376";g.lineWidth=2;
@@ -754,11 +876,17 @@ function painter(canvas) {
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);
     g.imageSmoothingEnabled=false;
     if(mini){
+      if(plate)return plate(c,state,[Plate.MINI]);
       hole(19,19,18,c.ink);hole(19,19,16,"#16122a");hole(19,19,12,mixColor(c.ink,"#16122a",.72));
       art(c,20,20,22);return;
     }
     const cap=Math.round(geometry?.cover||h);
+    if(plate&&!big&&!back)return plate(c,state,[Plate.SMALL,+!!state.loose,+(state.count>1),+!!c.trait,+!!c.slots]);
     frame(c,w,cap,big?2:1);
+    if(plate&&back){
+      const copy=big&&c.domain?plateContent(c,state,Plate.BACK,accent):null;
+      return plate(c,state,[Plate.BACK,+big,w,h,copy?.parts.length||0],copy);
+    }
     if(back&&big&&c.domain){
       crest(c,w,2);
       text(c.name,w/2,h/2-106,27,c.ink);
@@ -801,7 +929,13 @@ function painter(canvas) {
     g.save();
     if(assets.rail){
       g.beginPath();g.rect(5,5,w-10,cap-10);g.clip();
-      coverFace(c,state,cap,t,unitFace,wolf,accent);
+      if(plate){
+        const copy=plateContent(c,state,Plate.COVER,accent);
+        plate(c,state,[Plate.COVER,t,+(state.layout?state.layout.count>1:c.pages.length>0),+!!c.slots,cap,
+          +!!unitFace,+wolf,+!!state.background,+!!state.reading,c.condition?clamp(c.condition.ratio,0,1):-1,
+          +!!c.condition?.label,c.effects?.length||0,c.labels?c.base.length:-1,copy.first.length,
+          +(copy.lines.length===2),copy.parts.length],copy);
+      }else coverFace(c,state,cap,t,unitFace,wolf,accent);
     }else{
       g.beginPath();g.rect(10,10,w-20,cap-20);g.clip();
       const sky=g.createRadialGradient(160,nameY/2,5,160,nameY/2,159);
@@ -854,7 +988,7 @@ function painter(canvas) {
       }
       if(!state.background)text(c.name,160,nameY,26);
     }
-    if(unitFace&&t<1/1.8&&(state.reading||!assets.rail)){
+    if(!plate&&unitFace&&t<1/1.8&&(state.reading||!assets.rail)){
       g.save();g.globalAlpha=Math.max(0,1-t*1.8);
       if(state.reading){
         if(wolf){
@@ -905,7 +1039,9 @@ function painter(canvas) {
       text(places[i],66,y,15,"#bcb1ca","left");
       text(preview?state.rune.effects[i]:line?.text??c.effects[i],111,y,16,state.diff?.includes(index<0?i:index)?"#ffce6a":preview?state.rune.glow:line?.rune?.glow||"#fff1d0","left",180);
     }
-    if(c.slots){
+    if(plate){
+      plate(c,state,[Plate.FOOT,h,t,+!!c.slots,+(c.kind==="unit"),+!!unitFace,+!!state.reading,c.effects?.length||0,+!!state.noFlip,+!!wolf,c.base?.length||0],{accent});
+    }else if(c.slots){
       g.save();g.globalAlpha=Math.max(0,1-t*8);
       const y=h-(c.kind==="unit"?42:31);
       for(const d of [-1,1]){
@@ -927,13 +1063,10 @@ function painter(canvas) {
     g.restore();
     if(geometry&&t>0)drawStack(g,view,state);
     if(geometry)paintRim(g,c,state,w,geometry.base,geometry);
-    if(geometry&&assets.rail&&t>.018){
+    if(geometry&&assets.rail&&(geometry.reveal?geometry.reveal.icon>0:t>.018)){
       // 单独绘制，避免叶片缓存和底边同时保留一份图标。
-      const alpha=runePresentation(t).icon;
-      for(const [k,page] of state.pages.entries())for(const [j,line] of page.entries()){
-        const icon=line.rune;
-        if(!icon||state.visual?.hidden(icon.uid))continue;
-        const at=gemFlight(t,geometry,k,j,view.stack[k].texture.seals?.[j],state.flow);
+      const alpha=geometry.reveal?.icon??runePresentation(t).icon;
+      for(const {k,j,icon,at} of gemPositions(t,geometry,view,state)){
         // 让位时图标会超出主卡左沿，交给同一帧的独立画布。
         if(state.visual&&state.preview===3*k+j&&state.rune){
           state.visual.displace(canvas,icon.uid,at,state.slip);
@@ -942,8 +1075,12 @@ function painter(canvas) {
         if(state.visual)canvas.drawnRunes.push(icon.uid);
         g.save();g.globalAlpha*=alpha;
         g.translate(at.x,at.y);g.rotate(at.a);g.scale(at.size/40,at.size/40);
-        hole(0,0,18,icon.ink);hole(0,0,16,"#16122a");hole(0,0,12,mixColor(icon.ink,"#16122a",.72));
-        art(icon,0,0,22);g.restore();
+        if(plate)plate(icon,state,[Plate.MINI,1]);
+        else{
+          hole(0,0,18,icon.ink);hole(0,0,16,"#16122a");hole(0,0,12,mixColor(icon.ink,"#16122a",.72));
+          art(icon,0,0,22);
+        }
+        g.restore();
       }
     }
   }

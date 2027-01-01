@@ -53,16 +53,24 @@ async function exercise(browser, [width, height]) {
     const keys=[...a,...b].filter(k=>!isPlaced(k));
     hand = { entries: [keys[0], { name: 'x', entries: keys.slice(1, 4) }] }; handTree = null; showDock(); }, [source, other]); await wait(500);
   assert.equal((await state()).hand[1].entries.length, 3);
-  // 手牌里的堆：停住摊开，插进第二张的左半边 → 排在它后面
+  // 手牌里的堆：停住摊开，按牌堆顺序从第二张的后沿插入
   await f.evaluate(() => { mode = 'grid'; refreshStore(); }); await wait(500);
   const one = await f.evaluate(() => { const n = [...grid.querySelectorAll(':scope>.tile[data-key]')].find(n => !n.dataset.tool && !n.group && !hand.entries.flatMap(e => e.entries || e).includes(n.dataset.key) && catalog[n.dataset.key]?.kind !== 'glyph'); n.id = 'one'; return n.dataset.key; });
   await drag(await at('#one'), await dock(), 400);
   await f.waitForFunction(() => desk.dock.state === 'raised', null, { timeout: 5000 });
   await p.mouse.move(...await at('#dock>.pile'), { steps: 6 });
-  await f.waitForFunction(() => desk.pile.state === 'open' && document.querySelector('#dock .spreadRow:not(.folding)>.tile'), null, { timeout: 5000 });
+  // 展开层挂在桌面，基准牌留在手牌里。先核对来源，避免误命中仓库刚收回的牌堆。
+  await f.waitForFunction(() => {
+    const view=spread.snapshot();
+    return desk.pile.state==='open' && view && dock.contains(view.base) &&
+      view.row.isConnected && !view.row.classList.contains("folding") && view.row.children.length===3;
+  }, null, { timeout: 5000 });
   await wait(450);
   assert.equal((await state()).pile, 'open', '手牌的堆停住摊开');
-  await p.mouse.move(...await at('#dock .spreadRow>.tile', 1, .25, .4), { steps: 6 }); await wait(300); await shot('insert');
+  await p.mouse.move(...await f.evaluate(()=>{
+    const r=spread.snapshot().row.children[1].getBoundingClientRect();
+    return [r.left+r.width*(host?.rail ? .75 : .25),r.top+r.height*.4];
+  }), { steps: 6 }); await wait(300); await shot('insert');
   await p.mouse.up(); await wait(700);
   s = await state(); const box = s.hand.find(e => e.entries); assert.equal(box.entries.length, 4, JSON.stringify(s.hand)); assert.equal(box.entries.indexOf(one), 2, JSON.stringify([one, box.entries]));
   // 整堆符文拖到孔上

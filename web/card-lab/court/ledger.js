@@ -136,37 +136,9 @@ function reportBody(g,label,{v,r,j,head,ink}){
 function render(el){
  const id=el.x.id,o=spec(id),ink=o.locked?'#9991aa':o.ink
  const c={kind:'reference',ink,glow:ink,name:o.name,badge:o.badge,slotsView:[],cover:assets.scenes.tiles[o.art]?{scene:o.art,locked:o.locked}:{portrait:o.portrait||icons[o.art]||icons.goals}}
- painter(el.mini)(c,'reference',false,{})
- if(o.ratio!=null){const q=el.mini.getContext("2d");q.fillStyle="#0d0b19";q.fillRect(10,177,124,6);q.fillStyle=ink;q.fillRect(10,177,124*o.ratio,5)}
- painter(el.big)(c,'folio',false,{})
- const g=el.big.getContext('2d')
- function label(s,l,t,size,color,max=266,align='left'){
-  g.font=size+'px pixel,sans-serif';g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,l,t,max)
- }
- label(o.detailBadge??o.badge,32,73,18,ink,139)
- if(book)book.body(el,o,phase==='详情'&&id===focusId,reader)
- else if(o.j)reportBody(g,label,o)
- else{
- let lines=[]
- for(const text of o.lines.filter(Boolean)){
-  let line=''
-  for(const word of text.split(/(?<=、)/)){if(line.length+word.length>15&&line){lines.push(line);line=''}line+=word}
-  lines.push(line)
- }
- const step=Math.min(32,137/lines.length)
- lines.forEach((s,i)=>label(s,27,217+i*step,Math.min(20,step-3),i?'#f5e6ce':ink))
- }
- const rule=g.createLinearGradient(20,0,300,0)
- rule.addColorStop(0,ink+'00');rule.addColorStop(.5,ink);rule.addColorStop(1,ink+'00')
- g.fillStyle=rule;g.fillRect(20,352,280,1)
+ const active=phase==='详情'&&id===focusId
  el.acts=o.acts
- el.buy.classList.toggle('split',o.acts.length===2)
- el.second.hidden=o.acts.length!==2
- o.acts.forEach(({name,run},i)=>{
- const b=i?el.second:el.buy;b.textContent=name;b.disabled=!run||phase!=='详情'||id!==focusId
- label(name,o.acts.length===1?160:i?232:88,385,22,run?'#ffcf81':'#afa3b5',o.acts.length===1?270:130,'center')
- })
- el.face.setAttribute('aria-label',o.name+' '+o.badge)
+ paintCourtFolio(el,c,o,active,book?()=>book.body(el,o,active,reader):o.j?(g,label)=>reportBody(g,label,o):null)
  draw(el)
 }
 function draw(el){

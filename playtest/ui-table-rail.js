@@ -10,8 +10,7 @@ async function run(browser,phone,late){
   g.edit(s=>{s.autoOff={auto_merge:true,auto_socket:true};s.autoScrapOn=false;for(const m of s.mobs.slice(0,35))m.rar=2})
   await p.addInitScript(s=>{if(!localStorage.getItem('dicheng-table-v1'))localStorage.setItem('dicheng-table-v1',s)},g.exportSave(Date.now()))
  }
- await p.route('http://localhost/**',r=>r.fulfill({path:process.env.TABLE_HTML||'dist/index.html',contentType:'text/html'}))
- await p.goto('http://localhost/')
+ await require("./open-table")(p)
  const f=await (await p.waitForSelector('#card-table')).contentFrame()
  await f.waitForSelector('#grid .tile, #grid .emptyShelf')
  const wait=(ms=340)=>p.waitForTimeout(ms)

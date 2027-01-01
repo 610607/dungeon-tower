@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path");
 const {chromium} = require("playwright");
 const output = process.argv[2] || "/tmp/wardrobe";
-const html = fs.readFileSync(path.resolve(__dirname,"../dist/index.html"));
+const html = fs.readFileSync(path.resolve(__dirname,"../dist/embedded.html"));
 fs.mkdirSync(output,{recursive:true});
 
 async function run(browser,width,height) {
