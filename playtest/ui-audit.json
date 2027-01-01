@@ -23,8 +23,5 @@
  "tablet/here thinLine": 3,
  "tablet/bag thinLine": 1,
  "tablet/region thinLine": 1,
- "wide/region thinLine": 1,
- "phone/table-stock small": 15,
- "phone/table-city small": 8,
- "phone/table-plans small": 8
+ "wide/region thinLine": 1
 }

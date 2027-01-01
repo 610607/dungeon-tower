@@ -3,9 +3,9 @@
 name: check
 on:
   pull_request:
-    branches: [main]
+    branches: [main, ui/godot-table]
   push:
-    branches: [main]
+    branches: [main, ui/godot-table]
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
@@ -47,7 +47,7 @@ jobs:
       # 牌桌：状态机登记表、判定表、交易门（不用浏览器）；状态机拷贝和引擎依赖的那份一致
       - run: TOWER_NO_BUILD=1 node --test playtest/card-lab.test.js playtest/state-registry.test.js
       - run: node playtest/engine-vendor.js
-  # 美术成品包进游戏点一遍：常规页和六人试玩页，手机和桌面两个宽度；再跑界面巡检和流畅度。
+  # 旧入口（dist/classic.html）和六人试玩页：美术成品包点一遍，界面巡检、流畅度和部件库。旧界面只修 bug，正式入口见下面的 native。
   art:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -64,25 +64,19 @@ jobs:
           workspaces: core
       - uses: ./.github/actions/godot
       - run: pip install pillow fonttools brotli
-      - run: npm ci --prefix web/pixi --ignore-scripts
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/art-party.js
       - run: node playtest/art-battle.js
-      # 上面两条只打了旧入口和六人试玩页；巡检还要正式入口（牌桌）
-      - run: python3 web/build.py
-      # 界面巡检（出界、截断、小目标，和 playtest/ui-audit.json 比）和流畅度预算（CPU 降速 4 倍），#139
-      - run: OUT="$RUNNER_TEMP/table-touch" node playtest/native-touch.js
-      - run: node playtest/native-release.js
-      - run: node playtest/native-refresh.js
-      - run: OUT="$RUNNER_TEMP/native-table" SCENES=hand,pile,field,store,court,pair,bounty,loot,runes,exchange,repeat,roster,prison,actions,workshop,refine,search,guests,longhand,restack,handpile,pilecarry,organize,edgepan,insert,pairTap,runeInterrupt node playtest/native-table.js
+      - run: python3 web/build.py --classic
       - run: node playtest/ui-audit.js
       - run: node playtest/ui-perf.js
       # 部件库：部件和老的拼字符串函数画出来一致，预览页 ?kit 不报错
       - run: node playtest/kit-check.js
-  # 牌桌在浏览器里点一遍：自己打包、起本地服务，跑 playtest/table-suite.js 里列的脚本。
-  table:
+  # 正式入口 dist/index.html：牌桌各场景、触屏、存档隔离、战斗重绘和三档尺寸的巡检，分组同时跑。
+  # 嵌入版（dist/embedded.html）和 PixiJS 逐像素对照不在自动检查里跑（#340），要时手动：node playtest/table-suite.js。
+  native:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -96,10 +90,9 @@ jobs:
           workspaces: core
       - uses: ./.github/actions/godot
       - run: pip install pillow fonttools brotli
-      - run: npm ci --prefix web/pixi --ignore-scripts
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
-      - run: node playtest/table-suite.js
-      - run: node playtest/ui-pixi.js --godot
+      - run: python3 web/build.py
+      - run: node playtest/native-suite.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest

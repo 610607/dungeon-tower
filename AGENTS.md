@@ -54,11 +54,14 @@ node --test playtest/late-save.test.js   # 调试用后期存档读得回来；�
 node --test playtest/arms.test.js   # 调数对照工具和旋钮表（docs/design/plan/knobs.csv）
 node --test playtest/card-lab.test.js playtest/state-registry.test.js   # 牌桌的状态机、判定表、交易门
 node playtest/engine-vendor.js   # web/vendor 里的状态机拷贝和引擎依赖的那份一致；引擎升级后 --write 重拷
-# 改了界面（web/）再跑这几条，要 Playwright。正式入口是牌桌（dist/index.html）；旧页面打在 dist/classic.html（python3 web/build.py --classic），巡检两页都要：
-node playtest/ui-audit.js    # 界面巡检，和 playtest/ui-audit.json 比；有意改了界面 --bless 重记，合并请求里写为什么变
-node playtest/ui-perf.js     # 流畅度预算（CPU 降速 4 倍：帧率、主线程、换页毫秒）
+# 改了界面再跑，要 Playwright 和 Godot 4.7.2（装法见 docs/design/78-godot.md）。正式入口是 Godot 牌桌 dist/index.html：
+node playtest/native-suite.js   # 正式入口：牌桌各场景、触屏、存档、战斗重绘、三档尺寸巡检，分组同时跑；后面跟 table、touch、release、refresh、audit 只跑那几项
+# 巡检基线 playtest/native-audit.json，有意改了界面用 node playtest/native-audit.js --bless 重记，合并请求里写为什么变
+# 改了旧页面（web/ui、web/pages）才跑，先 python3 web/build.py --classic：
+node playtest/ui-audit.js    # 旧页面巡检，和 playtest/ui-audit.json 比
+node playtest/ui-perf.js     # 旧页面流畅度预算（CPU 降速 4 倍）
 node playtest/kit-check.js   # 部件库（web/kit）和老函数画出来一致，预览页 ?kit 打得开
-node playtest/table-suite.js   # 牌桌在浏览器里点一遍（自己打包、起服务，约 7 分钟）；后面跟脚本名只跑那几个
+# 嵌入版和 PixiJS 对照（node playtest/table-suite.js）不在自动检查里，2027-01-01 定了迁 Godot，不再追求逐像素一致
 (cd core && cargo fmt --check && cargo test --profile fast)
 ```
 
