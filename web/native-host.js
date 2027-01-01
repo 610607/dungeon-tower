@@ -204,6 +204,11 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
       if(elapsed>=10){elapsed=0;this.failed=!save()}
       return JSON.stringify(live(i,events));
     },
+    // 事实记录（docs/facts.md）：头一次调用时打开，之后每次取走这一层攒着的。
+    facts(i){
+      if(!this.tracing){this.tracing=true;game.setTrace(true)}
+      return JSON.stringify(game.drainTrace().filter(f=>f.fi===i));
+    },
     skeleton:portraits.skeleton,boxIndex:items.indexOf("chest"),frame:0,failed:false,ratio:()=>devicePixelRatio, review:!!window.__nativeReview,profile:!!window.__nativeMeasure,measure:window.__nativeMeasure
   };
   if (window.__nativeReview) window.__nativeReview(game, TowerNative, entries=>{hand=entries});
