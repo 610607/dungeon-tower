@@ -24,6 +24,8 @@ var back=false
 var flip=1.0
 var delay=0.0
 var shake=0.0
+var hurt=0.0
+var kick=Vector2.ZERO
 
 func _init():
     mouse_filter=MOUSE_FILTER_IGNORE
@@ -49,6 +51,8 @@ func pose():
     rotation=lean
     scale=Vector2(maxf(.02,absf(flip)),1)*(1.0+flash*.06)
     if shake>0:position.x+=sin(shake*80)*shake*18
+    if kick!=Vector2.ZERO:position+=kick
+    if hurt>0:position.x+=sin(hurt*40)*hurt*size.x*.05
 
 func advance(dt):
     if delay>0:
@@ -57,6 +61,14 @@ func advance(dt):
     if flash>0:
         flash=maxf(0,flash-dt*2.6)
         queue_redraw()
+    if hurt>0:
+        hurt=maxf(0,hurt-dt*4)
+        resting=false
+        queue_redraw()
+    if kick!=Vector2.ZERO:
+        kick=kick*exp(-9*dt)
+        if kick.length()<.5:kick=Vector2.ZERO
+        resting=false
     if shake>0:
         shake=maxf(0,shake-dt)
         resting=false
@@ -82,7 +94,7 @@ func advance(dt):
         extent+=grow*dt*.5
     var aim=clampf(speed.x*.00022,-.28,.28) if held else tilt
     lean=lerpf(lean,aim,1-exp(-14*dt))
-    if not held and flip>=1 and shake<=0 and center.distance_to(goal)<.4 and speed.length()<6 and extent.distance_to(want)<.5 and absf(lean-tilt)<.003:
+    if not held and flip>=1 and shake<=0 and hurt<=0 and kick==Vector2.ZERO and center.distance_to(goal)<.4 and speed.length()<6 and extent.distance_to(want)<.5 and absf(lean-tilt)<.003:
         center=goal
         extent=want
         lean=tilt
@@ -114,6 +126,7 @@ func _draw():
         draw_set_transform(Vector2.ZERO)
         return
     var ground=Color(row.get("light","")) if str(row.get("light","")).begins_with("#") else edge
+    if row.kind=="visitor":ground=Color("#5a86c8")
     if row.get("glow")!=null and row.kind=="glyph":ground=rune_color(row)
     wash(Rect2(t*2,t*2,w-t*4,h*.72),Color("#1b1730"),ground.darkened(.55))
     wash(Rect2(t*2,h*.72,w-t*4,h*.28-t*2),ground.darkened(.72),Color("#100d1c"))
@@ -122,6 +135,11 @@ func _draw():
     var dim=.38 if down else 1.0
     match row.kind:
         "mob","boss":sprite("portraits",row.get("art",0),place,true,dim)
+        "visitor":
+            if row.get("face"):
+                var tall=side*row.face.get_height()/48.0
+                draw_texture_rect(row.face,Rect2(place.position.x,place.end.y-tall,side,tall),false,Color(1,1,1,dim))
+            else:sprite("faces48",row.get("art",0),place,false,dim)
         "item":sprite("treasury",row.get("art",0),Rect2(w*.5-side*.44,h*.3,side*.88,side*.88),false,dim)
         "glyph":sprite(row.effect,0,Rect2(w*.5-side*.3,h*.38,side*.6,side*.6))
     wash(Rect2(t*2,t*2,w-t*4,h*.3),Color("#100d1cee"),Color("#100d1c00"))
@@ -143,6 +161,9 @@ func _draw():
             draw_rect(Rect2(t*6,y-t*4,(w-t*12)*clampf(revive if down else health,0,1),t*2),Color("#aba0cc") if down else Color("#76d78e"))
         draw_rect(Rect2(t*5,y,w-t*10,t*3),NIGHT)
         draw_rect(Rect2(t*6,y+t*.5,(w-t*12)*clampf(charge,0,1),t*2),Color("#ffd376"))
+        if row.has("st"):
+            var z=minf(20*u,(w-t*10)/maxi(1,row.st.size()))
+            for i in row.st.size():sprite(row.st[i],0,Rect2(t*5+i*z,y-t*7-z,z,z))
     elif row.has("rim"):
         var at=t*6
         for line in row.rim:
@@ -162,6 +183,7 @@ func _draw():
         word(n,w-wide,h-b-t*6,b,GOLD)
     if row.get("locked",false):word("◆",w-t*12,t*4,px(14*u),GOLD)
     if flash>0:draw_rect(Rect2(0,0,w,h),Color(1,.72,.3,flash*.34))
+    if hurt>0:draw_rect(Rect2(0,0,w,h),Color(1,.25,.2,hurt*.4))
     if held:draw_rect(Rect2(0,0,w,h),GOLD,false,t*2)
     elif glow.a>0:draw_rect(Rect2(0,0,w,h),glow,false,t*3)
 

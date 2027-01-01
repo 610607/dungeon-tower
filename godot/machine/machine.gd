@@ -50,7 +50,6 @@ var touching=false
 var down_time=0.0
 var pointer=Vector2.ZERO
 var elapsed=0.0
-var last_source={}
 var last_gold=-1.0
 var shown_gold=0.0
 var dust=0.0
@@ -71,8 +70,9 @@ var note_time=0.0
 var merge_plan={}
 var clock=0.0
 var layers={}
-var window_view=preload("res://machine/window.gd").new()
-var wires=preload("res://machine/wires.gd").new()
+const Links=preload("res://machine/links.gd")
+var guests=preload("res://machine/guests.gd").new()
+var rays=preload("res://machine/rays.gd").new()
 var glow_tex
 
 class Sheet extends "res://table/ink.gd":
@@ -112,13 +112,13 @@ func _ready():
     glow_tex=g
     sheet("table",self,draw_table)
     var t=layers.table
-    window_view.board=self
-    window_view.ink=self
-    t.add_child(window_view)
     sheet("parts",t,draw_parts)
-    wires.board=self
-    t.add_child(wires)
     sheet("seats",t,func(_s):pass)
+    rays.board=self
+    t.add_child(rays)
+    guests.board=self
+    guests.ink=self
+    t.add_child(guests)
     sheet("fx",t,draw_fx)
     sheet("forge",self,draw_forge)
     sheet("fire",layers.forge,draw_fire)
@@ -146,6 +146,7 @@ func _ready():
         layers[id].material.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
     model=JSON.parse_string(host.snapshot())
     live=JSON.parse_string(host.tick(0,fi))
+    host.facts(fi)
     fit()
 
 func R(r):return Rect2(at+Vector2(r[0],r[1])*k,Vector2(r[2],r[3])*k)
@@ -166,9 +167,9 @@ func fit():
         var img=plates[id+("_phone" if plan==Plan.PHONE else "_desk")].duplicate()
         img.resize(roundi(s.x*k),roundi(s.y*k),Image.INTERPOLATE_LANCZOS)
         art[id]=ImageTexture.create_from_image(img)
-    var w=R(plan.window)
-    window_view.position=w.position
-    window_view.size=w.size
+    guests.size=room
+    guests.clear()
+    rays.clear()
     var m=R(plan.mouth)
     layers.burn.position=m.position
     layers.burn.size=m.size
@@ -188,7 +189,7 @@ func make(key,parent,zone):
     c.ink=self
     c.key=key
     c.zone=zone
-    c.row=model.cards[key]
+    c.row=row_of(key)
     parent.add_child(c)
     return c
 
@@ -506,117 +507,73 @@ func sync_live():
             c.down=fall
             c.revive=m.get("revive",0)
             c.queue_redraw()
-    window_view.sync(live)
+    guests.sync(live)
 
-func anchor(key):
-    var c=seat_cards.get(key)
-    return c.goal if c else null
+func card_of(key):
+    return seat_cards.get(key) if seat_cards.has(key) else guests.cards.get(key)
 
-func bus():return at.y+plan.bus[0]*k
-
-func lane(x):
-    var best=plan.gaps[0]
-    for g in plan.gaps:
-        if absf(at.x+g*k-x)<absf(at.x+best*k-x):best=g
-    return at.x+best*k
-
-# 牌到干线：道具向上，部下向下，层主先上到第二条干线。
-func lead(key):
-    var c=seat_cards.get(key)
-    if not c:return []
-    var p=c.goal
-    var half=c.want.y*.5
-    match c.row.kind:
-        "item":return [p-Vector2(0,half),Vector2(p.x,bus())]
-        "mob":return [p+Vector2(0,half),Vector2(p.x,bus())]
-    var t=P(plan.throne)
-    if plan.deep.is_empty():return [t]
-    var y=at.y+plan.bus[1]*k
-    var x=at.x+plan.deep[1]*k
-    return [t,Vector2(t.x,y),Vector2(x,y),Vector2(x,bus())]
-
-func to_window(key):
-    var a=lead(key)
-    if a.is_empty():return []
-    var x=lane(a[-1].x)
-    a.append(Vector2(x,bus()))
-    a.append(Vector2(x,at.y+plan.out*k))
-    return a
-
-func link(a,b):
-    var p=lead(a)
-    var q=lead(b)
-    if p.is_empty() or q.is_empty():return []
-    q.reverse()
-    return p+q
-
-const TINT={"fire":"#ff8a3a","ice":"#7fd8ff","poison":"#6fdc6a","dark":"#b584ff","gold":"#ffd35a","oil":"#c98f4a","blade":"#ffe2c0","phys":"#ffe2c0","holy":"#fff0a0"}
-
-func key_of(uid):
-    for kind_ in ["item","mob","boss"]:
-        var key=kind_+":"+str(int(uid))
-        if seat_cards.has(key):return key
-    return ""
+func row_of(key):
+    if model.cards.has(key):return model.cards[key]
+    var c=guests.cards.get(key)
+    return c.row if c else null
 
 func play(events):
-    var damage={}
-    var sent={}
-    var chained=0
-    for i in events.size():
-        var e=events[i]
-        match e.type:
-            "pulse","mob_atk","boss_atk","cast":
-                var key=key_of(e.uid) if e.has("uid") else ("boss:"+str(int(model.floors[fi].boss[0])) if model.floors[fi].boss[0]!=null else "")
-                if seat_cards.has(key):
-                    seat_cards[key].flash=1.0
-                    window_view.lunge[key]=1.0
-                    if not sent.has(key):
-                        sent[key]=true
-                        wires.send(to_window(key),EMBER if e.type=="pulse" else Color("#ffe2c0"))
-            "hit":
-                var id=int(e.vid)
-                if e.n>0:damage[id]=damage.get(id,0)+e.n
-                if window_view.guests.has(id):window_view.guests[id].hurt=1.0
-                if e.get("uid"):
-                    var key=key_of(e.uid)
-                    if key!="":last_source[id]=key
-            "react":
-                var id=int(e.vid)
-                var by=""
-                for j in range(i+1,mini(events.size(),i+8)):
-                    if events[j].type=="hit" and int(events[j].vid)==id and events[j].get("uid"):
-                        by=key_of(events[j].uid)
-                        break
-                var fuel=last_source.get(id,"")
-                window_view.say(id,txt.acts.get(e.rid,e.rid),Color("#ffb35c"),true)
-                if e.n>0:damage[id]=damage.get(id,0)+e.n
-                if by!="" and fuel!="" and fuel!=by and seat_cards.has(fuel) and chained<3:
-                    chained+=1
-                    var a=seat_cards[fuel]
-                    var b=seat_cards[by]
-                    a.flash=1.0
-                    wires.send(link(fuel,by),Color("#ff6a2a"),.05,func():
-                        if is_instance_valid(b):b.flash=1.0
-                        wires.send(to_window(by),Color("#ff6a2a")))
-            "v_atk":
-                window_view.lunge["v"+str(int(e.vid))]=1.0
-                if e.get("uid"):
-                    var key=key_of(e.uid)
-                    if key!="" and seat_cards[key].flash<=0:seat_cards[key].shake=.18
-            "settle":
-                if e.get("gained",0)>0:
-                    for n in 5:coins.append({"t":-n*.06,"x":randf()})
-    for id in damage:window_view.say(id,short_num(damage[id]),WHITE)
+    for e in events:
+        if e.type=="settle":
+            guests.ends["visitor:"+str(int(e.vid))]=e.end
+            if e.get("gained",0)>0:
+                for n in 5:coins.append({"t":-n*.06,"x":randf()})
+
+# 一批事实里的连线按连锁的先后点亮：先亮引出它的那张，再亮发动者到目标。
+func chain(rows):
+    var lead=model.floors[fi].boss[0]
+    var list=Links.read(rows,"boss:"+str(int(lead)) if lead!=null else "")
+    var roused={}
+    var words={}
+    for q in list:
+        var b=card_of(q.b)
+        if not b:continue
+        var hop=.17
+        var wait=q.hop*hop*2
+        var color=Links.tint(q.ink)
+        var a=card_of(q.a)
+        if q.from!="" and card_of(q.from) and a and not roused.has(q.from+q.a):
+            roused[q.from+q.a]=true
+            rays.send(q.from,q.a,Color("#ffd18a"),maxf(0,wait-hop),.55)
+        var land=func():
+            if not is_instance_valid(b):return
+            if q.n>0:
+                b.hurt=1.0
+                b.resting=false
+            for id in q.acts:rays.mark(q.b,color,1.0+minf(1,q.acts.size()*.3))
+        if a and q.a!=q.b:
+            if q.hit:a.kick=(b.center-a.center).normalized()*34*k
+            a.flash=maxf(a.flash,.8)
+            a.resting=false
+            rays.send(q.a,q.b,color,wait,1.35 if q.acts.size() else 1.0,land)
+        else:land.call()
+        if not words.has(q.b):words[q.b]={"n":0.0,"wait":wait+hop,"act":"","best":-1.0,"c":color}
+        var w=words[q.b]
+        w.n+=q.n
+        for id in q.acts:
+            if q.acts[id]>w.best:
+                w.best=q.acts[id]
+                w.act=id
+                w.c=color
+                w.wait=wait+hop
+    for key in words:
+        var w=words[key]
+        if w.n>0:guests.say(key,short_num(w.n),WHITE,w.wait)
+        if w.act!="":guests.say(key,txt.acts.get(w.act,w.act),w.c.lightened(.25),w.wait,true)
 
 func switch_floor(n):
     n=clampi(n,0,model.floors.size()-1)
     if n==fi:return
     fi=n
-    last_source.clear()
-    wires.pulses.clear()
-    window_view.guests.clear()
-    window_view.floats.clear()
+    guests.clear()
+    rays.clear()
     live=JSON.parse_string(host.tick(0,fi))
+    host.facts(fi)
     elapsed=0
     refresh()
     var i=0
@@ -640,8 +597,10 @@ func _process(dt):
     if elapsed>=.2:
         live=JSON.parse_string(host.tick(elapsed,fi))
         elapsed=0
+        var facts=host.facts(fi)
         if scene<.5:play(live.events)
         sync_live()
+        if scene<.5:chain(JSON.parse_string(facts))
         if last_gold<0:
             last_gold=live.magic
             shown_gold=live.magic
@@ -712,8 +671,8 @@ func _process(dt):
         note_time-=dt
         layers.note.queue_redraw()
     if scene<1:
-        window_view.step(dt)
-        wires.step(dt)
+        guests.step(dt)
+        rays.step(dt)
         layers.fx.queue_redraw()
         for c in seat_cards.values()+tray_cards.values():c.advance(dt)
     if scene>0:
@@ -962,8 +921,11 @@ func action():
     return "hand"
 
 func draw_details(s):
-    if inspect_key=="" or not model.cards.has(inspect_key):return
-    var row=model.cards[inspect_key]
+    if not inspect:return
+    var row=inspect.row
+    if row.kind=="visitor":
+        draw_guest(s,row)
+        return
     var d=info(inspect_key)
     var r=detail_rect()
     var x=r.position.x
@@ -1003,6 +965,19 @@ func draw_details(s):
         y+=tall*1.25+16*k
     var act=action()
     if act!="":plate(s,detail_button(),say[act])
+
+func draw_guest(s,v):
+    var r=detail_rect()
+    var px=f(28)
+    var t=txt.l.encounter
+    var y=r.position.y
+    s.word(txt.rar[clampi(int(v.rarity),0,5)],r.position.x,y,px,Color(RARE[clampi(int(v.rarity),0,5)]))
+    y+=px+22*k
+    var rows=[[t.job,txt.people.get(v.id,v.id)+(" · "+t.captain if v.leader else "")],[t.hp,short_num(v.hp)+" / "+short_num(v.max)],[t.sp,short_num(v.sp)+" / "+short_num(v.limit)],[t.nature,v.persona],[t.ability,v.ability]]
+    for q in rows:
+        s.word(q[0],r.position.x,y,px,DIM)
+        s.word(q[1],r.position.x+120*k,y,px,WHITE,r.size.x-120*k)
+        y+=px+20*k
 
 func act_inspect():
     var key=inspect_key
@@ -1096,6 +1071,11 @@ func press(p):
         return
     var c=card_at(tray_cards.values(),p)
     if not c:c=card_at(seat_cards.values(),p)
+    if not c:
+        c=card_at(guests.cards.values(),p)
+        if c:
+            down_zone={"id":"guest","card":c}
+            return
     if c:
         down_zone={"id":"card","card":c}
         return
@@ -1217,6 +1197,8 @@ func release(p):
                 var key=pending
                 pending=""
                 burn(key,Rect2(R(plan.mouth).get_center()-Vector2(50,67)*k,Vector2(100,134)*k))
+        "guest":
+            if is_instance_valid(z.card):open_inspect(z.card.key,z.card.get_global_rect())
         "card":open_inspect(z.card.key,z.card.get_global_rect())
         "lamp":switch_floor(z.i)
         "chest":open_chest()
