@@ -29,7 +29,8 @@ var callback
 
 func _ready():
     if OS.has_feature("web") and JavaScriptBridge.get_interface("window").TowerNative != null:
-        add_child(preload("res://table/table.gd").new())
+        var table="res://machine/machine.gd" if JavaScriptBridge.get_interface("window").TowerMachineArt != null else "res://table/table.gd"
+        add_child(load(table).new())
         set_process(false)
         return
     add_child(surface)
