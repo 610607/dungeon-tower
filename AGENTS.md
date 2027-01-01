@@ -30,6 +30,7 @@
 - `core/`：规则（Rust，2026-12-13 从 engine.js 写回）。网页和 node 都跑它编出的 WebAssembly，`web/core.js` 是垫片（界面照旧 `G.xxx`；直接改局面要用 `G.edit`），见 `docs/writeback.md`。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
 - `web/company48/`、`web/*.png`、`web/party48.js`、`web/party-layer.js`、`web/leaders.json`：美术成品包，按 `art.lock` 里的提交号从 `610607/art-tools` 取（`node playtest/art.js fetch <提交号>`），带清单 `web/company48/manifest.sha256`。这里不手改，见 `docs/art.md`。
 - `web/preview/`：六人试玩页的名册和开局，`python3 web/build.py --company` 打成 `dist/company.html`。
+- `godot/table/base/`：新页面的布局底座（三档尺寸、Theme、换页），新页面都用它，见 `docs/design/118-layout-base.md`。
 - `playtest/`：机器人、十分钟回归、参考轨迹，美术的浏览器检查 `art-party.js`、`art-battle.js`。
 
 ## 文字
@@ -56,7 +57,7 @@ node --test playtest/card-lab.test.js playtest/state-registry.test.js   # 牌桌
 node playtest/engine-vendor.js   # web/vendor 里的状态机拷贝和引擎依赖的那份一致；引擎升级后 --write 重拷
 python3 godot/fonts/build.py --check   # 像素字有没有缺字；缺了按脚本开头的说明重裁
 # 改了界面再跑，要 Playwright 和 Godot 4.7.2（装法见 docs/design/78-godot.md）。正式入口是 Godot 牌桌 dist/index.html：
-node playtest/native-suite.js   # 正式入口：牌桌各场景、触屏、存档、战斗重绘、三档尺寸巡检，分组同时跑；后面跟 table、touch、release、refresh、audit 只跑那几项
+node playtest/native-suite.js   # 正式入口：牌桌各场景、触屏、存档、战斗重绘、三档尺寸巡检、布局底座，分组同时跑；后面跟 table、touch、release、refresh、audit、stage 只跑那几项
 # 巡检基线 playtest/native-audit.json，有意改了界面用 node playtest/native-audit.js --bless 重记，合并请求里写为什么变
 # 改了旧页面（web/ui、web/pages）才跑，先 python3 web/build.py --classic：
 node playtest/ui-audit.js    # 旧页面巡检，和 playtest/ui-audit.json 比
