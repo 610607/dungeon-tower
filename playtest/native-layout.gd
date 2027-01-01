@@ -38,6 +38,24 @@ func check_folio():
     check(a==["hurt","burn"],"状态按层数降序并忽略低于 0.1 的层数")
     check(report.union(a,["burn","ice"])==["hurt","burn","ice"],"翻面保留同一状态顺序")
 
+func check_pixels():
+    var px=preload("res://table/pixel_type.gd")
+    px.link()
+    for density in [1.0,1.25,1.5,2.0,3.0]:
+        for size in range(8,31):
+            var line=px.fit("宝箱怪",size,density)
+            check(line.size%12==0 or line.size%10==0 or line.size%8==0,"字号是点阵的整数倍")
+            check(line.size<=size*density*px.MARGIN+.01 or line.size==8,"不比要的字号大")
+            check(line.rise%line.dot==0 and line.squeeze==1,"基线落在字点上")
+    check(px.fit("宝箱怪",14,1).size==12 and px.fit("宝箱怪",14,2).size==24,"常用字号取 12 点阵")
+    check(px.fit("祭坛",15,2).size==24,"牌名不用放大的 10 点阵")
+    check(px.fit("62",8,2).size==16,"小字不缩到 7 像素以下")
+    check(px.fit("宝箱怪",12,1,30).size==10,"放不下先换小一号")
+    check(px.fit("诅咒火把",8,1,26).text=="诅咒火","名字截短，不压窄")
+    var number=px.fit("1234567",8,1,20)
+    check(number.text=="1234567" and number.squeeze<1,"数值不截短")
+    check(px.width("宝箱",12,2)==24,"字宽按逻辑像素算")
+
 func check_bounty():
     var board=preload("res://table/bounty.gd").new()
     var b={"tab":"hunt","dirty":false,"live":{"crew":[],"full":false}}
@@ -463,6 +481,7 @@ func _initialize():
     check_stock_layout()
     check_city_return()
     check_folio()
+    check_pixels()
     check_bounty()
     check_encounters()
     var lift=preload("res://table/dock_motion.gd").new()

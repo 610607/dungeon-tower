@@ -60,7 +60,7 @@ func tiers(cards,group):
 func tabs(b,top,page):
     var w=b.size.x
     b.button("",page.title,Rect2(w*.32,top,w*.36,38))
-    var x=w-14-b.art_font.get_string_size(page.money,0,-1,14).x
+    var x=w-14-b.span(page.money,14)
     b.layer.commands.append(["word",page.money,x,top+12,14,b.GOLD])
     b.layer.commands.append(["money_icon",Vector2(x-16,top+12)])
     b.panel(Rect2(0,top+38,w,36),"#201a29")

@@ -443,12 +443,12 @@ async function run(browser){
        await click("store","返回",14);assert(!s.undoCount);
        break}
       case "pilecarry":{
-       const home=pt("grid/"),slot=pt("seat/item:3163");
+       const home=pt("grid/"),slot=pt("seat/item:3163"),width=s.boxes["seat/item:3163"][2];
        await click(home,"开堆",24);
        await drag("spread/"+first,slot,"预览上阵",true);
        assert.equal(s.drag,first);
        const flight=s.boxes["drag/"+first];
-       assert(Math.abs(flight[2]-33.53)<.3);
+       assert(Math.abs(flight[2]-width)<.3);
        await esc("取消上阵",30);
        assert.equal(s.states.pile,"open");assert(s.boxes["spread/"+first]);
        await drag("spread/"+first,[195,810],"抽到手牌",true);

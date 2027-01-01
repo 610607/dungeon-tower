@@ -444,17 +444,24 @@ func _draw():
         ink.trim.rail_heading(self)
     elif role=="tool" or not big and sheet=="court":
         tool_label(row.name,ink.sky.Type.TOOL_TITLE,WHITE)
-        if row.badge!="":tool_label(row.badge,ink.sky.Type.TOOL_BADGE,edge)
+        if row.badge!="":tool_label(row.badge,ink.sky.Type.TOOL_BADGE,edge,1)
     elif kind=="glyph" and not big:
         glyph_title(row,edge)
     else:
-        word(row.name,pad,pad,px,WHITE,w-2*pad)
+        var room=w-2*pad
+        if station_face():
+            # 战位窄。名字整行放不下时先占满牌宽，再换小号字。
+            px=12 if w>=28 else 8
+            if ink.span(row.name,px)>room:
+                pad=1.5
+                room=w-2
+        word(row.name,pad,pad,px,WHITE,room)
         var grade=str(int(row.get("level",0)))
         if kind=="glyph":
             grade=t.rar[rarity]
         elif big:
             grade=t.rar[rarity]+" "+t.l.rail.grade.replace("{n}",grade)
-        word(row.get("badge",grade),pad,pad+px+2,maxi(8,roundi(px*.7)),edge if big or kind=="glyph" else GOLD,w-pad*2)
+        word(row.get("badge",grade),pad,pad+px+2,maxi(8,roundi(px*.7)),edge if big or kind=="glyph" else GOLD,room)
     if big:
         if kind in ["mob","boss","item"] and turn<.5:
             ink.trim.label(self,t.l.rail.types["unit" if kind=="mob" else kind],edge,kind!="boss")
@@ -480,7 +487,10 @@ func markings(canvas,edge,big):
     if row.get("locked",false) or row.get("junk",false):
         canvas.word("◆" if row.locked else "×",4,size.y-19,13,GOLD)
 
-func tool_label(text,layout,color):
+func tool_label(text,layout,color,line=0):
     var u=size.x/144
-    var px=maxi(4,roundi(layout.z*u))
-    word(text,layout.x*u,layout.y*u-px*.5,px,color,layout.w*u)
+    var px=maxi(8,roundi(layout.z*u))
+    # 牌缩到最小字号时按行高往下排，两行不能叠。
+    var y=maxf(layout.y*u-px*.5,3+line*(px+2))
+    var x=minf(layout.x*u,3) if px==8 else layout.x*u
+    word(text,x,y,px,color,size.x-x-2 if px==8 else layout.w*u)

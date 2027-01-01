@@ -35,6 +35,8 @@ jobs:
       - run: python3 content/tables.py check
       - run: python3 docs/design/tools/export.py --check
       - run: python3 web/build.py
+      # 界面新用到的字要先裁进像素字体（godot/fonts/build.py）
+      - run: python3 godot/fonts/build.py --check
       - run: timeout 30 godot --headless --path godot -s ../playtest/native-card.gd
       - run: timeout 30 godot --headless --path godot -s ../playtest/native-layout.gd
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
@@ -64,7 +66,7 @@ jobs:
           workspaces: core
       - uses: ./.github/actions/godot
       - run: pip install pillow fonttools brotli
-      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1 && npx playwright install chromium
       - run: node playtest/art-party.js
       - run: node playtest/art-battle.js
       - run: python3 web/build.py --classic
@@ -90,7 +92,7 @@ jobs:
           workspaces: core
       - uses: ./.github/actions/godot
       - run: pip install pillow fonttools brotli
-      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1 && npx playwright install chromium
       - run: python3 web/build.py
       - run: node playtest/native-suite.js
   # tower 核心：格式、单元测试，所有测试和例子要编得过。

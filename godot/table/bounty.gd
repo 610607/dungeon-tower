@@ -179,7 +179,7 @@ func draw(b,page):
     b.scroll=clampf(b.scroll,0,b.limit)
     b.layer.commands.append(["draw_texture_rect",background(),Rect2(Vector2.ZERO,b.body.size),false])
     var title=b.txt.l.courtText.chiefName+b.live.region
-    var span=minf(width*.78,b.art_font.get_string_size(title,0,-1,14).x+6)
+    var span=minf(width*.78,b.span(title,14)+6)
     b.button("",title,Rect2(left+width*.04,10-b.scroll,span,19),Color("#ebc083"),14)
     b.panel(Rect2(left+width*.04+span+8,19-b.scroll,width*.92-span-8,1),"#78452e")
     busy=award_time>0

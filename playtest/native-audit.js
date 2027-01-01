@@ -1,5 +1,5 @@
 // 正式入口的界面巡检。手机、窄窗口、电脑三档，把仓库、预设、城务和它的每一页各开一遍，
-// 查点按区横向出界、手机上小于 36 像素、页面和脚本报错。与 playtest/native-audit.json 比，哪项变多就失败。
+// 查点按区横向出界、手机上小于 36 像素、字压窄、没对齐屏幕像素、叠字、页面和脚本报错。与 playtest/native-audit.json 比，哪项变多就失败。
 //   node playtest/native-audit.js            检查（先 python3 web/build.py）
 //   node playtest/native-audit.js --bless    有意改了界面后重记，合并请求里写明原因
 // OUT 填目录时存每一屏的截图。VP=phone 只查一档。
@@ -46,6 +46,24 @@ async function view(browser,vp,found){
       // 牌叠着或滚到边上时只露一截，不算小目标；这里只查按钮。
       if(phone&&!id.includes("/")&&(w<36||h<36))small.push(id);
     }
+    // 每一行字：压窄、没对齐屏幕像素、同一张牌上两行叠在一起。转动和缩放中的牌不算。
+    await p.evaluate(()=>TowerNative.probe("text"));
+    s=await tick(1);
+    const lines=JSON.parse(await p.evaluate(()=>{TowerNative.probe("lettering");return TowerNative.lettering})).filter(l=>l.flat&&l.text.trim());
+    assert(lines.length>10,`${vp}/${name} 没有记到字`);
+    // 一张牌一拍里可能画两遍，只留最后一遍。
+    const seen=new Map();for(const l of lines)seen.set([l.item,l.text,l.box.slice(0,2).map(Math.round)].join(),l);
+    lines.splice(0,lines.length,...seen.values());
+    const tag=l=>`${l.owner}“${l.text}”`;
+    const narrow=lines.filter(l=>l.squeeze<.97).map(tag),off=lines.filter(l=>l.off>.02).map(tag),over=[];
+    for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++){
+      const a=lines[i],b=lines[j];
+      if(a.item!==b.item||a.text===b.text&&Math.abs(a.box[0]-b.box[0])<1&&Math.abs(a.box[1]-b.box[1])<1)continue;
+      const w=Math.min(a.box[0]+a.box[2],b.box[0]+b.box[2])-Math.max(a.box[0],b.box[0]);
+      const h=Math.min(a.box[1]+a.box[3],b.box[1]+b.box[3])-Math.max(a.box[1],b.box[1]);
+      if(w>1&&h>2)over.push(tag(a)+" × "+tag(b));
+    }
+    for(const [kind,list] of [["字压窄",narrow],["字没对齐",off],["叠字",over]])if(list.length)found[`${vp}/${name} ${kind}`]=list;
     if(wide.length)found[`${vp}/${name} 出界`]=wide;
     if(small.length)found[`${vp}/${name} 小目标`]=small;
   };
@@ -77,6 +95,7 @@ async function view(browser,vp,found){
     for(const c of await Promise.all(list.map(vp=>view(b,vp,found))))n+=c;
   }finally{await b.close()}
   const now=Object.fromEntries(Object.keys(found).sort().map(k=>[k,found[k].length]));
+  if(process.env.DUMP)fs.writeFileSync(process.env.DUMP,JSON.stringify(found,null,1));
   if(bless){fs.writeFileSync(base,JSON.stringify(now,null,1)+"\n");console.log("记下基线",now);return}
   const old=fs.existsSync(base)?JSON.parse(fs.readFileSync(base,"utf8")):{};
   const worse=Object.keys(now).filter(k=>now[k]>(old[k]||0));

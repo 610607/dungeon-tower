@@ -29,8 +29,8 @@ func draw(b,page):
     y-=b.scroll
     var index=0
     for group in page.groups:
-        var first=b.art_font.get_string_size(group.title,0,-1,14).x+4
-        var last=b.art_font.get_string_size(group.tip,0,-1,12).x+4
+        var first=b.span(group.title,14)+4
+        var last=b.span(group.tip,12)+4
         b.button("",group.title,Rect2(left,y,first,20),Color("#edbb78"),14)
         b.button("",group.tip,Rect2(left+line-last,y,last,20),Color("#beadbb"),12)
         b.panel(Rect2(left+first+8,y+10,maxf(0,line-first-last-16),1),"#79503c")
@@ -52,7 +52,7 @@ static func label(node,text,x,y,px,color,room=266,right=false):
     var u=node.size.x/320
     var font_size=roundi(px*u)
     var width=room*u
-    if right:width=minf(width,node.ink.art_font.get_string_size(str(text),0,-1,font_size).x)
+    if right:width=minf(width,node.ink.span(str(text),font_size))
     node.word(text,x*u-(width if right else 0),y*u-font_size*.5,font_size,color,width)
 
 static func bar(node,x,y,w,t,edge):

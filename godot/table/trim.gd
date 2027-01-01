@@ -86,21 +86,11 @@ static func stats(node,live,delta={},alpha=1.0):
 static func rail_heading(node):
     # Station face at 144 logical pixels. Scale the outline with the face.
     var scale=node.size.x/144
-    var font=node.ink.detail_type()
     var badge=str(node.row.get("badge",int(node.row.get("level",0))))
-    rail_text(node,font,node.row.name,Vector2(11,25),26,121,scale,Color("#fff1d8"),false)
-    rail_text(node,font,badge,Vector2(25,54),18,45,scale,Color("#ffe2a0"),true)
-
-static func rail_text(node,font,text,pos,logical_size,limit,scale,color,centered):
-    # Rasterise close to the display size to keep thin pixel strokes legible.
-    var px=maxi(1,roundi(logical_size*scale))
-    var width=font.get_string_size(text,0,-1,px).x
-    var sx=minf(1,limit*scale/maxf(width,1))
-    var base=pos*scale+Vector2(-width*sx*.5 if centered else 0,px*.35)
-    node.draw_set_transform(base,0,Vector2(sx,1))
-    node.draw_string_outline(font,Vector2.ZERO,text,0,-1,px,maxi(1,roundi(2*scale)),Color("#100e1fd9"))
-    node.draw_string(font,Vector2.ZERO,text,0,-1,px,color)
-    node.draw_set_transform(Vector2.ZERO)
+    var px=maxf(8,26*scale)
+    node.word(node.row.name,9*scale,25*scale-px*.5,px,Color("#fff1d8"),128*scale)
+    px=maxf(8,18*scale)
+    node.word(badge,9*scale,maxf(54*scale,25*scale+13+px*.5)-px*.5,px,Color("#ffe2a0"),60*scale)
 
 static func heading(node,edge):
     var u=node.size.x/320
@@ -146,7 +136,11 @@ static func sentence(node,row,single,folded=false,progress=1.0,height=0.0):
     if row.id=="fox":accent=Color("#ffad7c")
     if row.id=="wolf":accent=Color("#99d6ff")
     for i in lines.size():
-        node.word(lines[i],pose[4]*u,(pose[5]+i*29)*u-px*.5,px,accent,pose[6]*u)
+        var x=pose[4]*u
+        if folded and progress>=.4 and not single:
+            # 收成一行时紧跟着前半句写，不把字压窄。
+            x=minf(x,pose[0]*u+minf(pose[3]*u,node.ink.span(parts[0],px))+5*u)
+        node.word(lines[i],x,(pose[5]+i*29)*u-px*.5,px,accent,pose[6]*u+pose[4]*u-x)
 
 const Plate=preload("res://card/plate.gd")
 var rings={}
@@ -250,7 +244,7 @@ func counter(node,amount,tool=false):
     var px=14 if tool else 13 if rune else 12
     var label=("×" if tool else "")+str(amount)
     var h=21 if rune or tool else 18
-    var w=maxf(h+1,ceilf(node.ink.art_font.get_string_size(label,0,-1,px).x)+4)
+    var w=maxf(h+1,ceilf(node.ink.span(label,px))+4)
     var x=node.size.x-w+(3 if tool else 4 if rune else 5)
     var y=-6 if tool else -9 if rune else -11
     node.draw_style_box(counters[line],Rect2(x,y,w,h))

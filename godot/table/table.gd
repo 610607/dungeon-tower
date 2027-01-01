@@ -114,7 +114,6 @@ func _ready():
         var node=Layer.new()
         node.ink=self
         node.clip_contents=true
-        node.small_type=id=="comparison"
         if id=="notice":node.mouse_filter=Control.MOUSE_FILTER_IGNORE
         if id=="base":
             add_child(field_cache)
@@ -156,6 +155,19 @@ func probe(args):
                 if bool(args[1]):dirty=true
         "step": steps+=1
         "state": publish()
+        # 先记录并重画，推进一拍后再读。
+        "text":
+            lettering=[]
+            var waiting=[self]
+            while waiting:
+                var node=waiting.pop_back()
+                if node is CanvasItem:node.queue_redraw()
+                waiting.append_array(node.get_children())
+            for cache in [stock_cache,field_cache,backdrop]:cache.signature=[]
+            dirty=true
+        "lettering":
+            host.lettering=JSON.stringify(lettering)
+            lettering=null
 
 func reload():
     model=JSON.parse_string(host.snapshot())
@@ -230,6 +242,8 @@ func _process(dt):
     if ratio<=0:return
     if view.size!=vp/ratio:
         scale=Vector2.ONE*ratio
+        density=ratio
+        for node in actors.values():node.queue_redraw()
         size=vp/ratio
         view=Rect2(Vector2.ZERO,size)
         dirty=true
@@ -417,6 +431,8 @@ func stack_front(key,group):
 func tile(k,r,role,n=1,a=0.0,members=[]):
     if not model.cards.has(k):return
     if k in focus and role!="focus":return
+    # 停稳的牌落在整屏幕像素上，字和图才不掉笔画。跟手和折叠途中保持连续。
+    if not role in ["drag","slot"] and (role!="focus" or solo.progress in [0.0,1.0]):r=snap_rect(r)
     if k in prizes.origins and role!="returning":return
     if k in loot and role!="loot":return
     if k==drag and role!="drag" and actors.has(k):
@@ -451,10 +467,6 @@ func tile(k,r,role,n=1,a=0.0,members=[]):
         if under!=node.under:
             node.under=under
             node.queue_redraw()
-    var compact=role=="focus" and (focus.size()==2 or solo.progress>0)
-    if compact!=node.small_type:
-        node.small_type=compact
-        node.queue_redraw()
     node.target(r,role,n,a,Rect2(layer.position,layer.size),role=="drag")
     layer.move_child(node,-1)
     layer=previous_layer
@@ -500,13 +512,14 @@ func layout():
     use_layer("combat",view)
     use_layer("shift",view)
     use_layer("base",view)
-    var top=40 if collapsed else minf(200,size.y*.25)
+    var top=40.0 if collapsed else snap(minf(200,size.y*.32))
     var reserve=hands.size()>0 or (drag!="" and focus.is_empty() and not hand_drop.floating(self)) or tab in ["sort","merge","scrap"]
     dock=size.y-101-lift.pose.y*62.6 if reserve else size.y-38
     if court.uses_folio(self):dock=size.y
+    dock=snap(dock)
     body=Rect2(0,top+39,size.x,dock-top-39)
-    if tab in ["hunt","report"]:body=Rect2(0,top+37.859375,size.x,dock-top-37.859375)
-    if tab=="tree":body=Rect2(0,top+73.859375,size.x,dock-top-73.859375)
+    if tab in ["hunt","report"]:body=Rect2(0,top+38,size.x,dock-top-38)
+    if tab=="tree":body=Rect2(0,top+74,size.x,dock-top-74)
     panel(view,"#181725")
     battle(top)
     # The visitor lane is clipped, including when its overflow chip vanishes.
@@ -542,6 +555,7 @@ func layout():
     if court.uses_folio(self) and court.phase=="return" and focus.is_empty():
         use_layer("focus",view)
         panel(veil,court.veil(self))
+        panel(Rect2(0,0,142,40),"#0d0d17")
         button("",reader_back(),Rect2(0,0,100,40))
     elif focus.size() or loot.size() or reward!="":
         use_layer("focus",view)
@@ -585,17 +599,17 @@ func battle(top):
     refresh.resources=[layer.commands[-1]]
     button("",txt.l.resources.dust+" "+short_num(live.dust),Rect2(142,18,78,20),GOLD,11)
     refresh.resources.append(layer.commands[-1])
-    button("court",txt.t.court,Rect2(w-112,0,40,40))
-    button("guide",txt.l.play.guide,Rect2(w-72,0,34,40),DIM,12)
+    button("court",txt.t.court,Rect2(w-114,0,40,40))
+    button("guide",txt.l.play.guide,Rect2(w-74,0,36,40),DIM,12)
     button("report",txt.t.report,Rect2(w-38,0,38,40))
     if collapsed:return
-    button("floor","B"+str(fi+1)+" ›",Rect2(x,40,33,top-40),GOLD,12)
+    button("floor","B"+str(fi+1)+" ›",Rect2(x,40,36,top-40),GOLD,12)
     for typ in ["item","mob","boss"]:
         for i in f[typ].size():
             var id=f[typ][i]
             var pos=Vector2(35.39+i%2*35.53,29.3+floori(i/2)*47.62) if typ=="item" else Vector2(109.38+i*46.17,81.22) if typ=="mob" else Vector2(294.06,77.45)
             var width=33.53 if typ=="item" else 43.25 if typ=="mob" else 48.8
-            var r=Rect2(Vector2(x,40)+pos*ratio,Vector2(width,width*196/144)*ratio)
+            var r=snap_rect(Rect2(Vector2(x,40)+pos*ratio,Vector2(width,width*196/144)*ratio))
             hits.append({"id":"place/"+typ+"/"+str(i),"rect":r,"kind":typ,"pos":i})
             if id!=null:
                 # Let the draggable row move without re-rendering the rest of the field.
@@ -778,6 +792,7 @@ func reading():
     var row=model.cards[focus[0]]
     var city=focus[0].begins_with("city:")
     var gear=row.kind in ["item","mob","boss"]
+    if court.uses_folio(self):panel(Rect2(0,0,142,40),"#0d0d17")
     button("back",reader_back(),Rect2(0,0,100 if court.uses_folio(self) else 92,40))
     if row.has("location") and not pair:
         button("more",t.actions.more,Rect2(w-55,0,55,40))

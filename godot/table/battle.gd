@@ -51,7 +51,9 @@ static func gauges(tile,canvas):
     if bar and bar.get("fall",false):
         meter(canvas,u,pose[1],bar.revive,Color("#aba0cc"))
         canvas.draw_rect(Rect2(8*u,8*u,128*u,(pose[3]-10)*u),Color("#0f0d1c99"))
-        canvas.draw_texture_rect(b.images.skull,Rect2(12*u,(pose[3]+4)*u,22*u,16*u),false)
+        # 图标也按整数倍放大。
+        var dots=maxf(1,roundf(22*u*b.density/11))/b.density
+        canvas.draw_texture_rect(b.images.skull,Rect2(b.snap(Vector2(12,pose[3]+4)*u),Vector2(11,8)*dots),false)
         return
     if health and row.get("stats"):
         meter(canvas,u,pose[1],health[0]/maxf(1,row.stats.hp),Color("#76d78e"))
@@ -68,12 +70,16 @@ static func gauges(tile,canvas):
             canvas.draw_rect(Rect2(p-Vector2(1,4),Vector2(2,8)),tint)
             canvas.draw_rect(Rect2(p-Vector2(4,1),Vector2(8,2)),tint)
 
+# 战位上只放得下三四个字。
+static func short_count(n):
+    return str(n) if n<1000 else str(n/1000)+"k" if n<1000000 else str(n/1000000)+"M"
+
 # Ordinary card visuals, dedicated actions. Keep these out of the drag and collection routes.
 static func tool_rows(b):
     var running=b.flow.states.battle=="running"
     return [
         {"id":"pause","kind":"reference","name":b.txt.l.encounter.pause if running else b.txt.l.fight,
-            "badge":"Ⅱ  "+str(int(b.live.kills)) if running else "▶","edge":"#ff9274" if running else "#83c9fa",
+            "badge":short_count(int(b.live.kills)) if running else "▶","edge":"#ff9274" if running else "#83c9fa",
             "art":int(b.host.skeleton),"sheet":"portraits"},
         {"id":"pack","kind":"reference","name":b.txt.l.box,"badge":"","amount":b.live.packs,
             "edge":"#ffd078" if b.live.packs>0 else "#b5a3ce","art":int(b.host.boxIndex),"sheet":"treasury"}]
