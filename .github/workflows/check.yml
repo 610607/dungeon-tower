@@ -39,6 +39,7 @@ jobs:
       - run: python3 godot/fonts/build.py --check
       - run: timeout 30 godot --headless --path godot -s ../playtest/native-card.gd
       - run: timeout 30 godot --headless --path godot -s ../playtest/native-layout.gd
+      - run: timeout 60 godot --headless --path godot -s ../playtest/native-base.gd
       - run: TOWER_NO_BUILD=1 node --test playtest/ten-minute.test.js
       - run: TOWER_NO_BUILD=1 node playtest/bot.js 5 7
       - run: TOWER_NO_BUILD=1 node --test playtest/golden.test.js

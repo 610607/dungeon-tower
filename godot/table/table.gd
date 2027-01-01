@@ -101,6 +101,8 @@ var echo=preload("res://table/rune_echo.gd").new()
 var profiling=false
 var refresh=preload("res://table/refresh.gd").new()
 var notice=preload("res://table/notice.gd").new()
+# 底座页面都开在这上面，见 table/base/stage.gd。
+var stage=preload("res://table/base/stage.gd").new()
 
 
 func _ready():
@@ -131,6 +133,7 @@ func _ready():
         else:add_child(node)
         layers[id]=node
     search.mount(self)
+    add_child(stage)
     review=host.review
     if review:
         profiling=bool(host.profile)
@@ -154,6 +157,10 @@ func probe(args):
                 stock_layout.force=bool(args[1])
                 if bool(args[1]):dirty=true
         "step": steps+=1
+        "stage":
+            match args[1]:
+                "open":preload("res://table/base/sample.gd").open(self,stage.board_rect(actors,args[2] if args.size()>2 else ""))
+                "state":host.stage=JSON.stringify(stage.describe())
         "state": publish()
         # 先记录并重画，推进一拍后再读。
         "text":
@@ -240,6 +247,7 @@ func _process(dt):
     var vp=get_viewport_rect().size
     ratio*=minf(1,minf(vp.x/ratio/340,vp.y/ratio/530))
     if ratio<=0:return
+    if stage.extent!=vp:stage.resize(vp,host.ratio())
     if view.size!=vp/ratio:
         scale=Vector2.ONE*ratio
         density=ratio
@@ -953,7 +961,7 @@ func describe(node,r,w,h,back):
             node.word(q.text,12,y+38+(2-m)*(px+4),px,GOLD if m==0 else WHITE,w-24)
 
 func _input(event):
-    flow.input(event)
+    if not stage.active():flow.input(event)
 
 func _notification(what):
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and flow.board:

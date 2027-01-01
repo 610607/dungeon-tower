@@ -1,6 +1,6 @@
 // 正式入口（dist/index.html）的浏览器回归。先打包，再把各场景分成几组同时跑，自动检查跑的就是这条。
 //   node playtest/native-suite.js                 全部
-//   node playtest/native-suite.js table audit     只跑点名的（table、touch、release、refresh、audit）
+//   node playtest/native-suite.js table audit     只跑点名的（table、touch、release、refresh、audit、stage）
 //   SCENES=hand,pile node playtest/native-suite.js table   只跑牌桌的几个场景
 // JOBS 是同时开几个浏览器，默认核数减一，最多 4。OUT 放截图和状态，不填写进系统临时目录。
 const os=require("node:os"),path=require("node:path"),fs=require("node:fs");
@@ -10,7 +10,7 @@ const SCENES=["hand","pile","field","store","court","pair","bounty","loot","rune
   "refine","search","guests","longhand","restack","handpile","pilecarry","organize","edgepan","insert","pairTap","runeInterrupt"];
 const out=process.env.OUT||fs.mkdtempSync(path.join(os.tmpdir(),"native-suite-"));
 const jobs=Math.max(1,Number(process.env.JOBS)||Math.min(4,os.cpus().length-1));
-const pick=process.argv.slice(2),known=["table","touch","release","refresh","audit"];
+const pick=process.argv.slice(2),known=["table","touch","release","refresh","audit","stage"];
 for(const name of pick)if(!known.includes(name)){console.error("没有这一项："+name);process.exit(1)}
 if(!fs.existsSync(path.join(root,"dist/index.html"))){console.error("先打包：python3 web/build.py");process.exit(1)}
 const want=name=>!pick.length||pick.includes(name);
@@ -20,7 +20,7 @@ if(want("table")){
   const scenes=process.env.SCENES?process.env.SCENES.split(","):SCENES,n=Math.min(Math.max(2,jobs),scenes.length);
   for(let i=0;i<n;i++)list.push(["native-table",{SCENES:scenes.filter((_,j)=>j%n===i).join(","),OUT:path.join(out,"table-"+i)}]);
 }
-for(const name of ["touch","release","refresh","audit"])if(want(name))list.push(["native-"+name,{OUT:path.join(out,name)}]);
+for(const name of ["touch","release","refresh","audit","stage"])if(want(name))list.push(["native-"+name,{OUT:path.join(out,name)}]);
 const bad=[];
 function one([name,env]){
   return new Promise(done=>{

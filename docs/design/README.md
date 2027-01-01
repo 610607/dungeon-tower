@@ -185,4 +185,4 @@ python3 docs/design/tools/growth.py            # 每档成长的读数表和 cha
 3. 代码合并后：重导 `data/`，把 `plan/` 里已经做完的行删掉。
 4. 机器人读数明显变了（时间表、流派占比）：重跑 `longrun.js` 和 `curves.py`，一起提交。
 
-[天赋树学习与归位](116-talents.md) · [Godot 迁移交接与分工](117-godot-handoff.md)
+[天赋树学习与归位](116-talents.md) · [Godot 迁移交接与分工](117-godot-handoff.md) · [Godot 布局底座和场景切换](118-layout-base.md)
