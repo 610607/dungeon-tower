@@ -71,8 +71,6 @@ def build(data, loc, engine, atlas=None):
     packet.append({card['id']:card['glow'] for card in read('card-lab/sample.json') if 'glow' in card})
     packet.append(ids)
     script = ''.join((engine, godot_build.inline_runtime(''), dolls,
-                      '\n;', (WEB/'native-work.js').read_text(),
-                      '\n;', (WEB/'native-city.js').read_text(),
                       '\n;(', host, ')(', json.dumps(packet, ensure_ascii=False), ');'))
     page = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<style>body{margin:0;background:#11101e}canvas{display:block;touch-action:none;outline:none}</style>'

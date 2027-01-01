@@ -26,27 +26,14 @@ pub struct TalNode {
 }
 
 impl Game {
-    // ---------- 战绩（读的时候也建空表，照 JS 的 recHolder） ----------
-    pub(crate) fn rec_read(&mut self, h: Holder, key: &str) -> Fx {
+    // ---------- 战绩 ----------
+    pub(crate) fn rec_read(&self, h: Holder, key: &str) -> Fx {
         let rec = match h {
-            Holder::Kind(id) => self
-                .s
-                .mrec
-                .get_or_insert_with(Default::default)
-                .entry(id)
-                .or_default(),
-            Holder::Item(u) => match self.s.items.iter_mut().find(|x| x.uid == u) {
-                Some(it) => it.rec.get_or_insert_with(Default::default),
-                None => return Fx::ZERO,
-            },
-            Holder::Boss(u) => match self.s.bosses.iter_mut().find(|x| x.uid == u) {
-                Some(b) => b.rec.get_or_insert_with(Default::default),
-                None => return Fx::ZERO,
-            },
+            Holder::Kind(id) => self.s.mrec.as_ref().and_then(|m| m.get(&id)),
+            Holder::Item(u) => self.item_ref(u).and_then(|x| x.rec.as_ref()),
+            Holder::Boss(u) => self.boss_ref(u).and_then(|b| b.rec.as_ref()),
         };
-        rec.get(key)
-            .copied()
-            .map_or(Fx::ZERO, |x| or(Some(x), Fx::ZERO))
+        or(rec.and_then(|r| r.get(key)).copied(), Fx::ZERO)
     }
 
     // ---------- 追踪、锁、新标记、上下阵 ----------
@@ -695,7 +682,7 @@ impl Game {
     }
 
     // ---------- 形态、觉醒 ----------
-    pub(crate) fn form_open(&mut self, holder: Option<Holder>, mob_id: &str, fi: usize) -> bool {
+    pub(crate) fn form_open(&self, holder: Option<Holder>, mob_id: &str, fi: usize) -> bool {
         let db = self.db.clone();
         let fs = &db.mob(mob_id).forms;
         let f = &fs[fi];
@@ -1093,6 +1080,7 @@ impl Game {
             #[cfg(feature = "card-lab")]
             "restLab" => self.rest_lab(u(0).min(3600) as usize),
             "cardWork" => self.card_work(args.first().unwrap_or(&Value::Null)),
+            "court" => self.court_act(args.first().unwrap_or(&Value::Null)),
             "placeCard" => {
                 self.install_card(&s(0), u(1), u(3) as usize, Some(u(2) as usize), false)
             }

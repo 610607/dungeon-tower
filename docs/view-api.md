@@ -34,9 +34,35 @@
 | `upTarget(kind, uid, fi)` | `{fi, si}` 或 null：这件该上哪格（先看第 fi 层，有空格给空格，否则比最弱那格强 `cmp_up` 倍才给） | 开箱结果、仓库的 ↑ |
 | `scrapPreview(r, kind)` | `{list: [{k, uid}], n, d, m}`：批量分解到第 r 档会分掉哪些、得多少魔尘和魔石，和 `scrapAll` 同一套条件 | 分解页 |
 | `heatTry(n)` | 在第 n 级难度跑一段模拟的结果 | 地区页预计 |
+| `courtPage(page, fi, key)` | 城务的一页，见下面“城务页” | 城务各页 |
+| `recipe(key, keep)` | 这块符文升阶的料：`{picks:[{uid, key, points}], cost, need, owner?}`，按点数从高到低；藏品精炼只回 `{offer, old}`；升不了回 `{}`。`keep` 是界面自己的预设里用着的牌，和整塔预设一起避开 | 工坊、升阶 |
+| `workFill(op, from, keep)` | 从 `from` 里自动选料：`scrap` 选没上阵、没锁的垃圾，`merge` 选够合成一次的同稀有度；选不出回 `[]` | 工坊 |
+| `candidates(key)` | 能和这张比较、替换的同类牌：没上阵的按战力取前 40，和上阵的 | 对比、换人 |
+| `growth(key)` | `{awake?, raise?, refine?}`：觉醒、提升、升阶现在的价钱或能不能做 | 牌的操作 |
+| `compareCards([a, b])` | 两张牌的投影差，加取整后的战力 `power` | 对比 |
+| `lineup()` | 每层上阵的牌的键 | 存阵容 |
+| `huntInfo(rid)` | `{options, key, sources, count, misses}`：能追踪的掉落和现在追踪的 | 远征 |
 | `digCost()`、`metrics()`、`power(kind, o)` 等 | 见 `core/src/view.rs` 的 `query` | 各页 |
 
+## 城务页（`core/src/court.rs`，#341）
+
+`courtPage` 每页回 id、数值和操作，不回文字。没有这页、对象不在了回 null。页名：`tree`、`goal`、`hunt`、`report`、`region`、`expand`、`skills`、`team`、`form`、`jail`、`spec`、`codex`、`chain`、`set`；`form`、`spec` 的 `key` 是编号，`goal` 的 `key` 是楼层（不给就是全部目标）。
+
+操作一律写成：
+
+```json
+{ "op": "buyRune", "args": ["capture"], "can": false, "why": "magic", "cost": 1200, "confirm": true }
+```
+
+- `op`、`args` 就是核心的命令和参数。`confirm` 表示收不回来，界面要再问一次。
+- `can` 为假时 `why` 说原因：`magic` 金币不够，`souls` 魂不够，`maps`、`rounds` 悬赏令不够，`max` 到头，`req` 缺前置，`open`、`closed`、`need` 还没解锁，`current` 现在就是它，`contract`、`raid`、`preset` 正在悬赏、讨伐、换阵，`moved` 不在接悬赏的地方，`star`、`cooldown`、`stops` 讨伐星级不够、冷却中、没到歇脚点，`capture`、`map`、`recruit`、`ransom` 缺对应的天赋或价钱，`points`、`none`、`invalid` 专精点数不够、没点过、草稿不成立。
+- 按下时发命令 `court`：`{page, fi, key, op, args}`。核心照现在的局面把这页重算一遍，还列着、还能做才执行；过时的点击回 `{ok: false, err: "gone"}`，不能做的回 `err` 为 `why`。
+
+文字和图在 `godot/table/court_words.gd` 里按 id 配。加一页：在 `court.rs` 写函数、登记页名，在 `court_words.gd` 写同名函数，在 `core/tests/court.rs` 的页表里加上。
+
 ## 待挪的（第 2 步后续）
+
+- 战场读条（`native-host.js` 的 `live`）和牌面词条的文字（`card-lab/terms.js`）
 
 - 合成预览（`cubeOdds` 已在核心，合成台的候选排序还在网页）
 

@@ -247,6 +247,14 @@ impl Game {
             "warehouseProjection" => self.warehouse_projection(a(0)),
             "warehouseFacets" => self.warehouse_facets(),
             "compareProjected" => crate::collections::compare_projected(a(0)),
+            "compareCards" => self.compare_cards(a(0)),
+            "recipe" => self.recipe(&s(0), &a(1)),
+            "workFill" => self.work_fill(&s(0), &a(1), &a(2)),
+            "candidates" => self.candidates(&s(0)),
+            "growth" => self.growth(&s(0)),
+            "lineup" => self.lineup(),
+            "huntInfo" => self.hunt_info(&s(0)),
+            "courtPage" => self.court_page(&s(0), a(1).as_u64().unwrap_or(0) as usize, &s(2)),
             "moveHand" => self.move_hand(a(0)),
             "itemSc" => num(self.item_sc(&item(0))),
             "mobMax" => {
@@ -991,7 +999,7 @@ impl Game {
     }
 
     /// 形态开没开（界面用）：和 setForm 同一套判断。
-    pub fn form_open_view(&mut self, who: &Value, form: &str) -> bool {
+    pub fn form_open_view(&self, who: &Value, form: &str) -> bool {
         let (mob_id, holder) = if let Some(u) = who
             .as_u64()
             .map(|u| u as Uid)

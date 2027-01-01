@@ -208,21 +208,7 @@
       const sp = (d.spec || []).filter(n => btLv(b, n.id) > 0).flatMap(n => n.say || []);
       return sk.concat(s2, sp);
     }
-    function huntInfo(rid) {
-      const s = st(), options = (REGIONS[rid] ? poolIn(rid) : []).filter(([kind]) => kind === "item" || kind === "mob").map(([kind, id]) => kind + ":" + id);
-      const key = s.huntTargets?.[rid] || "";
-      // 营地特色之外，列出本区来客偏好的公共掉落，仍受起始地区限制。
-      const kinds = [...new Set(REGIONS[rid] ? kindsIn(rid) : [])];
-      const preferred = id => kinds.filter(k => B.source_pool?.[k]?.[0].includes(id));
-      const regionIndex = id => DATA.regions.findIndex(r => r.id === id);
-      for (const [kind,id] of DATA.drop_common || []) {
-        if (!preferred(id).length || options.includes(kind+":"+id)) continue;
-        const def = kind === "item" ? ITEMS[id] : kind === "mob" ? MOBS[id] : null;
-        if (def && regionIndex(def.drop_from) <= regionIndex(rid)) options.push(kind+":"+id);
-      }
-      const sources = key ? preferred(key.split(":")[1]) : [];
-      return { options, key, sources, count: s.finds?.[rid]?.[key] || 0, misses: s.huntMisses?.[rid]?.[key] || 0 };
-    }
+    const huntInfo = rid => q("huntInfo", rid);
     function regionInfo(id) {
       const R = REGIONS[id], s = st();
       const kinds = [...new Set(kindsIn(id))].map(k => KINDS[k]);
@@ -239,6 +225,11 @@
       cardCollection(spec = {}) { flush(); return JSON.parse(call({ op: "q", name: "cardCollection", args: [spec] })); },
       warehouseProjection(request) { flush(); return JSON.parse(call({ op: "q", name: "warehouseProjection", args: [request] })); },
       warehouseFacets() { flush(); return JSON.parse(call({ op: "q", name: "warehouseFacets", args: [] })); },
+      compareCards(pair) { return JSON.parse(call({ op: "q", name: "compareCards", args: [pair] })); },
+      // 城务各页、工坊选料（#341，docs/view-api.md）
+      courtPage: (page, fi, key) => q("courtPage", page, fi, key), court: cmd("court"),
+      recipe: (key, keep) => q("recipe", key, keep), workFill: (kind, from, keep) => q("workFill", kind, from, keep),
+      candidates: key => q("candidates", key), growth: key => q("growth", key), lineup: () => q("lineup"),
       compareProjected(pair) { return JSON.parse(call({ op: "q", name: "compareProjected", args: [pair] })); },
       moveHand(plan) { flush(); return JSON.parse(call({ op: "q", name: "moveHand", args: [plan] })); },
       // 传了存档却没读成（版本不对或档坏了），开的是新局
