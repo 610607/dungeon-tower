@@ -70,7 +70,7 @@ func phrase(b,page):
         for i in 3:
             var gap=n+8 if page[i].rune!=null else 0
             measures[6+i]=gap
-            measures[2+i]=ceilf(b.detail_type().get_string_size(words[i],0,-1,n).x)+gap
+            measures[2+i]=ceilf(b.span(words[i],n))+gap
         if n<=19 or measures[2]+measures[3]<=276:break
         n-=1
     return {"words":words,"px":n,"layout":Fold.Type.phrase(measures)}

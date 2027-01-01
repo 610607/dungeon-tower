@@ -114,7 +114,7 @@ static func actions(b,layout,again):
     var center=b.size.x*.5
     if b.reward!="":
         var opacity=.4 if b.flow.states.loot=="revealing" else 1.0
-        var width=minf(layout.width-28,b.art_font.get_string_size(b.reward.strip_edges(),0,-1,16).x)
+        var width=minf(layout.width-28,b.span(b.reward.strip_edges(),16))
         var y=(layout.nav+layout.bottom-10)*.5
         var gem=Vector2(center-width*.5-8,y)
         polygon(b,[gem+Vector2.UP*6,gem+Vector2.RIGHT*6,gem+Vector2.DOWN*6,gem+Vector2.LEFT*6],Color(Color("#ffd47e"),opacity))

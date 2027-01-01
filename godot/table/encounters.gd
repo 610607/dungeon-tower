@@ -116,11 +116,12 @@ func draw(b,x,ratio):
     if more>0 and not browsing:
         b.layer=b.layers.badges
         var extent=Vector2(28+maxi(0,str(more).length()-1)*7,35)*ratio
-        var rect=Rect2(area.end.x-.7*extent.x,area.get_center().y-.5*extent.y,extent.x,extent.y)
+        var rect=Rect2(area.end.x-extent.x,area.get_center().y-.5*extent.y,extent.x,extent.y)
         b.panel(rect,"#19152de6")
         b.layer.commands.append(["draw_rect",rect,b.GOLD.darkened(.55),false,1])
         b.button("visitors","+"+str(more),rect,b.GOLD,12)
         b.hits[-1].lane=true
+        b.hits[-1].rect=rect.grow_individual(maxf(0,36-extent.x),maxf(0,18-extent.y*.5),0,maxf(0,18-extent.y*.5))
 
 func describe(b,node,r,w,h,y):
     var t=b.txt.l.encounter

@@ -156,7 +156,7 @@ func terms(b,node,page,line,pose,j,runes,fold):
         var glyph=b.model.cards.get("glyph:"+str(int(q.rune))) if q.rune!=null else null
         var room=w-pad-10
         var gap=27*u if glyph else 0.0
-        var length=minf(room,b.detail_type().get_string_size(text,0,-1,px).x+gap)
+        var length=minf(room,b.span(text,px)+gap)
         var start=pad+(room-length)*.5
         if glyph:
             color=b.rune_color(glyph)

@@ -8,8 +8,8 @@ var by_level=false
 func mount(b):
     board=b
     placeholder_text=b.txt.l.searchHint
-    add_theme_font_override("font",b.art_font)
-    add_theme_font_size_override("font_size",14)
+    add_theme_font_override("font",b.Pixels.FONTS[12])
+    add_theme_font_size_override("font_size",12)
     add_theme_color_override("font_color",b.WHITE)
     add_theme_color_override("caret_color",b.GOLD)
     clear_button_enabled=true

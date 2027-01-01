@@ -7,19 +7,16 @@ const NIGHT = Color("#100e1f")
 const RARE = ["#c0bdcb","#6bd9a2","#72bcff","#c096ff","#ffc162","#ff8567"]
 var ink
 var images = {}
-var art_font = FontFile.new()
-var small_type=false
-var reading_font
+const Pixels=preload("res://table/pixel_type.gd")
+# 屏幕像素与逻辑像素之比，由牌桌根节点更新。
+var density=1.0
 
-func detail_type():
-    if not reading_font:
-        reading_font=FontFile.new()
-        reading_font.data=art_font.data
-        reading_font.fallbacks=art_font.fallbacks
-        reading_font.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
-        reading_font.hinting=TextServer.HINTING_NONE
-        reading_font.subpixel_positioning=TextServer.SUBPIXEL_POSITIONING_DISABLED
-    return reading_font
+func span(text,px):
+    return Pixels.width(text,px,ink.density)
+
+# 只在牌桌根节点上调用，密度记在根节点。
+func snap(value):
+    return (value*density).round()/density if value is Vector2 else round(value*density)/density
 
 # The rim and text follow the element. Only a card frame follows rarity.
 static func rune_color(glyph):
@@ -29,15 +26,7 @@ static func rune_color(glyph):
 func prepare(host,labels):
     ink = self
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    var extra=FontFile.new()
-    extra.data=Marshalls.base64_to_raw(host.asset("extra"))
-    extra.antialiasing=TextServer.FONT_ANTIALIASING_NONE
-    extra.hinting=TextServer.HINTING_NONE
-    art_font.fallbacks=[extra]
-    art_font.data = Marshalls.base64_to_raw(host.asset("font"))
-    art_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-    art_font.hinting = TextServer.HINTING_NONE
-    art_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+    Pixels.link()
     for id in ["portraits","treasury","faces48","hall","battle","scenes","court"] + labels.signs:
         var img = Image.new()
         if id in labels.signs:
@@ -60,6 +49,9 @@ func prepare(host,labels):
             icon.set_pixel(int(pixel[0]*.5),int(pixel[1]*.5),Color(pixel[2]))
         images["stat"+str(i)]=ImageTexture.create_from_image(icon)
 
+func snap_rect(r):
+    return Rect2(snap(r.position),snap(r.size))
+
 # Only modify decoded source pixels, before uploading the full-size variant.
 # One ramp per atlas. Miniatures continue to use the untouched source.
 static func fade_shoulders(img):
@@ -77,18 +69,28 @@ static func fade_shoulders(img):
                 pixel.a*=alpha
                 img.set_pixel(x,y,pixel)
 
+# 巡检用。记下本次重画里每一行字的位置、字号和压窄程度，平时为空。
+var lettering=null
+
+func note(line,at,room):
+    var place=get_global_transform()
+    if get_viewport()==ink.get_viewport():place=ink.get_global_transform().affine_inverse()*place
+    var box=place*Rect2(at-Vector2(0,line.rise/ink.density),Vector2(line.width,line.size/ink.density))
+    var origin=place*at*ink.density
+    ink.lettering.append({"item":get_instance_id(),"text":line.text,"box":[box.position.x,box.position.y,box.size.x,box.size.y],
+        "squeeze":line.squeeze,"size":line.size,"off":origin.distance_to(origin.round()),
+        "flat":absf(place.get_rotation())<.0001 and place.get_scale().is_equal_approx(Vector2.ONE),"owner":str(get("key")) if get("key") else str(get_path()).get_file()})
+
 func word(s,x,y,px=14,color=WHITE,room=-1,center=false):
-    var f=ink.detail_type() if small_type else ink.art_font
-    var txt = str(s).replace("‹","<").replace("›",">")
-    var scale_x = 1.0
-    if room>0:
-        var w = f.get_string_size(txt,0,-1,px).x
-        scale_x = minf(1,room/maxf(w,1))
-        if center:
-            x += (room-w*scale_x)/2
-    draw_set_transform(Vector2(round(x),round(y+px*0.85)),0,Vector2(scale_x,1))
-    if color!=NIGHT:draw_string(f,Vector2(1,1),txt,0,-1,px,Color(NIGHT,color.a))
-    draw_string(f,Vector2.ZERO,txt,0,-1,px,color)
+    var d=ink.density
+    var line=Pixels.fit(str(s).replace("‹","<").replace("›",">"),px,d,room)
+    if center and room>0:x+=(room-line.width)*.5
+    var at=Vector2(x,y+(px-line.size/d)*.5)
+    at=(at*d).round()/d+Vector2(0,line.rise/d)
+    if ink.lettering!=null:note(line,at,room)
+    draw_set_transform(at,0,Vector2(line.squeeze,1)/d)
+    if color!=NIGHT:draw_string(line.font,Vector2.ONE*line.dot,line.text,0,-1,line.size,Color(NIGHT,color.a))
+    draw_string(line.font,Vector2.ZERO,line.text,0,-1,line.size,color)
     draw_set_transform(Vector2.ZERO)
 
 func wash(r,a,b):
@@ -117,7 +119,7 @@ func short_num(n):
 func paragraph(s,x,y,px,color,room,lines):
     var line=""
     for c in s:
-        if ink.art_font.get_string_size(line+c,0,-1,px).x>room:
+        if span(line+c,px)>room:
             word(line,x,y,px,color,room)
             line=""
             y+=px+4

@@ -102,7 +102,7 @@ static func paint(node,edge,inset):
         if actions[0].disabled:
             node.word(note,25*u,(plan[6]-9.5)*u,roundi(19*u),edge,270*u,true)
         else:
-            var width=minf(b.art_font.get_string_size(note,0,-1,roundi(23*u)).x,80*u)
+            var width=minf(b.span(note,roundi(23*u)),80*u)
             node.word(note,130*u-width,(plan[6]-11.5)*u,roundi(23*u),edge,80*u)
             preload("res://table/talents.gd").coin(node,Vector2(153,376)*u,u)
             node.word(row.cost,177*u,(plan[6]-11)*u,roundi(22*u),Color("#ffd37e"),113*u)
@@ -128,10 +128,11 @@ static func paint(node,edge,inset):
             node.wash(Rect2(x,stripe.end.y-cap,stripe.size.x,cap),light,tint)
 
 static func talent_side(node):
+    var u=node.size.x/320
     var lines=[]
     var line=""
     for c in node.row.desc:
-        if node.ink.art_font.get_string_size(line+c,0,-1,20).x>265 and not c in "。，、；":
+        if node.ink.span(line+c,roundi(20*u))>265*u and not c in "。，、；":
             lines.append(line)
             line=""
         line+=c

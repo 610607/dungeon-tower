@@ -54,6 +54,7 @@ node --test playtest/late-save.test.js   # 调试用后期存档读得回来；�
 node --test playtest/arms.test.js   # 调数对照工具和旋钮表（docs/design/plan/knobs.csv）
 node --test playtest/card-lab.test.js playtest/state-registry.test.js   # 牌桌的状态机、判定表、交易门
 node playtest/engine-vendor.js   # web/vendor 里的状态机拷贝和引擎依赖的那份一致；引擎升级后 --write 重拷
+python3 godot/fonts/build.py --check   # 像素字有没有缺字；缺了按脚本开头的说明重裁
 # 改了界面再跑，要 Playwright 和 Godot 4.7.2（装法见 docs/design/78-godot.md）。正式入口是 Godot 牌桌 dist/index.html：
 node playtest/native-suite.js   # 正式入口：牌桌各场景、触屏、存档、战斗重绘、三档尺寸巡检，分组同时跑；后面跟 table、touch、release、refresh、audit 只跑那几项
 # 巡检基线 playtest/native-audit.json，有意改了界面用 node playtest/native-audit.js --bless 重记，合并请求里写为什么变
