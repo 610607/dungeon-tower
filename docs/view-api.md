@@ -35,10 +35,11 @@
 | `scrapPreview(r, kind)` | `{list: [{k, uid}], n, d, m}`：批量分解到第 r 档会分掉哪些、得多少魔尘和魔石，和 `scrapAll` 同一套条件 | 分解页 |
 | `heatTry(n)` | 在第 n 级难度跑一段模拟的结果 | 地区页预计 |
 | `courtPage(page, fi, key)` | 城务的一页，见下面“城务页” | 城务各页 |
-| `recipe(key, keep)` | 这块符文升阶的料：`{picks:[{uid, key, points}], cost, need, owner?}`，按点数从高到低；藏品精炼只回 `{offer, old}`；升不了回 `{}`。`keep` 是界面自己的预设里用着的牌，和整塔预设一起避开 | 工坊、升阶 |
+| `recipe(key, keep)` | 这块符文升阶的料：`{picks:[{uid, key, points}], cost, need, owner?}`，按点数从高到低；刚升完、等着挑目标的回 `{offer, old}`，各是 `{id, n}`；升不了回 `{}`。`keep` 是界面自己的预设里用着的牌，和整塔预设一起避开 | 工坊、升阶 |
 | `workFill(op, from, keep)` | 从 `from` 里自动选料：`scrap` 选没上阵、没锁的垃圾，`merge` 选够合成一次的同稀有度；选不出回 `[]` | 工坊 |
 | `candidates(key)` | 能和这张比较、替换的同类牌：没上阵的按战力取前 40，和上阵的 | 对比、换人 |
 | `growth(key)` | `{awake?, raise?, refine?}`：觉醒、提升、升阶现在的价钱或能不能做 | 牌的操作 |
+| `cardTerms(key)` | 一张牌的词条读数：部下、道具回 `pages`（每句三个位置，时机、目标、效果），符文回 `effects`。每个位置 `{id, pos, form, n?, x?, elem?, amount?}`：`form` 是写法（`none`、`aim`、`rare`、`when_event`、`when_state`、`do_event`、`do_gold`、`do_hit`、`do_tag`），`x` 表示 `n` 是倍率，`amount` 是能比大小的数。文字由 `godot/table/card_words.gd` 拼 | 牌面、读牌、对比 |
 | `compareCards([a, b])` | 两张牌的投影差，加取整后的战力 `power` | 对比 |
 | `lineup()` | 每层上阵的牌的键 | 存阵容 |
 | `huntInfo(rid)` | `{options, key, sources, count, misses}`：能追踪的掉落和现在追踪的 | 远征 |
@@ -62,8 +63,6 @@
 文字和图在 `godot/table/court_words.gd` 里按 id 配。加一页：在 `court.rs` 写函数、登记页名，在 `court_words.gd` 写同名函数，在 `core/tests/court.rs` 的页表里加上。
 
 ## 待挪的（第 2 步后续）
-
-- 来客的名字、能力等文字（`native-host.js` 的 `live`）和牌面词条的文字（`card-lab/terms.js`）：数值已在核心，只剩拼字，等 Godot 那边的字体改完一起挪
 
 - 合成预览（`cubeOdds` 已在核心，合成台的候选排序还在网页）
 

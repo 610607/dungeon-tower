@@ -229,7 +229,7 @@
       // 城务各页、工坊选料（#341，docs/view-api.md）
       courtPage: (page, fi, key) => q("courtPage", page, fi, key), court: cmd("court"),
       recipe: (key, keep) => q("recipe", key, keep), workFill: (kind, from, keep) => q("workFill", kind, from, keep),
-      candidates: key => q("candidates", key), growth: key => q("growth", key), lineup: () => q("lineup"),
+      candidates: key => q("candidates", key), growth: key => q("growth", key), cardTerms: key => q("cardTerms", key), lineup: () => q("lineup"),
       compareProjected(pair) { return JSON.parse(call({ op: "q", name: "compareProjected", args: [pair] })); },
       moveHand(plan) { flush(); return JSON.parse(call({ op: "q", name: "moveHand", args: [plan] })); },
       // 传了存档却没读成（版本不对或档坏了），开的是新局

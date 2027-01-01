@@ -24,6 +24,7 @@ pub mod report;
 mod reserve;
 pub mod spec;
 pub mod state;
+pub mod terms;
 pub mod tower;
 pub mod trace;
 pub mod util;

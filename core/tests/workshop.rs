@@ -163,3 +163,69 @@ fn growth_compare_and_lineup_follow_the_state() {
         assert_eq!(r["power"].as_array().unwrap().len(), 2, "{r}");
     }
 }
+
+#[test]
+fn terms_give_the_form_and_the_number() {
+    let g = late();
+    let t = |id: &str, v: f64, pos| g.term(id, fx(v), pos);
+    let step = g.b().tier_step.unwrap().to_f64();
+    // 燃烧带火：倍率，保留一位；中毒不带伤害：层数，取整
+    let burn = t("burn", 3.0, 0);
+    assert_eq!(burn["form"], "do_hit");
+    assert_eq!((&burn["x"], &burn["elem"]), (&json!(true), &json!("fire")));
+    assert_eq!(
+        burn["n"].as_f64(),
+        Some((2.0 * (1.0 + 2.0 * step) * 10.0).round() / 10.0)
+    );
+    let poison = t("poison", 1.0, 0);
+    assert_eq!(
+        (&poison["form"], poison["n"].as_f64()),
+        (&json!("do_tag"), Some(2.0))
+    );
+    assert_eq!(t("poison", 1.0, 2)["form"], "when_state");
+    assert_eq!(t("attack", 1.0, 2)["form"], "when_event");
+    assert_eq!(t("attack", 1.0, 0)["form"], "do_event");
+    assert!(
+        t("attack", 1.0, 0)["amount"].is_null(),
+        "触发别的句子，没有大小可比"
+    );
+    let any = t("any2", 1.0, 1);
+    assert_eq!(
+        (&any["form"], any["n"].as_f64()),
+        (&json!("aim"), Some(2.0))
+    );
+    assert_eq!(
+        t("nth3", 5.0, 2)["n"].as_f64(),
+        Some(3.0),
+        "第几次不随品阶变"
+    );
+    for id in ["", "pulse"] {
+        assert_eq!(t(id, 1.0, 2), json!({ "form": "none" }));
+    }
+}
+
+#[test]
+fn card_terms_cover_every_card() {
+    let g = late();
+    for m in &g.s.mobs {
+        let t = g.card_terms(&format!("mob:{}", m.uid));
+        let pages = t["pages"].as_array().unwrap();
+        assert_eq!(pages.len(), m.lines.len());
+        for (i, p) in pages.iter().enumerate() {
+            let at: Vec<_> = p
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| q["pos"].clone())
+                .collect();
+            assert_eq!(json!(at), json!([3 * i + 2, 3 * i + 1, 3 * i]));
+        }
+    }
+    for r in &g.s.glyphs {
+        let t = g.card_terms(&format!("glyph:{}", r.uid));
+        assert_eq!(t["effects"][2]["id"], json!(r.id));
+    }
+    for none in ["mob:1", "boss:1", "glyph:1", "x"] {
+        assert_eq!(g.card_terms(none), json!({}));
+    }
+}

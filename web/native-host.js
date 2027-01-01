@@ -15,23 +15,8 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
   const names = {...loc.boss,...loc.item,...loc.mob,...loc.affix_name,...loc.rare_def};
   for (const [a,w] of Object.entries(loc.wc))
     for (const [b,e] of Object.entries(loc.ec)) names[a+"-"+b] = w+"·"+e;
-  const L=loc.warehouseLab;
-  const DATA=data, txt={...loc.cardLab,say:loc.say,fx:loc.fx,names,tierStep:data.balance.tier_step,aim:loc.aim_brief,aimFull:loc.aim,
-    whenEv:loc.when_ev,line:loc.line,lineText:loc.line,elements:loc.tag,events:loc.ev,brief:loc.brief};
-  /* terms */
-  function details(k){
-    const r=rows[k];
-    if(!r)return "{}";
-    if(r.kind==="glyph")return JSON.stringify({...r,effects:[r.when,r.aim,r.effect].map((id,i)=>effect(id,r.v,2-i))});
-    return JSON.stringify({...r,pages:r.pages?.map(page=>page.map(q=>({...q,
-      text:effect(q.id,q.v,q.pos%3,r.kind==="mob"),phrase:effect(q.id,q.v,q.pos%3,r.kind==="mob",true),amount:termAmount(q)})))});
-  }
   // 界面自己记的预设里用着的牌，选料时交给核心避开。
   const kept=()=>book.plans.flatMap(p=>p.entries.filter(k=>!k.startsWith("ref:")));
-  const recipe=k=>{
-    const r=game.recipe(k,kept());
-    return r.offer?{offer:aimText(r.offer,false),old:aimText(r.old,false)}:r;
-  };
   const dolls=await nativeDolls(costumes);
   const wearer=key=>game.findBoss(+key)||game.findMob(+key);
   function save() {
@@ -61,30 +46,17 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     function guest(v,captive){
       const id=captive?v.visitorId:v.id;
       const base=data.kinds.find(k=>k.id===v.kind)?.borrow||v.kind;
-      visitors.push({charge:captive?null:turns["visitor:"+id],portrait:dolls.visitor(v,s.seed,captive?"captive":"visitor"),key:"visitor:"+id,uid:id,name:loc.adv_names[v.nm%loc.adv_names.length]||loc.kind[v.kind],kind:"visitor",id:v.kind,
+      visitors.push({charge:captive?null:turns["visitor:"+id],portrait:dolls.visitor(v,s.seed,captive?"captive":"visitor"),key:"visitor:"+id,uid:id,nick:v.nm,kind:"visitor",id:v.kind,
         art:people.indexOf(base)+9*((s.seed%97+id)%3),rarity:v.rar,level:v.ilvl,hp:v.hp,max:v.hpMax,sp:v.sp,limit:v.spMax,
-        leader:!!v.leader,persona:loc.persona[v.persona]||"—",
-        ability:(v.lines||[]).map(q=>names[q.do?.def]||loc.ev[q.do?.def]).filter(Boolean).join(" · ")||"—",
+        leader:!!v.leader,persona:v.persona,does:(v.lines||[]).map(q=>q.do?.def).filter(Boolean),
         ransom:captive?s.ransom[v.id]:0,prisonId:captive?v.id:null,
-        captive,st:status(v),badge:captive?loc.warehouseLab.encounter.prisoner:s.watch===id?loc.warehouseLab.encounter.marked:String(v.ilvl)});
+        captive,st:status(v)});
     }
     for(const v of s.jail||[])guest(v,true);
     for(const v of s.visitors)guest(v,false);
-    return {units,meters,visitors,chainCut:s.chainCut||0,kills:s.kills,watch:s.watch,capture:s.capture,leader:s.leader,full:s.full,events:events.filter(e=>e.fi===i).slice(-32),inventory:s.inventory.join("/"),region:loc.region[s.region],magic:s.magic,dust:s.dust,packs:s.packs,
+    return {units,meters,visitors,chainCut:s.chainCut||0,kills:s.kills,watch:s.watch,capture:s.capture,leader:s.leader,full:s.full,events:events.filter(e=>e.fi===i).slice(-32),inventory:s.inventory.join("/"),region:s.region,magic:s.magic,dust:s.dust,packs:s.packs,
       wins:events.filter(e=>e.type==="contract_won").map(e=>e.kind),
       contract:[s.contract?.active,s.contract?.running,s.contract?.left,s.contract?.attempted,s.jail?.length||0],maps:s.maps,crew:s.contract?.crew||[],log:s.log||[],time:s.time};
-  }
-  const numberText=(s,n)=>s.replace("{n}",n);
-  const title=(_,id)=>L.tagNames[id]||names[id]||loc.ev[id]||loc.tag[id]||loc.cond[id]||id;
-  const base={};
-  for(const kind of ["mob","item"])for(const def of data[kind+"s"]){
-    const r={kind,id:def.id},card={};
-    const n=def.say?.[0]?.do[0]?.n;
-    if(r.id==="snow_wolf")card.base=[txt.onAttack,txt.attacked,numberText(txt.iceStack,n)];
-    if(r.id==="fox")card.base=[txt.onAttack,txt.burning,numberText(txt.burnStack,n)];
-    if(r.id==="brazier")card.base=[numberText(txt.every,data.balance.item_cd_s),txt.floorAll,txt.fireHit];
-    unitBase(r,card);
-    base[r.id]=unitSummary(r,card);
   }
   function snapshot() {
     const v = game.warehouseProjection({query:{groups:["id"],sort:"rarity",desc:true,filters:[]},
@@ -100,7 +72,7 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
         if(!fan.has(sig))fan.set(sig,[]);
         fan.get(sig).push(k);
       }
-      cards[k] = {socketHost:r.owner?.[0],look:looks.get(k),starred:stars.includes(k),locked:!!r.locked,junk:!!r.junk,kind,id,level,rarity,location,effect,uid,place:r.place,name:names[id]||id,base:base[id],
+      cards[k] = {socketHost:r.owner?.[0],look:looks.get(k),starred:stars.includes(k),locked:!!r.locked,junk:!!r.junk,kind,id,level,rarity,location,effect,uid,place:r.place,
         light:cardLights[kind==="glyph"?effect:id==="snow_wolf"?"wolf":id],
         glow:kind==="glyph"?glow[effect]:undefined,
         art:kind==="item"? (items.includes(id)?items.indexOf(id):7) : portraits[id]??0,stats,
@@ -121,15 +93,15 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
         break;
       }
       case "snapshot": {
-        const tool=loc.warehouseLab.rail, whole=args[0]<0, floors=game.lineup();
+        // 每层存一份；存整塔时再加一份，里面指着各层。名字由界面起
+        const [which,titles]=args, floors=game.lineup();
         const add=(entries,name)=>{
           const id=crypto.randomUUID();
           book.plans.push({id,entries,name,version:1});
           return "ref:"+id;
         };
-        const floor=i=>add(floors[i],"B"+(i+1)+" "+loc.warehouseLab.work.plan+" "+(book.plans.length+1));
-        if(whole)add(floors.map((_,i)=>floor(i)),tool.scopeTower+" "+(book.plans.length+1));
-        else floor(args[0]);
+        if(which<0)add(floors.map((f,i)=>add(f,titles[i])),titles.at(-1));
+        else add(floors[which],titles[0]);
         result={ok:true};break;
       }
       case "hand": hand=args[0]; result={ok:true}; break;
@@ -166,7 +138,9 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
   // 牌面用的图在各张图集里排第几
   const art={portraits,people,talents:icons,court:courtArt,
     items:Object.fromEntries([...items.map((id,i)=>[id,i]),...data.items.filter(x=>items.includes(x.borrow||x.id)).map(x=>[x.id,items.indexOf(x.borrow||x.id)])])};
-  const labels = {loc,art,crew:dolls.crew.map(({id,name,job,look})=>({id,name,job,look})),elements:loc.tag,emptyTerm:loc.line.empty,chainFull:loc.ui.chain_full.replace("{name}",loc.rune.chain),statPixels,scenes,clips:dolls.clips,clipNames:Object.fromEntries(Object.keys(dolls.clips).map(k=>[k,loc.ui["crew_"+k]])),graph,t:loc.nativeTable,l:loc.warehouseLab,rar:loc.rar,people:loc.kind,
+  // 每种部下、道具自带的那句，原样给界面拼字
+  const defs=Object.fromEntries(["mob","item"].flatMap(kind=>data[kind+"s"].map(d=>[d.id,{kind,say:d.say?.[0],fx:d.fx,every:d.cd||data.balance.item_cd_s}])));
+  const labels = {loc,art,defs,crew:dolls.crew.map(({id,name,job,look})=>({id,name,job,look})),elements:loc.tag,emptyTerm:loc.line.empty,chainFull:loc.ui.chain_full.replace("{name}",loc.rune.chain),statPixels,scenes,clips:dolls.clips,clipNames:Object.fromEntries(Object.keys(dolls.clips).map(k=>[k,loc.ui["crew_"+k]])),graph,t:loc.nativeTable,l:loc.warehouseLab,rar:loc.rar,people:loc.kind,
     talents:loc.rune,desc:loc.rune_desc,branches:loc.rune_branch,ev:loc.ev,acts:loc.reaction,aim:loc.aim_brief,names,
     signs:Object.keys(signs),faces:people};
   window.TowerNative = {
@@ -180,15 +154,8 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     },
     wearers:()=>JSON.stringify([...game.state.bosses.map(o=>["boss:",o]),...game.state.mobs.map(o=>["mob:",o])]
       .filter(([,o])=>dolls.base(game,o)).map(([kind,o])=>kind+o.uid)),
-    search(query){
-      const q=query.trim().toLowerCase();
-      return JSON.stringify(Object.keys(rows).filter(k=>{
-        const r=rows[k];
-        return [names[r.id],r.id,...(r.terms||[]).map(id=>title("tags",id)),...(book.labels[k]||[])]
-          .some(t=>String(t).toLowerCase().includes(q));
-      }));
-    },
-    recipe:k=>JSON.stringify(recipe(k)),
+    searchIndex:()=>JSON.stringify(Object.fromEntries(Object.entries(rows).map(([k,r])=>[k,{id:r.id,terms:r.terms||[],labels:book.labels[k]||[]}]))),
+    recipe:k=>JSON.stringify(game.recipe(k,kept())),
     fill:(op,keys)=>JSON.stringify(game.workFill(op,JSON.parse(keys),kept())),
     growth(k){
       const {kind,uid}=rows[k], unit=kind==="boss"?game.findBoss(uid):kind==="mob"?game.findMob(uid):null;
@@ -196,7 +163,7 @@ async function bootNative([data, loc, assets, portraits, items, people, signs, g
     },
     candidates:k=>JSON.stringify(game.candidates(k)),
     compare:(a,b)=>JSON.stringify(game.compareCards([rows[a],rows[b]])),
-    details,
+    details:k=>JSON.stringify(rows[k]?{...rows[k],...game.cardTerms(k)}:{}),
     tick(dt,i) {
       pending+=dt; elapsed+=dt;
       while(pending>=.1){game.step(.1);pending-=.1}

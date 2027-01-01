@@ -31,9 +31,7 @@ func query(_s):
 
 func refresh():
     matches={}
-    var q=text.strip_edges()
-    if q!="":
-        for k in JSON.parse_string(board.host.search(q)):matches[k]=true
+    if text.strip_edges()!="":matches=board.words.find(text,JSON.parse_string(board.host.searchIndex()))
 
 func accepts(k,r):
     if text.strip_edges()!="" and not matches.has(k):return false

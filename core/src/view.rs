@@ -252,6 +252,7 @@ impl Game {
             "workFill" => self.work_fill(&s(0), &a(1), &a(2)),
             "candidates" => self.candidates(&s(0)),
             "growth" => self.growth(&s(0)),
+            "cardTerms" => self.card_terms(&s(0)),
             "lineup" => self.lineup(),
             "huntInfo" => self.hunt_info(&s(0)),
             "courtPage" => self.court_page(&s(0), a(1).as_u64().unwrap_or(0) as usize, &s(2)),
