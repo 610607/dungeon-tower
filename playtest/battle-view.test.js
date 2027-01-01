@@ -62,3 +62,46 @@ test("延后读局面时事件和实体引用仍然完整",()=>{
     assert.equal(first,a.findMob(first.uid));
   }finally{a.free();b.free()}
 });
+test("读条和局面对得上：出手、赶路、倒下、自带冷却的道具",()=>{
+  const g=createGame(data,null,{seed:9});
+  const near=(a,b,say)=>assert(Math.abs(a-Math.min(1,Math.max(0,b)))<2e-4,say+" "+a+" "+b);
+  try{
+    assert(g.loadSave(save,0));
+    let walked=0,fought=0;
+    for(let n=0;n<40;n++){
+      for(let i=0;i<5;i++)g.step(.1);
+      for(let fi=0;fi<g.state.floors.length;fi++){
+        const v=g.battleView(fi);
+        assert.deepEqual(Object.keys(v.meters).sort(),[...Object.keys(v.seats),...v.visitors.map(x=>"visitor:"+x.id)].sort());
+        for(const x of v.visitors){
+          const m=v.meters["visitor:"+x.id];
+          assert.equal(!!m.walk,x.state==="walk");
+          near(m.p,m.walk?x.progress:1-x.atkT/x.aspd,"来客");
+          m.walk?walked++:fought++;
+        }
+      }
+    }
+    assert(walked&&fought);
+    const altar=g.state.items[0].uid,boss=g.state.floors[0].boss,mob=g.state.floors[0].mobs.find(Boolean);
+    g.edit(s=>{
+      Object.assign(s.items.find(x=>x.uid===altar),{id:"altar",cdT:6});
+      for(const f of s.floors)f.items=f.items.map(x=>x===altar?null:x);
+      s.floors[0].items[0]=altar;
+      Object.assign(s.bosses.find(x=>x.uid===boss),{revive:5,reviveMax:20});
+      s.mobs.find(x=>x.uid===mob).revive=1;
+    });
+    const {meters}=g.battleView(0),cd=data.items.find(x=>x.id==="altar").cd;
+    near(meters["item:"+altar].p,1-6/cd,"祭坛");
+    assert.deepEqual(meters["boss:"+boss],{p:0,revive:.75});
+    assert.deepEqual(meters["mob:"+mob],{p:0,revive:0},"部下等层主拉，没有时间");
+  }finally{g.free()}
+});
+test("牢房满没满、赎金和局面对得上",()=>{
+  const g=createGame(data,save,{seed:3});
+  try{
+    const v=g.battleView(0);
+    assert.equal(v.capture,g.captureOpen());assert.equal(v.leader,g.leaderOpen());
+    assert.equal(v.full,(g.state.jail||[]).length>=g.jailCap());
+    for(const e of g.state.jail||[])assert.equal(v.ransom[e.id],g.ransomOf(e.id));
+  }finally{g.free()}
+});
