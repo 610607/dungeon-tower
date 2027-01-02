@@ -2,7 +2,7 @@
 
 新的主线原型：魔王培育魔物，和冒险者小队回合制对战，15 波，击败勇者小队通关。魔物、器官、标签三层，标签在同一个容器里相遇就反应。总策划案是 #368。和 tower 的代码互不引用。
 
-试玩页：https://claude.ai/artifact/KZ2Pn5awJbXeWNTq12G7K8
+试玩页：https://claude.ai/artifact/9t71qKGUfhCX5dkqVwKXSN
 
 ## 文件
 
@@ -13,6 +13,7 @@
 - `cli.js`：命令行，交互试玩和批量试玩。
 - `check.js`：规则检查。随机阵容、三种打法，每一步查层数、上限、倒下、僵局。它的胜率只用来比较打法。
 - `run.test.js`：整局流程测试。
+- `play-server.js`：给模型玩家用的网页试玩驱动，用法见 `playtest` skill。
 - `demo/`：对外试玩版的成品（单个网页），合并到 `main` 后由 `.github/workflows/pages.yml` 发布到 https://610607.github.io/dungeon-tower/ 。不在这里手改。玩家存档键 `ml-art-run`、`ml-art-meta` 不改名。
 
 网页只有美术版。源码在项目文件夹 `art-restyle/`，其中 `src/core.js` 和 `src/run.js` 由 `tools/core.mjs` 从这里的 `logic.js`、`run.js` 生成，不手改。用 `monster-demo/pack.mjs` 打包后，整份换掉 `demo/`。最简网页 2027-01-02 停止维护，已删。
