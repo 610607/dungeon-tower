@@ -545,13 +545,13 @@ function targets(st, s, card) {
     if (tg === 'none' || tg === 'aim') return out.push([u, -1]);
     if (tg === 'armor') { if (m.wall.armor) out.push([u, -1]); return; }
     m.organs.forEach((o, oi) => {
-      if (!o || !o.cap || o.off) return;
+      if (!o || o.innate || o.off || !o.cap && tg !== 'any' && tg !== 'organ') return;      // 牌能用在自己任何一个器官上，没有存量上限的（正极、负极、硬甲）也能选
       if (tg === 'stock' && (!stock(o) || frozen(o))) return;
       if (tg === 'frozen' && !(o.bag.ice > 0)) return;
       if (tg === 'hasfire' && !o.bag.fire) return;
       out.push([u, oi]);
     });
-    if (tg === 'any') out.push([u, -1]);
+    if (tg === 'any' || card === 'pos' || card === 'neg') out.push([u, -1]);      // 正电、负电也能放在身体上，随后移入最左侧或最右侧器官
   });
   if (tg === 'aim' && front(st, 1 - s) >= 0) out.push([0, -2]);
   const hi = st.sides[s].hand.indexOf(card); if (hi < 0) return out;
