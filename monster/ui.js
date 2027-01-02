@@ -95,6 +95,13 @@ if (typeof document !== 'undefined') (function () {
     const g = t => '<span class="pip ' + t + '">' + T[t] + '</span>', row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>', tb = rows => '<table class="rx">' + rows.join('') + '</table>';
     let h = '<div class="panel"><h4>玩法</h4><p>每回合抽 ' + HAND + ' 张牌，可打出数张。牌的目标只能是我方魔物。</p><p>选择一张牌，再选择目标，预览结果后确认。</p><p>器官每回合生成标签，存满时<b>释放</b>。</p><p>敌方全员倒下则胜利，我方全员倒下则本局结束。</p>';
     h += '<h4>共同规则</h4><p>器官只<b>释放</b>自己生成的那种标签，其他标签留在器官内。储囊和菌囊释放全部标签。</p>';
+    h += '<h4>跨路线反应</h4><p>不同路线的标签在同一个容器内相遇时反应，双方都适用。</p>' + tb([
+      row('引燃', g('ember') + ' + ' + g('hit') + '　每对转化为 2 层' + g('fire') + '，余烬保留，每次结算只反应一轮'),
+      row('焚菌', g('fire') + ' + ' + g('spore') + '　每对转化为 2 层' + g('ember')),
+      row('滋长', g('water') + ' + ' + g('spore') + '　每对转化为 3 层' + g('spore')),
+      row('碎冰', g('hit') + '击中外壳的' + g('ice') + '，每消耗 1 层冰，打击 +' + SHATTER),
+      row('扩散', '身体内有' + g('spore') + '时受到' + g('hit') + '，一名队友获得等量孢子，最多为孢子层数'),
+      row('余电', '每次放电对敌方前排施加 ' + JOLT + ' 层余电，不留存。每层：使 1 层' + g('oil') + '生成 1 层' + g('fire') + '；使 1 层' + g('spore') + '翻倍；有' + g('water') + g('frost') + g('ice') + '时造成 2 层' + g('hit'))]);
     h += '<h4>物理</h4>' + tb([
       row(g('hit'), '进入身体，每层失去 1 ' + g('life')),
       row(g('armor'), '在外壳上抵消' + g('hit') + g('fire') + g('boom') + '，每层抵消 1 层')]);

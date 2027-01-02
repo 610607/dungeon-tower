@@ -2,8 +2,12 @@
 const T = { fire: '火焰', oil: '油脂', hit: '打击', ember: '余烬', boom: '爆炸', frost: '寒气', water: '水分', ice: '冰', pos: '正电', neg: '负电', spore: '孢子', food: '养分', life: '生命', armor: '护甲', grease: '油甲', thorn: '棘刺', film: '黏膜' };
 const ALL = ['fire', 'oil', 'hit', 'ember', 'boom', 'frost', 'water', 'ice', 'pos', 'neg', 'spore', 'food'];      // 会在容器之间流动的标签
 const SHELL = ['armor', 'grease', 'thorn', 'film'];       // 只待在外壳上的标签
-// 同一个容器里两种标签相遇，按顺序。keep：前一个不消耗；organ：只在器官内
+// 同一个容器里两种标签相遇，按顺序。keep：前一个不消耗；organ：只在器官内；n：跨路线反应的名字，写进战斗记录
+// 跨路线反应另有三条不在表里：碎冰在 enter，扩散在 react，余电在 jolt（设计者 2027-01-02）
 const PAIR = [
+  { a: 'ember', b: 'hit', kind: 'make', out: 'fire', mul: 2, keep: true, n: '引燃' },
+  { a: 'fire', b: 'spore', kind: 'make', out: 'ember', mul: 2, n: '焚菌' },
+  { a: 'water', b: 'spore', kind: 'make', out: 'spore', mul: 3, n: '滋长' },
   { a: 'ice', b: 'fire', kind: 'make', out: 'water', mul: 1, organ: true },
   { a: 'frost', b: 'water', kind: 'make', out: 'ice', mul: 1 },
   { a: 'pos', b: 'neg', kind: 'zap', organ: true },
@@ -24,6 +28,7 @@ const WALLIN = [
 ];
 const CAPS = { armor: 12, grease: 8, thorn: 8, film: 8 };
 const SPORE_N = 4, CYST_MAX = 3;
+const SHATTER = 2, JOLT = 2;              // 碎冰：每层冰使打击增加几层；余电：每次放电几层
 const TIRED = 10;
 const CARD_N = 2, ARMOR_N = 3, GREASE_N = 2, BOOM_N = 6, HAND = 4;
 // ---- 器官的句子 ----
@@ -35,7 +40,7 @@ const CARD_N = 2, ARMOR_N = 3, GREASE_N = 2, BOOM_N = 6, HAND = 4;
 const BASE = {
   fire: { n: '火腺', cap: 4, cost: 3, lines: [{ w: 'turn', acts: [['gen', 'self', 'fire', 1]] }], txt: o => '每回合 +' + o.k + ' 火焰' },
   oil: { n: '油腺', cap: 4, cost: 3, lines: [{ w: 'turn', acts: [['gen', 'self', 'oil', 1]] }], txt: o => '每回合 +' + o.k + ' 油脂' },
-  oil2: { n: '重油腺', cap: 6, cost: 4, lines: [{ w: 'turn', acts: [['gen', 'self', 'oil', 2]] }], txt: o => '每回合 +' + (o.k + 1) + ' 油脂' },
+  oil2: { n: '重油腺', cap: 8, cost: 4, lines: [{ w: 'turn', acts: [['gen', 'self', 'oil', 2]] }], txt: o => '每回合 +' + (o.k + 1) + ' 油脂' },
   ember: { n: '炭腺', cap: 3, cost: 4, lines: [{ w: 'turn', acts: [['gen', 'self', 'ember', 1]] }], txt: o => '每回合 +' + o.k + ' 余烬' },
   frost: { n: '霜腺', cap: 3, cost: 4, lines: [{ w: 'turn', acts: [['gen', 'self', 'frost', 1]] }], txt: o => '每回合 +' + o.k + ' 寒气' },
   frost1: { n: '霜管', cap: 1, cost: 4, lines: [{ w: 'turn', acts: [['gen', 'self', 'frost', 1]] }], txt: o => '每回合 +' + o.k + ' 寒气' },
@@ -284,7 +289,7 @@ function newGame(seed, cfgs) {
   st.sides.forEach((s, i) => { shuffle(st, s.deck); draw(st, i); });
   return st;
 }
-const newCtx = rec => ({ steps: [], fired: new Set(), spilt: new Set(), n: 0, rec });
+const newCtx = rec => ({ steps: [], fired: new Set(), spilt: new Set(), spreading: new Set(), n: 0, rec });
 const key = (s, u, oi) => s + '-' + u + '-' + oi;
 const sum = b => ALL.reduce((a, t) => a + b[t], 0);
 const fmt = b => ALL.filter(t => b[t]).map(t => T[t] + b[t]).join(' ');
@@ -396,6 +401,12 @@ function spill(st, ctx, s, u, oi) {
 function react(st, ctx, s, u, oi, shook) {
   const m = mon(st, s, u); if (!m.alive) return;
   const o = oi < 0 ? null : m.organs[oi], bag = o ? o.bag : m.body, k = [key(s, u, oi)], w = where(st, s, u, oi), life0 = m.body.life;
+  const make = r => { const n = Math.min(bag[r.a], bag[r.b]); if (!r.keep) bag[r.a] -= n; bag[r.b] -= n; bag[r.out] += n * r.mul; step(st, ctx, (r.n ? r.n + '：' : '') + w + (r.n ? '的 ' : '：') + T[r.a] + '与' + T[r.b] + '反应，生成 ' + n * r.mul + ' ' + T[r.out], k); return n; };
+  if (!o && bag.water > 0 && bag.spore > 0) make(PAIR.find(r => r.n === '滋长'));      // 水分移入器官之前先遇身体里的孢子
+  if (!o && bag.hit > 0 && bag.spore > 0 && !ctx.spreading.has(k[0])) {      // 扩散：孢子不消耗，等量传给相邻的队友。传出途中不再传，否则两只都带着打击时会来回传个不停
+    const a = Math.min(bag.hit, bag.spore); let t = behind(st, s, u); for (let i = u - 1; t < 0 && i >= 0; i--) if (mon(st, s, i).alive) t = i;
+    if (t >= 0) { step(st, ctx, '扩散：' + who(st, s, u) + '带孢子受到打击，' + who(st, s, t) + ' +' + a + ' 孢子', k.concat(key(s, t, -1))); ctx.spreading.add(k[0]); put(st, ctx, s, t, -1, { spore: a }); ctx.spreading.delete(k[0]); if (!m.alive || st.over) return; }
+  }
   if (!o) {      // 寒气、水分进身体：移入存量最多的器官。电荷进身体：正电移入最左侧器官，负电移入最右侧
     for (const f of ['frost', 'water']) { if (!(bag[f] > 0)) continue; let t = fullest(m, x => sum(x.bag) > 0 && !(x.bag.ice > 0)); if (t < 0) t = fullest(m, x => sum(x.bag) > 0); if (t < 0) break;
       const n = bag[f]; bag[f] = 0; step(st, ctx, who(st, s, u) + '：' + n + ' ' + T[f] + '移入' + m.organs[t].n, [key(s, u, t)]); m.organs[t].bag[f] += n; react(st, ctx, s, u, t); if (!m.alive) return; }
@@ -414,15 +425,16 @@ function react(st, ctx, s, u, oi, shook) {
     if (!shook || g) hooks();
     const ice = o && frozen(o), r = PAIR.find(r => (!r.body || !o) && (!r.organ || o) && (!ice || r.a === 'ice') && !once.has(r) && (r.kind !== 'zap' || stock(o) > 0) && Math.min(bag[r.a] || 0, bag[r.b] || 0) > 0); if (!r) break;
     if (r.keep) once.add(r);
-    const n = Math.min(bag[r.a], bag[r.b]); if (!r.keep) bag[r.a] -= n; bag[r.b] -= n;
+    const n = r.kind === 'make' ? make(r) : Math.min(bag[r.a], bag[r.b]);
+    if (r.kind !== 'make') { bag[r.a] -= n; bag[r.b] -= n; }
     if (r.kind === 'make') {
-      bag[r.out] += n * r.mul; step(st, ctx, w + '：' + T[r.a] + '与' + T[r.b] + '反应，' + (r.more ? '额外生成 ' : '生成 ') + n * r.mul + ' ' + T[r.out], k);
       if (r.out === 'boom') lit = true;
       if (r.out === 'ice' && o) { m.body.life -= n; step(st, ctx, who(st, s, u) + '的' + o.n + '结冰，失去 ' + n + ' 生命', k); }
       hooks(); if (!o && bag.boom > 0) shakes++;
     } else if (r.kind === 'zap') {
       step(st, ctx, w + '：正电与负电相遇，放电 ' + n + ' 次', k);
       for (let i = 0; i < n && m.organs[oi] === o && !st.over; i++) { ctx.fired.delete(key(s, u, oi)); emit(st, ctx, s, u, oi, 0, true); ctx.fired.delete(key(s, u, oi)); }
+      jolt(st, ctx, s, n);
     } else step(st, ctx, w + (r.b === 'life' ? '受到 ' + n + ' ' + T[r.a] + '，失去 ' + n + ' 生命' : '：' + n + ' ' + T[r.a] + '抵消 ' + n + ' ' + T[r.b]), k);
     if (checkDead(st, ctx, s, u)) return;
   }
@@ -438,6 +450,16 @@ function react(st, ctx, s, u, oi, shook) {
   const lost = life0 - m.body.life;
   if (lost > 0 && m.alive && !st.over && inn(m, 'fury')) { const t = fullest(m, x => x.own.includes('hit') && !frozen(x)); if (t >= 0) { m.organs[t].bag.hit++; step(st, ctx, who(st, s, u) + '的' + m.organs[t].n + ' +1 打击', [key(s, u, t)]); } }
   if (lost > 0 && m.alive && !st.over) m.organs.forEach((x, i) => linesOf(x, 'hurt').forEach(l => run(st, ctx, s, u, i, l)));
+}
+// 余电：放电后敌方前排受到余电，按身上已有的标签各反应一次，不留存，不经过外壳
+function jolt(st, ctx, s, n) {
+  const e = 1 - s, f = front(st, e); if (f < 0 || st.over) return;
+  const m = mon(st, e, f), b = m.body, q = JOLT * n, w = who(st, e, f), k = [key(e, f, -1)];
+  const oil = Math.min(q, b.oil), spore = Math.min(q, b.spore), wet = Math.min(q, m.wall.ice + b.water + b.frost + m.organs.reduce((a, x) => a + (x ? (x.bag.water || 0) + (x.bag.frost || 0) + (x.bag.ice || 0) : 0), 0));
+  const hit = (v, load, t) => { if (!v || !m.alive || st.over) return; step(st, ctx, '余电：' + w + t, k); put(st, ctx, e, f, -1, load); };
+  hit(oil, { fire: oil }, '的油脂被点燃，生成 ' + oil + ' 火焰');
+  hit(spore, { spore }, '的孢子 +' + spore);
+  hit(wet, { hit: 2 * wet }, '身上有水分、寒气或冰，受到 ' + 2 * wet + ' 打击');
 }
 // 燃烧蔓延：一处发生爆炸后，相邻容器里有油脂的各得 1 层火焰。器官与身体相邻，身体与前后队友的身体相邻
 function spread(st, ctx, s, u, oi) {
@@ -458,6 +480,7 @@ function enter(st, ctx, s, u, load, bounced) {
   step(st, ctx, who(st, s, u) + '受到 ' + fmt(load), [key(s, u, -1)]);
   if (load.fire > 0 && inn(m, 'wet')) { step(st, ctx, who(st, s, u) + '：' + load.fire + ' 火焰转化为水分，释放给敌方前排', [key(s, u, -1)]); const n = load.fire, f = front(st, 1 - s); load = Object.assign({}, load, { fire: 0 }); if (f >= 0 && !bounced) enter(st, ctx, 1 - s, f, { water: n }, true); if (!m.alive || st.over) return; }
   load = Object.assign(bag0(), load); let splash = 0;
+  if (load.hit > 0 && m.wall.ice > 0) { const a = Math.min(load.hit, m.wall.ice); m.wall.ice -= a; load.hit += SHATTER * a; step(st, ctx, '碎冰：' + who(st, s, u) + '外壳的冰 -' + a + '，打击 +' + SHATTER * a, [key(s, u, -1)]); }
   if (!(m.wall.ice > 0) && !bounced && load.hit > 0 && m.wall.thorn > 0 && !sum(m.wall.held)) { const a = Math.min(m.wall.thorn, load.hit), f = front(st, 1 - s); step(st, ctx, who(st, s, u) + '外壳：棘刺反击 ' + a + ' 打击', [key(s, u, -1)]); if (f >= 0) enter(st, ctx, 1 - s, f, { hit: a }, true); if (!m.alive || st.over) return; }
   if (!bounced) m.organs.forEach((x, i) => ALL.forEach(f => { if (load[f] > 0) linesOf(x, 'pass', f).forEach(l => run(st, ctx, s, u, i, l, load)); }));
   if (!m.alive || st.over) return;
@@ -598,5 +621,5 @@ function aiTurn(st, ctx, s, level) {
   }
   endTurn(st, ctx, s);
 }
-if (typeof module !== 'undefined') module.exports = { T, ALL, CAPS, SPORE_N, CYST_MAX, stock, frozen, TIRED, front, newGame, newCtx, startTurn, endTurn, aiTurn, play, targets, score, make, mk, spec, START, BASE, OUT, ADD, CARDS, MONS, genTeam, isElite, CAT, SEALS, KIND, RAR, ROUTES, CARD_ROUTE, routeOf, mainRoute, routeCard, rollCat, catSpec, sealOk, sealCost, PRIZE_CARD, COST, CARD_COST, HAND };
+if (typeof module !== 'undefined') module.exports = { T, ALL, CAPS, SHATTER, JOLT, SPORE_N, CYST_MAX, stock, frozen, TIRED, front, newGame, newCtx, startTurn, endTurn, aiTurn, play, targets, score, make, mk, spec, START, BASE, OUT, ADD, CARDS, MONS, genTeam, isElite, CAT, SEALS, KIND, RAR, ROUTES, CARD_ROUTE, routeOf, mainRoute, routeCard, rollCat, catSpec, sealOk, sealCost, PRIZE_CARD, COST, CARD_COST, HAND };
 
