@@ -18,6 +18,7 @@ if (!file || !cmd) { console.log(`用法：node cli.js <存档> <命令>
 掉落：take <器官号> <牌号> [刻印号]（器官和牌各选一件，不要的写 -；精英战多一组刻印） / redrop（花魔素刷新）
 招魔物：recruit <号>`); process.exit(0); }
 let S = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : null;
+if (S && S.run) { const ok = c => CARDS[c]; S.run.deck = S.run.deck.filter(ok); if (S.run.shop) S.run.shop.cards = S.run.shop.cards.filter(ok); }
 const save = () => fs.writeFileSync(file, JSON.stringify(S));
 const pick = x => x[Math.floor(Math.random() * x.length)];
 const inn = add => add && add.length ? add.map(x => '「' + ADD[x].n + '」' + ADD[x].txt).join('；') : '无';
@@ -40,7 +41,7 @@ function rollDrop() {
   const r = S.run, w = r.wave, os = [], cs = [], ss = [];
   const mr = L.mainRoute(r), inR = c => L.routeOf(c) === mr;
   while (os.length < 3) os.push(rollCat(Math.random, os.length === 0 ? inR : os.length === 1 ? (r.foe.drop !== 'seal' ? r.foe.drop : inR) : null, w, S.meta.best, os.map(c => c.name)));
-  cs.push(L.routeCard(Math.random, mr, cs) || anyCard(cs)); cs.push(L.routeCard(Math.random, mr, cs, true) || anyCard(cs)); cs.push(anyCard(cs));
+  cs.push(L.routeCard(Math.random, mr, cs, false, true) || anyCard(cs)); cs.push(L.routeCard(Math.random, mr, cs, true, true) || anyCard(cs)); cs.push(anyCard(cs));
   if (r.foe.elite) while (ss.length < 3) { const x = pick(SEALS); if (!ss.includes(x)) ss.push(x); }
   r.drop = { organ: os, card: cs, seal: ss };
 }
@@ -62,6 +63,7 @@ function show() {
     console.log(`== 第 ${r.wave} 波　第 ${st.turn} 回合　还能出 ${st.sides[0].maxPlays - st.sides[0].plays} 张 ==\n对方（打向对方的东西默认落在最前面还活着的那只）：`);
     console.log(st.sides[1].mons.map((m, u) => monTxt(m, u, st.sides[1].mons.length, f.units[u].innate)).join('') + `  对方手牌（每回合出 ${f.plays} 张）：${st.sides[1].hand.map(c => ({ go: '挥砍', armor: '格挡' })[c] || CARDS[c].n).join('、') || '无'}\n\n我方：`);
     console.log(st.sides[0].mons.map((m, u) => monTxt(m, u, st.sides[0].mons.length, MONS[r.units[u].mon].add)).join(''));
+    if (st.sides[0].flow) console.log('本回合生效：' + CARDS.flow.n);
     console.log('手牌：' + st.sides[0].hand.map((c, i) => `[${i}] ${CARDS[c].n}（${CARDS[c].txt}）`).join('　'));
     return;
   }
@@ -96,12 +98,12 @@ function after() {
   S.log = (S.log || []).concat([{ wave: r.wave, over: st.over, turn: st.turn, foe: r.foe.name }]);
   if (st.over === 'win') {
     console.log('>> 赢了');
-    r.units.forEach((x, u) => { const now = st.sides[0].mons[u].organs.filter(o => !o || !o.innate); x.organs = x.organs.map((old, i) => now[i] && !now[i].temp ? spec(now[i]) : old); }); r.gold += r.foe.gold; r.kills += r.foe.units.length;
+    L.restore(st, 0); r.units.forEach((x, u) => { const now = st.sides[0].mons[u].organs.filter(o => !o || !o.innate); x.organs = x.organs.map((old, i) => now[i] && !now[i].temp ? spec(now[i]) : old); }); r.gold += r.foe.gold; r.kills += r.foe.units.length;
     S.meta.best = Math.max(S.meta.best, r.wave); rollDrop(); S.phase = 'drop';
   } else { console.log('>> 全队倒下'); S.phase = 'over'; }
 }
 if (cmd === 'rules') {
-  console.log(`一局：每波两队冒险者选一队打。打赢后器官三选一、牌三选一，各选一件；精英另掉刻印三选一。第 5、10、15 波是精英队，带克制能力；打完第 5、10 波各招一只魔物。每三波和精英战之前开一次商店。第 15 波是勇者小队，击退算通关，之后无尽。全队倒下这一局结束。
+  console.log(`一局：每波两队冒险者选一队打。打赢后器官三选一、牌三选一，各选一件（只增加标签的牌战后不掉落，在商店买）；精英另掉刻印三选一。第 5、10、15 波是精英队，带克制能力；打完第 5、10 波各招一只魔物。每三波和精英战之前开一次商店。第 15 波是勇者小队，击退算通关，之后无尽。全队倒下这一局结束。
 小队：双方各有一队，从前到后站位。释放的目标默认是敌方前排。一只倒下后，身体内的标签移入后一名队友。全队共用一副牌，牌只能用在我方的器官、身体或外壳上。
 共同规则：器官每回合生成标签，存满时释放，每回合自动释放 1 次。器官只释放自己生成的那种标签，别的标签留在器官内（储囊、菌囊释放全部）。
 跨路线反应（同一个容器内相遇，双方都适用）：引燃＝余烬遇打击，每对转化为 2 火焰，余烬保留，每次结算只反应一轮。焚菌＝火焰遇孢子，每对转化为 2 余烬。滋长＝水分遇孢子，每对转化为 3 孢子。碎冰＝打击击中外壳的冰，每消耗 1 层冰，打击 +${L.SHATTER}。扩散＝身体内有孢子时受到打击，一名队友获得等量孢子，最多为孢子层数。余电＝每次放电对敌方前排施加 ${L.JOLT} 层余电，不留存：每层使 1 层油脂生成 1 层火焰，使 1 层孢子翻倍，对方有水分、寒气或冰时造成 2 层打击。
@@ -109,7 +111,7 @@ if (cmd === 'rules') {
 燃烧：火焰进入身体，每层失去 1 生命。火焰遇油脂，每对转化为 2 爆炸。爆炸在身体内每层失去 1 生命，并击破层数最多的器官；在器官内击破该器官（器官内全部标签移入身体，下回合停用）。蔓延：一处发生爆炸后，相邻容器内有油脂的各获得 1 层火焰（器官与所在身体相邻，身体与前后队友的身体相邻）。余烬在身体内回合结束时每层失去 1 生命，随后减半；余烬遇油脂每对转化为 2 爆炸，余烬保留，每次结算只反应一轮。油甲是外壳上的油脂：抵消打击并向敌方前排施加等量油脂；遇火焰每对转化为 2 爆炸。油脂、余烬不受护甲阻挡。
 冻结：寒气使所在器官每回合少生成 1 层（不按层数叠加）。器官内生成冰时，每层失去 1 生命。水分单独无效果。寒气遇水分，每对转化为 1 冰。冰在器官内＝冻结（不生成、不释放、器官内不反应）；冰在外壳上＝外壳无效，受到的标签直接进入身体；器官内的冰遇火焰每对转化为 1 水分。寒气、水分进入身体时移入层数最多且没有冰的器官；器官都为空时留在身体内，在身体内生成的冰移到外壳。回合结束寒气、水分各减 1 层，冰减少一半（向上取整），器官自己生成的不减少。
 传导：正电回合结束时移入右侧器官（最右侧时移入前一名队友最左侧的器官），负电向左，最左侧时移入后一名队友。正电与负电在同一个器官相遇时放电：该器官立即释放一半存量（向上取整），存量不减少，相遇的正电和负电消耗。空器官内不放电，电荷继续移动。先移正电再移负电。放电不占每回合的自动释放。
-增殖：孢子在身体内回合结束时每 2 层失去 1 生命，随后减少一半（向上取整）。菌床的孢子生成在自己身体内。养分在身体内回合结束时每层回复 1 生命。身体内每 1 层孢子和 1 层养分长出 1 个菌囊（临时器官，每回合 +1 孢子，存满 3 层时释放，最多 ${L.CYST_MAX} 个，战斗结束消失）。
+增殖：孢子在身体内回合结束时每 2 层失去 1 生命，随后减少一半（向上取整）。菌床的孢子生成在自己身体内。养分在身体内回合结束时每层回复 1 生命。身体内每 1 层孢子和 1 层养分长出 1 个菌囊（临时器官，每回合 +1 孢子，存满 3 层时释放，最多 ${L.CYST_MAX} 个，战斗结束消失）。寄生：敌方释放来的养分长成的菌囊，或移植来的菌囊，每回合使宿主失去 2 生命，存满时释放给宿主的后一名队友，没有队友时移入宿主身体。
 甲壳：黏膜在外壳上，每层拦下 1 层受到的任意标签，拦下的标签留在外壳上。棘刺在回合开始时每层把 1 层拦下的标签反弹给敌方前排；没有拦下的标签时，受到打击则反击等量打击，最多为棘刺层数，棘刺不消耗。
 外壳上限：护甲 ${L.CAPS.armor}，油甲 ${L.CAPS.grease}，黏膜 ${L.CAPS.film}，棘刺 ${L.CAPS.thorn}。每回合抽 4 张。第 ${L.TIRED} 回合起双方前排每回合失去生命，我方先结算。
 器官图鉴：` + CAT.map(c => c.name + '（' + RAR[c.rar] + '）=' + mk(catSpec(c)).txt + (c.lock ? '〔打到第 ' + c.lock + ' 波后解锁〕' : '')).join(' ') + `
@@ -157,7 +159,7 @@ else if (S.phase === 'fight' && (cmd === 'try' || cmd === 'play')) {
   else if (cmd === 'unseal') { const U = r.units[n[0]], o = slotOk(U, n[1]) && U.organs[n[1]]; if (o && o.add && o.add.length) { r.seals.push(o.add[0]); o.add = []; } else console.log('写法：unseal <魔物号> <器官位>'); }
   else if (cmd === 'install') { const U = r.units[n[1]]; if (r.bag[n[0]] && slotOk(U, n[2])) { const old = U.organs[n[2]]; U.organs[n[2]] = r.bag.splice(n[0], 1)[0]; if (old) r.bag.push(old); } else console.log('写法：install <仓库号> <魔物号> <器官位>'); }
   else if (cmd === 'remove') { const U = r.units[n[0]]; if (slotOk(U, n[1]) && U.organs[n[1]]) { r.bag.push(U.organs[n[1]]); U.organs[n[1]] = null; } else console.log('写法：remove <魔物号> <器官位>'); }
-  else if (cmd === 'up') { const U = r.units[n[0]], o = slotOk(U, n[1]) && U.organs[n[1]]; if (!o) console.log('写法：up <魔物号> <器官位>'); else if ((o.lv || 0) >= COST.maxLv) console.log('已强化到最高'); else if (!BASE[o.base].lines.length && !BASE[o.base].cap) console.log('这个器官不能强化'); else if (pay(COST.up)) o.lv = (o.lv || 0) + 1; }
+  else if (cmd === 'up') { const U = r.units[n[0]], o = slotOk(U, n[1]) && U.organs[n[1]]; if (!o) console.log('写法：up <魔物号> <器官位>'); else if ((o.lv || 0) >= COST.maxLv) console.log('已强化到最高'); else if (!L.canUp(o.base).gen && !L.canUp(o.base).cap) console.log('这个器官不能强化'); else if (pay(COST.up)) o.lv = (o.lv || 0) + 1; }
   else if (cmd === 'sell') { if (need()) { const o = r.bag[n[0]]; if (!o) console.log('写法：sell <仓库号>'); else { r.bag.splice(n[0], 1); r.gold += Math.max(1, Math.floor(mk(o).cost / 2)); if (o.add && o.add.length) r.seals.push(o.add[0]); } } }
   else if (cmd === 'card') { if (need()) { const c = r.shop.cards[n[0]]; if (c && pay(CARD_COST[c])) { r.deck.push(c); r.shop.cards.splice(n[0], 1); } } }
   else if (cmd === 'cut') { if (need()) { const x = r.deck.findIndex(c => CARDS[c].n === a[0]); if (x < 0) console.log('牌堆里没有这张牌'); else if (r.deck.length <= COST.minDeck) console.log('牌堆不能再少了'); else if (pay(r.cutCost)) { r.deck.splice(x, 1); r.cutCost++; } } }

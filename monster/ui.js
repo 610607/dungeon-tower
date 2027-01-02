@@ -38,7 +38,7 @@ if (typeof document !== 'undefined') (function () {
     const w = run.wave, os = [], cs = [], ss = [];
     const mr = mainRoute(run), inR = c => routeOf(c) === mr;      // 第一件主路线，第二件按这队冒险者，第三件随机
     while (os.length < 3) os.push(rollCat(Math.random, os.length === 0 ? inR : os.length === 1 ? (foe.drop !== 'seal' ? foe.drop : inR) : null, w, meta.best, solo().concat(os.map(c => c.name))));
-    cs.push(routeCard(Math.random, mr, cs) || anyCard(cs)); cs.push(routeCard(Math.random, mr, cs, true) || anyCard(cs)); cs.push(anyCard(cs));
+    cs.push(routeCard(Math.random, mr, cs, false, true) || anyCard(cs)); cs.push(routeCard(Math.random, mr, cs, true, true) || anyCard(cs)); cs.push(anyCard(cs));
     if (foe.elite) { const pool = sealPool(); while (ss.length < Math.min(3, pool.length)) { const x = pick(pool); if (!ss.includes(x)) ss.push(x); } }
     run.drop = { organ: os, card: cs, seal: ss, pick: {} };
   }
@@ -58,7 +58,8 @@ if (typeof document !== 'undefined') (function () {
     toTend();
   }
   function won() {
-    run.units.forEach((x, u) => { const now = st.sides[0].mons[u].organs.filter(o => !o || !o.innate); x.organs = x.organs.map((old, i) => now[i] ? spec(now[i]) : old); });
+    restore(st, 0);
+    run.units.forEach((x, u) => { const now = st.sides[0].mons[u].organs.filter(o => !o || !o.innate); x.organs = x.organs.map((old, i) => now[i] && !now[i].temp ? spec(now[i]) : old); });
     run.gold += foe.gold; run.kills += foe.units.length; run.log.push(foe.name);
     if (run.wave === 15) { meta.clears++; meta.asc = Math.max(meta.asc, run.asc + 1); }
     run.best0 = run.best0 === undefined ? meta.best : run.best0; meta.best = Math.max(meta.best, run.wave); saveMeta();
@@ -128,12 +129,13 @@ if (typeof document !== 'undefined') (function () {
     h += '<h4>增殖</h4>' + tb([
       row(g('spore'), '身体内回合结束时每 2 层失去 1 ' + g('life') + '，随后减少一半（向上取整）'),
       row(g('food'), '身体内回合结束时每层回复 1 ' + g('life')),
-      row(g('spore') + ' + ' + g('food'), '身体内每 1 层孢子和 1 层养分长出 1 个<b>菌囊</b>，最多 ' + CYST_MAX + ' 个')]);
+      row(g('spore') + ' + ' + g('food'), '身体内每 1 层孢子和 1 层养分长出 1 个<b>菌囊</b>，最多 ' + CYST_MAX + ' 个'),
+      row('寄生', '敌方释放来的' + g('food') + '长成的菌囊，或移植来的菌囊，寄生在宿主身上：每回合使宿主失去 2 ' + g('life') + '，存满时释放给宿主的后一名队友，没有队友时移入宿主身体')]);
     h += '<h4>甲壳</h4>' + tb([
       row(g('film'), '外壳上每层<b>拦下</b> 1 层受到的任意标签，拦下的标签留在外壳上'),
       row(g('thorn'), '回合开始时每层将 1 层拦下的标签反弹给敌方前排。没有拦下的标签时，受到' + g('hit') + '则反击等量打击，最多为棘刺层数，棘刺不消耗')]);
     h += '<h4>术语</h4><p><b>释放</b>　将器官内自己生成的标签施加给敌方前排。存满时自动释放，每回合 1 次。</p><p><b>击破</b>　器官内的全部标签移入身体，该器官下回合停用。身体内产生爆炸时，击破层数最多的器官。</p><p><b>菌囊</b>　临时器官，每回合 +1 孢子，存满 3 层时释放。战斗结束消失。</p><p><b>囊泡</b>　封存标签，留在身体内，到时破裂。</p><p><b>刻印</b>　为器官附加一项能力。每个器官 1 个，可卸下。器官停用或冻结时，刻印无效。</p><p><b>固有</b>　魔物自带的能力，效果与同名刻印相同，不会失效。</p><p><b>消耗</b>　打出后，本场战斗内移除。</p><p><b>穿透</b>　不经过外壳，也不触发“受到某标签时”的能力。</p>';
-    h += '<h4>其他</h4><p>魔物倒下时，体内的标签移入后一名队友。</p><p>外壳上限：' + CAPS.armor + ' 护甲，' + CAPS.grease + ' 油甲，' + CAPS.film + ' 黏膜，' + CAPS.thorn + ' 棘刺。</p><p>久战力竭：第 ' + TIRED + ' 回合起，双方前排每回合失去生命，逐回合增加，我方先结算。</p><p>结算顺序：回合开始时器官从左到右生效，回合结束时结算余烬。</p><p>战斗胜利后，被敌方夺取的器官归还。</p>';
+    h += '<h4>其他</h4><p>魔物倒下时，体内的标签移入后一名队友。</p><p>外壳上限：' + CAPS.armor + ' 护甲，' + CAPS.grease + ' 油甲，' + CAPS.film + ' 黏膜，' + CAPS.thorn + ' 棘刺。</p><p>久战力竭：第 ' + TIRED + ' 回合起，双方前排每回合失去生命，逐回合增加，我方先结算。</p><p>结算顺序：回合开始时器官从左到右生效，回合结束时结算余烬。</p><p>战斗胜利后，被敌方夺取的器官归还，调换过的器官回到原位。</p><p>只增加标签的牌在开局牌堆和商店获得，战斗后不掉落。</p>';
     return h + '<div class="bt"><button data-a="dex">' + (showDex ? '收起图鉴' : '图鉴') + '</button></div>' + (showDex ? dexHtml() : '') + '</div>';
   }
   function dexHtml() {
@@ -164,8 +166,8 @@ if (typeof document !== 'undefined') (function () {
         (x.organs.length < COST.maxSlots ? '<button data-a="slot" data-u="' + u + '"' + (run.gold < COST.slot ? ' disabled' : '') + '>器官位 +1　' + COST.slot + ' 魔素</button>' : '') + '</div>';
     });
     if (S.kind === 'own') {
-      const o = run.units[S.u].organs[S.oi], d = mk(o), base = { gen: BASE[o.base].lines.length, cap: d.cap };
-      h += '<div class="panel"><h4>' + d.n + '</h4>' + (!base.gen && !base.cap ? '' : (o.lv || 0) < COST.maxLv ? btn('up', '', '强化', (base.gen ? '每回合生成 +1' : '') + (base.gen && base.cap ? '，' : '') + (base.cap ? '容量 +2' : ''), COST.up) : '<p>已强化到最高</p>') +
+      const o = run.units[S.u].organs[S.oi], d = mk(o), base = canUp(o.base);
+      h += '<div class="panel"><h4>' + d.n + '</h4>' + (!base.gen && !base.cap ? '' : (o.lv || 0) < COST.maxLv ? btn('up', '', '强化', (base.gen ? '生成 +1' : '') + (base.gen && base.cap ? '，' : '') + (base.cap ? '容量 +2' : ''), COST.up) : '<p>已强化到最高</p>') +
         (o.add && o.add.length ? btn('unseal', '', '卸下刻印', ADD[o.add[0]].n, 0) : '') + btn('rm', '', '卸下', '存入仓库', 0) + '</div>';
     }
     h += '<div class="panel"><h4>仓库</h4>' + (run.bag.length || run.seals.length ? '' : '<p>空</p>');
@@ -215,7 +217,7 @@ if (typeof document !== 'undefined') (function () {
       const eh = st.sides[1].hand, ef = mons[1].findIndex(m => m.alive), aim = tgs.some(t => t[1] === -2), tag = (a, u) => posTag(a.length, u);
       for (let u = mons[1].length - 1; u >= 0; u--) h += monHtml(1, u, mons[1][u], aim && u === ef ? [[u, -1]] : [], mons[1][u].name, -9, innTxt(f.units[u].innate), tag(mons[1], u));
       h += '<div class="ehand">' + (eh.length ? '敌方手牌（每回合出 ' + st.sides[1].maxPlays + ' 张）：' + eh.map(c => '<span>' + cardName(c, 1) + '</span>').join('') : '敌方不出牌') + '</div>' +
-        '<div class="field">↑ 敌方　　我方 ↓</div>';
+        '<div class="field">↑ 敌方　　我方 ↓' + (st.sides[0].flow ? '　' + cardName('flow') + '生效中' : '') + '</div>';
       mons[0].forEach((m, u) => h += monHtml(0, u, m, tgs.filter(t => t[1] > -2), m.name, -9, innTxt(MONS[run.units[u].mon].add), tag(mons[0], u)));
       if (st.over && !busy) h += st.over === 'win' ? '<button class="opt main" data-a="next"><b>胜利，获得 ' + f.gold + ' 魔素</b></button>' : '<button class="opt main" data-a="lost"><b>全员倒下，查看结算</b></button>';
     }
@@ -314,5 +316,5 @@ if (typeof document !== 'undefined') (function () {
   });
   window.__lab = { get st() { return st; }, get busy() { return busy; }, get phase() { return phase; }, get run() { return run; }, get foe() { return foe; }, get meta() { return meta; } };
   newRun();
-  try { const r = JSON.parse(localStorage.getItem('ml-run2') || 'null'); if (r && r.units && r.offer) { run = r; phase = 'tend'; note = '已恢复上次的进度。'; render(); } } catch (e) {}
+  try { const r = JSON.parse(localStorage.getItem('ml-run2') || 'null'); if (r && r.units && r.offer) { const ok = c => CARDS[c]; r.deck = r.deck.filter(ok); if (r.shop) r.shop.cards = r.shop.cards.filter(ok); run = r; phase = 'tend'; note = '已恢复上次的进度。'; render(); } } catch (e) {}
 })();

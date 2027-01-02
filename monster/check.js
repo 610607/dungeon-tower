@@ -61,6 +61,25 @@ for (const [gear, want] of [['hammer', '0-1'], ['knife', '1-0']]) {
 { let f; while (!f || !f.units[0].organs.some(o => o && o.base === 'rodn')) f = L.genTeam(6, rand, 0);
   const st = L.newGame(1, [{ units: [{ name: '靶', life: 99, innate: [], organs: [null] }], deck: [], plays: 0 }, f]); let hit = false;
   for (let t = 0; t < 2; t++) { const c = L.newCtx(true); L.startTurn(st, c, 1); L.endTurn(st, c, 1); hit = hit || c.steps.some(x => x.t.includes('大剑') && x.t.includes('放电')); } if (!hit) note('雷法队没有放电', f.name); }
+// 流派的器官和牌：固定局面，读数不对就报
+{ const U = (n, o, life = 60) => ({ name: n, life, innate: [], organs: o.map(b => b ? { base: b, add: [] } : null) }), N0 = () => L.newCtx(false);
+  const go = (mine, foe, card, at, pre, T = 0) => { const st = L.newGame(1, [{ units: mine, deck: card ? [card] : [], plays: 9 }, { units: foe, deck: [], plays: 0 }]); if (pre) pre(st); L.startTurn(st, N0(), 0); if (card) L.play(st, N0(), 0, 0, ...at); for (let t = 0; t < T; t++) { L.endTurn(st, N0(), 0); L.startTurn(st, N0(), 1); L.endTurn(st, N0(), 1); L.startTurn(st, N0(), 0); } inv(st, '流派'); return st; };
+  const is = (n, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) note('流派规则不对', n + '：' + JSON.stringify(got) + '，应为 ' + JSON.stringify(want)); };
+  const org = (st, s, u, i) => st.sides[s].mons[u].organs[i], life = (st, s, u) => st.sides[s].mons[u].body.life, foe = [U('靶前', ['node', null]), U('靶后', ['node', null])];
+  let st = go([U('甲', ['forge'])], foe, 'fire', [0, 0], null); is('熔炉腺', [org(st, 0, 0, 0).off, life(st, 1, 0), life(st, 0, 0)], [0, 56, 57]);
+  st = go([U('甲', ['cellar'])], foe, 'thaw', [0, 0], st => { org(st, 0, 0, 0).bag.ice = 6; org(st, 0, 0, 0).bag.hit = 5; }); is('冰窖囊', life(st, 1, 0), 53);
+  st = go([U('甲', ['node', 'rod', 'node'])], foe, 'pos', [0, 1], null, 1); is('避雷骨', org(st, 0, 0, 1).bag.pos, 1);
+  st = go([U('甲', ['anode', 'coil', 'coil'])], foe, 'flow', [0, -1], null, 1); is('线圈骨、增流', [org(st, 0, 0, 1).bag.hit, org(st, 0, 0, 2).bag.hit], [1, 1]);
+  st = go([U('甲', ['horn'])], [U('靶', ['great'])], null, null, st => { st.sides[0].mons[0].wall.armor = 8; }, 3); is('撞角', [life(st, 1, 0), life(st, 0, 0)], [54, 60]);
+  st = go([U('甲', ['flail', 'spike', 'spike'])], foe, 'chain', [0, 1], null); is('连枷骨、连发', [org(st, 0, 0, 0).bag.hit, life(st, 1, 0)], [2, 58]);
+  st = go([U('甲', ['jaw'])], [U('靶', ['spike'])], 'quake', [0, -1], st => { org(st, 1, 0, 0).bag.hit = 1; }); is('碎颚', org(st, 0, 0, 0).bag.hit, 4);
+  st = go([U('甲', ['cold', 'frost1'])], [U('靶', ['spike'])], null, null, st => { org(st, 1, 0, 0).bag.water = 2; }); is('寒核', org(st, 1, 0, 0).bag.ice, 2);
+  st = go([U('甲', ['node'])], [U('靶', ['spike'])], 'chill', [0, -1], st => { org(st, 1, 0, 0).bag.frost = 2; }); is('寒潮', [org(st, 1, 0, 0).bag.ice, life(st, 1, 0)], [2, 58]);
+  st = go([U('甲', ['blast', 'spike'])], foe, 'go', [0, 1], st => { st.sides[1].mons[0].body.spore = 3; org(st, 0, 0, 1).bag.hit = 1; }); is('爆孢骨', st.sides[1].mons[1].body.spore, 4);
+  st = go([U('甲', ['bellow'])], foe, null, null, st => { st.sides[1].mons[0].body.ember = st.sides[1].mons[1].body.ember = 8; }, 1); is('风箱骨', st.sides[1].mons.map(m => m.body.ember), [6, 4]);
+  st = go([U('甲', ['bed', 'food', 'mother'])], foe, 'graft', [0, 3], null, 3); is('移植', [org(st, 1, 0, 2).para, life(st, 1, 0), st.sides[1].mons[1].body.spore > 0], [true, 54, true]);
+  st = go([U('前', ['spike', 'node']), U('后', ['anode', 'oil'])], foe, 'shift', [1, 1], null); is('调换', org(st, 0, 0, 0).base, 'oil'); L.restore(st, 0); is('调换复原', [org(st, 0, 0, 0).base, org(st, 0, 1, 1).base], ['spike', 'oil']);
+}
 for (let i = 0; i < N; i++) fight(1 + Math.floor(rand() * 15), ['idle', 'random', 'greedy'][i % 3], stat);
 console.log('场数', N, ' 结束标记样例', stat.overShape);
 console.log('\n== 不变量和僵局 =='); if (!Object.keys(bad).length) console.log('全部通过'); for (const [k, v] of Object.entries(bad)) console.log(k, '×' + v.n, '\n   ' + v.eg.join('\n   '));
