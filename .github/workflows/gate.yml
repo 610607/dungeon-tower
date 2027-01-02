@@ -1,0 +1,26 @@
+# 合并请求关卡：关联 issue，写了级别、全局、实测，中级和大级有开工记录（AGENTS.md“怎么做一件活”）。
+# 单独一个文件：改说明（edited）时只重跑这一项。
+name: gate
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test playtest/gate.test.js
+      - run: node playtest/gate.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
