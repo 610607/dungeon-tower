@@ -1,0 +1,14 @@
+{
+  "name": "monster-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "DBG=1 DEV=1 node build.mjs src/main.js out/dev.html",
+    "test": "node tests/run.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}

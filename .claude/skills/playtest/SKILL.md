@@ -11,7 +11,7 @@ description: 做完能玩的网页版、交给设计者之前用：让 Sonnet �
 
 现在的主线。大级的改动必须跑，中级由做的人自己按玩家的操作玩一遍。
 
-1. 拿到这次要交的网页：美术版按项目文件夹 `art-restyle/README.md` 打包。不带参数打开的是对外试玩版 `monster/demo/`，可能比 `main` 旧。
+1. 拿到这次要交的网页：美术版按 `monster/web/README.md` 打包。不带参数打开的是对外试玩版 `monster/demo/`，可能比 `main` 旧。
 2. 每个玩家起一个 `node monster/play-server.js <端口> <输出目录> phone|desktop <网页>`，接口写在文件开头。人设、模型、人数照下面 tower 的第 3、4 步。
 3. 打完第 1、3、5 波各答一次，答案交 `/answer`：
    - 上一回合出了哪张牌，为什么？当时还有哪些牌值得出？

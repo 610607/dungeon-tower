@@ -1,0 +1,3 @@
+// 每种魔物和冒险者各摆一次，全展开带器官
+await ev(async()=>{const{G,B}=api,C=KK.CAT;G.meta.best=15;let z=3;const R=n=>{z=(z*16807)%2147483647;return z%n};window.GO=async i=>{G.newRun();G.pickMon(i);const o=G.run.units[0].organs;while(o.length<5)o.push(null);G.run.units[0].organs=o.map(()=>{const c=G.catSpec(C[R(C.length)]);const sl=KK.SEALS[R(KK.SEALS.length)];if(KK.sealOk(c,sl))c.add=[sl];return c});G.run.wave=12;G.run.offer=[KK.genTeam(12,Math.random,0)];B.battle(G.fight(0),()=>{});await api.step(2600);api.frame()}})
+for(let i=+process.env.A;i<+process.env.Z;i++){await ev(i=>GO(i),i);await shot('out/shots/g'+i+'.png')}

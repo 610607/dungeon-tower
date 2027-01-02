@@ -1,0 +1,1 @@
+await p.waitForTimeout(1500);await ev(()=>dev.enter('empty'));await p.waitForTimeout(1500);await ev(()=>{dev.edit(()=>{const S=dev.st.sides;S[0].mons.push(JSON.parse(JSON.stringify({...S[0].mons[0],id:null,name:'史莱姆'})));S[1].mons[0].name='盾卫'})});await p.click('#devb');await p.waitForTimeout(2500);await shot('out/shots/dev.png')

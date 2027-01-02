@@ -1,0 +1,7 @@
+import {createRequire} from 'node:module';const A=createRequire(import.meta.url)('../../logic.js');const B=await import('../out/core_pure.mjs')
+let s=5;const rn=()=>(s=(s*16807)%2147483647)/2147483647;let bad=0,ops=0,ev=0
+for(let g=0;g<400;g++){const w=1+(rn()*14|0),mk=()=>({deck:A.PRIZE_CARD.slice().sort(()=>rn()-.5).slice(0,12),units:[0,1,2].map(i=>({name:'m'+i,life:30,innate:rn()<.5?[A.MONS[rn()*12|0].add[0]]:[],organs:[0,1,2].map(()=>A.catSpec(A.CAT[rn()*A.CAT.length|0]))}))})
+ const c=[mk(),rn()<.5?{...A.genTeam(w,rn,{vet:rn()<.3})}:mk()];const a=A.newGame(g,JSON.parse(JSON.stringify(c))),b=B.newGame(g,JSON.parse(JSON.stringify(c)));A.startTurn(a,A.newCtx(false),0);B.startTurn(b,B.newCtx(false),0)
+ for(let t=0;t<12&&!a.over;t++){for(let p=0;p<7&&!a.over;p++){const H=a.sides[0].hand,hi=rn()*H.length|0;if(!H.length)break;const T=A.targets(a,0,H[hi]);const T2=B.targets(b,0,H[hi]);if(JSON.stringify(T)!==JSON.stringify(T2))bad++;if(!T.length)continue;const[u,o]=T[rn()*T.length|0];const x=B.newCtx(false);x.ev=[];x.snap=1;A.play(a,A.newCtx(false),0,hi,u,o);B.play(b,x,0,hi,u,o);ev+=x.ev.length;ops++;if(JSON.stringify(a)!==JSON.stringify(b))bad++}
+  if(a.over)break;const X=B.newCtx(false);X.ev=[];X.snap=1;const Y=A.newCtx(false);A.endTurn(a,Y,0);B.endTurn(b,X,0);A.aiTurn(a,A.newCtx(false),1,1);const Z=B.newCtx(false);Z.ev=[];B.aiTurn(b,Z,1,1);if(!a.over){a.turn++;b.turn++;A.startTurn(a,A.newCtx(false),0);B.startTurn(b,B.newCtx(false),0)}ops++;if(JSON.stringify(a)!==JSON.stringify(b))bad++}}
+console.log({bad,ops,ev});process.exit(bad||!ops?1:0)

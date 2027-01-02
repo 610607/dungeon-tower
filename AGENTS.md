@@ -35,11 +35,12 @@
 - **在自己的分支上做，开合并请求**，不直接推 `main`。说明照 `.github/pull_request_template.md` 填，`gate` 检查会核对。一个合并请求只做一个 issue 的事，顺手看到的另开 issue。
 - **检查全部跑完并通过才合**（项目说明里的合并授权）；结果明显偏离预期或涉及设计决定时先问设计者。
 - **截图、画稿、草图、买来的素材不进仓库**，放项目文件夹。
+- **换主线时同一天做完四件事**：改本文件的主线，旧主线的 issue 标“搁置”，更新项目记忆索引，换试玩页链接。
 - 改 tower 的玩法先改策划案（`docs/design/README.md`）；改 tower 的布局先对照[界面和操作的规矩](docs/design/39-ui-patterns.md)和[牌桌与仓库](docs/design/30-table.md)。
 
 ## 目录
 
-- `monster/`：魔物培育。规则只有 `logic.js`，整局流程只有 `run.js`，美术版和命令行共用，见 `monster/README.md`。美术版源码在项目文件夹 `art-restyle/`。以下都是 tower 的。
+- `monster/`：魔物培育。规则只有 `logic.js`，整局流程只有 `run.js`，美术版和命令行共用，见 `monster/README.md`。美术版在 `monster/web/`，见它的 README。以下都是 tower 的。
 - `content/tables/*.csv`：**数的源头**（设计者 2026-12-14：改表重编就能改平衡）。调数只改这里，`python3 content/tables.py push` 或打包时写回 `content/tower.json`；说明在 `content/tables/README.md`。
 - `content/tower.json`：内容和结构（有哪些道具、哪些句子）。里面的数由数值表写出来，不直接改数；加了新东西、新句子以后跑 `python3 content/tables.py pull` 重出表。
 - `locales/zh.json`：玩家看得到的文字。代码里不写死文字，文字里不写死数字。
@@ -76,15 +77,14 @@ node playtest/ui-perf.js     # 流畅度预算（CPU 降速 4 倍：帧率、主
 node playtest/kit-check.js   # 部件库（web/kit）和老函数画出来一致，预览页 ?kit 打得开
 node playtest/table-suite.js   # 牌桌在浏览器里点一遍（自己打包、起服务，约 7 分钟）；后面跟脚本名只跑那几个
 (cd core && cargo fmt --check && cargo test --profile fast)
-# 改了 monster/ 跑这两条
+# 改了 monster/ 跑这三条
 node monster/check.js 600
 node --test monster/run.test.js   # 整局流程
+(cd monster/web && npm ci && node tests/run.mjs)   # 美术版，要 Playwright，约 1 分钟
 node --test playtest/gate.test.js   # 合并请求关卡
 ```
 
 要装 Rust 和 `rustup target add wasm32-unknown-unknown`：打包和用到 `playtest/core.js` 的测试会先编 WebAssembly（已是最新时很快；`TOWER_NO_BUILD=1` 跳过）。
-
-机器人只用来看曲线（多久开下一区、钱涨多快）。难不难、好不好懂以模型和设计者的试玩为准。
 
 ## 交付
 

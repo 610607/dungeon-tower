@@ -1,0 +1,6 @@
+node_modules/
+out/
+# 构建时从 monster/ 和 asm/ 生成
+src/core.js
+src/run.js
+src/battle.js

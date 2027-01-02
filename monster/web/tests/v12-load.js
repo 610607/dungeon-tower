@@ -1,0 +1,8 @@
+// B.load：连续换三个不同阵容（1 对 1、3 对 3、2 对 1），在演出中途就换；每个打一张牌、结束回合，不报错。再放一个已经打完的局面
+let err=0;p.on('pageerror',()=>err++)
+const r=await ev(async()=>{const out=[],foe=(...n)=>n.map(x=>({name:x[0],organs:x[1]})),L=[{me:[{mon:0,organs:['oil','fire','prick']}],foe:foe(['新兵',['sword']])},{me:[{mon:10,organs:['spike','spike','prick']},{mon:5,organs:['anode','spike','cathode']},{mon:8,organs:['bed','food','spore']}],foe:foe(['盾卫',['shield','sword']],['法师',['torch','flask']],['精锐牧师',['holy','potion']])},{me:[{mon:3,organs:['frost','water']},{mon:1,organs:['thornw','film','spike']}],foe:foe(['勇者',['great','sword','shield']])}]
+ const mid=async()=>{const h=api.hand();for(let i=0;i<h.length;i++){const t=api.targets(api.st,h[i].a)[0];if(t){api.play(i,t);return h[i].n}}}
+ for(const pass of['中途换','打完一回合'])for(const c of L){api.B.load(mkS({...c,hand:['stim','go','shift','move']}));await api.step(100);api.frame();const n=api.hand().length,a=await mid();await api.step(pass==='中途换'?500:0);if(pass!=='中途换'){for(let b=0;api.busy()&&b<80;b++)await api.step(200);api.endTurn();await api.step(300);for(let b=0;api.busy()&&b<200;b++)await api.step(200)}api.frame();out.push(pass+' '+Object.entries(api.UN).filter(([q,U])=>U.root.visible).map(([q,U])=>q+U.kind0).join()+' 手牌'+n+' 打出'+a+' 忙'+api.busy())}
+ const s=mkS(L[0]);s.over='win';s.sides[1].mons[0].alive=false;s.sides[1].mons[0].body.life=0;api.B.load(s);await api.step(500);api.frame();out.push('已结束 忙'+api.busy());
+ const z=mkS(L[2]);api.B.load(z);await api.step(200);api.frame();out.push('再换回 忙'+api.busy()+' 不一致'+api.mism.length);return out})
+console.log(r.join('\n'));console.log('报错',err)

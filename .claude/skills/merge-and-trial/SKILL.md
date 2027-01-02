@@ -31,7 +31,7 @@ description: 合并请求检查跑完以后用：判断能不能合、用白名�
 ## 合完以后
 
 1. 玩家看得到的改动，issue 进“待试玩”，留一句在试玩页哪里能看到。
-2. 重编试玩页，**每次合并都要做**，不留给别人。改了 `monster/` 的：按项目文件夹 `art-restyle/README.md` 从最新 `main` 的规则重编正式版，发布到魔物培育试玩页 <https://claude.ai/artifact/9t71qKGUfhCX5dkqVwKXSN>；对外试玩版 `monster/demo/` 只在设计者要求时换。改了 tower 的：
+2. 重编试玩页，**每次合并都要做**，不留给别人。改了 `monster/` 的：在 `monster/web/` 用最新 `main` 重编正式版（`node build.mjs`，出 `out/main.html`），发布到魔物培育试玩页 <https://claude.ai/artifact/9t71qKGUfhCX5dkqVwKXSN>；对外试玩版 `monster/demo/` 只在设计者要求时换。改了 tower 的：
    1. 在最新 `origin/main` 的干净工作区里跑 `python3 web/build.py --dev`，出 `dist/index.html`（一个文件）。设计者的试玩页带倍速（--dev，设计者 12-13）；给新玩家试玩用不带 `--dev` 的包。
    2. 发布到 tower 试玩页（artifact slug `62558406-9a97-49f7-bca9-97c8a8834feb`）：`dist/index.html` 作 `index.html`。标签写提交号。
    3. 打开看一眼：能开局，控制台没报错。没打开看过的，回报里写“只确认编得出来”。

@@ -16,7 +16,7 @@
 - `play-server.js`：给模型玩家用的网页试玩驱动，用法见 `playtest` skill。
 - `demo/`：对外试玩版的成品（单个网页），合并到 `main` 后由 `.github/workflows/pages.yml` 发布到 https://610607.github.io/dungeon-tower/ 。不在这里手改。玩家存档键 `ml-art-run`、`ml-art-meta` 不改名。
 
-网页只有美术版。源码在项目文件夹 `art-restyle/`，其中 `src/core.js` 和 `src/run.js` 由 `tools/core.mjs` 从这里的 `logic.js`、`run.js` 生成，不手改。用 `monster-demo/pack.mjs` 打包后，整份换掉 `demo/`。最简网页 2027-01-02 停止维护，已删。
+网页只有美术版，源码在 `web/`，见 [web/README.md](web/README.md)。对外试玩版用 `web/tools/pack.mjs` 打包，设计者要求时才换掉 `demo/`。最简网页 2027-01-02 停止维护，已删。
 
 ## 命令
 
