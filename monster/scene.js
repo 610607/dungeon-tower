@@ -1,6 +1,7 @@
 // 局面快照、单步执行和整局操作记录。命令行、机器人、测试共用，开发调试场读写同一份格式（写在 README.md）
 const L = require('./logic.js'), R = require('./run.js');
 const FORMAT = 1;
+const REV = 2;      // 起手牌或结算变了就加一。旧记录不能重放，旧存档照样能继续玩
 const DEED = new Set(Object.keys(R.A));
 // 一种牌现在按规则能选的目标，不筛掉“打出后局面不变”的；筛过的用 L.targets(st, 0, card)
 const spots = (st, card) => L.aims(st, 0, card);
@@ -40,7 +41,7 @@ function play(x, onStep) {
 }
 // ---- 整局 ----
 // G = { opt 开局参数, r 整局, st 战斗（没有时为 null）, ops 全部操作, hist 每场记录 }。操作：['mv', 0, 1, 1, 0] 这样的培育室操作（名字同 run.js 的 A），['fight', 队号]，以及战斗里的一步
-function start(opt) { return { opt, r: R.newRun(opt), st: null, ops: [], hist: [] }; }
+function start(opt) { return { opt, rev: REV, r: R.newRun(opt), st: null, ops: [], hist: [] }; }
 function apply(G, op, rec) {
   const r = G.r; let out = { lines: [] };
   if (Array.isArray(op)) {
@@ -57,10 +58,10 @@ function apply(G, op, rec) {
   }
   return out;
 }
-const record = G => ({ v: FORMAT, rule: R.VER, opt: G.opt, set: G.set, ops: G.ops, final: G.r, st: G.st || undefined });
+const record = G => ({ v: FORMAT, rule: R.VER, rev: G.rev, opt: G.opt, set: G.set, ops: G.ops, final: G.r, st: G.st || undefined });
 // 重放整局，same 表示最终状态和记录的一致
 function replay(x) {
-  if (x.v !== FORMAT || x.rule !== R.VER) throw new Error('记录的版本是 ' + x.v + '/' + x.rule + '，现在是 ' + FORMAT + '/' + R.VER); const G = start(x.opt); let bad = null;
+  if (x.v !== FORMAT || x.rule !== R.VER) throw new Error('记录的版本是 ' + x.v + '/' + x.rule + '，现在是 ' + FORMAT + '/' + R.VER); if (x.rev !== REV) throw new Error('这份记录来自旧规则，不能重放。存档可以继续玩'); const G = start(x.opt); let bad = null;
   x.ops.some((op, i) => { if (apply(G, op)) return false; bad = '第 ' + (i + 1) + ' 步做不成：' + JSON.stringify(op); return true; });
   return { G, error: bad, same: !bad && JSON.stringify(G.r) === JSON.stringify(x.final) && JSON.stringify(G.st || null) === JSON.stringify(x.st || null) };
 }
@@ -83,4 +84,4 @@ function tweak(s) {
   else if (L.BASE[g] && a === 'gen') { const x = L.BASE[g].lines.flatMap(l => l.acts).find(c => c[0] === 'gen' && c[3]); if (!x) fail(); x[3] = num(x[3]); }
   else fail();
 }
-module.exports = { FORMAT, spots, act, dump, load, play, start, apply, record, replay, danger, tweak };
+module.exports = { FORMAT, REV, spots, act, dump, load, play, start, apply, record, replay, danger, tweak };

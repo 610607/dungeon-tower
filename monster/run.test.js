@@ -98,3 +98,4 @@ test('调试场操作：分阶段和整回合一致，注入走正常反应', ()
   for (const a of [{ phase: '无' }, { inject: [1, 5, 'b'], load: { hit: 1 } }, { inject: [1, 0, 9], load: { hit: 1 } }, { inject: [1, 0, 'b'], load: { nosuch: 1 } }]) ok(S.play(Object.assign({}, x, { actions: [a] })).error);
   const G = S.start({ mon: 0, seed: 1 }); S.apply(G, ['fight', 0]); ok(!S.apply(G, put('b', { hit: 99 })), '整局里不能用');
 });
+require('./cards.test.js');      // 材料牌、兴奋、击破保护，也能单独跑

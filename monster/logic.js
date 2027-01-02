@@ -745,9 +745,9 @@ function conduct(st, ctx, s) {
     for (const [k, n] of hit) { if (st.over) return; const [u, i] = seat[k]; if (S[u].alive) linesOf(S[u].organs[i], 'in', tag).forEach(l => run(st, ctx, s, u, i, l, { n })); if (S[u].alive && S[u].organs[i]) react(st, ctx, s, u, i); }
   }
 }
-// 材料牌不能选这个器官或装备的原因，能选时返回 null：dead 已倒下 / empty 空位 / innate 固有能力 / para 寄生 / guard 击破保护 / off 停用
+// 材料牌不能选这个器官或装备的原因，能选时返回 null：none 没有这只 / dead 已倒下 / empty 空位 / innate 固有能力 / para 寄生 / guard 击破保护 / off 停用
 const guarded = (st, t, o) => t === 1 && !!o && o.brk !== undefined && st.turn < o.brk + GUARD;
-function barred(st, t, u, oi) { const m = st.sides[t].mons[u]; if (!m || !m.alive) return 'dead'; if (oi < 0) return null; const o = m.organs[oi]; return !o ? 'empty' : o.innate ? 'innate' : o.para ? 'para' : guarded(st, t, o) ? 'guard' : o.off ? 'off' : null; }
+function barred(st, t, u, oi) { const m = st.sides[t].mons[u]; if (!m) return 'none'; if (!m.alive) return 'dead'; if (oi < 0) return null; const o = m.organs[oi]; return !o ? 'empty' : o.innate ? 'innate' : o.para ? 'para' : guarded(st, t, o) ? 'guard' : o.off ? 'off' : null; }
 // 一张牌按规则能用在哪，不管有没有收益：[第几只, 器官位]，器官位 -1 是身体（外壳牌是外壳）。用在对方身上时有第三项，是哪一方。st 要带 turn
 function aims(st, s, card) {
   const out = [], tg = CARDS[card].tg;

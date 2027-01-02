@@ -18,7 +18,7 @@ const keep = (st, s, o) => L.guarded(st, s, o) ? `　修复保护（第 ${o.brk 
 const sideTxt = (st, s) => st.sides[s].mons.map((m, u) => monTxt(m, u, st.sides[s].mons.length, o => keep(st, s, o), s ? 'e' : '')).join('\n');
 // 目标的写法：我方 0.1、0.b，敌方前面加 e：e0.1、e0.b。身体写 b，外壳写 b 或 w
 const aimTxt = t => (t[2] ? 'e' : '') + t[0] + '.' + (t[1] < 0 ? 'b' : t[1]);
-const WHY = { dead: '目标已倒下', empty: '这里是空位', innate: '固有能力不能选', para: '寄生菌囊不能选', off: '停用中，不能投料' };
+const WHY = { none: '没有这个目标', dead: '目标已倒下', empty: '这里是空位', innate: '固有能力不能选', para: '寄生菌囊不能选', off: '停用中，不能投料' };
 const whyNot = (st, c, t, u, oi) => { const k = CARDS[c].tg === 'mat' ? L.barred(st, t, u, oi) : null, o = k && (st.sides[t].mons[u] || { organs: [] }).organs[oi]; return !k ? '' : k === 'guard' ? `修复保护，第 ${o.brk + L.GUARD} 回合可投料。` : WHY[k] + '。'; };
 const names = a => { const c = {}; a.forEach(x => c[CARDS[x].n] = (c[CARDS[x].n] || 0) + 1); return Object.keys(c).map(k => k + '×' + c[k]).join(' ') || '空'; };
 const fightTxt = (st, f) => `第 ${st.turn} 回合\n敌方：\n${sideTxt(st, 1)}\n我方：\n${sideTxt(st, 0)}\n${st.sides[0].flow ? '本回合生效：' + CARDS.flow.n + '\n' : ''}手牌：${st.sides[0].hand.map((c, i) => `[${i}] ${CARDS[c].n}（${CARDS[c].txt}）`).join('　') || '空'}\n抽牌堆 ${st.sides[0].deck.length} 张，弃牌堆：${names(st.sides[0].discard)}`;
@@ -117,7 +117,7 @@ function hand(file, cmd, a) {
   if (cmd === 'rules') return console.log(RULES());
   if (cmd === 'new') { const i = n[0] || 0; if (!MONS[i] || !R.monOpen({ best }, i)) return console.log('不能选这只魔物'); G = S.start({ mon: i, seed: Number.isInteger(n[1]) ? n[1] : Math.floor(Math.random() * 1e9), low: a.includes('low'), best }); save(); console.log('种子 ' + G.opt.seed); return show(G); }
   if (!old) return console.log('没有存档，先用 new'); if (old.v !== S.FORMAT || old.rule !== R.VER) return console.log('存档版本不对，用 new 重开');
-  G = { opt: old.opt, set: old.set, r: old.final, st: old.st || null, ops: old.ops, hist: old.hist || [], cur: old.cur, at15: old.at15 }; const r = G.r;
+  G = { opt: old.opt, rev: old.rev, set: old.set, r: old.final, st: old.st || null, ops: old.ops, hist: old.hist || [], cur: old.cur, at15: old.at15 }; const r = G.r;
   if (cmd === 'show') return show(G);
   const go = (op, why) => { const q = S.apply(G, op, true); if (!q) { console.log(why || '现在不能这样做'); return null; } q.lines.forEach(t => console.log(t)); save(); return q; }, ints = k => a.length >= k && n.slice(0, k).every(Number.isInteger), use = k => console.log('写法：' + k);
   if (G.st) {
