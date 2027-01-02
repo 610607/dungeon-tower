@@ -52,6 +52,14 @@ function cells(ev){const wk=ev[0]?.k==='play'&&!ev[0].s,c0=wk?ev[0].card:null,r=
   else if(e.k==='pass')add(e,[...loadC(e.load),Wd('移入'),...un(e.to,-1)])
   else if(e.k==='fall')add(e,[...un(e.q),Wd('倒下','#ffe08a')],{hot:1,mine})
   else l?.evs.push(e)}return r}
+// 一次操作的完整步骤：预测、出牌后的面板、记录用同一份。只去掉“我方回合”这类分段
+const stepsOf=L=>L.filter(l=>l.s.length&&l.evs[0]?.k!=='ph')
+// 一场战斗的记录，按每次操作分组：{turn,n 名字,r 步骤,E,M 双方扣多少,d 抽几张}
+export const logs=[];let lastOn=false
+const entry=(turn,n,L,o)=>{const ev=L.flatMap(l=>l.evs),r=stepsOf(L);return{turn,n,r,E:hp(ev,false),M:hp(ev,true),d:ev.reduce((a,e)=>a+(e.k==='draw'&&!e.s?e.n:0),0),...o}}
+function logPlay(a,L){logs.push(entry(st.turn,CARDS[a].n,L,{play:1}));lastOn=true}
+// 结束回合：我方收尾、敌方回合、下回合开始各一组
+function logEnd(turn,L){let g=[],n='结束回合',t=turn;const put=()=>{if(stepsOf(g).length)logs.push(entry(t,n,g))};for(const l of L){if(l.evs[0]?.k==='ph'){put();g=[];n=l.evs[0].s?'敌方回合':'回合开始';if(!l.evs[0].s)t=turn+1;continue}g.push(l)}put();lastOn=false}
 // 预测用：每条写全“谁的哪个器官，打出什么，打到谁，结果怎样”，同一来源的后续反应并成一条
 function episodes(ev){const r=[];let c=null,src=null,em=null,zap=null,wrapd=null;const neu=(o)=>{c={q:null,i:-1,load:null,to:null,hurt:{},br:[],fall:[],heal:{},block:0,ex:[],...o};r.push(c);return c}
   for(const e of ev){if(e.k==='emit')em=e;else if(e.k!=='break')em=null;if(e.k==='emit'&&!e.keep)c=c?.card&&!c.load?c:null;if(e.k==='ph'||e.k==='land'||e.k==='emit'||e.k==='keep')continue
@@ -122,7 +130,7 @@ let tagP=null,menu=null;const tagL=(c,t)=>c?.a==='move'&&t?.i>=0?ALL.filter(g=>o
 let fc=null,fc0=null
 function look(){if(mode!=='fight')return;let a=null,key='';const c=hand[sel];if(!busy){if(c&&hovT){a=act(c,hovT);key=c.a+tKey(hovT)+(a.tag||'')}else if(endHover||endArm){a={c:'end'};key='end'}}
   key+=st.turn+'/'+st.sides[0].plays+'/'+rowM()+hand.length+busy;if(key===pvKey)return;pvKey=key;pvAll=false;if(!a){pv=null;if(!busy){chain=last;chainOn=99}return}
-  const r=run(st,a);pv={act:a,ev:r.ev,s:r.s,ep:episodes(r.ev).map(epRow)};pv.brk=new Set(r.ev.filter(e=>e.k==='break').map(e=>kk(e.q,e.i)));pv.hot=new Set(r.ev.flatMap(e=>['put','emit','break','mix','zap','work','pin','pay'].includes(e.k)&&e.i>=0?[kk(e.q,e.i)]:[]))
+  const r=run(st,a);pv={act:a,ev:r.ev,s:r.s,ep:episodes(r.ev).map(epRow),st:stepsOf(cells(r.ev))};pv.brk=new Set(r.ev.filter(e=>e.k==='break').map(e=>kk(e.q,e.i)));pv.hot=new Set(r.ev.flatMap(e=>['put','emit','break','mix','zap','work','pin','pay'].includes(e.k)&&e.i>=0?[kk(e.q,e.i)]:[]))
   pv.draw=r.ev.reduce((a,e)=>a+(e.k==='draw'&&!e.s?e.n:0),0);fc??=foreOf(st);fc0??=fc;pv.fo=a.c==='end'?null:r.s.over?{M:0,E:0,rel:new Set(),foe:{}}:foreOf(r.s);pv.E=hp(r.ev,false);pv.M=hp(r.ev,true);pv.H=Math.max(0,r.s.sides[0].mons.reduce((a,m,i)=>a+m.body.life-st.sides[0].mons[i].body.life,0)+pv.M);pv.f=new Set(r.ev.flatMap(e=>[e.q,e.to]).filter(Boolean))}
 // 每个能放的位置：只记值得提醒的结果（造成伤害、伤到自己、击破自己的器官）
 const chips=new Map();let chKey='',chS=null;function chipsOf(){const c=hand[sel],key=c?c.a:'';if(key===chKey&&chS===st)return chips;chKey=key;chS=st;chips.clear();if(c)for(const t of targets(st,c.a)){const r=run(st,act(c,t,null)),d=hp(r.ev,false),m=hp(r.ev,true),b=r.ev.filter(e=>e.k==='break'&&isM(e.q)).length,eb=r.ev.filter(e=>e.k==='break'&&!isM(e.q)).length;const x=r.ev.find(e=>e.k==='mix'||e.k==='zap'&&e.q===t.q);chips.set(tKey(t),{t,d,m,b,eb,x:x&&(x.k==='zap'?{t:'volt',tip:(g=>g?[[Wd('本次'),Wd(ON(g.q,g.i)),Wd('释放'),...loadB(g.load)],[Wd('>'),Wd(MN(g.to)),...(d?[B('heart','-'+d)]:[])]]:null)(r.ev.find(z=>z.k==='send'&&z.q===x.q&&z.i===x.i))}:{t:x.out,n:x.m})})}return chips}
