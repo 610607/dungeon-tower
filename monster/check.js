@@ -52,6 +52,15 @@ const stat = { plays: {}, noop: {}, res: {}, seen: {}, fired: {} };
 { const u = n => ({ name: n, life: 30, innate: [], organs: [null] }), st = L.newGame(1, [{ units: [u('甲'), u('乙')], deck: ['spore'], plays: 1 }, { units: [u('靶')], deck: [], plays: 0 }]), [a, b] = st.sides[0].mons;
   b.body.spore = 2; a.body.hit = b.body.hit = 1; const t = L.targets(st, 0, 'spore').find(t => t[0] === 0);
   try { L.play(st, L.newCtx(false), 0, 0, t[0], t[1]); inv(st, '扩散'); } catch (e) { note('报错', '扩散来回传 ' + e.message); } }
+// 战锤、短匕：两只魔物各两个器官，战锤击破前排最右，短匕击破后排最左，别的不动
+for (const [gear, want] of [['hammer', '0-1'], ['knife', '1-0']]) {
+  const u = n => ({ name: n, life: 30, innate: [], organs: ['node', 'node', null] }), st = L.newGame(1, [{ units: [u('前'), u('后')], deck: [], plays: 0 }, { units: [{ name: '靶', life: 30, innate: [], organs: [{ base: gear, add: [] }] }], deck: [], plays: 0 }]);
+  for (let t = 0; t < (gear === 'hammer' ? 3 : 1); t++) L.startTurn(st, L.newCtx(false), 1);
+  const off = st.sides[0].mons.flatMap((m, a) => m.organs.map((o, i) => o && o.off ? a + '-' + i : '')).filter(Boolean).join(); if (off !== want) note('按位置击破错了', gear + ' 停用 ' + (off || '无') + '，应为 ' + want); }
+// 雷法队：不出牌，两回合内要在大剑上放电
+{ let f; while (!f || !f.units[0].organs.some(o => o && o.base === 'rodn')) f = L.genTeam(6, rand, 0);
+  const st = L.newGame(1, [{ units: [{ name: '靶', life: 99, innate: [], organs: [null] }], deck: [], plays: 0 }, f]); let hit = false;
+  for (let t = 0; t < 2; t++) { const c = L.newCtx(true); L.startTurn(st, c, 1); L.endTurn(st, c, 1); hit = hit || c.steps.some(x => x.t.includes('大剑') && x.t.includes('放电')); } if (!hit) note('雷法队没有放电', f.name); }
 for (let i = 0; i < N; i++) fight(1 + Math.floor(rand() * 15), ['idle', 'random', 'greedy'][i % 3], stat);
 console.log('场数', N, ' 结束标记样例', stat.overShape);
 console.log('\n== 不变量和僵局 =='); if (!Object.keys(bad).length) console.log('全部通过'); for (const [k, v] of Object.entries(bad)) console.log(k, '×' + v.n, '\n   ' + v.eg.join('\n   '));
