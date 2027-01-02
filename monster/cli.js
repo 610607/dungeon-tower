@@ -42,13 +42,13 @@ function rollDrop() {
   const mr = L.mainRoute(r), inR = c => L.routeOf(c) === mr;
   while (os.length < 3) os.push(rollCat(Math.random, os.length === 0 ? inR : os.length === 1 ? (r.foe.drop !== 'seal' ? r.foe.drop : inR) : null, w, S.meta.best, os.map(c => c.name)));
   cs.push(L.routeCard(Math.random, mr, cs, false, true) || anyCard(cs)); cs.push(L.routeCard(Math.random, mr, cs, true, true) || anyCard(cs)); cs.push(anyCard(cs));
-  if (r.foe.elite) while (ss.length < 3) { const x = pick(SEALS); if (!ss.includes(x)) ss.push(x); }
+  if (r.foe.elite) ss.push(...L.rollSeals(Math.random, mr));
   r.drop = { organ: os, card: cs, seal: ss };
 }
 function stockShop() {
   const r = S.run, os = [], mr = L.mainRoute(r); while (os.length < 4) { const c = rollCat(Math.random, os.length < 2 ? x => L.routeOf(x) === mr : null, r.wave, S.meta.best, os.map(x => x.c.name)); os.push({ c, cost: make(c.base, c.out).cost + c.rar }); }
   os[0].cost = Math.max(1, Math.ceil(os[0].cost / 2)); os[0].sale = true;
-  const cs = new Set([L.routeCard(Math.random, mr, []), L.routeCard(Math.random, mr, [], true)].filter(Boolean)); while (cs.size < 3) cs.add(pick(PRIZE_CARD)); r.shop = { organs: os, cards: [...cs], seal: pick(SEALS) };
+  const cs = new Set([L.routeCard(Math.random, mr, []), L.routeCard(Math.random, mr, [], true)].filter(Boolean)); while (cs.size < 3) cs.add(pick(PRIZE_CARD)); r.shop = { organs: os, cards: [...cs], seal: L.rollSeal(Math.random, r.units.length < 2) };
 }
 function fight() { const r = S.run; S.st = newGame((Math.random() * 1e9) | 0, [{ units: r.units.map(x => ({ name: MONS[x.mon].n, life: x.life, organs: x.organs, innate: MONS[x.mon].add })), deck: r.deck, plays: r.plays, fuse: r.fuse }, r.foe]); S.phase = 'fight'; startTurn(S.st, newCtx(false), 0); }
 const lives = st => st.sides.map((s, i) => ['我方', '对方'][i] + ' ' + s.mons.map(m => m.name + (m.alive ? m.body.life : '倒下')).join(' / ')).join('　');
@@ -115,7 +115,7 @@ if (cmd === 'rules') {
 甲壳：黏膜在外壳上，每层拦下 1 层受到的任意标签，拦下的标签留在外壳上。棘刺在回合开始时每层把 1 层拦下的标签反弹给敌方前排；没有拦下的标签时，受到打击则反击等量打击，最多为棘刺层数，棘刺不消耗。
 外壳上限：护甲 ${L.CAPS.armor}，油甲 ${L.CAPS.grease}，黏膜 ${L.CAPS.film}，棘刺 ${L.CAPS.thorn}。每回合抽 4 张。第 ${L.TIRED} 回合起双方前排每回合失去生命，我方先结算。
 器官图鉴：` + CAT.map(c => c.name + '（' + RAR[c.rar] + '）=' + mk(catSpec(c)).txt + (c.lock ? '〔打到第 ' + c.lock + ' 波后解锁〕' : '')).join(' ') + `
-刻印（每个器官一个，可取下；魔物和精英的固有能力也是这些）：` + SEALS.map(k => ADD[k].n + '=' + ADD[k].txt + (ADD[k].cap ? '（要有容量）' : '')).join('；') + `\n牌：` + Object.values(CARDS).map(c => c.n + '=' + c.txt).join('；'));
+刻印（每个器官一个，可取下；改变释放目标的在商店卖，路线刻印由精英掉落；魔物和精英的固有能力也是这些）：` + SEALS.map(k => ADD[k].n + '=' + ADD[k].txt + (ADD[k].cap ? '（要有容量）' : '')).join('；') + `\n牌：` + Object.values(CARDS).map(c => c.n + '=' + c.txt).join('；'));
 } else if (cmd === 'new') {
   const meta = (S && S.meta) || { best: 0 }, i = +a[0] || 0; S = { meta, log: S && S.log };
   if (!monOpen(i)) { console.log('这只魔物还没解锁'); process.exit(0); }

@@ -18,7 +18,7 @@ function inv(st, tag) {
 const snap = st => JSON.stringify([st.sides.map(S => [S.mons, S.maxPlays]), st.over]);
 function fight(w, policy, stat) {
   const foe = L.genTeam(w, rand, 0), nU = w < 4 ? 1 : w < 9 ? 2 : 3, slots = 3 + (w > 5) + (w > 10);
-  const units = Array.from({ length: nU }, () => { const m = pick(L.MONS); return { name: m.n, life: 30 + 4 * w, innate: m.add, organs: Array.from({ length: slots }, () => L.catSpec(pick(pool))) }; });
+  const units = Array.from({ length: nU }, () => { const m = pick(L.MONS); return { name: m.n, life: 30 + 4 * w, innate: m.add, organs: Array.from({ length: slots }, () => { const o = L.catSpec(pick(pool)), k = pick(L.SEALS); if (rand() < .3 && L.sealOk(o, k)) o.add = [k]; return o; }) }; });
   const deck = Array.from({ length: 10 }, () => pick(cards));
   const st = L.newGame((rand() * 1e9) | 0, [{ units, deck, plays: w < 6 ? 2 : 3 }, foe]);
   const used = new Set(); let ctx = L.newCtx(true); const scan = () => ctx.steps.forEach(x => { for (const n of names) if (x.t.includes(n)) used.add(n); }), names = [...new Set(units.flatMap(u => u.organs.map(o => o.name)))];
@@ -78,6 +78,23 @@ for (const [gear, want] of [['hammer', '0-1'], ['knife', '1-0']]) {
   st = go([U('甲', ['blast', 'spike'])], foe, 'go', [0, 1], st => { st.sides[1].mons[0].body.spore = 3; org(st, 0, 0, 1).bag.hit = 1; }); is('爆孢骨', st.sides[1].mons[1].body.spore, 4);
   st = go([U('甲', ['bellow'])], foe, null, null, st => { st.sides[1].mons[0].body.ember = st.sides[1].mons[1].body.ember = 8; }, 1); is('风箱骨', st.sides[1].mons.map(m => m.body.ember), [6, 4]);
   st = go([U('甲', ['bed', 'food', 'mother'])], foe, 'graft', [0, 3], null, 3); is('移植', [org(st, 1, 0, 2).para, life(st, 1, 0), st.sides[1].mons[1].body.spore > 0], [true, 54, true]);
+  // 联动器官和刻印
+  const W = (b, ...add) => ({ base: b, out: 'foe', add }), V = (n, o) => ({ name: n, life: 60, innate: [], organs: o }), one = (foeO, mine, card, at, pre, T) => go([V('甲', mine)], foeO, card, at, pre, T), spk = [V('靶前', [W('spike')]), V('靶后', [W('spike')])];
+  const bag = (s, i, t, n) => st => { org(st, s, 0, i).bag[t] = n; }, B = (st, i, t) => org(st, 0, 0, i).bag[t];
+  st = one(spk, [W('heater'), W('spike'), W('tough')], 'pos', [0, 1], bag(0, 1, 'neg', 1)); is('电热腺、硬骨', [B(st, 0, 'fire'), st.sides[0].mons[0].wall.armor], [1, 1]);
+  st = one(spk, [W('humus'), W('oil')], 'fire', [0, 1]); is('腐殖腺', B(st, 0, 'spore'), 2);
+  st = one(spk, [W('hypha'), W('bed'), W('food')], 'ripen', [0, -1], null); is('菌丝', B(st, 0, 'pos'), 0);
+  st = go([V('甲', [W('hypha'), W('bed'), W('food')])], spk, 'ripen', [0, -1], null, 0); { const t = org(st, 0, 0, 3); t.bag.spore = 1; st.sides[0].hand = ['ripen']; L.play(st, N0(), 0, 0, 0, -1); is('菌丝', B(st, 0, 'pos'), 1); }
+  st = one([V('靶', [W('dagger')])], [W('rimer')], null, null, st => { st.sides[0].mons[0].wall.armor = 5; }, 1); is('霜甲腺', B(st, 0, 'frost'), 2);
+  st = one(spk, [W('crack')], 'chill', [0, -1], bag(1, 0, 'frost', 2)); is('裂冰骨', B(st, 0, 'hit'), 4);
+  st = one(spk, [W('spike', 'back')], 'go', [0, 0]); is('后排', [life(st, 1, 0), life(st, 1, 1)], [60, 59]);
+  st = one([V('靶', [null])], [W('spike', 'pierce')], 'go', [0, 0], st => { st.sides[1].mons[0].wall.armor = 5; }); is('穿透', [org(st, 0, 0, 0).cap, life(st, 1, 0)], [3, 59]);
+  st = one(spk, [W('frost1', 'deep')], null, null, bag(1, 0, 'water', 1)); is('深寒', org(st, 1, 0, 0).bag.ice, 2);
+  st = one(spk, [W('anode'), W('node', 'insul'), W('spike2')], null, null, null, 1); is('绝缘', [B(st, 1, 'pos'), B(st, 2, 'pos')], [0, 1]);
+  st = one(spk, [W('spike2', 'supra')], 'pos', [0, 0], st => { const b = org(st, 0, 0, 0).bag; b.neg = 1; b.hit = 2; }); is('超导', life(st, 1, 0), 56);
+  st = go([V('甲', [W('node', 'bud'), W('spike', 'husk')])], [V('靶', [W('hammer')])], null, null, st => { org(st, 1, 0, 0).bag.hit = 2; org(st, 0, 0, 1).bag.hit = 2; }, 1); is('孢壁', st.sides[1].mons[0].body.spore, 1);
+  st = one([V('靶', [W('hammer')])], [W('node', 'bud')], null, null, bag(1, 0, 'hit', 2), 1); is('分株', st.sides[0].mons[0].organs.length, 2);
+  st = one([V('靶', ['mine'].map(() => W('spike', 'pierce')))], [W('node', 'molt')], null, null, st => { const m = st.sides[0].mons[0]; m.body.life = 1; m.wall.armor = 7; org(st, 1, 0, 0).bag.hit = 2; }, 1); is('蜕壳', [life(st, 0, 0), st.sides[0].mons[0].wall.armor], [5, 0]);
   st = go([U('前', ['spike', 'node']), U('后', ['anode', 'oil'])], foe, 'shift', [1, 1], null); is('调换', org(st, 0, 0, 0).base, 'oil'); L.restore(st, 0); is('调换复原', [org(st, 0, 0, 0).base, org(st, 0, 1, 1).base], ['spike', 'oil']);
 }
 for (let i = 0; i < N; i++) fight(1 + Math.floor(rand() * 15), ['idle', 'random', 'greedy'][i % 3], stat);
