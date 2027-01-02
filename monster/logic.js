@@ -30,14 +30,16 @@ const CAPS = { armor: 12, grease: 8, thorn: 8, film: 8 };
 const SPORE_N = 4, CYST_MAX = 3;
 const SHATTER = 2, JOLT = 2;              // 碎冰：每层冰使打击增加几层；余电：每次放电几层
 const TIRED = 10;
-const CARD_N = 2, ARMOR_N = 3, GREASE_N = 2, HAND = 4;
+const CARD_N = 2, THICK_N = 3, ARMOR_N = 3, FILM_N = 2, HAND = 4;      // 材料牌的层数：THICK_N 是油脂和孢子，ARMOR_N、FILM_N 加在外壳上
+const GUARD = 3;      // 敌方装备被击破后几个回合内不能用材料牌选，含击破的那一回合
 const EXC = 4;      // 身体内每满几层兴奋抽 1 张牌
+const NERVES = 2;      // 同一次释放，本体最多几件运动神经生效
 const CHAIN = 600;      // 程序保护：一次结算最多执行多少句。到了会在战斗记录里写明并标 st.cut，不静默丢弃
 // ---- 器官的句子 ----
 // 一句 = 时机 w + 动作 acts。时机：turn 每回合 / out 存满或被催动 / in 有某标签进到里面 / pass 某标签要穿过外壳 /
 // rx 某容器里出现某标签 / shaken 自己被击破 / foeshaken 敌方器官被击破 / hurt 身体掉生命 /
 // block 护甲抵消打击 / release 我方其他器官释放 / strike 我方器官释放打击 / cyst 菌囊释放 / zap 我方放电 /
-// boom 任意一方爆炸 / freeze 敌方器官结冰 / guard 护甲抵消打击、火焰或爆炸。句子的 max：每次结算最多几次
+// boom 任意一方爆炸 / freeze 敌方器官结冰 / guard 护甲抵消打击、火焰或爆炸。句子的 max：每次结算最多几次；per：每发生一次，同一只身上最多几件同种器官响应
 // gen 的第 5 项 per：按触发的层数乘；第 6 项 fix：强化不加。没有句子的器官（风箱骨、寒核、导电囊、爆孢骨的后半句）在 has 处读；hold 电荷不移出，brew 冻结时照常生成
 // 动作：side 这一方本回合的规则（增流）/ chill 敌方前排的寒气结冰/ brood 按菌囊数生成孢子 / drain 宿主失去生命 / gen 生成 / move 搬 / turn 变 / mul 倍 / del 除 / wrap 包 / burst 破 / grab 吞
 // 对象：self 自己里面 / body 身体 / wall 外壳 / foe 对面 / foebody 对面身体（不过外壳）/ next 右边的器官 / batch 触发的那批
@@ -73,7 +75,7 @@ const BASE = {
   prick: { n: '快刺', cap: 1, lines: [{ w: 'turn', acts: [['gen', 'self', 'hit', 1]] }], txt: o => '每回合 +' + o.k + ' 打击' },
   tongue: { n: '火舌', cap: 1, lines: [{ w: 'turn', acts: [['gen', 'self', 'fire', 1]] }, { w: 'freed', acts: [['gen', 'body', 'oil', 1]] }], txt: o => '每回合 +' + o.k + ' 火焰。释放后，身体 +1 油脂' },
   sponge: { n: '吸油囊', cap: 3, own: ['oil'], lines: [{ w: 'turn', acts: [['soak', 'oil', 2]] }], txt: () => '每回合吸收身体内的油脂，转化为 2 倍油脂存入此器官' },
-  nerve: { n: '运动神经', cap: 0, lines: [{ w: 'release', mine: 1, acts: [['gen', 'body', 'exc', 1]] }], txt: () => '本体其他器官释放时，身体 +1 兴奋' },
+  nerve: { n: '运动神经', cap: 0, lines: [{ w: 'release', mine: 1, per: NERVES, acts: [['gen', 'body', 'exc', 1]] }], txt: () => '本体其他器官每次释放时，身体 +1 兴奋，同一次释放最多 ' + NERVES + ' 件运动神经生效' },
   pain: { n: '痛觉腺', cap: 0, lines: [{ w: 'ouch', acts: [['gen', 'body', 'exc', 1]] }], txt: () => '本体每次失去生命时，身体 +1 兴奋' },
   // 流派的核心器官（设计者 2027-01-02）
   bellow: { n: '风箱骨', cap: 0, lines: [], txt: () => '敌方前排的余烬每回合只减少四分之一。多件不叠加' },
@@ -214,16 +216,17 @@ const sealCost = a => PRICE.seal[SEAL_ROUTE[a] ? 1 : 0];
 const slotCost = n => PRICE.slot[n <= 3 ? 0 : 1];      // 现在有 n 格，再开一格
 // 从图鉴里出一件。kind 限定类别，w 波次（越往后稀有的越多），best 历史最高波次（解锁用）
 // 路线：开局魔物决定起手器官和牌堆；掉落和商店偏向主路线
-const HAND8 = ['go', 'go', 'stim', 'stim', 'shift', 'move'];      // 每条路线都有的 6 张，再加 2 张特色牌
+// 起手 8 张：两种主材料各 2、两种补充材料各 1，催动和刺激各 1（#368 实验组 C）
+const kit = (a, b, c, d) => [a, a, b, b, c, d, 'go', 'stim'];
 const ROUTES = {
-  burn: { n: '燃烧', organs: ['oil', 'fire', 'prick'], join: ['oil', 'fire'], deck: HAND8.concat('kindle', 'bleed') },
-  frost: { n: '冻结', organs: ['frost', 'water', 'prick'], join: ['frost', 'water'], deck: HAND8.concat('chill', 'tap') },
-  volt: { n: '传导', organs: ['anode', 'spike', 'cathode'], join: ['anode', 'spike', 'cathode'], deck: HAND8.concat('flow', 'polar') },
-  spore: { n: '增殖', organs: ['bed', 'food', 'spore'], join: ['bed', 'food'], deck: HAND8.concat('ripen', 'graft') },
-  shell: { n: '甲壳', organs: ['thornw', 'film', 'spike'], join: ['film', 'thornw'], deck: HAND8.concat('spit', 'tap') },
-  phys: { n: '物理', organs: ['spike', 'spike', 'prick'], join: ['spike', 'prick'], deck: HAND8.concat('over', 'chain') },
+  burn: { n: '燃烧', organs: ['oil', 'fire', 'prick'], join: ['oil', 'fire'], deck: kit('fire', 'oil', 'spore', 'hit') },
+  frost: { n: '冻结', organs: ['frost', 'water', 'prick'], join: ['frost', 'water'], deck: kit('frost', 'water', 'hit', 'armor') },
+  volt: { n: '传导', organs: ['anode', 'spike', 'cathode'], join: ['anode', 'spike', 'cathode'], deck: kit('pos', 'neg', 'water', 'hit') },
+  spore: { n: '增殖', organs: ['bed', 'food', 'spore'], join: ['bed', 'food'], deck: kit('spore', 'food', 'water', 'fire') },
+  shell: { n: '甲壳', organs: ['thornw', 'film', 'spike'], join: ['film', 'thornw'], deck: kit('armor', 'film', 'frost', 'hit') },
+  phys: { n: '物理', organs: ['spike', 'spike', 'prick'], join: ['spike', 'prick'], deck: kit('hit', 'armor', 'fire', 'frost') },
 };
-const CARD_ROUTE = { fire: 'burn', oil: 'burn', kindle: 'burn', pour: 'burn', bleed: 'burn', frost: 'frost', water: 'frost', thaw: 'frost', chill: 'frost', pos: 'volt', neg: 'volt', shift: 'volt', flow: 'volt', spore: 'spore', ripen: 'spore', graft: 'spore', armor: 'shell', film: 'shell', swap: 'shell', ram: 'shell', spit: 'shell', polar: 'volt', store: 'frost', squeeze: 'burn', tap: 'phys', snap: 'phys', hit: 'phys', over: 'phys', quake: 'phys', chain: 'phys' };
+const CARD_ROUTE = { fire: 'burn', oil: 'burn', kindle: 'burn', pour: 'burn', bleed: 'burn', frost: 'frost', water: 'frost', thaw: 'frost', chill: 'frost', pos: 'volt', neg: 'volt', shift: 'volt', flow: 'volt', spore: 'spore', food: 'spore', ripen: 'spore', graft: 'spore', armor: 'shell', film: 'shell', swap: 'shell', ram: 'shell', spit: 'shell', polar: 'volt', store: 'frost', squeeze: 'burn', tap: 'phys', snap: 'phys', hit: 'phys', over: 'phys', quake: 'phys', chain: 'phys' };
 const routeOf = c => !c ? null : c.route ? c.route : c.kind === 'fire' || c.kind === 'oil' ? 'burn' : ROUTES[c.kind] ? c.kind : c.base === 'spike' || c.base === 'spike2' ? 'phys' : null;
 const routeOfBase = b => routeOf(CAT.find(c => c.base === b));
 // 主路线：已装备器官最多的那条，仓库里的不算，相同时取第一只魔物的路线
@@ -257,20 +260,24 @@ function make(base, out, add, name, q) {
 }
 const mk = x => x ? (typeof x === 'string' ? make(x) : make(x.base, x.out || undefined, x.add, x.name, x.q)) : null;
 const spec = o => o && !o.innate ? { base: o.base, out: o.out, add: o.add, name: o.name, ...(o.q ? { q: o.q } : {}) } : null;
-// 牌也是句子：tg 用在哪（any 器官或身体 / organ 器官 / stock 有存量的器官 / hasfire 有火的器官 / none 不用选 / charged 我方有电荷 / cyst 菌囊 / armor 外壳有护甲 / aim 敌方或自己身体），acts 做什么
+// 牌也是句子：tg 用在哪（mat 双方身体、我方器官、敌方装备 / shell 双方外壳 / organ 器官 / stock 有存量的器官 / hasfire 有火的器官 / none 不用选 / charged 我方有电荷 / cyst 菌囊 / armor 外壳有护甲 / aim 敌方或自己身体），acts 做什么
+// 材料牌只有两种：mat 加在双方的身体、我方器官或敌方装备里，直接进去，不过外壳；coat 加在双方外壳上
+const mat = (n, t, k) => ({ n, txt: '双方身体、我方器官或敌方装备 +' + k + ' ' + T[t], tg: 'mat', acts: [['gen', 'self', t, k]] });
+const coat = (n, t, k) => ({ n, txt: '双方外壳 +' + k + ' ' + T[t], tg: 'shell', acts: [['gen', 'wall', t, k]] });
 const CARDS = {
   go: { n: '催动', txt: '器官立即释放', tg: 'stock', acts: [['emit']] },
-  fire: { n: '火焰', txt: '+' + CARD_N + ' 火焰', tg: 'any', acts: [['gen', 'self', 'fire', CARD_N]] },
-  oil: { n: '油脂', txt: '+' + CARD_N + ' 油脂', tg: 'any', acts: [['gen', 'self', 'oil', CARD_N]] },
-  hit: { n: '蓄力', txt: '+' + (CARD_N + 1) + ' 打击', tg: 'any', acts: [['gen', 'self', 'hit', CARD_N + 1]] },
-  frost: { n: '寒气', txt: '+' + CARD_N + ' 寒气', tg: 'any', acts: [['gen', 'self', 'frost', CARD_N]] },
-  water: { n: '水分', txt: '+' + CARD_N + ' 水分', tg: 'any', acts: [['gen', 'self', 'water', CARD_N]] },
+  fire: mat('火焰', 'fire', CARD_N),
+  oil: mat('油脂', 'oil', THICK_N),
+  hit: mat('蓄力', 'hit', CARD_N),
+  frost: mat('寒气', 'frost', CARD_N),
+  water: mat('水分', 'water', CARD_N),
   thaw: { n: '解冻', txt: '清除器官内的冰', tg: 'frozen', acts: [['del', 'self', 'ice']] },
-  film: { n: '覆膜', txt: '外壳 +' + GREASE_N + ' 黏膜', tg: 'none', acts: [['gen', 'wall', 'film', GREASE_N]] },
-  spore: { n: '孢子', txt: '+' + CARD_N + ' 孢子', tg: 'any', acts: [['gen', 'self', 'spore', CARD_N]] },
-  pos: { n: '正电', txt: '+1 正电', tg: 'organ', acts: [['gen', 'self', 'pos', 1]] },
-  neg: { n: '负电', txt: '+1 负电', tg: 'organ', acts: [['gen', 'self', 'neg', 1]] },
-  armor: { n: '护甲', txt: '外壳 +' + ARMOR_N + ' 护甲', tg: 'none', acts: [['gen', 'wall', 'armor', ARMOR_N]] },
+  film: coat('覆膜', 'film', FILM_N),
+  spore: mat('孢子', 'spore', THICK_N),
+  food: mat('养分', 'food', CARD_N),
+  pos: mat('正电', 'pos', CARD_N),
+  neg: mat('负电', 'neg', CARD_N),
+  armor: coat('护甲', 'armor', ARMOR_N),
   kindle: { n: '引燃', txt: '器官内的火焰转化为余烬', tg: 'hasfire', acts: [['turn', 'self', 'fire', 'ember', 1]] },
   over: { n: '过载', txt: '器官释放，层数翻倍。下回合停用', tg: 'stock', acts: [['emit', 2], ['seal', 1]] },
   swap: { n: '换壳', txt: '和敌方交换外壳', tg: 'none', acts: [['swap']] },
@@ -459,7 +466,7 @@ const cystFull = m => m.organs.filter(x => x && x.temp).length >= CYST_MAX + (in
 // 器官结了 n 层冰：失去生命，对方有寒核时再加冰
 function iced(st, ctx, s, u, oi, n) { const m = mon(st, s, u), o = m.organs[oi], k = [key(s, u, oi)], more = has(st, 1 - s, 'cold'); m.body.life -= n; m.lost += n; step(st, ctx, who(st, s, u) + '的' + o.n + '结冰，失去 ' + n + ' 生命', k); ouch(st, ctx, s, u); if (more) { o.bag.ice += more; step(st, ctx, '寒核：' + where(st, s, u, oi) + '的冰 +' + more, k); } tell(st, ctx, 1 - s, 'freeze'); }
 // 一方的器官响应一件事。skip 是引起它的那个器官，from 是它在哪只身上（mine 的句子只认本体），max 是每次结算最多几次
-function tell(st, ctx, s, w, skip, from) { st.sides[s].mons.forEach((m, u) => { for (let i = 0; i < m.organs.length; i++) { if (!m.alive || st.over) return; const k = key(s, u, i); if (k === skip) continue; linesOf(m.organs[i], w).forEach(l => { if (l.mine && u !== from) return; ctx.told = ctx.told || {}; const q = k + w; if (!l.max || (ctx.told[q] = (ctx.told[q] || 0) + 1) <= l.max) run(st, ctx, s, u, i, l); }); } }); }
+function tell(st, ctx, s, w, skip, from) { const did = {}; st.sides[s].mons.forEach((m, u) => { for (let i = 0; i < m.organs.length; i++) { if (!m.alive || st.over) return; const k = key(s, u, i); if (k === skip) continue; linesOf(m.organs[i], w).forEach(l => { if (l.mine && u !== from) return; if (l.per) { const d = u + m.organs[i].base; if ((did[d] = (did[d] || 0) + 1) > l.per) return; } ctx.told = ctx.told || {}; const q = k + w; if (!l.max || (ctx.told[q] = (ctx.told[q] || 0) + 1) <= l.max) run(st, ctx, s, u, i, l); }); } }); }
 const sealed = (o, k) => !!o && !o.off && !frozen(o) && o.add.includes(k);      // 这个器官带着某种刻印并且在工作
 // 解冻以后：冻结时存满的冰窖囊释放
 function thawed(st, ctx, s) { st.sides[s].mons.forEach((m, u) => m.organs.forEach((o, i) => { if (o && m.alive && !st.over && BASE[o.base].brew && !o.pin && stock(o) >= o.cap && !ctx.fired.has(key(s, u, i))) emit(st, ctx, s, u, i); })); }
@@ -479,7 +486,7 @@ function run(st, ctx, s, u, oi, line, batch) {
       if (c[1] === 'wall') { m.wall[c[2]] = Math.min(CAPS[c[2]], m.wall[c[2]] + c[3]); }
       else if (c[1] === 'foe') { const f = front(st, 1 - s); if (f >= 0) enter(st, ctx, 1 - s, f, { [c[2]]: c[3] }); }
       else if (c[1] === 'ally') { const a = behind(st, s, u); if (a < 0) continue; const am = mon(st, s, a); if (c[2] === 'life') am.body.life = Math.min(Math.max(am.maxLife, am.body.life), am.body.life + c[3]); else put(st, ctx, s, a, -1, { [c[2]]: c[3] }); }
-      else if (c[1] === 'body') { if (c[2] === 'life') m.body.life = Math.min(Math.max(m.maxLife, m.body.life), m.body.life + c[3]); else put(st, ctx, s, u, -1, { [c[2]]: c[3] }); }
+      else if (c[1] === 'body') { if (c[2] === 'life') m.body.life = Math.min(Math.max(m.maxLife, m.body.life), m.body.life + c[3]); else { if (c[2] === 'exc') step(st, ctx, me + '：身体 +' + c[3] + ' ' + T.exc, [K, key(s, u, -1)]); put(st, ctx, s, u, -1, { [c[2]]: c[3] }); } }
       else { if (line.w !== 'turn' && line.w !== 'play') step(st, ctx, me + ' +' + c[3] + ' ' + T[c[2]], [K]); put(st, ctx, s, u, oi, { [c[2]]: c[3] }); }
     } else if (c[0] === 'brood') { const n = st.sides[s].mons.reduce((a, x) => a + (x.alive ? x.organs.filter(y => y && y.temp && !y.para).length : 0), 0); if (n) { step(st, ctx, me + ' +' + n + ' 孢子', [K]); put(st, ctx, s, u, oi, { spore: n }); }
     } else if (c[0] === 'drain') { m.body.life -= c[1]; m.lost += c[1]; step(st, ctx, me + '使宿主失去 ' + c[1] + ' 生命', [K, key(s, u, -1)]); if (!checkDead(st, ctx, s, u)) ouch(st, ctx, s, u);
@@ -525,7 +532,7 @@ function run(st, ctx, s, u, oi, line, batch) {
     else if (c[0] === 'thaw') { let n = 0; [m.body].concat(m.organs.filter(x => x).map(x => x.bag)).forEach(b => { const k = Math.min(c[1], b.ice || 0); b.ice -= k; n += k; }); if (n) step(st, ctx, me + '清除 ' + n + ' 冰', [K]); }
     else if (c[0] === 'seal') { if (m.organs[oi]) m.organs[oi].off = c[1]; }
     else if (c[0] === 'swap') { const f = front(st, 1 - s); if (f < 0) continue; const e = mon(st, 1 - s, f), w = m.wall; m.wall = e.wall; e.wall = w; step(st, ctx, who(st, s, u) + '和' + who(st, 1 - s, f) + '交换外壳', [key(s, u, -1), key(1 - s, f, -1)]); }
-    else if (c[0] === 'grab') { const e = mon(st, 1 - s, batch.u), t = batch.oi; if (e.organs[t]) { step(st, ctx, me + '夺取' + who(st, 1 - s, batch.u) + '的' + e.organs[t].n, [K, key(1 - s, batch.u, t)]); const free = m.organs.findIndex(x => !x); m.organs[free >= 0 ? free : oi] = Object.assign(e.organs[t], { off: 0 }); e.organs[t] = null; } }
+    else if (c[0] === 'grab') { const e = mon(st, 1 - s, batch.u), t = batch.oi; if (e.organs[t]) { step(st, ctx, me + '夺取' + who(st, 1 - s, batch.u) + '的' + e.organs[t].n, [K, key(1 - s, batch.u, t)]); const free = m.organs.findIndex(x => !x); m.organs[free >= 0 ? free : oi] = Object.assign(e.organs[t], { off: 0 }); delete e.organs[t].brk; e.organs[t] = null; } }
   }
 }
 // 把一批东西交到某个对象
@@ -561,9 +568,9 @@ function spill(st, ctx, s, u, oi) {
   ctx.spilt.add(key(s, u, oi)); ALL.forEach(t => { o.bag[t] = 0; m.body[t] += load[t]; });
   step(st, ctx, name + '被击破，' + (fmt(load) ? fmt(load) + ' 移入身体' : '器官为空'), [key(s, u, oi), key(s, u, -1)]);
   if (bone) { step(st, ctx, name + '的 ' + bone + ' 打击释放给敌方前排', [key(s, u, oi)]); enter(st, ctx, 1 - s, front(st, 1 - s), { hit: bone }); }
-  if (husk) { step(st, ctx, name + '的存量转化为 ' + husk + ' 孢子，释放给敌方前排', [key(s, u, oi)]); enter(st, ctx, 1 - s, front(st, 1 - s), { spore: husk }); }
+  if (husk && front(st, 1 - s) >= 0) { step(st, ctx, name + '的存量转化为 ' + husk + ' 孢子，释放给敌方前排', [key(s, u, oi)]); enter(st, ctx, 1 - s, front(st, 1 - s), { spore: husk }); }
   linesOf(o, 'shaken').forEach(l => run(st, ctx, s, u, oi, l));
-  o.off = Math.max(o.off, 1); o.pin = 0;
+  o.off = Math.max(o.off, 1); o.pin = 0; if (s === 1 && !o.innate && !o.temp) o.brk = st.turn;      // 击破保护从这一回合算
   st.sides[1 - s].mons.forEach((e, eu) => { if (e.alive) for (let i = 0; i < e.organs.length && m.organs[oi]; i++) linesOf(e.organs[i], 'foeshaken').forEach(l => run(st, ctx, 1 - s, eu, i, l, { u, oi })); });
   react(st, ctx, s, u, -1);
 }
@@ -738,9 +745,13 @@ function conduct(st, ctx, s) {
     for (const [k, n] of hit) { if (st.over) return; const [u, i] = seat[k]; if (S[u].alive) linesOf(S[u].organs[i], 'in', tag).forEach(l => run(st, ctx, s, u, i, l, { n })); if (S[u].alive && S[u].organs[i]) react(st, ctx, s, u, i); }
   }
 }
-// 一张牌能用在哪：[第几只, 器官位]，器官位 -1 是身体，-2 是敌方最前面那只
-function targets(st, s, card) {
+// 材料牌不能选这个器官或装备的原因，能选时返回 null：none 没有这只 / dead 已倒下 / empty 空位 / innate 固有能力 / para 寄生 / guard 击破保护 / off 停用
+const guarded = (st, t, o) => t === 1 && !!o && o.brk !== undefined && st.turn < o.brk + GUARD;
+function barred(st, t, u, oi) { const m = st.sides[t].mons[u]; if (!m) return 'none'; if (!m.alive) return 'dead'; if (oi < 0) return null; const o = m.organs[oi]; return !o ? 'empty' : o.innate ? 'innate' : o.para ? 'para' : guarded(st, t, o) ? 'guard' : o.off ? 'off' : null; }
+// 一张牌按规则能用在哪，不管有没有收益：[第几只, 器官位]，器官位 -1 是身体（外壳牌是外壳）。用在对方身上时有第三项，是哪一方。st 要带 turn
+function aims(st, s, card) {
   const out = [], tg = CARDS[card].tg;
+  if (tg === 'mat' || tg === 'shell') { for (const t of [s, 1 - s]) st.sides[t].mons.forEach((m, u) => { if (!m.alive) return; if (tg === 'mat') m.organs.forEach((o, oi) => { if (!barred(st, t, u, oi)) out.push(t === s ? [u, oi] : [u, oi, t]); }); out.push(t === s ? [u, -1] : [u, -1, t]); }); return out; }
   st.sides[s].mons.forEach((m, u) => {
     if (!m.alive) return;
     if (tg === 'charged' && !st.sides[s].mons.some(x => x.alive && x.organs.some(o => o && (o.bag.pos || o.bag.neg)))) return;
@@ -750,7 +761,7 @@ function targets(st, s, card) {
     if (tg === 'armor') { if (m.wall.armor) out.push([u, -1]); return; }
     m.organs.forEach((o, oi) => {
       if (tg === 'cyst') { const f = front(st, 1 - s); if (o && o.temp && !o.para && f >= 0 && !cystFull(mon(st, 1 - s, f))) out.push([u, oi]); return; }
-      if (!o || o.innate || o.para || o.off || !o.cap && !['any', 'organ', 'maker', 'bagged', 'snap'].includes(tg)) return;      // 牌能用在自己任何一个器官上，没有存量上限的（正极、负极、硬甲）也能选
+      if (!o || o.innate || o.para || o.off || !o.cap && !['organ', 'maker', 'bagged', 'snap'].includes(tg)) return;      // 牌能用在自己任何一个器官上，没有存量上限的（正极、负极、硬甲）也能选
       if (tg === 'stock' && (!stock(o) || frozen(o))) return;
       if (tg === 'maker' && !linesOf(o, 'turn').length) return;
       if (tg === 'bagged' && (!sum(o.bag) || !rightOf(st, s, u, oi))) return;
@@ -760,18 +771,24 @@ function targets(st, s, card) {
       if (tg === 'hasfire' && !o.bag.fire) return;
       out.push([u, oi]);
     });
-    if (tg === 'any' || card === 'pos' || card === 'neg') out.push([u, -1]);      // 正电、负电也能放在身体上，随后移入最左侧或最右侧器官
   });
-  const hi = st.sides[s].hand.indexOf(card); if (hi < 0) return out;
+  return out;
+}
+const canAim = (st, s, card, u, oi, t) => aims(st, s, card).some(a => a[0] === u && a[1] === oi && (a[2] === undefined ? s : a[2]) === (t === undefined ? s : t));
+// 能选的目标。材料牌按规则全给；别的牌去掉打出后局面不变的
+function targets(st, s, card) {
+  const out = aims(st, s, card), tg = CARDS[card].tg, hi = st.sides[s].hand.indexOf(card); if (hi < 0 || tg === 'mat' || tg === 'shell') return out;
   const shot = x => JSON.stringify(x.sides.map(S => [S.mons, S.flow])), b = shot(st);
   return out.filter(t => { const c = JSON.parse(JSON.stringify(st)); play(c, newCtx(false), s, hi, t[0], t[1]); return shot(c) !== b; });
 }
-// tag：转移牌移哪一种标签，不写时移层数最多的
-function play(st, ctx, s, hi, u, oi, tag) {
-  const S = st.sides[s], card = S.hand.splice(hi, 1)[0], d = CARDS[card]; if (!d.once) S.discard.push(card); S.plays++;
-  step(st, ctx, SIDE[s] + '打出「' + d.n + '」，目标为' + where(st, s, u, oi).slice(2), [key(s, u, oi)]);
-  run(st, ctx, s, u, oi, { w: 'play', acts: d.acts, tag });
-  thawed(st, ctx, s); thrill(st, ctx, s);
+// tag：转移牌移哪一种标签，不写时移层数最多的。t：目标在哪一方，不写是自己。目标不合规则时返回 false，局面不变
+function play(st, ctx, s, hi, u, oi, tag, t) {
+  if (t === undefined) t = s; const S = st.sides[s]; if (st.over || !S.hand[hi] || !canAim(st, s, S.hand[hi], u, oi, t)) return false;
+  const card = S.hand.splice(hi, 1)[0], d = CARDS[card]; if (!d.once) S.discard.push(card); S.plays++;
+  step(st, ctx, SIDE[s] + '打出「' + d.n + '」，目标为' + (t === s ? where(st, t, u, oi).slice(2) : where(st, t, u, oi)) + (d.tg === 'shell' ? '的外壳' : ''), [key(t, u, oi)]);
+  if (t !== s && card === 'food') mon(st, t, u).fed = true;      // 我方给的养分，在敌方身上长出的菌囊是寄生的
+  run(st, ctx, t, u, oi, { w: 'play', acts: d.acts, tag });
+  thawed(st, ctx, s); thrill(st, ctx, s); return true;
 }
 // ---------- 对手 ----------
 function score(st, s) {
@@ -780,10 +797,10 @@ function score(st, s) {
   return v(s) - v(1 - s) + stk;
 }
 const verdict = (c, s) => c.over ? (c.over === (s ? 'lose' : 'win') ? 999 : -999) : null;
-function options(st, s) { const seen = new Set(), o = []; st.sides[s].hand.forEach((card, hi) => { if (seen.has(card)) return; seen.add(card); for (const [u, oi] of targets(st, s, card)) o.push({ hi, u, oi }); }); return o; }
+function options(st, s) { const seen = new Set(), o = []; st.sides[s].hand.forEach((card, hi) => { if (seen.has(card)) return; seen.add(card); for (const [u, oi, t] of targets(st, s, card)) o.push({ hi, u, oi, t }); }); return o; }
 function aiPick(st, s) {           // 看一步
   let best = null, bs = score(st, s) + .01;
-  for (const p of options(st, s)) { const c = clone(st); play(c, newCtx(false), s, p.hi, p.u, p.oi); const v = verdict(c, s), sc = v === null ? score(c, s) : v; if (sc > bs) { bs = sc; best = p; } }
+  for (const p of options(st, s)) { const c = clone(st); play(c, newCtx(false), s, p.hi, p.u, p.oi, undefined, p.t); const v = verdict(c, s), sc = v === null ? score(c, s) : v; if (sc > bs) { bs = sc; best = p; } }
   return best;
 }
 function aiPlan(st, s) {           // 把这回合的几张牌连起来看，算到回合结束
@@ -791,7 +808,7 @@ function aiPlan(st, s) {           // 把这回合的几张牌连起来看，算
   let best = [], bs = ev(st) + .01;
   const go = (c, path) => {
     if (c.over || !canPlay(c, s)) return;
-    for (const p of options(c, s)) { const n = clone(c); play(n, newCtx(false), s, p.hi, p.u, p.oi); const v = ev(n), np = path.concat([p]); if (v > bs) { bs = v; best = np; } go(n, np); }
+    for (const p of options(c, s)) { const n = clone(c); play(n, newCtx(false), s, p.hi, p.u, p.oi, undefined, p.t); const v = ev(n), np = path.concat([p]); if (v > bs) { bs = v; best = np; } go(n, np); }
   };
   go(st, []);
   return best;
@@ -799,12 +816,12 @@ function aiPlan(st, s) {           // 把这回合的几张牌连起来看，算
 function aiTurn(st, ctx, s, level) {
   startTurn(st, ctx, s);
   const S = st.sides[s];
-  if (level === 2 && !S.free && S.maxPlays <= 2) { for (const p of aiPlan(st, s)) { if (st.over) break; play(st, ctx, s, p.hi, p.u, p.oi); } }
+  if (level === 2 && !S.free && S.maxPlays <= 2) { for (const p of aiPlan(st, s)) { if (st.over) break; play(st, ctx, s, p.hi, p.u, p.oi, undefined, p.t); } }
   else while (!st.over && canPlay(st, s)) {
     let p; if (level === 0) { const o = options(st, s); p = o.length ? o[Math.floor(rnd(st) * o.length)] : null; } else p = aiPick(st, s);
-    if (!p) break; play(st, ctx, s, p.hi, p.u, p.oi);
+    if (!p) break; play(st, ctx, s, p.hi, p.u, p.oi, undefined, p.t);
   }
   endTurn(st, ctx, s);
 }
-if (typeof module !== 'undefined') module.exports = { restore, rollSeal, rollSeals, rightOf, draw, emit, react, enter, put, spill, canPlay, omen, EXC, PRICE, organCost, slotCost, cardCost, CARD_RANK, GEAR_ORG, SEAL_GEN, SEAL_ROUTE, WAVES, HEROES, HAND8, mkOrgan, newCyst, bag0, SHELL, clone, T, ALL, CAPS, SHATTER, JOLT, SPORE_N, CYST_MAX, stock, frozen, TIRED, front, newGame, newCtx, startTurn, endTurn, aiTurn, play, targets, score, make, mk, spec, BASE, OUT, ADD, CARDS, MONS, genTeam, isElite, CAT, SEALS, KIND, RAR, ROUTES, CARD_ROUTE, routeOf, mainRoute, routeCard, rollCat, catSpec, sealOk, sealCost, PRIZE_CARD, COST, HAND };
+if (typeof module !== 'undefined') module.exports = { restore, rollSeal, rollSeals, rightOf, draw, emit, react, enter, put, spill, canPlay, omen, EXC, PRICE, organCost, slotCost, cardCost, CARD_RANK, GEAR_ORG, SEAL_GEN, SEAL_ROUTE, WAVES, HEROES, mkOrgan, aims, canAim, barred, guarded, GUARD, NERVES, newCyst, bag0, SHELL, clone, T, ALL, CAPS, SHATTER, JOLT, SPORE_N, CYST_MAX, stock, frozen, TIRED, front, newGame, newCtx, startTurn, endTurn, aiTurn, play, targets, score, make, mk, spec, BASE, OUT, ADD, CARDS, MONS, genTeam, isElite, CAT, SEALS, KIND, RAR, ROUTES, CARD_ROUTE, routeOf, mainRoute, routeCard, rollCat, catSpec, sealOk, sealCost, PRIZE_CARD, COST, HAND };
 

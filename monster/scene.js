@@ -1,10 +1,11 @@
 // 局面快照、单步执行和整局操作记录。命令行、机器人、测试共用，开发调试场读写同一份格式（写在 README.md）
 const L = require('./logic.js'), R = require('./run.js');
 const FORMAT = 1;
+const REV = 2;      // 起手牌或结算变了就加一。旧记录不能重放，旧存档照样能继续玩
 const DEED = new Set(Object.keys(R.A));
-// 一种牌现在能选的目标，不筛掉“打出后局面不变”的，快；筛过的用 L.targets(st, 0, card)
-const spots = (st, card) => L.targets({ sides: [Object.assign({}, st.sides[0], { hand: [] }), st.sides[1]] }, 0, card);
-// 战斗里的一步：{ c: 牌, u, oi, tag } 出牌，{ end: 1 } 结束回合。一次结算一个 ctx，和美术版一致。
+// 一种牌现在按规则能选的目标，不筛掉“打出后局面不变”的；筛过的用 L.targets(st, 0, card)
+const spots = (st, card) => L.aims(st, 0, card);
+// 战斗里的一步：{ c: 牌, u, oi, tag, s } 出牌，s 为 1 时目标在敌方，不写是我方；{ end: 1 } 结束回合。一次结算一个 ctx，和美术版一致。
 // 调试场另有两种：{ phase: '我方结束' | '敌方回合' | '我方开始' } 只走一个阶段；{ inject: [side, u, i], load: { 标签: 层数 } } 注入标签，触发正常反应，i 是器官位、'b' 身体、'w' 从外壳打进来。
 // 做不成返回 null；做成返回 { lines 战斗记录, chain 最长一次结算执行了几句, drawn 抽到几张 }
 function act(st, a, rec) {
@@ -20,8 +21,8 @@ function act(st, a, rec) {
     const [s, u, i] = a.inject, m = st.sides[s] && st.sides[s].mons[u], w = a.load; if (!m || !m.alive || !w || !Object.keys(w).length || !Object.keys(w).every(t => L.ALL.includes(t) && Number.isInteger(w[t]) && w[t] > 0) || !(i === 'w' || i === 'b' || m.organs[+i])) return null;
     go(c => { if (i === 'w') L.enter(st, c, s, u, w); else L.put(st, c, s, u, i === 'b' ? -1 : +i, w); }); return out;
   }
-  const hi = S.hand.indexOf(a.c); if (hi < 0 || !spots(st, a.c).some(t => t[0] === a.u && t[1] === a.oi)) return null;
-  const n = S.hand.length; go(c => L.play(st, c, 0, hi, a.u, a.oi, a.tag)); out.drawn = S.hand.length - n + 1; return out;
+  const hi = S.hand.indexOf(a.c); if (hi < 0 || !L.canAim(st, 0, a.c, a.u, a.oi, a.s)) return null;
+  const n = S.hand.length; go(c => L.play(st, c, 0, hi, a.u, a.oi, a.tag, a.s)); out.drawn = S.hand.length - n + 1; return out;
 }
 // ---- 快照 ----
 // st 是进行到一半的战斗；没有 st 时按 sides（和 L.newGame 的参数相同）从第一回合开始
@@ -40,7 +41,7 @@ function play(x, onStep) {
 }
 // ---- 整局 ----
 // G = { opt 开局参数, r 整局, st 战斗（没有时为 null）, ops 全部操作, hist 每场记录 }。操作：['mv', 0, 1, 1, 0] 这样的培育室操作（名字同 run.js 的 A），['fight', 队号]，以及战斗里的一步
-function start(opt) { return { opt, r: R.newRun(opt), st: null, ops: [], hist: [] }; }
+function start(opt) { return { opt, rev: REV, r: R.newRun(opt), st: null, ops: [], hist: [] }; }
 function apply(G, op, rec) {
   const r = G.r; let out = { lines: [] };
   if (Array.isArray(op)) {
@@ -57,10 +58,10 @@ function apply(G, op, rec) {
   }
   return out;
 }
-const record = G => ({ v: FORMAT, rule: R.VER, opt: G.opt, set: G.set, ops: G.ops, final: G.r, st: G.st || undefined });
+const record = G => ({ v: FORMAT, rule: R.VER, rev: G.rev, opt: G.opt, set: G.set, ops: G.ops, final: G.r, st: G.st || undefined });
 // 重放整局，same 表示最终状态和记录的一致
 function replay(x) {
-  if (x.v !== FORMAT || x.rule !== R.VER) throw new Error('记录的版本是 ' + x.v + '/' + x.rule + '，现在是 ' + FORMAT + '/' + R.VER); const G = start(x.opt); let bad = null;
+  if (x.v !== FORMAT || x.rule !== R.VER) throw new Error('记录的版本是 ' + x.v + '/' + x.rule + '，现在是 ' + FORMAT + '/' + R.VER); if (x.rev !== REV) throw new Error('这份记录来自旧规则，不能重放。存档可以继续玩'); const G = start(x.opt); let bad = null;
   x.ops.some((op, i) => { if (apply(G, op)) return false; bad = '第 ' + (i + 1) + ' 步做不成：' + JSON.stringify(op); return true; });
   return { G, error: bad, same: !bad && JSON.stringify(G.r) === JSON.stringify(x.final) && JSON.stringify(G.st || null) === JSON.stringify(x.st || null) };
 }
@@ -83,4 +84,4 @@ function tweak(s) {
   else if (L.BASE[g] && a === 'gen') { const x = L.BASE[g].lines.flatMap(l => l.acts).find(c => c[0] === 'gen' && c[3]); if (!x) fail(); x[3] = num(x[3]); }
   else fail();
 }
-module.exports = { FORMAT, spots, act, dump, load, play, start, apply, record, replay, danger, tweak };
+module.exports = { FORMAT, REV, spots, act, dump, load, play, start, apply, record, replay, danger, tweak };

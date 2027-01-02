@@ -1,6 +1,8 @@
 // ---------- 一行一行的结算：把事件写成算式 ----------
 export const C=(t,n,o)=>({t,n,...o}),Wd=(w,c)=>({w,c}),B=(t,n)=>({t,n,bare:1});const at2=(a,at)=>a.map(c=>({...c,at}))
 const MN=q=>mon(q)?.name||'',ON=(q,i)=>i<0?'身体':(o=>o?o.innate?'〔'+K.ADD[o.add[0]].n+'〕':nm(o):'菌囊')(org(q,i))
+// 兴奋是哪件给的：刻印“感知”给的写出刻印名
+const BY=(q,i,w)=>ON(q,i)+(w==='freed'&&org(q,i)?.add?.includes('sense')?'〔感知〕':'')
 const un=(q,i)=>[Wd(MN(q),'#b8b0d0'),...(i===undefined?[]:[Wd(ON(q,i))])]
 const loadC=l=>Object.entries(l).map(([t,n])=>C(t,n)),loadB=l=>Object.entries(l).map(([t,n])=>B(t,n))
 const FC=c=>c==='go'?'挥砍':c==='armor'?'格挡':CARDS[c].n
@@ -9,9 +11,9 @@ const WL={zap:'我方放电',boom:'发生爆炸',cyst:'菌囊释放',guard:'护�
 const DOT={drain:'寄生',ember:'余烬灼烧',spore:'孢子侵蚀',tired:'久战力竭',ice:'结冰'}
 function cells(ev){const wk=ev[0]?.k==='play'&&!ev[0].s,c0=wk?ev[0].card:null,r=[],add=(e,s,o)=>r.push({s,evs:[e],...o}),L=()=>r[r.length-1]
   for(const e of ev){const l=L(),mine=e.q&&isM(e.q);if(e.k==='ph'){if(!e.end)add(e,[Wd(e.s?'敌方回合':'我方回合','#8f8aa8')],{low:1});continue}
-  if(e.k==='play'){if(e.s)add(e,[Wd('敌方打出','#b8b0d0'),Wd(FC(e.card),'#ffe08a'),...(CARDS[e.card].tg==='none'?[]:[Wd('>'),...un(e.q,e.i)])],{foe:1})}
+  if(e.k==='play'){if(e.s)add(e,[Wd('敌方打出','#b8b0d0'),Wd(FC(e.card),'#ffe08a'),...(CARDS[e.card].tg==='none'?[]:CARDS[e.card].tg==='shell'?[Wd('>'),...un(e.q),Wd('外壳')]:[Wd('>'),...un(e.q,e.i)])],{foe:1})}
   else if((e.k==='put'||e.k==='wall'||e.k==='heal')&&!wk&&(e.w==='turn'||e.k==='heal'&&l?.grow&&!e.t)){if(l?.grow)l.evs.push(e);else add(e,[Wd('器官各自生成标签')],{grow:1,low:1})}
-  else if(e.k==='put'){if(l?.sp||l?.pi||e.w==='mv'||e.w==='infect'||e.w==='jolt'){l?.evs.push(e);continue}if(e.w==='soak'){l?.s.push(Wd('='),...loadC(e.load));l?.evs.push(e);continue}if(e.w==='turn'){add(e,[...un(e.q,e.by??e.i),Wd('生成'),...loadC(e.load),...(e.by>=0?[Wd('>'),Wd('身体')]:[])]);continue}if(e.by>=0&&e.w!=='play'){add(e,[...(WL[e.w]?[Wd(WL[e.w],'#b8b0d0'),Wd('>')]:[]),...un(e.q,e.by),...loadC(e.load),Wd('>'),Wd('身体')],{hot:e.load.exc?1:0});continue}if(WL[e.w]){add(e,[Wd(WL[e.w],'#b8b0d0'),Wd('>'),...un(e.q,e.i),...loadC(e.load)],{hot:1});continue}add(e,[...loadC(e.load),Wd('>'),...un(e.q,e.i)])}
+  else if(e.k==='put'){if(l?.sp||l?.pi||e.w==='mv'||e.w==='infect'||e.w==='jolt'){l?.evs.push(e);continue}if(e.w==='soak'){l?.s.push(Wd('='),...loadC(e.load));l?.evs.push(e);continue}if(e.w==='turn'){add(e,[...un(e.q,e.by??e.i),Wd('生成'),...loadC(e.load),...(e.by>=0?[Wd('>'),Wd('身体')]:[])]);continue}if(e.by>=0&&e.w!=='play'){add(e,[...(WL[e.w]?[Wd(WL[e.w],'#b8b0d0'),Wd('>')]:[]),...un(e.q),Wd(e.load.exc?BY(e.q,e.by,e.w):ON(e.q,e.by)),...loadC(e.load),Wd('>'),Wd('身体')],{hot:e.load.exc?1:0});continue}if(WL[e.w]){add(e,[Wd(WL[e.w],'#b8b0d0'),Wd('>'),...un(e.q,e.i),...loadC(e.load)],{hot:1});continue}add(e,[...loadC(e.load),Wd('>'),...un(e.q,e.i)])}
   else if(e.k==='wall')add(e,[...(WL[e.w]?[Wd(WL[e.w],'#b8b0d0'),Wd('>')]:[]),C(e.t,e.n),Wd('>'),...un(e.q),Wd('外壳')])
   else if(e.k==='zap')add(e,[B('pos'),B('neg'),...un(e.q,e.i),{...Wd('放电'+(e.n>1?' '+e.n+' 次':''),'#aef6ff'),tipk:'放电',tip:(g=>g?[[Wd('本次'),Wd(ON(g.q,g.i)),Wd('释放'),...loadB(g.load)],[Wd('>'),Wd(MN(g.to))]]:null)(ev.slice(ev.indexOf(e)).find(z=>z.k==='send'&&z.q===e.q&&z.i===e.i))}],{zap:1,hot:1})
   else if(e.k==='send')add(e,[...un(e.q,e.i<0?undefined:e.i),...(e.i<0?[Wd(e.pierce?'油甲溅射':e.load.water&&!e.back?'化水':!e.back&&c0?CARDS[c0].n:'外壳反击')]:[]),...loadC(e.load),Wd('>'),Wd(MN(e.to)),...(e.pierce&&e.i>=0?[Wd('穿透外壳','#ff9a6a')]:[])],{mine:isM(e.to)})
@@ -35,7 +37,7 @@ function cells(ev){const wk=ev[0]?.k==='play'&&!ev[0].s,c0=wk?ev[0].card:null,r=
   else if(e.k==='swap')add(e,[...un(e.q),Wd('和'),...un(e.to),Wd('交换外壳')],{hot:1})
   else if(e.k==='seal')add(e,[...un(e.q,e.i),Wd('下回合停用','#ff8a7a')])
   else if(e.k==='pipe')add(e,[...un(e.q,e.i),...loadC(e.load),Wd('>'),...un(...e.b)],{pi:1})
-  else if(e.k==='draw')add(e,[...un(e.q),C('exc',e.n*K.EXC),Wd('>'),Wd('抽 '+e.n+' 张牌','#ffe08a')],{hot:1})
+  else if(e.k==='draw')add(e,[...un(e.q),Wd('消耗'),C('exc',e.n*K.EXC),Wd('>'),Wd('抽 '+e.n+' 张牌','#ffe08a')],{hot:1})
   else if(e.k==='work')add(e,[...un(e.q,e.i),Wd('额外生成 1 次','#ffe08a')])
   else if(e.k==='pin')add(e,[...un(e.q,e.i),Wd('被压住，存满时不自动释放')])
   else if(e.k==='pay')add(e,[...un(e.q,e.i),Wd('消耗'),C(e.t,e.n)])
@@ -110,19 +112,20 @@ function deal(){hand=st.sides[0].hand.map(mkC);h0=0;setPiles()}
 function drawn(L){const O=hand.filter(c=>!c.on);let n=0;const r=L.map(a=>{const i=O.findIndex(c=>c.a===a);return i>=0?O.splice(i,1)[0]:mkC(a,++n*1.4)});hand=[...hand.filter(c=>c.on),...r];if(n)h0=1e9;return n}
 // 手里每张牌能放几处：每帧只算一张，不卡
 let usS=null,usM=new Map();const usOf=a=>{if(usS!==st){usS=st;usM=new Map()}if(!usM.has(a))usM.set(a,st.sides[0].hand.includes(a)?targets(st,a).length:0);return usM.get(a)},usK=a=>usS===st?usM.get(a):undefined,usStep=()=>{for(const c of hand)if(usK(c.a)===undefined){usOf(c.a);return}},noPlay=()=>!busy&&!st.over&&hand.every(c=>usK(c.a)===0)
-const WHY={stock:'没有可释放的器官：需要有存量，且未冻结、未停用',frozen:'没有冻结的器官',hasfire:'器官内没有火焰',armor:'外壳上没有护甲',charged:'器官内没有正电或负电',polar:'器官内没有正电或负电',cyst:'没有可移植的菌囊，或敌方菌囊已达上限',maker:'没有可生成的器官',bagged:'需要器官内有标签，且右侧有器官',holdable:'没有可压住的器官',snap:'没有可击破的器官',held:'黏膜没有拦下标签',organ:'没有可用的器官'},WHYC={chill:'敌方前排的器官内没有寒气',ripen:'双方都没有可释放的菌囊',shift:'右侧没有可调换的器官',chain:'器官和右侧器官都没有存量'}
+const WHY={mat:'没有可选的目标',shell:'没有可选的目标',stock:'没有可释放的器官：需要有存量，且未冻结、未停用',frozen:'没有冻结的器官',hasfire:'器官内没有火焰',armor:'外壳上没有护甲',charged:'器官内没有正电或负电',polar:'器官内没有正电或负电',cyst:'没有可移植的菌囊，或敌方菌囊已达上限',maker:'没有可生成的器官',bagged:'需要器官内有标签，且右侧有器官',holdable:'没有可压住的器官',snap:'没有可击破的器官',held:'黏膜没有拦下标签',organ:'没有可用的器官'},WHYC={chill:'敌方前排的器官内没有寒气',ripen:'双方都没有可释放的菌囊',shift:'右侧没有可调换的器官',chain:'器官和右侧器官都没有存量'}
 export const whyNot=a=>mode==='fight'&&!busy&&st.sides[0].hand.includes(a)&&usOf(a)===0?WHYC[a]||WHY[CARDS[a].tg]||'现在没有可用的位置':''
 const tKey=t=>t?kk(t.q,t.i):'',act=(c,t,g=tagP)=>({c:c.a,...t,...(c.a==='move'&&g?{tag:g}:{})})
 // 转移牌：器官里有多种标签时选一种，默认层数最多的
 let tagP=null,menu=null;const tagL=(c,t)=>c?.a==='move'&&t?.i>=0?ALL.filter(g=>org(t.q,t.i)?.bag[g]>0):[],tagD=(c,t)=>tagL(c,t).reduce((a,g)=>org(t.q,t.i).bag[g]>(a?org(t.q,t.i).bag[a]:0)?g:a,null)
 // 预测：和出牌同一段结算，只是不动局面
-let fc=null
+// fc 是按现在的局面推算结束回合；fc0 是本回合开始时的那份，冒险者头顶的预告一直写它
+let fc=null,fc0=null
 function look(){if(mode!=='fight')return;let a=null,key='';const c=hand[sel];if(!busy){if(c&&hovT){a=act(c,hovT);key=c.a+tKey(hovT)+(a.tag||'')}else if(endHover||endArm){a={c:'end'};key='end'}}
   key+=st.turn+'/'+st.sides[0].plays+'/'+rowM()+hand.length+busy;if(key===pvKey)return;pvKey=key;pvAll=false;if(!a){pv=null;if(!busy){chain=last;chainOn=99}return}
   const r=run(st,a);pv={act:a,ev:r.ev,s:r.s,ep:episodes(r.ev).map(epRow)};pv.brk=new Set(r.ev.filter(e=>e.k==='break').map(e=>kk(e.q,e.i)));pv.hot=new Set(r.ev.flatMap(e=>['put','emit','break','mix','zap','work','pin','pay'].includes(e.k)&&e.i>=0?[kk(e.q,e.i)]:[]))
-  pv.draw=r.ev.reduce((a,e)=>a+(e.k==='draw'&&!e.s?e.n:0),0);fc??=foreOf(st);pv.fo=a.c==='end'?null:r.s.over?{M:0,E:0,rel:new Set(),foe:{}}:foreOf(r.s);pv.E=hp(r.ev,false);pv.M=hp(r.ev,true);pv.H=Math.max(0,r.s.sides[0].mons.reduce((a,m,i)=>a+m.body.life-st.sides[0].mons[i].body.life,0)+pv.M);pv.f=new Set(r.ev.flatMap(e=>[e.q,e.to]).filter(Boolean))}
+  pv.draw=r.ev.reduce((a,e)=>a+(e.k==='draw'&&!e.s?e.n:0),0);fc??=foreOf(st);fc0??=fc;pv.fo=a.c==='end'?null:r.s.over?{M:0,E:0,rel:new Set(),foe:{}}:foreOf(r.s);pv.E=hp(r.ev,false);pv.M=hp(r.ev,true);pv.H=Math.max(0,r.s.sides[0].mons.reduce((a,m,i)=>a+m.body.life-st.sides[0].mons[i].body.life,0)+pv.M);pv.f=new Set(r.ev.flatMap(e=>[e.q,e.to]).filter(Boolean))}
 // 每个能放的位置：只记值得提醒的结果（造成伤害、伤到自己、击破自己的器官）
-const chips=new Map();let chKey='',chS=null;function chipsOf(){const c=hand[sel],key=c?c.a:'';if(key===chKey&&chS===st)return chips;chKey=key;chS=st;chips.clear();if(c)for(const t of targets(st,c.a)){const r=run(st,act(c,t,null)),d=hp(r.ev,false),m=hp(r.ev,true),b=r.ev.filter(e=>e.k==='break'&&isM(e.q)).length;const x=r.ev.find(e=>e.k==='mix'||e.k==='zap'&&e.q===t.q);chips.set(tKey(t),{t,d,m,b,x:x&&(x.k==='zap'?{t:'volt',tip:(g=>g?[[Wd('本次'),Wd(ON(g.q,g.i)),Wd('释放'),...loadB(g.load)],[Wd('>'),Wd(MN(g.to)),...(d?[B('heart','-'+d)]:[])]]:null)(r.ev.find(z=>z.k==='send'&&z.q===x.q&&z.i===x.i))}:{t:x.out,n:x.m})})}return chips}
+const chips=new Map();let chKey='',chS=null;function chipsOf(){const c=hand[sel],key=c?c.a:'';if(key===chKey&&chS===st)return chips;chKey=key;chS=st;chips.clear();if(c)for(const t of targets(st,c.a)){const r=run(st,act(c,t,null)),d=hp(r.ev,false),m=hp(r.ev,true),b=r.ev.filter(e=>e.k==='break'&&isM(e.q)).length,eb=r.ev.filter(e=>e.k==='break'&&!isM(e.q)).length;const x=r.ev.find(e=>e.k==='mix'||e.k==='zap'&&e.q===t.q);chips.set(tKey(t),{t,d,m,b,eb,x:x&&(x.k==='zap'?{t:'volt',tip:(g=>g?[[Wd('本次'),Wd(ON(g.q,g.i)),Wd('释放'),...loadB(g.load)],[Wd('>'),Wd(MN(g.to)),...(d?[B('heart','-'+d)]:[])]]:null)(r.ev.find(z=>z.k==='send'&&z.q===x.q&&z.i===x.i))}:{t:x.out,n:x.m})})}return chips}
 // 手里这张牌能和哪些标签反应：盘里、器官里的这些标签一起亮
 const MATE={fire:['oil','grease','ice','spore'],ember:['oil','hit'],hit:['ember'],oil:['fire','ember'],frost:['water'],water:['frost','spore'],ice:['fire'],pos:['neg'],neg:['pos'],spore:['food','fire','water'],food:['spore'],grease:['fire']},selT=()=>sel>=0&&!busy&&hand[sel]?(({pour:'oil',kindle:'ember'})[hand[sel].a]||hand[sel].t):null,mate=t=>!!MATE[selT()]?.includes(t)
-const bodyOnly=a=>['none','armor','aim','charged','polar','held'].includes(CARDS[a].tg)
+const bodyOnly=a=>['shell','none','armor','aim','charged','polar','held'].includes(CARDS[a].tg)

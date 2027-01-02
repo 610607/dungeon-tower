@@ -15,28 +15,36 @@ function inv(st, tag) {
     m.organs.forEach((o, i) => { if (o && o.bag) for (const [k, v] of Object.entries(o.bag)) if (typeof v === 'number' && (!Number.isFinite(v) || v < 0)) note('器官层数为负或非数', at + ' 器官' + i + ' ' + k + '=' + v); });
   }));
 }
+// 每步都查：敌方没有牌，我方的牌不多不少，击破保护只记在敌方真实装备上，选得到的目标里没有保护中的装备
+const count = st => { const S = st.sides[0]; return S.hand.length + S.deck.length + S.discard.length; };
+function rules(st, tag, cards) {
+  const e = st.sides[1]; if (e.plays || e.hand.length || e.deck.length || e.discard.length) note('冒险者有牌', tag); if (count(st) !== cards) note('牌数变了', tag + ' ' + count(st) + '，应为 ' + cards);
+  st.sides.forEach((S, s) => S.mons.forEach((m, u) => m.organs.forEach((o, i) => { if (!o) return; if (o.brk !== undefined && (s !== 1 || o.innate || o.temp || o.brk > st.turn || o.brk < 1)) note('击破保护记错了', tag + ' ' + s + '.' + u + '.' + i + ' ' + o.n + ' ' + o.brk);
+    if (s === 1 && m.alive && o.brk !== undefined && st.turn < o.brk + L.GUARD && ['fire', 'frost'].some(c => L.canAim(st, 0, c, u, i, 1))) note('保护中的装备能投料', tag + ' ' + u + '.' + i); })));
+}
 const snap = st => JSON.stringify([st.sides.map(S => [S.mons, S.maxPlays]), st.over]);
 function fight(w, policy, stat) {
   const foe = L.genTeam(w, rand, { hero: Math.floor(rand() * 3), vet: w > 3 && rand() < .3 }), nU = w < 4 ? 1 : w < 9 ? 2 : 3, slots = Math.min(5, 3 + (w > 5) + (w > 10));
   const units = Array.from({ length: nU }, () => { const m = pick(L.MONS); return { name: m.n, life: 30 + 4 * w, innate: m.add, organs: Array.from({ length: slots }, () => { const o = L.catSpec(pick(pool)), k = pick(L.SEALS); if (rand() < .3 && L.sealOk(o, k)) o.add = [k]; return o; }) }; });
   const deck = Array.from({ length: 10 }, () => pick(cards));
   const st = L.newGame((rand() * 1e9) | 0, [{ units, deck }, foe]);
+  const chk = tag => { inv(st, tag); rules(st, tag, deck.length); };
   const used = new Set(); let ctx = L.newCtx(true); const scan = () => ctx.steps.forEach(x => { for (const n of names) if (x.t.includes(n)) used.add(n); }), names = [...new Set(units.flatMap(u => u.organs.map(o => o.name)))];
   try {
-    L.startTurn(st, ctx, 0); inv(st, 'w' + w + ' 开局');
+    L.startTurn(st, ctx, 0); chk('w' + w + ' 开局');
     while (!st.over && st.turn <= CAPT) {
       if (policy !== 'idle') for (let g = 0; g < 12 && !st.over; g++) {
         const H = st.sides[0].hand, opts = []; H.forEach((c, hi) => L.targets(st, 0, c).forEach(t => opts.push([hi, t, c])));
         if (!opts.length) break;
         let ch = pick(opts);
-        if (policy === 'greedy') { let best = -1e9; for (const o of opts) { const c = JSON.parse(JSON.stringify(st)); L.play(c, L.newCtx(false), 0, o[0], o[1][0], o[1][1]); const v = L.score(c, 0); if (v > best) { best = v; ch = o; } } }
-        const b = snap(st); ctx = L.newCtx(true); L.play(st, ctx, 0, ch[0], ch[1][0], ch[1][1]); inv(st, 'w' + w + ' t' + st.turn + ' 出牌 ' + ch[2]);
+        if (policy === 'greedy') { let best = -1e9; for (const o of opts) { const c = JSON.parse(JSON.stringify(st)); L.play(c, L.newCtx(false), 0, o[0], o[1][0], o[1][1], undefined, o[1][2]); const v = L.score(c, 0); if (v > best) { best = v; ch = o; } } }
+        const b = snap(st); ctx = L.newCtx(true); L.play(st, ctx, 0, ch[0], ch[1][0], ch[1][1], undefined, ch[1][2]); chk('w' + w + ' t' + st.turn + ' 出牌 ' + ch[2]);
         scan(); stat.plays[ch[2]] = (stat.plays[ch[2]] || 0) + 1; if (snap(st) === b) stat.noop[ch[2]] = (stat.noop[ch[2]] || 0) + 1;
       }
       if (st.over) break;
-      scan(); ctx = L.newCtx(true); L.endTurn(st, ctx, 0); inv(st, 'w' + w + ' t' + st.turn + ' 回合结束'); if (st.over) break;
-      L.aiTurn(st, ctx, 1, foe.ai); inv(st, 'w' + w + ' t' + st.turn + ' 对方回合'); if (st.over) break;
-      st.turn++; L.startTurn(st, ctx, 0); inv(st, 'w' + w + ' t' + st.turn + ' 回合开始');
+      scan(); ctx = L.newCtx(true); L.endTurn(st, ctx, 0); chk('w' + w + ' t' + st.turn + ' 回合结束'); if (st.over) break;
+      L.aiTurn(st, ctx, 1, foe.ai); chk('w' + w + ' t' + st.turn + ' 对方回合'); if (st.over) break;
+      st.turn++; L.startTurn(st, ctx, 0); chk('w' + w + ' t' + st.turn + ' 回合开始');
       scan();
     }
   } catch (e) { note('报错', 'w' + w + ' ' + policy + ' ' + (e.stack || e).split('\n').slice(0, 2).join(' | ')); return; }
@@ -69,7 +77,7 @@ for (const [gear, want] of [['hammer', '0-1'], ['knife', '1-0']]) {
   const org = (st, s, u, i) => st.sides[s].mons[u].organs[i], life = (st, s, u) => st.sides[s].mons[u].body.life, foe = [U('靶前', ['node', null]), U('靶后', ['node', null])];
   let st = go([U('甲', ['forge'])], foe, 'fire', [0, 0], null); is('熔炉腺', [org(st, 0, 0, 0).off, life(st, 1, 0), life(st, 0, 0)], [0, 56, 57]);
   st = go([U('甲', ['cellar'])], foe, 'thaw', [0, 0], st => { org(st, 0, 0, 0).bag.ice = 6; org(st, 0, 0, 0).bag.hit = 5; }); is('冰窖囊', life(st, 1, 0), 53);
-  st = go([U('甲', ['node', 'rod', 'node'])], foe, 'pos', [0, 1], null, 1); is('避雷骨', org(st, 0, 0, 1).bag.pos, 1);
+  st = go([U('甲', ['node', 'rod', 'node'])], foe, 'pos', [0, 1], null, 1); is('避雷骨', org(st, 0, 0, 1).bag.pos, 2);
   st = go([U('甲', ['anode', 'coil', 'coil'])], foe, 'flow', [0, -1], null, 1); is('线圈骨、增流', [org(st, 0, 0, 1).bag.hit, org(st, 0, 0, 2).bag.hit], [1, 1]);
   st = go([U('甲', ['horn'])], [U('靶', ['great'])], null, null, st => { st.sides[0].mons[0].wall.armor = 8; }, 3); is('撞角', [life(st, 1, 0), life(st, 0, 0)], [54, 60]);
   st = go([U('甲', ['flail', 'spike', 'spike'])], foe, 'chain', [0, 1], null); is('连枷骨、连发', [org(st, 0, 0, 0).bag.hit, life(st, 1, 0)], [2, 58]);

@@ -38,7 +38,7 @@ const tc=new Map()
 // 羊皮纸上的字：深色、不描边。颜色按意思换成纸上看得清的一套
 let pap=0;export const paper=v=>{pap=v}
 // 名词的位置：写字时登记，悬停和长按用
-export const TZ=[];let tzOn=true;export const setTZ=v=>{tzOn=v};const KW=/余烬灼烧|孢子侵蚀|久战力竭|放电|击破|冻结|结冰|蔓延|菌囊|穿透|释放|刻印|固有|停用|外壳|消耗|破裂|焚菌|滋长|碎冰|扩散|余电|寄生|蜕壳|分株|压住/g,kc=new Map()
+export const TZ=[];let tzOn=true;export const setTZ=v=>{tzOn=v};const KW=/修复保护|材料牌|余烬灼烧|孢子侵蚀|久战力竭|放电|击破|冻结|结冰|蔓延|菌囊|穿透|释放|刻印|固有|停用|外壳|消耗|破裂|焚菌|滋长|碎冰|扩散|余电|寄生|蜕壳|分株|压住/g,kc=new Map()
 export const zone=(x,y,w,h,o)=>{if(tzOn)TZ.push({x,y,w,h,...o})}
 function kwZ(s,X,Y,al){let L=kc.get(s);if(L===undefined){L=[...s.matchAll(KW)].map(m=>[m[0],textW(s.slice(0,m.index)),textW(m[0])]);if(!L.length)L=null;else L.w=textW(s);kc.set(s,L)}if(L)for(const[k,a,w]of L)TZ.push({x:X-L.w*al+a,y:Y,w,h:13,s:k})}
 const PM={'#9be08a':'#3f6b26','#ff8a7a':'#a8261e','#ff9a6a':'#a8261e','#aef6ff':'#1f5c94','#a8d8ff':'#1f5c94','#ffe08a':'#8e3c10','#ffd98a':'#8e3c10','#b8b0d0':'#643e32','#8f8aa8':'#7a5444','#a8a4c0':'#643e32','#6c6884':'#a88468','#ff8a3a':'#a8341c','#ffc23a':'#85560c','#c3d4ea':'#3a5480','#dbe8f2':'#46527a','#c8a0ff':'#5f2f9c','#ffd84a':'#85560c','#58c8f5':'#1f5c94','#ff6a70':'#a8261e','#ff7a4a':'#8a3a1c','#8ae8ff':'#1f6a8c','#5ab8d0':'#1f5c78','#b4d6e6':'#3a6484','#c090c0':'#6a3a78','#9ad070':'#3f6b26','#e0a040':'#85560c','#a8c890':'#4a6a2e','#ff9ab0':'#a83a58','#ffe45a':'#85560c','#ff62b4':'#a8125e'}

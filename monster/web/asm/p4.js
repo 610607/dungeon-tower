@@ -43,7 +43,7 @@ function real(dt){ // 不受顿帧影响
   for(const l of[...lights]){l.t+=dt;if(l.t>l.life)lights.splice(lights.indexOf(l),1)}
   onReal?.(dt);if(mode!=='fight')return
   // 拿着牌停在收起的魔物上，自动展开
-  {const u=drag?.card&&!busy?pickU(pt[0],pt[1]-10):null;if(u&&isM(u)&&!isO(u)){if(dwellU===u){dwell+=dt;if(dwell>.28){openU(u,1);dwell=0}}else{dwellU=u;dwell=0}}else dwellU=null}
+  {const u=drag?.card&&!busy?pickU(pt[0],pt[1]-10):null;if(u&&(isM(u)||isMat())&&!isO(u)){if(dwellU===u){dwell+=dt;if(dwell>.28){openU(u,1);dwell=0}}else{dwellU=u;dwell=0}}else dwellU=null}
   if(!busy){usStep();if(hint>T&&noPlay())hint=T}const HY=hLay();
   hand.forEach((c,i)=>{if(c.d>0){c.d-=dt;return}const up=(sel===i||hover===i)&&!busy;if(!c.on){const dr=drag?.card&&sel===i;if(!(busy&&foeT))c.x.t=dr?pt[0]:cardX(i,HY);c.y.t=dr?Math.min(H-43,pt[1]+34):busy&&foeT||!hVis(i,HY)?H+60:H-42-(sel===i?6:up?4:0)}c.x.step(dt);c.y.step(dt);if(up&&c.gl<0)c.gl=0;if(!up)c.gl=-1;else c.gl+=dt});endP.t=endHover||endArm?2:0;endP.step(dt)}
 // ---------- 画 ----------
@@ -76,6 +76,7 @@ export function drawOrg(x,q,o,d,i,ph,opt={}){const s=cl(o.sh.x,0,1.15),X=Math.ro
   RW.forEach(([t,n,m])=>{const a=ax,b=by,N=Math.max(n,m),g=n!==m&&blink();if(tmp){x.drawImage(mi[t],a,b);ax+=9;return}ax+=15+(N>1?6:0);if(mate(t)&&blink()){x.fillStyle='#ffe08a';x.fillRect(a-1,b,16,19)}if(g&&n<m||!N)x.globalAlpha=.55;x.drawImage(g&&n>m?cubeW[t]:cube[t],a,b+1);x.globalAlpha=1;if(!n)num(x,'+'+m,a+14,b+9,'#fff','#ffe08a',1,.5);else if(N>1)num(x,g?m:n,a+14,b+9,'#fff','#fff',1,.5)})
   if(tmp)return
   if(d.add?.length&&d.base!=='holy')sealI(x,X+R0-2,Y+R0-7,d.add[0])
+  if(!opt.tend&&kept(q,i))guardI(x,X-R0-2,Y+3,keepT(d))
   let y=Y+R0-5;if(d.cap&&!opt.tend){const L=own.flatMap(([t,n,m])=>Array.from({length:Math.max(n,m)},(_,j)=>[t,j<Math.min(n,m)?0:n<m?1:-1])),C2=d.cap;if(C2>5||L.length>Math.max(5,C2)){ // 存得多：一块加数字
       const t=L[0]?.[0]||d.own?.[0]||'fire',sN=own.reduce((a,c)=>a+c[1],0),sM=own.reduce((a,c)=>a+c[2],0),w=46,x0=X-23;x.fillStyle=INK;x.fillRect(x0-2,y-2,w+4,14);x.fillStyle=hot||own.some(e=>mate(e[0]))&&blink()?'#ffe08a':'#a8694e';x.fillRect(x0-1,y-1,w+2,12);x.fillStyle='#24130f';x.fillRect(x0,y,w,10);x.drawImage(mi[own[0]?.[0]||t],x0+1,y);num(x,(sN!==sM&&blink()?sM:sN)+'/'+C2,X+6,y,'#fff','#fff',1,.5);y+=11}
     else{const M=Math.max(C2,L.length),pr=M>6?4:M>5?3:M,rw2=Math.ceil(M/pr),w=pr*9+1,x0=X-(w>>1);if(rw2>1)y-=6;x.fillStyle=INK;x.fillRect(x0-2,y-2,w+4,rw2*10+3);x.fillStyle=hot||own.some(e=>mate(e[0]))&&blink()?'#ffe08a':fz?'#aee4f8':'#a8694e';x.fillRect(x0-1,y-1,w+2,rw2*10+1);x.fillStyle='#24130f';x.fillRect(x0,y,w,rw2*10-1)
