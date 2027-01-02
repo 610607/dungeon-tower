@@ -34,14 +34,13 @@ after(`  ALL.forEach(t => m.body[t] += load[t]);
 after(`const ts = ownTags(o); ctx.fired.add(key(s, u, oi));`,` EV(st, ctx, { k: 'emit', q: mon(st, s, u).id, i: oi, keep: !!keep, n: stock(o) });`)
 rep(`ts.forEach((t, i) => o.bag[t] += save[i]);`,`{ ts.forEach((t, i) => o.bag[t] += save[i]); EV(st, ctx, { k: 'keep', q: mon(st, s, u).id, i: oi }); }`)
 rep(`if (oi < 0) { ALL.forEach(t => m.body[t] += load[t] || 0);`,`if (oi < 0) { ALL.forEach(t => m.body[t] += load[t] || 0); EV(st, ctx, { k: 'put', q: m.id, i: -1, load: nz(load), w: ctx.src, by: ctx.by }); ctx.by = undefined;`)
-after(`EV(st, ctx, { k: 'heal', q: m.id, i: oi, n: c[3] }); } else `,`{ ctx.by = oi; `)
-after(`{ ctx.by = oi; put(st, ctx, s, u, -1, { [c[2]]: c[3] });`,` }`)
+before(`put(st, ctx, s, u, -1, { [c[2]]: c[3] });`,`ctx.by = oi; `)
 after(`let o = m.organs[oi]; if (!o) return; ALL.forEach(t => o.bag[t] += load[t] || 0);`,` EV(st, ctx, { k: 'put', q: m.id, i: oi, load: nz(load), w: ctx.src });`)
 after(`step(st, ctx, SIDE[s] + '回合开始', []);`,` EV(st, ctx, { k: 'ph', s });`)
 after(`const S = st.sides[s]; ctx.ending = s;`,` EV(st, ctx, { k: 'ph', s, end: 1 });`)
 rep(`const f = front(st, x); if (f < 0) continue; mon(st, x, f).body.life -= n;`,`const f = front(st, x); if (f < 0) continue; mon(st, x, f).body.life -= n; EV(st, ctx, { k: 'hurt', q: mon(st, x, f).id, t: 'tired', n });`)
 after(`S[t[0]].organs[t[1]].bag[tag] += n; hit.set(kk, (hit.get(kk) || 0) + n);`,` EV(st, ctx, { k: 'mv', t: tag, n, a: [S[u].id, i], b: [S[t[0]].id, t[1]], con: 1 });`)
-before(`step(st, ctx, SIDE[s] + '打出「' + d.n + '」，目标为'`,`EV(st, ctx, { k: 'play', s, card, q: mon(st, s, u).id, i: oi }); `)
+before(`step(st, ctx, SIDE[s] + '打出「' + d.n + '」，目标为'`,`EV(st, ctx, { k: 'play', s, t, card, q: mon(st, t, u).id, i: oi }); `)
 // —— 其余机制的事件 ——
 rep(`else if (c[1] === 'foe') { const f = front(st, 1 - s); if (f >= 0) enter(`,`else if (c[1] === 'foe') { const f = front(st, 1 - s); if (f >= 0) EV(st, ctx, { k: 'send', q: m.id, i: oi, to: mon(st, 1 - s, f).id, load: { [c[2]]: c[3] } }); if (f >= 0) enter(`)
 rep(`if (c[2] === 'life') am.body.life = Math.min(Math.max(am.maxLife, am.body.life), am.body.life + c[3]);`,`if (c[2] === 'life') { am.body.life = Math.min(Math.max(am.maxLife, am.body.life), am.body.life + c[3]); EV(st, ctx, { k: 'heal', q: am.id, i: oi, n: c[3], by: m.id }); }`)
@@ -51,7 +50,7 @@ after(`mon(st, ts, tu).body.mines.push({ t: c[3], load });`,` EV(st, ctx, { k: '
 after(`const k = Math.min(c[1], b.ice || 0); b.ice -= k; n += k; });`,` if (n) EV(st, ctx, { k: 'clean', q: m.id, i: oi, t: 'ice', n });`)
 after(`if (m.organs[oi]) m.organs[oi].off = c[1];`,` EV(st, ctx, { k: 'seal', q: m.id, i: oi });`)
 after(`m.wall = e.wall; e.wall = w;`,` EV(st, ctx, { k: 'swap', q: m.id, to: e.id });`)
-after(`m.organs[free >= 0 ? free : oi] = Object.assign(e.organs[t], { off: 0 }); e.organs[t] = null;`,` EV(st, ctx, { k: 'grab', q: m.id, i: free >= 0 ? free : oi, from: e.id, fi: t });`)
+after(`m.organs[free >= 0 ? free : oi] = Object.assign(e.organs[t], { off: 0 }); delete e.organs[t].brk; e.organs[t] = null;`,` EV(st, ctx, { k: 'grab', q: m.id, i: free >= 0 ? free : oi, from: e.id, fi: t });`)
 before(`step(st, ctx, me + '将 ' + fmt(load) + ' 移入' + m.organs[t].n, [K, key(s, u, t)]); put(`,`EV(st, ctx, { k: 'pipe', q: m.id, i: oi, b: [m.id, t], load: nz(load) }); ctx.src = 'pipe'; `)
 before(`step(st, ctx, me + '右侧无可用器官，'`,`EV(st, ctx, { k: 'pipe', q: m.id, i: oi, b: [m.id, -1], load: nz(load) }); ctx.src = 'pipe'; `)
 before(`step(st, ctx, me + '后方无队友，'`,`EV(st, ctx, { k: 'pipe', q: m.id, i: oi, b: [m.id, -1], load: nz(load) }); ctx.src = 'pipe'; `)
@@ -100,8 +99,8 @@ after(`const n = Math.min(c[1], o.bag[g]); o.bag[g] -= n;`,` ctx.src = 'mv'; EV(
 after(`{ o.pin = 1;`,` EV(st, ctx, { k: 'pin', q: m.id, i: oi });`)
 after(`if (!g) return; o.bag[g] -= c[1];`,` EV(st, ctx, { k: 'pay', q: m.id, i: oi, t: g, n: c[1] });`)
 after(`[x.bag.pos, x.bag.neg] = [x.bag.neg, x.bag.pos]; });`,` EV(st, ctx, { k: 'polar', q: m.id });`)
-// RULE：原型（PR 356 起）已经能选自己任何没停用的器官和身体；这里只多放开一点：打出后局面不变的位置也能选（调换、连发、寒潮、催熟除外；比如正电放进有负电的负极）
-if(!process.env.PURE)rep(`return out.filter(t => {`,`return out.filter(t => { if (t[1] > -2 && !['shift', 'chain', 'chill', 'ripen'].includes(card) && (tg === 'any' || tg === 'organ' || tg === 'none')) return true;`)
+// RULE：材料牌（双方目标）按规则全给，这里不动。只多放开一点：用在自己器官或魔物上的牌，打出后局面不变的位置也能选（调换、连发、寒潮、催熟除外）
+if(!process.env.PURE)rep(`return out.filter(t => {`,`return out.filter(t => { if (!['shift', 'chain', 'chill', 'ripen'].includes(card) && (tg === 'organ' || tg === 'none')) return true;`)
 rep(`if (typeof module !== 'undefined') module.exports = {`,`export {`);s=s.replace(/(const EV|export \{)/,m=>m)
 if(bad.length){console.error(bad.join('\n'));process.exit(1)}
 // 整局流程 run.js 也从仓库来，只换成模块写法：import * as L from './core.js'

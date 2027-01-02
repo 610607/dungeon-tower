@@ -5,10 +5,11 @@ fs.mkdirSync('out/log',{recursive:true})
 const b=(e,a)=>execFileSync(node,['build.mjs',...a],{stdio:'inherit',env:{...env,...e}})
 b({},[]);b({DBG:'1'},['src/main.js','out/dbg.html']);b({DBG:'1'},['tests/bt.js','out/bt.html']);b({DBG:'1',DEV:'1'},['src/main.js','out/dev.html'])
 execFileSync(node,['tools/core.mjs','../logic.js','out/core_pure.mjs'],{stdio:'inherit',env:{...env,PURE:'1'}})
-const W=(html,js,e={})=>({a:['shot.mjs',html,'tests/'+js+'.js'],e:{Q:'#manual',...e}})
+const W=(html,js,e={},...wh)=>({a:['shot.mjs',html,'tests/'+js+'.js',...wh],e:{Q:'#manual',...e}})
 // 每项写明跑完一定会打的一行（need），没打出来也算失败
 const T={rules:{a:['tests/rules-diff.mjs'],need:/bad: 0/},flow:{a:['tests/flowdiff.mjs','','30'],need:/"bad":0/},
  soak:{...W('out/bt.html','soak12',{N:'4'}),need:/合计/},fuzz:{...W('out/bt.html','fuzz',{N:'2'}),need:/不对的 0/},input:{...W('out/bt.html','v12-input'),need:/出错 0/},
+ aim:{...W('out/bt.html','v13-aim'),need:/出错 0/},aimp:{...W('out/bt.html','v13-aim',{DPR:'3'},'844','390'),need:/出错 0/},aimv:{...W('out/bt.html','v13-aim',{DPR:'3'},'390','844'),need:/出错 0/},
  full:{...W('out/dbg.html','full',{FAST:'1',MS:'30000'}),need:/"fights":[1-9]/},drag:{...W('out/dbg.html','df'),need:/"bad":\[\]/}}
 const BAD=/^ERR|^错|"ERR|"mism":[1-9]|"bad":(\[[^\]]|[1-9])/m
 const only=process.argv.slice(2),q=Object.entries(T).filter(([n])=>!only.length||only.includes(n));let bad=0

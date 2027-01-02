@@ -3,7 +3,7 @@ import path from 'node:path';import {execFileSync} from 'node:child_process'
 // 用法：node build.mjs [入口=src/main.js] [输出=out/main.html]。先生成 src/core.js、src/run.js（从 ../logic.js、../run.js）和 src/battle.js（从 asm/），这三个文件不提交、不手改
 process.chdir(path.dirname(new URL(import.meta.url).pathname))
 execFileSync(process.execPath,['tools/core.mjs','../logic.js'],{stdio:'inherit'})
-fs.writeFileSync('src/battle.js',['p1','p2','p3a','p3b','p3c','p3d','p4','p5a','p5b','p5d','p6'].map(f=>fs.readFileSync(`asm/${f}.js`,'utf8')).join(''))
+fs.writeFileSync('src/battle.js',['p1','p2','p3a','p3b','p3c','p3d','p4','p5a','p5b','p5c','p5d','p6'].map(f=>fs.readFileSync(`asm/${f}.js`,'utf8')).join(''))
 const [,,entry='src/main.js',out='out/main.html']=process.argv;fs.mkdirSync(path.dirname(out),{recursive:true})
 const b64=f=>'data:image/png;base64,'+fs.readFileSync(f).toString('base64')
 const icons=Object.fromEntries(fs.readdirSync('assets').filter(f=>f.startsWith('i_')).map(f=>[f.slice(2,-4),b64('assets/'+f)]))

@@ -5,7 +5,7 @@ import {Doll} from './doll.js'
 import {Slime,Treant,Eel,Beast} from './beast.js'
 import {loadParts} from './paper.js'
 import {V,cl,mix} from './sdf.js'
-import {run,targets,clone,front,find,rows,stock,frozen,ownT,ALL,SH,CARDS,K} from './rules.js'
+import {run,targets,barred,clone,front,find,rows,stock,frozen,ownT,ALL,SH,CARDS,K} from './rules.js'
 import {FX,R,rnd,px,disc,ring,line,poly,puff,spark,shock,boom,slash,bolt,cut,cloud,SMOKE} from './fx.js'
 import {tok,TC,TN,num,text,textW,ic,loadIcons,paper,sheet,plaque,brass,ribbon,wrap,TZ,zone} from './art.js'
 import {cube,cubeW,cubeL,cubeLW,tum,mi,miW,CC} from './cube.js'
@@ -66,7 +66,7 @@ const orgW=(q,i)=>{const U=UN[q],o=org(q,i),f=Math.min(1,U.open.x);if(o?.temp){c
 export const halfW=q=>UN[q].hw(isO(q)),tall=q=>UN[q].ht(isO(q)),head=q=>GY-tall(q)-(isM(q)&&UN[q].w?24:UN[q].plume?10:0)
 const chest=q=>P(V(UN[q].x,tall(q)*.5,0))
 // 站位：按次序从左排到右，展开的占宽位，其余收窄；展开、收起都不改次序
-export const wid=q=>isO(q)?UN[q].cell?170:Math.max(164,UN[q].hw(1)*2+2):Math.max(UN[q].mid>1?84:56,UN[q].hw(0)*2)
+export const wid=q=>isO(q)?UN[q].cell?170:Math.max(164,UN[q].hw(1)*2+2):Math.max(UN[q].mid>1?84:nerv(q)?74:56,UN[q].hw(0)*2)
 function place(rM=rowM(),rE=rowE()){const X={};for(const[row,d]of[[[...rM].reverse(),-1],[rE,1]]){const w=row.map(wid),sum=w.reduce((a,b)=>a+b,0),free=Math.max(0,W/2-sum-4),g=Math.min(30,free*.3),m=Math.min(30,(free-g)/3);let a=Math.max(4,g);row.forEach((q,i)=>{X[q]=d*(a+w[i]/2);a+=w[i]+m})}return X}
 // 培育室、选魔物时由界面给位置
 export let layF=null;export const setLay=f=>{layF=f}
@@ -75,7 +75,9 @@ export function lay(now){const two=mode==='fight'&&rowM().length===2&&W/2>=300;f
 export function openU(q,o,quiet){if(!UN[q])return;const row=isM(q)?rowM():rowE();for(const r of row){const U=UN[r],to=r===q?(o?1:0):o?0:U.open.t;if(U.open.t===to)continue;U.open.t=to;U.sq.v+=to?(isM(r)?-7:-5):4;if(U.kind0==='treant')U.lv.forEach(l=>l.s[1].v+=to?70:-40);if(U.kind0!=='slime'&&!U.cell&&!quiet)for(let i=0;i<7;i++){const c=sx(r);puff(bfx,c+rnd(-50,50),GY-rnd(0,70),{vx:rnd(-60,60),vy:-rnd(5,40),r:rnd(3,7),life:rnd(.25,.45),c:['#d8c8b8','#a89488','#786860','#4a3c40']})}OV[r].forEach((c,i)=>{c.dl=to?.14+i*.05:0;c.sh.t=to});if(to)U.z=0}lay()}
 // ---------- 木桌和身体盘 ----------
 export const TY=()=>GY+9,HPY=()=>GY+15,TRY=()=>GY+28,TH=28,big=q=>isO(q)||UN[q].mid>1
-const trayW=q=>isO(q)?156:UN[q].mid>1?80:50,CW_=q=>isO(q)?22:14,trayC=q=>[Math.round(sx(q)),TRY()+14]
+// 有神经类器官的魔物一直显示兴奋，收起时盘子加宽
+const nerv=q=>mode==='fight'&&!!mon(q)?.organs.some(o=>o?.lines?.some(l=>l.acts.some(c=>c[0]==='gen'&&c[1]==='body'&&c[2]==='exc')))
+const trayW=q=>isO(q)?156:UN[q].mid>1?80:nerv(q)?70:50,CW_=q=>isO(q)?22:14,trayC=q=>[Math.round(sx(q)),TRY()+14]
 // 外壳：一列筹码，立在身前
 const shells=(q,s=st)=>{const w=mon(q,s)?.wall;return w?SH.filter(t=>w[t]>0):[]}
 const fd=q=>isM(q)?1:-1
@@ -84,8 +86,8 @@ function shP(q,t='armor'){const L=shells(q),i=L.indexOf(t),n=i<0?L.length:i;retu
 function sync(q){const b=mon(q).body,L=BIN[q];for(const t of ALL){if(!cube[t])continue;const n=t==='boom'||t==='exc'?0:b[t]||0,h=L.filter(i=>i.t===t);for(let i=h.length;i>n;i--)L.splice(L.indexOf(h[i-1]),1);for(let i=h.length;i<n;i++)L.push({t,x:null,y:-14,vy:30,f:.12})}L.sort((a,b)=>ALL.indexOf(a.t)-ALL.indexOf(b.t))}
 export const syncAll=()=>{for(const q in UN)sync(q)}
 const mineN=q=>mon(q).body.mines?.length||0
-// 兴奋：身体盘右端的四格，满四格抽一张牌
-const excN=q=>mon(q).body.exc||0,excW=q=>excN(q)||pv&&mon(q,pv.s)?.body.exc?isO(q)?25:UN[q].mid>1?17:15:0,excP=q=>[sx(q)+trayW(q)/2-(isO(q)?13:8),TRY()+13],mineX=q=>sx(q)+trayW(q)/2-10-excW(q)
+// 兴奋：身体盘右端，上面写 当前/4，下面四格，满四格抽一张牌
+const excN=q=>mon(q).body.exc||0,excW=q=>nerv(q)||excN(q)||pv&&mon(q,pv.s)?.body.exc?isO(q)?33:25:0,excP=q=>[sx(q)+trayW(q)/2-(isO(q)?17:13),TRY()+13],mineX=q=>sx(q)+trayW(q)/2-10-excW(q)
 // 排得下就一块一块排，排不下每种只放一块、写层数
 function binL(q){const B=BIN[q],w=trayW(q)-8-Math.min(2,mineN(q))*(isO(q)?30:20)-excW(q),n=B.length,ks=[...new Set(B.map(b=>b.t))],each=n*(CW_(q)+1)<=w&&!ks.some(t=>B.filter(b=>b.t===t).length>3);return{w,n,ks,each,s:each?n>1?Math.min(CW_(q)+2,(w-CW_(q))/(n-1)):0:ks.length>1?Math.min(CW_(q)+12,(w-CW_(q)-2)/(ks.length-1)):0}}
 const binX=(q,i,n,L=binL(q))=>{const b=BIN[q][i],j=L.each||!b?Math.min(i,L.n):L.ks.indexOf(b.t);return sx(q)-trayW(q)/2+4+j*L.s}
@@ -97,5 +99,5 @@ export const flyTok=(t,a,b,o={})=>new Promise(r=>{const{ms=380,h=40,trail=true}=
 let hold=[] // 悬在身前、马上要炸开的方块
 const floats=[];export const float=(s,x,y,o={})=>{for(const f of floats)if(o.big&&f.big&&Math.abs(f.x-x)<40)f.y-=26;return floats.push({s,x,y,t:0,life:.95,c1:'#ffffff',c2:'#ffd24a',sc:1,vy:-46,...o})}
 const eqs=[];const showEq=(x,y,s,life=1.1)=>{for(const e of eqs)if(Math.abs(e.x-x)<90&&Math.abs(e.y-y)<20)e.t=1e9;eqs.push({x,y,s,t:0,life})}
-const labels=[];export const label=(s,x,y,c='#ffe45a')=>{for(const l of labels)if(Math.abs(l.x-x)<40&&Math.abs(l.y-y)<15)y=l.y-16;labels.push({s,x,y,t:0,c})}
+const labels=[];export const label=(s,x,y,c='#ffe45a')=>{for(const l of labels)if(Math.abs(l.x-x)<Math.max(40,(txW(l.s)+txW(s))/2+8)&&Math.abs(l.y-y)<15)y=l.y-16;labels.push({s,x,y,t:0,c})}
 const SKN={slime:R.JELLY,jelly:R.JELLY,treant:R.LEAF,eel:R.VOLT,knight:R.STEEL,hammerer:R.STEEL,stormmage:R.VOLT,assassin:R.JELLY,mage:R.JELLY,beetle:R.LEAF,gargoyle:R.STEEL,yeti:ICEC,icemage:ICEC,skeleton:WAT,cleric:['#ffffff','#fff6e0','#e8d8c8','#b0a0b8','#6a5a80']},SKIN=q=>SKN[UN[q].kind0]||['#ffe8d0','#d8a080','#a06050','#683840','#38202c']
