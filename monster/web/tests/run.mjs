@@ -10,6 +10,7 @@ const W=(html,js,e={},...wh)=>({a:['shot.mjs',html,'tests/'+js+'.js',...wh],e:{Q
 const T={rules:{a:['tests/rules-diff.mjs'],need:/bad: 0/},flow:{a:['tests/flowdiff.mjs','','30'],need:/"bad":0/},
  soak:{...W('out/bt.html','soak12',{N:'4'}),need:/合计/},fuzz:{...W('out/bt.html','fuzz',{N:'2'}),need:/不对的 0/},input:{...W('out/bt.html','v12-input'),need:/出错 0/},
  ...Object.fromEntries([['aim',{}],['aimp',{DPR:'3'},'844','390'],['aimv',{DPR:'3'},'390','844']].flatMap(([n,e,...wh])=>['1','2'].map(k=>[n+k,{...W('out/bt.html','v13-aim',{...e,PART:k},...wh),need:/出错 0/}]))),
+  ...Object.fromEntries([['log',{}],['logp',{DPR:'3'},'844','390'],['logv',{DPR:'3'},'390','844']].map(([n,e,...wh])=>[n,{...W('out/bt.html','v14-log',e,...wh),need:/出错 0/}])),
  full:{...W('out/dbg.html','full',{FAST:'1',MS:'30000'}),need:/"fights":[1-9]/},drag:{...W('out/dbg.html','df'),need:/"bad":\[\]/}}
 const BAD=/^ERR|^错|"ERR|"mism":[1-9]|"bad":(\[[^\]]|[1-9])/m
 const only=process.argv.slice(2),q=Object.entries(T).filter(([n])=>!only.length||only.includes(n));let bad=0

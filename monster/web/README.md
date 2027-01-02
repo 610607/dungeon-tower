@@ -29,7 +29,7 @@ node tests/run.mjs                               # 全部检查，约 2 分钟�
 | `src/beast.js`、`doll.js`、`paper.js` | 魔物、冒险者、部件网格 |
 | `src/render.js`、`fx.js`、`art.js`、`cube.js` | 低分辨率渲染和灯光、特效、文字和图标、标签方块 |
 | `src/dev.js` | 调试场，正式包里混进它会打包失败 |
-| `asm/` | 战斗画面：反应分档 `p3a.js` 的 `tier()`，连锁节奏和引导 `p3d.js`，触发原因文字 `p2.js` 的 `WL`，选目标的框、标签、外壳罩和不可选的原因 `p5c.js`，点击和悬停 `p6.js` |
+| `asm/` | 战斗画面：反应分档 `p3a.js` 的 `tier()`，连锁节奏和引导 `p3d.js`，触发原因文字 `p2.js` 的 `WL`，选目标的框、标签、外壳罩和不可选的原因 `p5c.js`，点击和悬停 `p6.js`。一次操作的步骤只有一份写法 `p2.js` 的 `cells()`、`stepsOf()`，预测和战斗日志都用它；顶上的下拉日志在 `p6.js` 的 `drawDL()` |
 | `assets/` | 成品图、像素字。图是 AI 生成后切的，字体是 Fusion Pixel（SIL OFL 1.1） |
 | `tools/` | 切图、烤字、打对外试玩包（`pack.mjs`） |
 | `tests/` | `run.mjs` 跑的检查，加截图脚本 `sc1.js`、`gal.js`、`h1.js`、`v11-*.js`、`v12-*.js`。`v13-aim.js` 用鼠标和触屏把每种材料牌、外壳牌投给双方，和规则直接算的局面比 |
