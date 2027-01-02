@@ -14,7 +14,7 @@ addEventListener('pointermove',e=>{const c=cap||on();c.move(...B.at(e),e.pointer
 addEventListener('pointerup',e=>{const c=cap||on();cap=null;if(TP.input.up()){c.cancel();return}c.up(...B.at(e))})
 addEventListener('pointercancel',()=>{cap?.cancel();cap=null;TP.input.off()})
 document.addEventListener('pointerleave',()=>TP.input.off())
-addEventListener('wheel',e=>U.input.wheel(e.deltaY/B.k),{passive:true})
+addEventListener('wheel',e=>on().wheel(e.deltaY/B.k),{passive:true})
 addEventListener('contextmenu',e=>e.preventDefault())
 // 测试用
 const G=new Proxy(GM.G,{get:(t,k)=>k in t?t[k]:k==='catSpec'?K.catSpec:GM[k],set:(t,k,v)=>{t[k]=v;return true}})
