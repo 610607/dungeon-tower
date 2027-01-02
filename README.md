@@ -7,4 +7,6 @@ python3 web/build.py        # 打成 dist/index.html，浏览器直接打开
 node playtest/bot.js 10 7   # 机器人跑 10 分钟，种子 7
 ```
 
+`monster/` 是魔物培育的玩法原型，见 [monster/README.md](monster/README.md)。
+
 干活的规矩见 [AGENTS.md](AGENTS.md)，设计稿在 [docs/](docs/)，已定的决定在 [docs/decisions.md](docs/decisions.md)。

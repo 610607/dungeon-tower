@@ -1,0 +1,57 @@
+// 逻辑检查：随机阵容 × 几种固定打法跑批，每一步查不变量，报僵局、无效牌、不出牌就赢、从不出手的器官。
+// 用法：node monster/check.js [场数=600] [种子=1]；有一条不变量不过就失败。胜率只看打法差别，阵容是随机的，不是真实胜率
+const L = require('./logic.js'), N = +process.argv[2] || 600;
+let seed = +process.argv[3] || 1; const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, pick = a => a[Math.floor(rand() * a.length)];
+const bad = {}, note = (k, d) => { (bad[k] = bad[k] || { n: 0, eg: [] }).n++; if (bad[k].eg.length < 3) bad[k].eg.push(d); };
+const CAPT = 30, cards = Object.keys(L.CARDS).filter(c => c !== 'boom'), pool = L.CAT.filter(c => !c.foe);
+function inv(st, tag) {
+  st.sides.forEach((S, s) => S.mons.forEach((m, u) => {
+    const at = tag + ' ' + s + '.' + u + ' ' + m.name;
+    for (const [k, v] of Object.entries(m.body)) if (typeof v === 'number' && (!Number.isFinite(v) || (v < 0 && k !== 'life'))) note('身体层数为负或非数', at + ' ' + k + '=' + v);
+    for (const [k, v] of Object.entries(m.wall)) if (typeof v === 'number') { if (!Number.isFinite(v) || v < 0) note('外壳层数为负或非数', at + ' ' + k + '=' + v); if (L.CAPS[k] && v > L.CAPS[k]) note('外壳超过上限', at + ' ' + k + '=' + v); }
+    for (const [k, v] of Object.entries(m.wall.held || {})) if (v < 0) note('拦下的标签为负', at + ' ' + k + '=' + v);
+    if (m.alive && m.body.life <= 0 && !st.over) note('生命归零但未倒下', at);
+    if (m.organs.filter(o => o && o.temp).length > L.CYST_MAX + (m.organs.some(o => o && o.innate && o.add.includes('bloom')) ? 2 : 0)) note('菌囊超过上限', at);
+    m.organs.forEach((o, i) => { if (o && o.bag) for (const [k, v] of Object.entries(o.bag)) if (typeof v === 'number' && (!Number.isFinite(v) || v < 0)) note('器官层数为负或非数', at + ' 器官' + i + ' ' + k + '=' + v); });
+  }));
+}
+const snap = st => JSON.stringify([st.sides.map(S => [S.mons, S.maxPlays]), st.over]);
+function fight(w, policy, stat) {
+  const foe = L.genTeam(w, rand, 0), nU = w < 4 ? 1 : w < 9 ? 2 : 3, slots = 3 + (w > 5) + (w > 10);
+  const units = Array.from({ length: nU }, () => { const m = pick(L.MONS); return { name: m.n, life: 30 + 4 * w, innate: m.add, organs: Array.from({ length: slots }, () => L.catSpec(pick(pool))) }; });
+  const deck = Array.from({ length: 10 }, () => pick(cards));
+  const st = L.newGame((rand() * 1e9) | 0, [{ units, deck, plays: w < 6 ? 2 : 3 }, foe]);
+  const used = new Set(); let ctx = L.newCtx(true); const scan = () => ctx.steps.forEach(x => { for (const n of names) if (x.t.includes(n)) used.add(n); }), names = [...new Set(units.flatMap(u => u.organs.map(o => o.name)))];
+  try {
+    L.startTurn(st, ctx, 0); inv(st, 'w' + w + ' 开局');
+    while (!st.over && st.turn <= CAPT) {
+      if (policy !== 'idle') for (let g = 0; g < 6 && !st.over && st.sides[0].plays < st.sides[0].maxPlays; g++) {
+        const H = st.sides[0].hand, opts = []; H.forEach((c, hi) => L.targets(st, 0, c).forEach(t => opts.push([hi, t, c])));
+        if (!opts.length) break;
+        let ch = pick(opts);
+        if (policy === 'greedy') { let best = -1e9; for (const o of opts) { const c = JSON.parse(JSON.stringify(st)); L.play(c, L.newCtx(false), 0, o[0], o[1][0], o[1][1]); const v = L.score(c, 0); if (v > best) { best = v; ch = o; } } }
+        const b = snap(st); ctx = L.newCtx(true); L.play(st, ctx, 0, ch[0], ch[1][0], ch[1][1]); inv(st, 'w' + w + ' t' + st.turn + ' 出牌 ' + ch[2]);
+        scan(); stat.plays[ch[2]] = (stat.plays[ch[2]] || 0) + 1; if (snap(st) === b) stat.noop[ch[2]] = (stat.noop[ch[2]] || 0) + 1;
+      }
+      if (st.over) break;
+      scan(); ctx = L.newCtx(true); L.endTurn(st, ctx, 0); inv(st, 'w' + w + ' t' + st.turn + ' 回合结束'); if (st.over) break;
+      L.aiTurn(st, ctx, 1, foe.ai); inv(st, 'w' + w + ' t' + st.turn + ' 对方回合'); if (st.over) break;
+      st.turn++; L.startTurn(st, ctx, 0); inv(st, 'w' + w + ' t' + st.turn + ' 回合开始');
+      scan();
+    }
+  } catch (e) { note('报错', 'w' + w + ' ' + policy + ' ' + (e.stack || e).split('\n').slice(0, 2).join(' | ')); return; }
+  if (!st.over) note('僵局（' + CAPT + ' 回合未结束）', 'w' + w + ' ' + policy);
+  const k = policy + ' w' + (w < 4 ? '1-3' : w < 8 ? '4-7' : w < 12 ? '8-11' : '12+'), r = stat.res[k] = stat.res[k] || { n: 0, win: 0, turns: 0, max: 0 };
+  r.n++; r.turns += st.turn; r.max = Math.max(r.max, st.turn); if (st.over === 'win') r.win++;
+  units.forEach(u => u.organs.forEach(o => { stat.seen[o.name] = (stat.seen[o.name] || 0) + 1; }));
+  used.forEach(n => stat.fired[n] = (stat.fired[n] || 0) + 1);
+  stat.overShape = stat.overShape || JSON.stringify(st.over);
+}
+const stat = { plays: {}, noop: {}, res: {}, seen: {}, fired: {} };
+for (let i = 0; i < N; i++) fight(1 + Math.floor(rand() * 15), ['idle', 'random', 'greedy'][i % 3], stat);
+console.log('场数', N, ' 结束标记样例', stat.overShape);
+console.log('\n== 不变量和僵局 =='); if (!Object.keys(bad).length) console.log('全部通过'); for (const [k, v] of Object.entries(bad)) console.log(k, '×' + v.n, '\n   ' + v.eg.join('\n   '));
+console.log('\n== 胜率和回合数（idle 是一张牌不出）=='); Object.keys(stat.res).sort().forEach(k => { const r = stat.res[k]; console.log(k.padEnd(16), '场', String(r.n).padStart(3), ' 胜', (100 * r.win / r.n).toFixed(0).padStart(3) + '%', ' 平均回合', (r.turns / r.n).toFixed(1), ' 最长', r.max); });
+console.log('\n== 打出后局面不变的牌（次数/总次数）=='); Object.keys(stat.plays).sort().forEach(c => { const n = stat.noop[c] || 0; if (n) console.log(L.CARDS[c].n, n + '/' + stat.plays[c]); });
+console.log('\n== 出场多次但战斗记录里从未出现的器官 =='); Object.keys(stat.seen).filter(n => stat.seen[n] >= 10 && !stat.fired[n]).forEach(n => console.log(n, '出场', stat.seen[n]));
+process.exitCode = Object.keys(bad).length ? 1 : 0;
