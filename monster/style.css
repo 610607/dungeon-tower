@@ -31,9 +31,9 @@ button.main{background:#3b6fd6;border-color:#5b8cf0;color:#fff}
 #log div.cur{color:#fff}
 em{font-style:normal;color:#f5d04a}
 #hand{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-.card{height:52px;text-align:left;padding:4px 6px;border-width:2px}
+.card{min-height:52px;display:flex;flex-direction:column;text-align:left;padding:4px 6px;border-width:2px}
 .card b{display:block;font-size:15px}
-.card span{font-size:11px;color:#9aa1b0}
+.card span{font-size:11px;line-height:1.3;color:#9aa1b0}
 .card.sel{border-color:#f5d04a;background:#3a3521}
 #pv{background:#1f2430;border:1px solid #f5d04a;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:12px}
 .bt{display:flex;gap:6px;margin-top:6px}
