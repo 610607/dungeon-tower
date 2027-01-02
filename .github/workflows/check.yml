@@ -98,6 +98,21 @@ jobs:
       - run: node monster/check.js 600
       - run: node --test monster/run.test.js
       - run: node monster/cli.js batch 4
+  # 美术版：从 monster/ 的规则打包，规则和流程对照，浏览器里随机打、点、拖。
+  monster-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: monster/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node tests/run.mjs
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest
