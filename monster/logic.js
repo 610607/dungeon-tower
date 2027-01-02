@@ -289,7 +289,7 @@ function newGame(seed, cfgs) {
   st.sides.forEach((s, i) => { shuffle(st, s.deck); draw(st, i); });
   return st;
 }
-const newCtx = rec => ({ steps: [], fired: new Set(), spilt: new Set(), n: 0, rec });
+const newCtx = rec => ({ steps: [], fired: new Set(), spilt: new Set(), spreading: new Set(), n: 0, rec });
 const key = (s, u, oi) => s + '-' + u + '-' + oi;
 const sum = b => ALL.reduce((a, t) => a + b[t], 0);
 const fmt = b => ALL.filter(t => b[t]).map(t => T[t] + b[t]).join(' ');
@@ -403,9 +403,9 @@ function react(st, ctx, s, u, oi, shook) {
   const o = oi < 0 ? null : m.organs[oi], bag = o ? o.bag : m.body, k = [key(s, u, oi)], w = where(st, s, u, oi), life0 = m.body.life;
   const make = r => { const n = Math.min(bag[r.a], bag[r.b]); if (!r.keep) bag[r.a] -= n; bag[r.b] -= n; bag[r.out] += n * r.mul; step(st, ctx, (r.n ? r.n + '：' : '') + w + (r.n ? '的 ' : '：') + T[r.a] + '与' + T[r.b] + '反应，生成 ' + n * r.mul + ' ' + T[r.out], k); return n; };
   if (!o && bag.water > 0 && bag.spore > 0) make(PAIR.find(r => r.n === '滋长'));      // 水分移入器官之前先遇身体里的孢子
-  if (!o && bag.hit > 0 && bag.spore > 0) {      // 扩散：孢子不消耗，等量传给相邻的队友
+  if (!o && bag.hit > 0 && bag.spore > 0 && !ctx.spreading.has(k[0])) {      // 扩散：孢子不消耗，等量传给相邻的队友。传出途中不再传，否则两只都带着打击时会来回传个不停
     const a = Math.min(bag.hit, bag.spore); let t = behind(st, s, u); for (let i = u - 1; t < 0 && i >= 0; i--) if (mon(st, s, i).alive) t = i;
-    if (t >= 0) { step(st, ctx, '扩散：' + who(st, s, u) + '带孢子受到打击，' + who(st, s, t) + ' +' + a + ' 孢子', k.concat(key(s, t, -1))); put(st, ctx, s, t, -1, { spore: a }); }
+    if (t >= 0) { step(st, ctx, '扩散：' + who(st, s, u) + '带孢子受到打击，' + who(st, s, t) + ' +' + a + ' 孢子', k.concat(key(s, t, -1))); ctx.spreading.add(k[0]); put(st, ctx, s, t, -1, { spore: a }); ctx.spreading.delete(k[0]); if (!m.alive || st.over) return; }
   }
   if (!o) {      // 寒气、水分进身体：移入存量最多的器官。电荷进身体：正电移入最左侧器官，负电移入最右侧
     for (const f of ['frost', 'water']) { if (!(bag[f] > 0)) continue; let t = fullest(m, x => sum(x.bag) > 0 && !(x.bag.ice > 0)); if (t < 0) t = fullest(m, x => sum(x.bag) > 0); if (t < 0) break;

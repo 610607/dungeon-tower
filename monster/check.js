@@ -48,6 +48,10 @@ function fight(w, policy, stat) {
   stat.overShape = stat.overShape || JSON.stringify(st.over);
 }
 const stat = { plays: {}, noop: {}, res: {}, seen: {}, fired: {} };
+// 扩散：相邻两只都带着打击和孢子时，各传一次就停（曾经来回传到栈溢出）
+{ const u = n => ({ name: n, life: 30, innate: [], organs: [null] }), st = L.newGame(1, [{ units: [u('甲'), u('乙')], deck: ['spore'], plays: 1 }, { units: [u('靶')], deck: [], plays: 0 }]), [a, b] = st.sides[0].mons;
+  b.body.spore = 2; a.body.hit = b.body.hit = 1; const t = L.targets(st, 0, 'spore').find(t => t[0] === 0);
+  try { L.play(st, L.newCtx(false), 0, 0, t[0], t[1]); inv(st, '扩散'); } catch (e) { note('报错', '扩散来回传 ' + e.message); } }
 for (let i = 0; i < N; i++) fight(1 + Math.floor(rand() * 15), ['idle', 'random', 'greedy'][i % 3], stat);
 console.log('场数', N, ' 结束标记样例', stat.overShape);
 console.log('\n== 不变量和僵局 =='); if (!Object.keys(bad).length) console.log('全部通过'); for (const [k, v] of Object.entries(bad)) console.log(k, '×' + v.n, '\n   ' + v.eg.join('\n   '));
