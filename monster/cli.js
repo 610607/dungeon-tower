@@ -9,12 +9,17 @@ const inn = add => add && add.length ? add.map(x => '「' + ADD[x].n + '」' + A
 const bag = b => L.ALL.filter(t => b[t]).map(t => T[t] + b[t]).join(' ') || '空';
 const wall = w => ['armor', 'grease', 'film', 'thorn', 'ice'].filter(t => w[t] || t === 'armor').map(t => T[t] + ' ' + w[t]).join(' ') + (L.ALL.some(t => w.held[t]) ? '　拦下：' + bag(w.held) : '');
 const pos = (n, u) => n < 2 ? '' : u === 0 ? '前排' : u === n - 1 ? '后排' : '中间';
-function monTxt(m, u, n) {
-  if (!m.alive) return `[${u}] ${m.name}　已倒下`; const own = m.organs.find(o => o && o.innate);
-  return [`[${u}]${pos(n, u)} ${m.name}　生命 ${m.body.life}/${m.maxLife}　外壳：${wall(m.wall)}　固有能力：${inn(own && own.add)}`, '    身体：' + bag(m.body) + m.body.mines.map(x => `　囊泡（${bag(x.load)}，${x.t} 回合后破裂）`).join('')].concat(m.organs.map((o, i) => o && o.innate ? null :
-    `    ${u}.${i} ` + (o ? o.n + (o.temp ? '（临时）' : '') + (o.cap ? ` ${bag(o.bag)}（${L.stock(o)}/${o.cap}）` : L.ALL.some(t => o.bag[t]) ? ' ' + bag(o.bag) : '') + (o.off ? '　停用' : '') + (L.frozen(o) ? '　冻结' : '') + (o.pin ? '　压住' : '') + '　' + o.txt : '空位')).filter(Boolean)).join('\n');
+function monTxt(m, u, n, more, e = '') {
+  if (!m.alive) return `[${e}${u}] ${m.name}　已倒下`; const own = m.organs.find(o => o && o.innate);
+  return [`[${e}${u}]${pos(n, u)} ${m.name}　生命 ${m.body.life}/${m.maxLife}　外壳：${wall(m.wall)}　固有能力：${inn(own && own.add)}`, '    身体：' + bag(m.body) + (m.body.exc ? `（兴奋 ${m.body.exc}/${L.EXC}）` : '') + m.body.mines.map(x => `　囊泡（${bag(x.load)}，${x.t} 回合后破裂）`).join('')].concat(m.organs.map((o, i) => o && o.innate ? null :
+    `    ${e}${u}.${i} ` + (o ? o.n + (o.temp ? '（临时）' : '') + (o.cap ? ` ${bag(o.bag)}（${L.stock(o)}/${o.cap}）` : L.ALL.some(t => o.bag[t]) ? ' ' + bag(o.bag) : '') + (o.off ? '　停用' : '') + (L.frozen(o) ? '　冻结' : '') + (o.pin ? '　压住' : '') + (more ? more(o) : '') + '　' + o.txt : '空位')).filter(Boolean)).join('\n');
 }
-const sideTxt = (st, s) => st.sides[s].mons.map((m, u) => monTxt(m, u, st.sides[s].mons.length)).join('\n');
+const keep = (st, s, o) => L.guarded(st, s, o) ? `　修复保护（第 ${o.brk + L.GUARD} 回合可投料，仍会受击）` : '';
+const sideTxt = (st, s) => st.sides[s].mons.map((m, u) => monTxt(m, u, st.sides[s].mons.length, o => keep(st, s, o), s ? 'e' : '')).join('\n');
+// 目标的写法：我方 0.1、0.b，敌方前面加 e：e0.1、e0.b。身体写 b，外壳写 b 或 w
+const aimTxt = t => (t[2] ? 'e' : '') + t[0] + '.' + (t[1] < 0 ? 'b' : t[1]);
+const WHY = { dead: '目标已倒下', empty: '这里是空位', innate: '固有能力不能选', para: '寄生菌囊不能选', off: '停用中，不能投料' };
+const whyNot = (st, c, t, u, oi) => { const k = CARDS[c].tg === 'mat' ? L.barred(st, t, u, oi) : null, o = k && (st.sides[t].mons[u] || { organs: [] }).organs[oi]; return !k ? '' : k === 'guard' ? `修复保护，第 ${o.brk + L.GUARD} 回合可投料。` : WHY[k] + '。'; };
 const names = a => { const c = {}; a.forEach(x => c[CARDS[x].n] = (c[CARDS[x].n] || 0) + 1); return Object.keys(c).map(k => k + '×' + c[k]).join(' ') || '空'; };
 const fightTxt = (st, f) => `第 ${st.turn} 回合\n敌方：\n${sideTxt(st, 1)}\n我方：\n${sideTxt(st, 0)}\n${st.sides[0].flow ? '本回合生效：' + CARDS.flow.n + '\n' : ''}手牌：${st.sides[0].hand.map((c, i) => `[${i}] ${CARDS[c].n}（${CARDS[c].txt}）`).join('　') || '空'}\n抽牌堆 ${st.sides[0].deck.length} 张，弃牌堆：${names(st.sides[0].discard)}`;
 const RANK = { normal: '普通', vet: '精锐', elite: '精英', hero: '勇者小队' };
@@ -42,11 +47,11 @@ function show(G) {
 }
 const RULES = () => `一局：15 波，击败第 15 波的勇者小队通关，全队倒下结束。多数波次两队选一队，第 ${[4, 7, 9, 12, 14].join('、')} 波的第二队是精锐。第 3、6 波后各招募 1 只魔物。第 5、10 波是精英。
 战利品：器官和牌各自选取，精英另有刻印。商店常开，第 ${R.STOCK.join('、')} 波战前换货，可锁定 1 项。换装、站位、装卸刻印不花魔素。
-战斗：每回合抽 ${L.HAND} 张，不限出牌张数。抽牌堆空时，弃牌堆立即洗回。器官每回合生成标签，存满时释放，默认目标是敌方前排。魔物倒下后，身体内的标签移入后一名队友。
-标签：打击、火焰、爆炸使身体失去等量生命，护甲逐层抵消。火焰遇油脂生成 2 倍爆炸，爆炸击破器官。余烬在回合结束时使身体失去等量生命，随后减半。寒气遇水分生成冰，冰使器官冻结。正电和负电在同一个器官相遇时放电，器官释放一半存量，存量不减。孢子在回合结束时每 2 层使身体失去 1 生命，随后减半。1 孢子和 1 养分长出 1 个菌囊。黏膜拦下任意标签，棘刺反弹。身体内每 ${L.EXC} 层兴奋抽 1 张牌。
+战斗：每回合抽 ${L.HAND} 张，不限出牌张数。材料牌能选双方身体、我方器官和敌方装备，直接加标签，不经过外壳。敌方装备被击破后，本回合和之后 ${L.GUARD - 1} 个回合不能用材料牌选，仍会受击。抽牌堆空时，弃牌堆立即洗回。器官每回合生成标签，存满时释放，默认目标是敌方前排。魔物倒下后，身体内的标签移入后一名队友。
+标签：打击、火焰、爆炸使身体失去等量生命，护甲逐层抵消。火焰遇油脂生成 2 倍爆炸，爆炸击破器官。余烬在回合结束时使身体失去等量生命，随后减半。寒气遇水分生成冰，冰使器官冻结。正电和负电在同一个器官相遇时放电，器官释放一半存量，存量不减。孢子在回合结束时每 2 层使身体失去 1 生命，随后减半。1 孢子和 1 养分长出 1 个菌囊。黏膜拦下任意标签，棘刺反弹。每只魔物身体内每满 ${L.EXC} 层兴奋抽 1 张牌，余下的留到以后。同一次释放最多 ${L.NERVES} 件运动神经生效。
 跨路线反应：引燃，余烬遇打击生成 2 倍火焰。焚菌，火焰遇孢子生成 2 倍余烬。滋长，水分遇孢子生成 3 倍孢子。碎冰，外壳的冰每层使打击 +${L.SHATTER}。扩散，带孢子的身体受到打击，队友获得等量孢子。余电，每次放电使敌方前排的油脂、孢子、水分和冰各反应 ${L.JOLT} 层。
 外壳上限：护甲 ${L.CAPS.armor}，油甲 ${L.CAPS.grease}，黏膜 ${L.CAPS.film}，棘刺 ${L.CAPS.thorn}。第 ${L.TIRED} 回合起，双方前排每回合失去生命。
-器官：\n${L.CAT.map(c => '  ' + c.name + '（' + RAR[c.rar] + '）' + mk(L.catSpec(c)).txt).join('\n')}\n刻印：\n${L.SEALS.map(k => '  ' + sealTxt(k)).join('\n')}\n牌：\n${Object.keys(L.CARD_RANK).map(c => '  ' + CARDS[c].n + '　' + CARDS[c].txt).join('\n')}`;
+器官：\n${L.CAT.map(c => '  ' + c.name + '（' + RAR[c.rar] + '）' + mk(L.catSpec(c)).txt).join('\n')}\n刻印：\n${L.SEALS.map(k => '  ' + sealTxt(k)).join('\n')}\n牌：\n${Object.keys(CARDS).map(c => '  ' + CARDS[c].n + '　' + CARDS[c].txt).join('\n')}`;
 const HELP = `用法：node monster/cli.js <命令>
 整局试玩（<存档> 是 .json 文件）：node monster/cli.js <存档> <命令>
   new <魔物号> [种子] [low]   开新一局：${MONS.map((m, i) => i + ' ' + m.n + '〔' + ROUTES[m.route].n + '〕').join(' ')}。2 炉魔在打到第 5 波后解锁
@@ -54,7 +59,7 @@ const HELP = `用法：node monster/cli.js <命令>
   培育室：fight <队号>　install <仓库号> <魔物号> <器官位>　swap <魔物号> <器官位> <魔物号> <器官位>　remove <魔物号> <器官位>　fwd <魔物号>（往前一位）
           seal <刻印号> <魔物号> <器官位>　unseal <魔物号> <器官位>　life <魔物号>　slot <魔物号>　cut <牌名>　sell <仓库号>
           buy <货号> [魔物号 器官位]　buyseal <货号> [魔物号 器官位]　card <货号>　reroll　lock <o|s|c> <货号>（器官、刻印、牌，再写一次取消）
-  战斗：try <牌号> <目标> [标签]　play <牌号> <目标> [标签]　end　dump <文件>　目标写 魔物号.器官位，身体写 0.b。标签只用于转移
+  战斗：try <牌号> <目标> [标签]　play <牌号> <目标> [标签]　end　dump <文件>　目标写 魔物号.器官位，身体写 0.b，外壳写 0.w，敌方在前面加 e，如 e0.1、e0.b。标签只用于转移
   战利品：take <器官号,器官号> <牌号> [刻印号]　done　redrop　招募：recruit <号>
 批量和复现：
   auto --seed N [--mon i] [--low] [--level 0|1|2] [--log 文件] [--set 键=值 …]
@@ -101,7 +106,7 @@ function flags(a) {
 const KEYS = /释放|击破|倒下|放电|结冰|失去|抽 |反应|夺取|蜕壳/;
 function scene(o) {
   const x = JSON.parse(fs.readFileSync(o.rest[0], 'utf8')); if (o.steps) console.log(fightTxt(S.load(x)) + '\n');
-  const q = S.play(x, (a, r, st) => { console.log(a.end ? '> 结束回合' : a.phase ? '> ' + a.phase : a.inject ? `> 注入 ${a.inject.join('.')} ${bag(Object.assign(L.bag0(), a.load))}` : `> ${CARDS[a.c].n} ${a.u}.${a.oi < 0 ? 'b' : a.oi}${a.tag ? ' ' + T[a.tag] : ''}`); r.lines.filter(t => o.steps || KEYS.test(t)).forEach(t => console.log('  ' + t)); if (o.steps) console.log(fightTxt(st) + '\n'); });
+  const q = S.play(x, (a, r, st) => { console.log(a.end ? '> 结束回合' : a.phase ? '> ' + a.phase : a.inject ? `> 注入 ${a.inject.join('.')} ${bag(Object.assign(L.bag0(), a.load))}` : `> ${CARDS[a.c].n} ${aimTxt([a.u, a.oi, a.s])}${a.tag ? ' ' + T[a.tag] : ''}`); r.lines.filter(t => o.steps || KEYS.test(t)).forEach(t => console.log('  ' + t)); if (o.steps) console.log(fightTxt(st) + '\n'); });
   console.log(`== 执行 ${q.done} 步${q.st.over ? '，' + (q.st.over === 'win' ? '胜' : '负') : ''} ==\n` + fightTxt(q.st)); if (q.error) { console.log(q.error); process.exitCode = 1; }
 }
 function replay(o) { const x = JSON.parse(fs.readFileSync(o.rest[0], 'utf8')); (x.set || []).forEach(S.tweak); const q = S.replay(x), r = q.G.r; console.log(`重放 ${q.G.ops.length} 步，第 ${r.wave} 波${r.clear ? '，通关' : r.phase === 'over' ? '，全队倒下' : ''}。${q.error || (q.same ? '最终状态一致' : '最终状态不一致')}`); if (!q.same) process.exitCode = 1; }
@@ -119,9 +124,9 @@ function hand(file, cmd, a) {
     const st = G.st; if (cmd === 'dump') { if (!a[0]) return use('dump <文件>'); fs.writeFileSync(a[0], JSON.stringify(S.dump(st))); return console.log('已写入 ' + a[0]); }
     if (cmd === 'end') { if (go({ end: 1 })) { if (!G.st) console.log(G.hist[G.hist.length - 1].win ? '>> 胜利' : '>> 全队倒下'); show(G); } return; }
     if (cmd !== 'try' && cmd !== 'play') return console.log('战斗中可用：try、play、end、dump、show');
-    const c = st.sides[0].hand[n[0]], m = /^(\d+)\.(\d+|b)$/.exec(a[1] || ''), name = t => t[0] + '.' + (t[1] < 0 ? 'b' : t[1]); if (!c) return console.log('没有这张牌');
-    const ok = L.targets(st, 0, c), u = m && +m[1], oi = m && (m[2] === 'b' ? -1 : +m[2]); if (!m || !ok.some(t => t[0] === u && t[1] === oi)) return console.log('不能用在这里。可用目标：' + (ok.map(name).join(' ') || '无'));
-    const op = { c, u, oi }; if (a[2]) { op.tag = L.ALL.find(t => t === a[2] || T[t] === a[2]); if (!op.tag || c !== 'move' || !st.sides[0].mons[u].organs[oi].bag[op.tag]) return console.log('不能指定这种标签'); }
+    const c = st.sides[0].hand[n[0]], m = /^(e?)(\d+)\.(\d+|b|w)$/.exec(a[1] || ''); if (!c) return console.log('没有这张牌');
+    const ok = L.targets(st, 0, c), sd = m && m[1] ? 1 : 0, u = m && +m[2], oi = m && (isNaN(m[3]) ? -1 : +m[3]), bad = !m || (m[3] === 'w' && CARDS[c].tg !== 'shell'); if (bad || !ok.some(t => t[0] === u && t[1] === oi && (t[2] || 0) === sd)) return console.log('不能用在这里。' + (bad ? '' : whyNot(st, c, sd, u, oi)) + '可用目标：' + (ok.map(aimTxt).join(' ') || '无'));
+    const op = { c, u, oi }; if (sd) op.s = 1; if (a[2]) { op.tag = L.ALL.find(t => t === a[2] || T[t] === a[2]); if (!op.tag || c !== 'move' || !st.sides[0].mons[u].organs[oi].bag[op.tag]) return console.log('不能指定这种标签'); }
     if (cmd === 'try') { const q = L.clone(st), e = S.act(q, op, true); console.log('[预览]\n' + e.lines.join('\n') + '\n' + fightTxt(q)); return; }
     if (go(op)) { if (!G.st) console.log('>> ' + (G.hist[G.hist.length - 1].win ? '胜利' : '全队倒下')); show(G); } return;
   }

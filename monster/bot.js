@@ -11,7 +11,7 @@ const CAP = 30;      // 一回合最多出几张，防无限循环
 // ---------- 战斗 ----------
 // 只复制会变的部分，字段写全、顺序固定：推演要复制几百万次，形状统一才快
 const cb = b => ({ fire: b.fire, oil: b.oil, hit: b.hit, ember: b.ember, boom: b.boom, frost: b.frost, water: b.water, ice: b.ice, pos: b.pos, neg: b.neg, spore: b.spore, food: b.food, exc: b.exc });
-const co = o => o && ({ base: o.base, out: o.out, add: o.add, k: o.k, cap: o.cap, name: o.name, n: o.n, cost: o.cost, lines: o.lines, own: o.own, txt: o.txt, bag: cb(o.bag), off: o.off, was: o.was, pin: o.pin, temp: o.temp, para: o.para, innate: o.innate });
+const co = o => o && ({ base: o.base, out: o.out, add: o.add, k: o.k, cap: o.cap, name: o.name, n: o.n, cost: o.cost, lines: o.lines, own: o.own, txt: o.txt, bag: cb(o.bag), off: o.off, was: o.was, pin: o.pin, brk: o.brk, temp: o.temp, para: o.para, innate: o.innate });
 const cm = m => { const w = m.wall, b = m.body; return { name: m.name, id: m.id, alive: m.alive, maxLife: m.maxLife, lost: m.lost, molted: m.molted, fed: m.fed, wall: { armor: w.armor, grease: w.grease, thorn: w.thorn, film: w.film, ice: w.ice, held: cb(w.held) },
   body: { fire: b.fire, oil: b.oil, hit: b.hit, ember: b.ember, boom: b.boom, frost: b.frost, water: b.water, ice: b.ice, pos: b.pos, neg: b.neg, spore: b.spore, food: b.food, exc: b.exc, life: b.life, armor: b.armor, mines: b.mines.length ? b.mines.map(x => ({ t: x.t, load: x.load, skip: x.skip })) : [] }, organs: m.organs.map(co) }; };
 const cs = S => ({ mons: S.mons.map(cm), free: S.free, maxPlays: S.maxPlays, deck: S.deck.slice(), hand: S.hand.slice(), discard: S.discard.slice(), plays: S.plays, flow: S.flow, moves: S.moves && S.moves.slice() });
@@ -34,20 +34,20 @@ function ahead(c, n) {
 }
 const ONE = { quake: 1, chill: 1, ripen: 1, flow: 1 };      // 选哪只魔物都一样的牌
 function options(st, only) {
-  const S = st.sides[0], view = { sides: [Object.assign({}, S, { hand: [] }), st.sides[1]] }, out = [];
-  for (const c of only ? [only] : new Set(S.hand)) { let t = L.targets(view, 0, c); if (ONE[c]) t = t.slice(0, 1);
-    for (const [u, oi] of t) { if (c === 'move') L.ALL.forEach(tag => { if (S.mons[u].organs[oi].bag[tag] > 0) out.push({ c, u, oi, tag }); }); else out.push({ c, u, oi }); } }
+  const S = st.sides[0], out = [];
+  for (const c of only ? [only] : new Set(S.hand)) { let t = L.aims(st, 0, c); if (ONE[c]) t = t.slice(0, 1);
+    for (const [u, oi, s] of t) { if (c === 'move') L.ALL.forEach(tag => { if (S.mons[u].organs[oi].bag[tag] > 0) out.push({ c, u, oi, tag }); }); else out.push(s === undefined ? { c, u, oi } : { c, u, oi, s }); } }
   return out;
 }
 const DRAW = 1.5;
 // 等级 0：打完这张牌马上更好就打，不推算回合结束和敌方行动
 function snatch(st, os) {
-  let best = null, bv = value(st) + .05; const S = st.sides[0], n = S.hand.length; for (const o of os) { const c = copy(st); L.play(c, N(), 0, S.hand.indexOf(o.c), o.u, o.oi, o.tag); const v = value(c) + (c.sides[0].hand.length - n + 1) * DRAW; if (v > bv) { bv = v; best = o; } } return best;
+  let best = null, bv = value(st) + .05; const S = st.sides[0], n = S.hand.length; for (const o of os) { const c = copy(st); L.play(c, N(), 0, S.hand.indexOf(o.c), o.u, o.oi, o.tag, o.s); const v = value(c) + (c.sides[0].hand.length - n + 1) * DRAW; if (v > bv) { bv = v; best = o; } } return best;
 }
 // 选下一张牌；没有值得打的返回 null。memo 记住上次算好的基准；only 只看这一种牌
 function pick(st, lv, memo, only) {
   const os = options(st, only); if (!os.length) return null; if (lv.now) return snatch(st, os); const S = st.sides[0], n = S.hand.length, base = memo && memo.v !== undefined ? memo.v : ahead(copy(st), lv.plies), a = [];
-  for (const o of os) { const c = copy(st); L.play(c, N(), 0, S.hand.indexOf(o.c), o.u, o.oi, o.tag); if (c.over === 'win') return o; const got = (c.sides[0].hand.length - n + 1) * DRAW; a.push({ o, c, got, v: value(c) + got }); }
+  for (const o of os) { const c = copy(st); L.play(c, N(), 0, S.hand.indexOf(o.c), o.u, o.oi, o.tag, o.s); if (c.over === 'win') return o; const got = (c.sides[0].hand.length - n + 1) * DRAW; a.push({ o, c, got, v: value(c) + got }); }
   a.sort((x, y) => y.v - x.v); let best = null, bv = base + .15;
   for (const x of a.slice(0, lv.wide)) { const v = ahead(x.c, lv.plies) + x.got; if (v > bv) { bv = v; best = x.o; if (memo) memo.v = v - x.got; } } return best;
 }
@@ -61,7 +61,7 @@ const frac = (st, s) => { let a = 0, b = 0; for (const m of st.sides[s].mons) { 
 function trial(r, foe, seed, cards) {
   const st = arena(r, foe, seed, cards ? r.deck : []), turns = cards ? 8 : 6; L.startTurn(st, N(), 0);
   while (!st.over && st.turn <= turns) {
-    if (cards) for (let k = 0, i = 0, memo = {}, H = st.sides[0].hand; k < SIM.max && i < H.length && !st.over;) { const o = pick(st, SIM, memo, H[i]); if (!o) { i++; continue; } k++; L.play(st, N(), 0, st.sides[0].hand.indexOf(o.c), o.u, o.oi, o.tag); }
+    if (cards) for (let k = 0, i = 0, memo = {}, H = st.sides[0].hand; k < SIM.max && i < H.length && !st.over;) { const o = pick(st, SIM, memo, H[i]); if (!o) { i++; continue; } k++; L.play(st, N(), 0, st.sides[0].hand.indexOf(o.c), o.u, o.oi, o.tag, o.s); }
     if (!st.over) L.endTurn(st, N(), 0); if (!st.over) L.aiTurn(st, N(), 1, 0); if (!st.over) { st.turn++; L.startTurn(st, N(), 0); }
   }
   const a = frac(st, 0), b = frac(st, 1); return st.over === 'win' ? 1 + a - .02 * st.turn : st.over === 'lose' ? -1 - b + .02 * st.turn : a - b;

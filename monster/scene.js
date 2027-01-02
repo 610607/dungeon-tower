@@ -2,9 +2,9 @@
 const L = require('./logic.js'), R = require('./run.js');
 const FORMAT = 1;
 const DEED = new Set(Object.keys(R.A));
-// 一种牌现在能选的目标，不筛掉“打出后局面不变”的，快；筛过的用 L.targets(st, 0, card)
-const spots = (st, card) => L.targets({ sides: [Object.assign({}, st.sides[0], { hand: [] }), st.sides[1]] }, 0, card);
-// 战斗里的一步：{ c: 牌, u, oi, tag } 出牌，{ end: 1 } 结束回合。一次结算一个 ctx，和美术版一致。
+// 一种牌现在按规则能选的目标，不筛掉“打出后局面不变”的；筛过的用 L.targets(st, 0, card)
+const spots = (st, card) => L.aims(st, 0, card);
+// 战斗里的一步：{ c: 牌, u, oi, tag, s } 出牌，s 为 1 时目标在敌方，不写是我方；{ end: 1 } 结束回合。一次结算一个 ctx，和美术版一致。
 // 调试场另有两种：{ phase: '我方结束' | '敌方回合' | '我方开始' } 只走一个阶段；{ inject: [side, u, i], load: { 标签: 层数 } } 注入标签，触发正常反应，i 是器官位、'b' 身体、'w' 从外壳打进来。
 // 做不成返回 null；做成返回 { lines 战斗记录, chain 最长一次结算执行了几句, drawn 抽到几张 }
 function act(st, a, rec) {
@@ -20,8 +20,8 @@ function act(st, a, rec) {
     const [s, u, i] = a.inject, m = st.sides[s] && st.sides[s].mons[u], w = a.load; if (!m || !m.alive || !w || !Object.keys(w).length || !Object.keys(w).every(t => L.ALL.includes(t) && Number.isInteger(w[t]) && w[t] > 0) || !(i === 'w' || i === 'b' || m.organs[+i])) return null;
     go(c => { if (i === 'w') L.enter(st, c, s, u, w); else L.put(st, c, s, u, i === 'b' ? -1 : +i, w); }); return out;
   }
-  const hi = S.hand.indexOf(a.c); if (hi < 0 || !spots(st, a.c).some(t => t[0] === a.u && t[1] === a.oi)) return null;
-  const n = S.hand.length; go(c => L.play(st, c, 0, hi, a.u, a.oi, a.tag)); out.drawn = S.hand.length - n + 1; return out;
+  const hi = S.hand.indexOf(a.c); if (hi < 0 || !L.canAim(st, 0, a.c, a.u, a.oi, a.s)) return null;
+  const n = S.hand.length; go(c => L.play(st, c, 0, hi, a.u, a.oi, a.tag, a.s)); out.drawn = S.hand.length - n + 1; return out;
 }
 // ---- 快照 ----
 // st 是进行到一半的战斗；没有 st 时按 sides（和 L.newGame 的参数相同）从第一回合开始

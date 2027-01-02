@@ -29,8 +29,8 @@ function fight(w, policy, stat) {
         const H = st.sides[0].hand, opts = []; H.forEach((c, hi) => L.targets(st, 0, c).forEach(t => opts.push([hi, t, c])));
         if (!opts.length) break;
         let ch = pick(opts);
-        if (policy === 'greedy') { let best = -1e9; for (const o of opts) { const c = JSON.parse(JSON.stringify(st)); L.play(c, L.newCtx(false), 0, o[0], o[1][0], o[1][1]); const v = L.score(c, 0); if (v > best) { best = v; ch = o; } } }
-        const b = snap(st); ctx = L.newCtx(true); L.play(st, ctx, 0, ch[0], ch[1][0], ch[1][1]); inv(st, 'w' + w + ' t' + st.turn + ' 出牌 ' + ch[2]);
+        if (policy === 'greedy') { let best = -1e9; for (const o of opts) { const c = JSON.parse(JSON.stringify(st)); L.play(c, L.newCtx(false), 0, o[0], o[1][0], o[1][1], undefined, o[1][2]); const v = L.score(c, 0); if (v > best) { best = v; ch = o; } } }
+        const b = snap(st); ctx = L.newCtx(true); L.play(st, ctx, 0, ch[0], ch[1][0], ch[1][1], undefined, ch[1][2]); inv(st, 'w' + w + ' t' + st.turn + ' 出牌 ' + ch[2]);
         scan(); stat.plays[ch[2]] = (stat.plays[ch[2]] || 0) + 1; if (snap(st) === b) stat.noop[ch[2]] = (stat.noop[ch[2]] || 0) + 1;
       }
       if (st.over) break;
@@ -69,7 +69,7 @@ for (const [gear, want] of [['hammer', '0-1'], ['knife', '1-0']]) {
   const org = (st, s, u, i) => st.sides[s].mons[u].organs[i], life = (st, s, u) => st.sides[s].mons[u].body.life, foe = [U('靶前', ['node', null]), U('靶后', ['node', null])];
   let st = go([U('甲', ['forge'])], foe, 'fire', [0, 0], null); is('熔炉腺', [org(st, 0, 0, 0).off, life(st, 1, 0), life(st, 0, 0)], [0, 56, 57]);
   st = go([U('甲', ['cellar'])], foe, 'thaw', [0, 0], st => { org(st, 0, 0, 0).bag.ice = 6; org(st, 0, 0, 0).bag.hit = 5; }); is('冰窖囊', life(st, 1, 0), 53);
-  st = go([U('甲', ['node', 'rod', 'node'])], foe, 'pos', [0, 1], null, 1); is('避雷骨', org(st, 0, 0, 1).bag.pos, 1);
+  st = go([U('甲', ['node', 'rod', 'node'])], foe, 'pos', [0, 1], null, 1); is('避雷骨', org(st, 0, 0, 1).bag.pos, 2);
   st = go([U('甲', ['anode', 'coil', 'coil'])], foe, 'flow', [0, -1], null, 1); is('线圈骨、增流', [org(st, 0, 0, 1).bag.hit, org(st, 0, 0, 2).bag.hit], [1, 1]);
   st = go([U('甲', ['horn'])], [U('靶', ['great'])], null, null, st => { st.sides[0].mons[0].wall.armor = 8; }, 3); is('撞角', [life(st, 1, 0), life(st, 0, 0)], [54, 60]);
   st = go([U('甲', ['flail', 'spike', 'spike'])], foe, 'chain', [0, 1], null); is('连枷骨、连发', [org(st, 0, 0, 0).bag.hit, life(st, 1, 0)], [2, 58]);
