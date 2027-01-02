@@ -30,6 +30,7 @@
 - `core/`：规则（Rust，2026-12-13 从 engine.js 写回）。网页和 node 都跑它编出的 WebAssembly，`web/core.js` 是垫片（界面照旧 `G.xxx`；直接改局面要用 `G.edit`），见 `docs/writeback.md`。`web/ui/`、`web/template.html`：界面。`web/build.py`：打成一个 `dist/index.html`。
 - `web/company48/`、`web/*.png`、`web/party48.js`、`web/party-layer.js`、`web/leaders.json`：美术成品包，按 `art.lock` 里的提交号从 `610607/art-tools` 取（`node playtest/art.js fetch <提交号>`），带清单 `web/company48/manifest.sha256`。这里不手改，见 `docs/art.md`。
 - `web/preview/`：六人试玩页的名册和开局，`python3 web/build.py --company` 打成 `dist/company.html`。
+- `monster/`：魔物培育的玩法原型（设计者 2027-01-01 定为主线），和 tower 的代码互不引用，规则只有 `monster/logic.js` 一份，见 `monster/README.md`。
 - `playtest/`：机器人、十分钟回归、参考轨迹，美术的浏览器检查 `art-party.js`、`art-battle.js`。
 
 ## 文字
@@ -60,6 +61,9 @@ node playtest/ui-perf.js     # 流畅度预算（CPU 降速 4 倍：帧率、主
 node playtest/kit-check.js   # 部件库（web/kit）和老函数画出来一致，预览页 ?kit 打得开
 node playtest/table-suite.js   # 牌桌在浏览器里点一遍（自己打包、起服务，约 7 分钟）；后面跟脚本名只跑那几个
 (cd core && cargo fmt --check && cargo test --profile fast)
+# 改了 monster/ 跑这两条
+node monster/check.js 600
+node monster/smoke.js        # 要 Playwright
 ```
 
 要装 Rust 和 `rustup target add wasm32-unknown-unknown`：打包和用到 `playtest/core.js` 的测试会先编 WebAssembly（已是最新时很快；`TOWER_NO_BUILD=1` 跳过）。
