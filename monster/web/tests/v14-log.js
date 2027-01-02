@@ -4,6 +4,8 @@ const phone=(await ev(()=>Math.min(innerWidth,innerHeight)))<500,draw=()=>ev(asy
 // 画面坐标换成屏幕坐标：竖屏时画面转了 90 度
 const scr=q=>ev(([a,b])=>{const d=devicePixelRatio,x=a*api.k/d,y=b*api.k/d;return innerHeight>innerWidth*1.1?[innerWidth-y,x]:[x,y]},q)
 const tap=async q=>{const s=await scr(q);if(phone)await p.touchscreen.tap(...s);else await p.mouse.click(...s);await draw()}
+// 滚轮事件送到页面要时间，慢机器上不止几十毫秒：等页面收到再往下
+const wheel=async d=>{await ev(()=>{window._wh=0;addEventListener('wheel',()=>{window._wh=1},{once:true})});await p.mouse.wheel(0,d);await p.waitForFunction('window._wh',null,{timeout:20000})}
 const load=hand=>ev(async hand=>{const s=mkS({me:[{mon:0,organs:['oil','fire','prick']}],foe:[{name:'盾卫',organs:['shield','sword','torch']},{name:'剑士',organs:['sword']}],hand,deck:['stim','fire','oil','go']});for(const S of s.sides)for(const m of S.mons){m.body.life=300;m.life=300}await api.B.load(s);await api.step(1200);api.frame()},hand)
 const idle=()=>ev(async()=>{for(let t=0;api.busy()&&t<900;t++)await api.step(50);await api.step(300);api.frame();api.frame()})
 const txt='r=>JSON.stringify(r.s.map(c=>[c.w,c.t,c.n]))',dl=()=>ev(()=>{const d=api.dl(),r=api.face().PR;return{on:d.on,pv:d.pv,y:d.y,n:d.n,N:d.rows.length,r:r&&[...r]}})
@@ -17,14 +19,14 @@ let same=0,n=0;for(const[i,q,o]of[[0,'m1',0],[0,'F0',-1],[2,'F0',2],[2,'F0',1]])
 ok('出牌前的预测和打出后一致，带敌方回合',same===n,same+'/'+n)
 // 拉开、滚动、收起
 await settle();d=await dl();ok('出牌后仍是一条',d.r?.[3]<32);await tap([d.r[0]+d.r[2]-14,d.r[1]+10]);d=await dl();ok('点开',d.on&&d.n>5&&d.N>d.n,JSON.stringify(d))
-const mid=[d.r[0]+40,d.r[1]+d.r[3]-30];if(phone)await ev(async([x,y])=>{const I=api.B.input;I.down(x,y,'touch');for(let k=1;k<=8;k++)I.move(x,y-k*12,'touch');I.up(x,y-96)},mid);else{await p.mouse.move(...await scr(mid));{await p.mouse.wheel(0,200);await p.waitForTimeout(80)}}await draw();let e=await dl();ok('往下滚',e.on&&e.y>2,e.y)
+const mid=[d.r[0]+40,d.r[1]+d.r[3]-30];if(phone)await ev(async([x,y])=>{const I=api.B.input;I.down(x,y,'touch');for(let k=1;k<=8;k++)I.move(x,y-k*12,'touch');I.up(x,y-96)},mid);else{await p.mouse.move(...await scr(mid));await wheel(200)}await draw();let e=await dl();ok('往下滚',e.on&&e.y>2,e.y)
 await tap([d.r[0]+d.r[2]-14,d.r[1]+10]);ok('收起',!(await dl()).on)
 // 预测整回合，再真的结束回合
 let eq=0;for(let t=0;t<4;t++){await settle();const a=await fore();await ev(async()=>{window._n=api.logs().length;api.endTurn()});await idle();const k=await ev(()=>api.logs().length-window._n),b=await real(k);if(norm(a)===norm(b)&&k>1)eq++;else console.log(norm(a)+'\n'+norm(b))}
 ok('预测的结束回合、敌方回合、回合开始和真打的一致',eq===4,eq+'/4')
 // 指着位置时，滚轮或点一下拉开，鼠标留在位置上
 await settle();const aim=await ev(()=>{const i=api.hand().findIndex(c=>api.K_?0:['fire','oil'].includes(c.a));if(i<0)return null;api.ui({sel:i});api.frame();return{i,p:api.tpos({q:'m1',i:0}),c:api.cardAt(i)}})
-if(aim){if(phone)await tap(aim.p);else{await p.mouse.move(...await scr(aim.p));await draw()}d=await dl();ok('指着位置有预测',await ev(()=>!!api.pv()));if(phone)await tap([d.r[0]+d.r[2]-14,d.r[1]+d.r[3]-8]);else {await p.mouse.wheel(0,40);await p.waitForTimeout(80)};await draw();d=await dl();ok('拉开完整预测',d.pv&&d.n>5&&await ev(()=>!!api.pv()),JSON.stringify(d))
- if(!phone){{await p.mouse.wheel(0,120);await p.waitForTimeout(80)};await draw();ok('接着滚',(await dl()).y>0);await ev(()=>api.step(1500));await draw();ok('鼠标不动，预测不消失',(await dl()).pv)}
+if(aim){if(phone)await tap(aim.p);else{await p.mouse.move(...await scr(aim.p));await draw()}d=await dl();ok('指着位置有预测',await ev(()=>!!api.pv()));if(phone)await tap([d.r[0]+d.r[2]-14,d.r[1]+d.r[3]-8]);else await wheel(40);await draw();d=await dl();ok('拉开完整预测',d.pv&&d.n>5&&await ev(()=>!!api.pv()),JSON.stringify(d))
+ if(!phone){await wheel(120);await draw();ok('接着滚',(await dl()).y>0);await ev(()=>api.step(1500));await draw();ok('鼠标不动，预测不消失',(await dl()).pv)}
  await ev(()=>{api.ui({hovT:null,sel:-1})});await draw();ok('离开位置就收起',!(await dl()).pv)}else ok('手里有材料牌',false)
 await load(['fire']);ok('换一场清空',await ev(()=>!api.logs().length));console.log('出错',bad)
