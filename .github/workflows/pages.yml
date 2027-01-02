@@ -1,0 +1,29 @@
+# 魔物培育对外试玩页：monster/demo/ 原样发布到 GitHub Pages，只在它变了时跑，也能手动跑。
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ['monster/demo/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: monster/demo
+      - id: deploy
+        uses: actions/deploy-pages@v4
