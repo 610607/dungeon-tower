@@ -32,21 +32,21 @@ if (typeof document !== 'undefined') (function () {
     phase = 'fight'; sel = -1; pv = null; view = null; hl = []; info = '';
     log = ['第 ' + run.wave + ' 波，敌方为' + f.name + '。选择牌，再选择目标。']; startTurn(st, newCtx(false), 0); render();
   }
-  const solo = () => run.units.length < 2 ? CAT.filter(c => c.out === 'hand').map(c => c.name) : [], sealPool = () => SEALS.filter(x => run.units.length > 1 || x !== 'feed');
+  const solo = () => run.units.length < 2;
   const anyCard = skip => { for (;;) { const c = pick(PRIZE_CARD); if (!(skip || []).includes(c)) return c; } };
   function rollDrop() {                 // 器官三选一、牌三选一，各选一件；精英另掉刻印三选一
     const w = run.wave, os = [], cs = [], ss = [];
     const mr = mainRoute(run), inR = c => routeOf(c) === mr;      // 第一件主路线，第二件按这队冒险者，第三件随机
-    while (os.length < 3) os.push(rollCat(Math.random, os.length === 0 ? inR : os.length === 1 ? (foe.drop !== 'seal' ? foe.drop : inR) : null, w, meta.best, solo().concat(os.map(c => c.name))));
+    while (os.length < 3) os.push(rollCat(Math.random, os.length === 0 ? inR : os.length === 1 ? (foe.drop !== 'seal' ? foe.drop : inR) : null, w, meta.best, os.map(c => c.name)));
     cs.push(routeCard(Math.random, mr, cs, false, true) || anyCard(cs)); cs.push(routeCard(Math.random, mr, cs, true, true) || anyCard(cs)); cs.push(anyCard(cs));
-    if (foe.elite) { const pool = sealPool(); while (ss.length < Math.min(3, pool.length)) { const x = pick(pool); if (!ss.includes(x)) ss.push(x); } }
+    if (foe.elite) ss.push(...rollSeals(Math.random, mr));
     run.drop = { organ: os, card: cs, seal: ss, pick: {} };
   }
   function stockShop() {
-    const w = run.wave, os = [], mr = mainRoute(run); while (os.length < 4) { const c = rollCat(Math.random, os.length < 2 ? x => routeOf(x) === mr : null, w, meta.best, solo().concat(os.map(x => x.c.name))); os.push({ c, cost: make(c.base, c.out).cost + c.rar }); }
+    const w = run.wave, os = [], mr = mainRoute(run); while (os.length < 4) { const c = rollCat(Math.random, os.length < 2 ? x => routeOf(x) === mr : null, w, meta.best, os.map(x => x.c.name)); os.push({ c, cost: make(c.base, c.out).cost + c.rar }); }
     os[0].cost = Math.max(1, Math.ceil(os[0].cost / 2)); os[0].sale = true;
     const cs = new Set([routeCard(Math.random, mr, []), routeCard(Math.random, mr, [], true)].filter(Boolean)); while (cs.size < 3) cs.add(pick(PRIZE_CARD));
-    run.shop = { organs: os, cards: [...cs], seal: pick(SEALS) };
+    run.shop = { organs: os, cards: [...cs], seal: rollSeal(Math.random, solo()) };
   }
   const saveRun = () => { try { localStorage.setItem('ml-run2', JSON.stringify(run)); } catch (e) {} }, dropRun = () => { try { localStorage.removeItem('ml-run2'); } catch (e) {} };
   function toTend() { phase = 'tend'; shopSel = null; offers(); saveRun(); render(); }
@@ -134,7 +134,7 @@ if (typeof document !== 'undefined') (function () {
     h += '<h4>甲壳</h4>' + tb([
       row(g('film'), '外壳上每层<b>拦下</b> 1 层受到的任意标签，拦下的标签留在外壳上'),
       row(g('thorn'), '回合开始时每层将 1 层拦下的标签反弹给敌方前排。没有拦下的标签时，受到' + g('hit') + '则反击等量打击，最多为棘刺层数，棘刺不消耗')]);
-    h += '<h4>术语</h4><p><b>释放</b>　将器官内自己生成的标签施加给敌方前排。存满时自动释放，每回合 1 次。</p><p><b>击破</b>　器官内的全部标签移入身体，该器官下回合停用。身体内产生爆炸时，击破层数最多的器官。</p><p><b>菌囊</b>　临时器官，每回合 +1 孢子，存满 3 层时释放。战斗结束消失。</p><p><b>囊泡</b>　封存标签，留在身体内，到时破裂。</p><p><b>刻印</b>　为器官附加一项能力。每个器官 1 个，可卸下。器官停用或冻结时，刻印无效。</p><p><b>固有</b>　魔物自带的能力，效果与同名刻印相同，不会失效。</p><p><b>消耗</b>　打出后，本场战斗内移除。</p><p><b>穿透</b>　不经过外壳，也不触发“受到某标签时”的能力。</p>';
+    h += '<h4>术语</h4><p><b>释放</b>　将器官内自己生成的标签施加给敌方前排。存满时自动释放，每回合 1 次。</p><p><b>击破</b>　器官内的全部标签移入身体，该器官下回合停用。身体内产生爆炸时，击破层数最多的器官。</p><p><b>菌囊</b>　临时器官，每回合 +1 孢子，存满 3 层时释放。战斗结束消失。</p><p><b>囊泡</b>　封存标签，留在身体内，到时破裂。</p><p><b>刻印</b>　为器官附加一项能力。每个器官 1 个，可卸下。改变释放目标的刻印在商店出售，路线刻印由精英掉落。器官停用或冻结时，刻印无效。</p><p><b>固有</b>　魔物自带的能力，效果与同名刻印相同，不会失效。</p><p><b>消耗</b>　打出后，本场战斗内移除。</p><p><b>穿透</b>　不经过外壳，也不触发“受到某标签时”的能力。</p>';
     h += '<h4>其他</h4><p>魔物倒下时，体内的标签移入后一名队友。</p><p>外壳上限：' + CAPS.armor + ' 护甲，' + CAPS.grease + ' 油甲，' + CAPS.film + ' 黏膜，' + CAPS.thorn + ' 棘刺。</p><p>久战力竭：第 ' + TIRED + ' 回合起，双方前排每回合失去生命，逐回合增加，我方先结算。</p><p>结算顺序：回合开始时器官从左到右生效，回合结束时结算余烬。</p><p>战斗胜利后，被敌方夺取的器官归还，调换过的器官回到原位。</p><p>只增加标签的牌在开局牌堆和商店获得，战斗后不掉落。</p>';
     return h + '<div class="bt"><button data-a="dex">' + (showDex ? '收起图鉴' : '图鉴') + '</button></div>' + (showDex ? dexHtml() : '') + '</div>';
   }
@@ -205,7 +205,7 @@ if (typeof document !== 'undefined') (function () {
       '<button class="opt" data-a="dropok"><b>继续</b><span>未选择的一类不获得</span></button>' +
       '<button class="opt" data-a="redrop"' + (run.gold < COST.reroll + 1 ? ' disabled' : '') + '><b>刷新　' + (COST.reroll + 1) + ' 魔素</b><span></span></button>';
     else if (phase === 'over') {
-      const un = []; if (run.best0 < 5 && meta.best >= 5) un.push('炉魔'); if (run.best0 < 10 && meta.best >= 10) un.push('火炮、火雾、炭雾、油炮、油雾、雾囊');
+      const un = []; if (run.best0 < 5 && meta.best >= 5) un.push('炉魔');
       h += '<div class="end">全员倒下</div><div class="panel"><h4>结算</h4><p>止步第 ' + run.wave + ' 波，击退 ' + run.kills + ' 人' + (run.wave > 15 ? '，已通关' : '') + '</p><p>最高纪录：第 ' + meta.best + ' 波</p>' + (un.length ? '<p><em>解锁：' + un.join('、') + '</em></p>' : '') +
         '<h4>最终阵容</h4>' + run.units.map(x => '<p>' + MONS[x.mon].n + '（生命 ' + x.life + '）：' + (x.organs.filter(Boolean).map(o => mk(o).n).join('、') || '无') + '</p>').join('') +
         '<p>牌堆：' + Object.entries(run.deck.reduce((c, x) => (c[cardName(x)] = (c[cardName(x)] || 0) + 1, c), {})).map(e => e[0] + ' ×' + e[1]).join('　') + '</p>' +
