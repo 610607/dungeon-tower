@@ -83,7 +83,7 @@ if (typeof document !== 'undefined') (function () {
       if (o && o.innate) return '';
       if (!o) return '<div class="org none' + cls(oi) + '" ' + at(oi) + '>空位</div>';
       return '<div class="org' + cls(oi) + (o.off ? ' off' : '') + '" ' + at(oi) + '><b>' + o.n + '</b>' +
-        (phase === 'fight' && o.off ? '<i>停用中</i>' : '') + (phase === 'fight' && frozen(o) ? '<i>冻结</i>' : '') +
+        (phase === 'fight' && o.off ? '<i>停用中</i>' : '') + (phase === 'fight' && frozen(o) ? '<i>冻结</i>' : '') + (phase === 'fight' && BASE[o.base].mark ? '<i>' + BASE[o.base].mark + '</i>' : '') +
         (phase === 'fight' && o.cap ? '<i>' + sum(o.bag) + '/' + o.cap + '</i><div class="pips">' + pips(o.bag, ALL) + '</div>' : '<i>' + o.txt + '</i>' + (phase === 'fight' && o.bag && sum(o.bag) ? '<div class="pips">' + pips(o.bag, ALL) + '</div>' : '')) + '</div>';
     }).join('');
     const wall = (pips(m.wall, ['armor', 'grease', 'film', 'thorn', 'ice']) + (m.wall.held && sum(m.wall.held) ? '<span>拦下</span>' + pips(m.wall.held, ALL) : '')) || '<span>无</span>';

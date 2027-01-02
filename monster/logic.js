@@ -67,6 +67,10 @@ const BASE = {
   sword: { n: '剑', cap: 3, lines: [{ w: 'turn', acts: [['gen', 'self', 'hit', 1]] }], txt: o => '每回合 +' + o.k + ' 打击' },
   great: { n: '大剑', cap: 6, lines: [{ w: 'turn', acts: [['gen', 'self', 'hit', 2]] }], txt: o => '每回合 +' + (o.k + 1) + ' 打击' },
   dagger: { n: '匕首', cap: 1, lines: [{ w: 'turn', acts: [['gen', 'self', 'hit', 1]] }], txt: o => '每回合 +' + o.k + ' 打击' },
+  hammer: { n: '战锤', cap: 3, mark: '击破最前器官', lines: [{ w: 'turn', acts: [['gen', 'self', 'hit', 1]] }, { w: 'out', acts: [['burst', 'foefirst']] }], txt: o => '每回合 +' + o.k + ' 打击。释放时先击破敌方最前面的器官' },
+  knife: { n: '短匕', cap: 1, mark: '击破最后器官', lines: [{ w: 'turn', acts: [['gen', 'self', 'hit', 1]] }, { w: 'out', acts: [['burst', 'foelast']] }], txt: o => '每回合 +' + o.k + ' 打击。释放时先击破敌方最后面的器官' },
+  rodp: { n: '正极杖', cap: 0, lines: [{ w: 'turn', acts: [['gen', 'self', 'pos', 1]] }], txt: o => '每回合 +' + o.k + ' 正电' },
+  rodn: { n: '负极杖', cap: 0, lines: [{ w: 'turn', acts: [['gen', 'self', 'neg', 1]] }], txt: o => '每回合 +' + o.k + ' 负电' },
   shield: { n: '盾', cap: 0, lines: [{ w: 'turn', acts: [['gen', 'wall', 'armor', 1]] }], txt: o => '每回合外壳 +' + o.k + ' 护甲' },
   potion: { n: '药水', cap: 0, lines: [{ w: 'turn', acts: [['gen', 'body', 'life', 1]] }], txt: o => '每回合回复 ' + o.k + ' 生命' },
   holy: { n: '圣水', cap: 0, lines: [], txt: () => '' },
@@ -231,24 +235,32 @@ const innate = add => add && add.length ? Object.assign(make('node', null, add, 
 const START = { organs: ['fire', 'oil', null], deck: ['go', 'go', 'go', 'fire', 'fire', 'oil', 'oil', 'armor'], life: 30, plays: 2 };
 const FDECK = ['go', 'go', 'go', 'hit', 'hit', 'hit', 'armor', 'armor'];
 const HOLY = { base: 'holy', add: ['clean'], name: '圣水' };
-const GEAR = ['sword', 'dagger', 'great', 'shield', 'potion', 'torch', 'flask', 'holy', 'staff', 'vial', 'stove'];
+const GEAR = ['sword', 'dagger', 'great', 'shield', 'potion', 'torch', 'flask', 'holy', 'staff', 'vial', 'stove'], GEAR_POS = ['hammer', 'knife'];      // GEAR_POS 按位置击破我方器官，第 6 波起出现，一队各最多一把
 const FOE_ADD = ['thorn', 'slow', 'clean', 'quake', 'rage', 'core', 'maw', 'feed', 'rime'];
 const COUNTER = ['core', 'clean', 'thorn', 'slow', 'hardy'];
 const FOE_OUT = ['back', 'all', 'pierce'];
-const GEAR_DROP = { vial: 'frost', staff: 'frost', stove: 'life', torch: 'fire', flask: 'oil', shield: 'shell', potion: 'life', holy: 'life', sword: 'seal', great: 'seal', dagger: 'util' };
-const FRONT_GEAR = ['shield', 'sword', 'great'], ROLE = g => g.includes('staff') ? '冰法师' : g.includes('holy') ? '牧师' : g.includes('torch') ? '法师' : g.filter(x => x === 'shield').length > 1 ? '盾卫' : g.includes('great') ? '剑士' : g.includes('shield') ? '盾兵' : g.includes('dagger') ? '斥候' : g.includes('potion') ? '药师' : g.includes('flask') ? '学徒' : '新兵';
+const GEAR_DROP = { vial: 'frost', staff: 'frost', stove: 'life', torch: 'fire', flask: 'oil', shield: 'shell', potion: 'life', holy: 'life', sword: 'seal', great: 'seal', dagger: 'util', hammer: 'util', knife: 'util', rodp: 'volt', rodn: 'volt' };
+const FRONT_GEAR = ['shield', 'sword', 'great', 'hammer', 'rodn'], ROLE = g => g.includes('rodp') ? '雷法师' : g.includes('hammer') ? '锤兵' : g.includes('knife') ? '刺客' : g.includes('staff') ? '冰法师' : g.includes('holy') ? '牧师' : g.includes('torch') ? '法师' : g.filter(x => x === 'shield').length > 1 ? '盾卫' : g.includes('great') ? '剑士' : g.includes('shield') ? '盾兵' : g.includes('dagger') ? '斥候' : g.includes('potion') ? '药师' : g.includes('flask') ? '学徒' : '新兵';
+// 雷法队：正极杖在后，负极杖在前，正电和负电在大剑上相遇；水壶让余电生效。按 n 件装备排成几组，从前到后
+function voltTeam(n, size) {
+  const F = ['great', 'rodn'], B = ['vial', 'rodp'], C = ['staff', 'vial'], more = size === 2 ? [[F, 'shield'], [B, 'staff'], [B, 'potion']] : [[F, 'shield'], [C, 'potion'], [F, 'sword'], [C, 'dagger']];
+  more.slice(0, Math.max(0, n - 2 * size)).forEach(([a, x]) => a === B ? a.unshift(x) : a.push(x));
+  return size === 2 ? [F, B] : [F, B, C];
+}
 const isElite = w => w % 5 === 0;
 // 第 w 波的一队冒险者（w 从 1 起）。asc 难度阶
 function genTeam(w, rand, asc) {
   const pick = a => a[Math.floor(rand() * a.length)], elite = isElite(w), hero = w === 15;
   const f = { wave: w, elite, plays: w < 4 ? 0 : w < 8 ? 1 : w < 13 ? 2 : 3, ai: w < 4 ? 0 : w < 12 ? 1 : 2, gold: (5 + Math.floor(w / 2)) * (elite ? 2 : 1), units: [] };
-  const n = Math.min(10, 1 + Math.ceil((w - 1) * .6)), g = [], total = Math.round((10 + 5 * w) * Math.pow(1.08, Math.max(0, w - 15)) * (1 + .15 * (asc || 0)) * (elite ? 1.15 : 1));
+  const n = Math.min(10, 1 + Math.ceil((w - 1) * .6)), volt = w >= 6 && rand() < .2, total = Math.round((10 + 5 * w) * Math.pow(1.08, Math.max(0, w - 15)) * (1 + .15 * (asc || 0)) * (elite ? 1.15 : 1));
+  let g = [];
   g.push(pick(w < 4 ? ['sword', 'dagger'] : ['sword', 'great']));
-  while (g.length < n) { const x = pick(w < 3 ? ['sword', 'dagger', 'shield'] : GEAR); if (x === 'holy' ? !g.includes('holy') && w >= 6 : g.filter(y => y === x).length < 2) g.push(x); }
+  while (g.length < n) { const x = pick(w < 3 ? ['sword', 'dagger', 'shield'] : w < 6 ? GEAR : GEAR.concat(GEAR_POS)); if (GEAR_POS.includes(x) ? !g.includes(x) : x === 'holy' ? !g.includes('holy') && w >= 6 : g.filter(y => y === x).length < 2) g.push(x); }
   if (g.includes('torch') && !g.includes('flask')) g[g.length - 1] === 'torch' ? g.push('flask') : g[g.length - 1] = 'flask';
   if (g.includes('staff') && !g.includes('vial')) g[g.length - 1] === 'staff' ? g.push('vial') : g[g.length - 1] = 'vial';
   const size = w <= 5 ? 1 : w <= 10 ? 2 : 3, rest = g.filter(x => !FRONT_GEAR.includes(x));
-  const groups = size === 1 ? [g] : size === 2 ? [g.filter(x => FRONT_GEAR.includes(x)), rest] : [g.filter(x => FRONT_GEAR.includes(x)), rest.filter((x, i) => i % 2 === 0), rest.filter((x, i) => i % 2 === 1)];
+  const groups = volt ? voltTeam(n, size) : size === 1 ? [g] : size === 2 ? [g.filter(x => FRONT_GEAR.includes(x)), rest] : [g.filter(x => FRONT_GEAR.includes(x)), rest.filter((x, i) => i % 2 === 0), rest.filter((x, i) => i % 2 === 1)];
+  if (volt) g = groups.flat();
   groups.forEach((gg, k) => { if (!gg.length) gg.push(pick(k ? ['dagger', 'potion'] : ['sword'])); });
   const share = size === 1 ? [1] : size === 2 ? [.7, .45] : [.6, .4, .35], fire = g.includes('torch');
   groups.forEach((gg, k) => {
@@ -260,10 +272,11 @@ function genTeam(w, rand, asc) {
     f.units.push({ name: hero && k === 0 ? '勇者' : (elite && k === 0 ? '精英' : '') + ROLE(gg), life: Math.round(total * share[k]), organs, innate: inn });
   });
   let adds = w < 6 ? 0 : w < 11 ? 1 : 2 + Math.floor(Math.max(0, w - 15) / 2);
-  while (adds-- > 0) { const o = pick(f.units.flatMap(x => x.organs).filter(o => o && o !== HOLY)), a = pick(FOE_ADD); if (o && !o.add.length && (BASE[o.base].cap || !ADD[a].cap)) o.add.push(a); }
+  while (adds-- > 0) { const o = pick(f.units.flatMap(x => x.organs).filter(o => o && o !== HOLY)), a = pick(g.some(x => GEAR_POS.includes(x)) ? FOE_ADD.filter(x => x !== 'maw') : FOE_ADD);      // 吞噬配战锤、短匕会每次夺走一个器官
+    if (o && !o.add.length && (BASE[o.base].cap || !ADD[a].cap)) o.add.push(a); }
   f.deck = f.plays ? (fire ? ['go', 'go', 'go', 'fire', 'fire', 'oil', 'oil', 'armor'] : FDECK) : [];
   f.name = f.units.map(x => x.name).join('、');
-  const kinds = [...new Set(g.map(x => GEAR_DROP[x]))]; f.drop = pick(kinds);
+  const kinds = [...new Set(g.map(x => GEAR_DROP[x]))]; f.drop = volt ? 'volt' : pick(kinds);
   return f;
 }
 const PRIZE_CARD = Object.keys(CARD_COST);
@@ -298,6 +311,8 @@ const mon = (st, s, u) => st.sides[s].mons[u];
 const front = (st, s) => st.sides[s].mons.findIndex(m => m.alive);
 const back = (st, s) => { const a = st.sides[s].mons; for (let i = a.length - 1; i >= 0; i--) if (a[i].alive) return i; return -1; };
 const behind = (st, s, u) => { const a = st.sides[s].mons; for (let i = u + 1; i < a.length; i++) if (a[i].alive) return i; return -1; };
+// 一方的全部器官从左到右（后排在左，前排在右），不含固有能力
+const rowOf = (st, s) => { const S = st.sides[s].mons, a = []; for (let u = S.length - 1; u >= 0; u--) if (S[u].alive) S[u].organs.forEach((o, i) => { if (o && !o.innate) a.push([u, i]); }); return a; };
 const who = (st, s, u) => SIDE[s] + mon(st, s, u).name;
 const where = (st, s, u, oi) => who(st, s, u) + (oi < 0 ? '' : '的' + mon(st, s, u).organs[oi].n);
 function step(st, ctx, t, hl) { if (ctx.rec) ctx.steps.push({ t, hl: hl || [], snap: JSON.stringify(st.sides.map(s => s.mons)) }); }
@@ -354,6 +369,8 @@ function run(st, ctx, s, u, oi, line, batch) {
         mon(st, ts, tu).body.mines.push({ t: c[3], load });
         step(st, ctx, me + '将 ' + fmtAny(load) + ' 封入囊泡，移入' + who(st, ts, tu) + '身体，持续 ' + c[3] + ' 回合', [K, key(ts, tu, -1)]);
       } else give(st, ctx, s, u, oi, c[3], load, c[1]);
+    } else if (c[0] === 'burst' && (c[1] === 'foefirst' || c[1] === 'foelast')) {      // 按位置击破：后排在左、前排在右连成一串，取最右或最左的一个，空器官也算
+      const row = rowOf(st, 1 - s), t = row[c[1] === 'foefirst' ? row.length - 1 : 0]; if (t && !ctx.spilt.has(key(1 - s, t[0], t[1]))) spill(st, ctx, 1 - s, t[0], t[1]);
     } else if (c[0] === 'burst') { const f = front(st, 1 - s); if (f < 0) continue; const t = fullest(mon(st, 1 - s, f), (x, i) => sum(x.bag) > 0 && !ctx.spilt.has(key(1 - s, f, i))); if (t >= 0) spill(st, ctx, 1 - s, f, t); }
     else if (c[0] === 'emit') emit(st, ctx, s, u, oi, c[1]);
     else if (c[0] === 'thaw') { let n = 0; [m.body].concat(m.organs.filter(x => x).map(x => x.bag)).forEach(b => { const k = Math.min(c[1], b.ice || 0); b.ice -= k; n += k; }); if (n) step(st, ctx, me + '清除 ' + n + ' 冰', [K]); }
@@ -552,7 +569,7 @@ function endTurn(st, ctx, s) {
 }
 // 传导：器官按画面从左到右连成一串（后排在左，前排在右）。回合结束时正电朝敌人移一格，负电朝后排移一格，可跨到前后队友。先移正电再移负电
 function conduct(st, ctx, s) {
-  const S = st.sides[s].mons, seat = []; for (let u = S.length - 1; u >= 0; u--) { const m = S[u]; if (m.alive) m.organs.forEach((o, i) => { if (o && !o.innate) seat.push([u, i]); }); }
+  const S = st.sides[s].mons, seat = rowOf(st, s);
   for (const [tag, dir] of [['pos', 1], ['neg', -1]]) {
     const order = seat.map((x, k) => k), hit = new Set(); if (dir > 0) order.reverse();
     for (const k of order) { const [u, i] = seat[k], o = S[u].organs[i]; if (!o || !(o.bag[tag] > 0) || frozen(o)) continue; const n = o.bag[tag], mine = seat.map((x, q) => x[0] === u ? q : -1).filter(q => q >= 0), lp = inn(S[u], 'loop') && !(seat[k + dir] && seat[k + dir][0] === u), kk = lp ? (dir > 0 ? mine[0] : mine[mine.length - 1]) : k + dir, t = kk === k ? null : seat[kk]; if (lp && kk === k) continue; o.bag[tag] = 0;
