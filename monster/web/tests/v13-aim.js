@@ -3,13 +3,13 @@
 p.on('pageerror',e=>{console.log('ERR',e.stack.slice(0,300));bad++});let bad=0,n=0;const ok=(s,c,x='')=>{n++;if(!c)bad++;if(!c||process.env.V)console.log(c?'对':'错',s,x)}
 const L=process.getBuiltinModule('module').createRequire(process.cwd()+'/')('../logic.js')
 const{k,d,rot,iw,touch}=await ev(()=>({k:api.k,d:devicePixelRatio,iw:innerWidth,rot:innerHeight>innerWidth,touch:Math.min(innerWidth,innerHeight)<500}))
-const css=([x,y])=>{const z=k/d;return rot?[iw-y*z,x*z]:[x*z,y*z]},st=ms=>ev(ms=>api.step(ms).then(()=>{api.frame();api.frame()}),ms)
+const css=([x,y])=>{const z=k/d;return rot?[iw-y*z,x*z]:[x*z,y*z]},st=ms=>ev(ms=>api.step(ms).then(()=>{api.frame()}),ms)
 const TY=touch?'触屏':'鼠标',mv=q=>p.mouse.move(...css(q)),hit=async q=>{if(touch)await p.touchscreen.tap(...css(q));else{await mv(q);await st(40);await p.mouse.down();await p.mouse.up()}await st(60)}
-const idle=()=>ev(async()=>{let t=0;while(api.busy()&&t<60000){await api.step(50);t+=50}await api.step(400);api.frame();api.frame();return t})
+const idle=()=>ev(async()=>{let t=0;while(api.busy()&&t<60000){await api.step(50);t+=50}await api.step(400);api.frame();return t})
 const S=()=>ev(()=>JSON.stringify(api.st)),I=()=>ev(()=>({sel:api.sel(),busy:api.busy(),h:api.hand().length,hov:api.hovT(),no:api.noT(),why:api.noT()?api.noWhy(api.noT().q,api.noT().i):null,mism:api.mism.length,pv:!!api.pv()}))
 const pos=(q,i)=>ev(t=>api.tpos(t),{q,i}),card=i=>ev(i=>api.cardAt(i),i)
 // 我方两只、敌方两名；F0 的火把差 1 层存满，头上有预告
-const load=(hand,o={})=>ev(async([hand,o])=>{const s=mkS({me:[{mon:0,organs:['oil','fire','prick']},{mon:3,organs:['frost','water',null]}],foe:[{name:'盾卫',organs:['shield','sword','torch']},{name:'法师',organs:['torch','flask',null]}],hand,deck:['go','stim','tap','hold','move','over','chain','shift']});for(const x of s.sides)for(const m of x.mons){m.body.life=80;m.maxLife=80}s.turn=o.turn||2;s.sides[1].mons[0].organs[2].bag.fire=1;if(o.brk)s.sides[1].mons[0].organs[2].brk=1;if(o.f)Function('s',o.f)(s);api.B.load(s);await api.step(800);api.frame();api.frame()},[hand,o])
+const load=(hand,o={})=>ev(async([hand,o])=>{const s=mkS({me:[{mon:0,organs:['oil','fire','prick']},{mon:3,organs:['frost','water',null]}],foe:[{name:'盾卫',organs:['shield','sword','torch']},{name:'法师',organs:['torch','flask',null]}],hand,deck:['go','stim','tap','hold','move','over','chain','shift']});for(const x of s.sides)for(const m of x.mons){m.body.life=80;m.maxLife=80}s.turn=o.turn||2;s.sides[1].mons[0].organs[2].bag.fire=1;if(o.brk)s.sides[1].mons[0].organs[2].brk=1;if(o.f)Function('s',o.f)(s);api.B.load(s);await api.step(800);api.frame()},[hand,o])
 const at=(s,q)=>{const t=s.sides.findIndex(x=>x.mons.some(m=>m.id===q));return[t,s.sides[t].mons.findIndex(m=>m.id===q)]}
 const want=(s0,c,q,i)=>{const s=JSON.parse(s0),[t,u]=at(s,q),r=L.play(s,L.newCtx(false),0,s.sides[0].hand.indexOf(c),u,i,undefined,t||undefined);return{r,s:JSON.stringify(s)}}
 // 点牌、点位置。触屏第一下只看预测；收起的单位先点开
@@ -18,8 +18,10 @@ const ALLM=Object.keys(L.CARDS).filter(c=>L.CARDS[c].tg==='mat'),ALLS=Object.key
 const WH=[['我方器官','m1',1],['我方身体','m1',-1],['后排我方身体','m2',-1],['敌方身体','F0',-1],['敌方装备','F0',1],['后排敌方装备','F1',0]]
 // 头顶写着的预告：本回合开始时的内容和哪几名头上有
 const tell=()=>ev(()=>({f:JSON.stringify(Object.entries(api.foe().base.foe).map(([q,f])=>[q,f.load,f.card])),r:[...api.foe().IR].map(r=>r[4])}))
-for(const c of ALLM)for(const[w,q,i]of WH){await load([c,'go']);const s0=await S(),E=want(s0,c,q,i);const b0=await tell();const P=await aim(0,q,i);let r=await I();ok(`${TY} ${c} 指到${w}：显示落点`,r.h===2&&r.hov?.q===q&&r.hov?.i===i&&r.pv,JSON.stringify(r));ok(`${TY} ${c} 指到${w}：预告不变`,await tell().then(b=>b.f===b0.f&&b0.r.length>0&&b0.r.every(q=>b.r.includes(q))))
+// 一份跑 9 张材料牌太久，自动检查的机器会超时：PART=1 只跑前 5 张，PART=2 跑后 4 张和其余各项，不写全跑
+const PT=process.env.PART;for(const c of PT==='1'?ALLM.slice(0,5):PT==='2'?ALLM.slice(5):ALLM)for(const[w,q,i]of WH){await load([c,'go']);const s0=await S(),E=want(s0,c,q,i);const b0=await tell();const P=await aim(0,q,i);let r=await I();ok(`${TY} ${c} 指到${w}：显示落点`,r.h===2&&r.hov?.q===q&&r.hov?.i===i&&r.pv,JSON.stringify(r));ok(`${TY} ${c} 指到${w}：预告不变`,await tell().then(b=>b.f===b0.f&&b0.r.length>0&&b0.r.every(q=>b.r.includes(q))))
  if(touch)await hit(P);else{await p.mouse.down();await p.mouse.up();await st(60)}await idle();r=await I();ok(`${TY} ${c} → ${w}：局面一致`,E.r!==false&&await S()===E.s&&!r.mism&&r.h>=1,JSON.stringify(r))}
+if(PT!=='1'){
 for(const c of ALLS)for(const[w,q]of[['我方外壳','m1'],['后排我方外壳','m2'],['敌方外壳','F0'],['后排敌方外壳','F1']]){await load([c,'go']);const E=want(await S(),c,q,-1),P=await aim(0,q,-1,1);ok(`${TY} ${c} 指到${w}`,(await I()).hov?.q===q);if(touch)await hit(P);else{await p.mouse.down();await p.mouse.up();await st(60)}await idle();const s=await S();ok(`${TY} ${c} → ${w}：局面一致`,s===E.s&&JSON.parse(s).sides[at(JSON.parse(s),q)[0]].mons[at(JSON.parse(s),q)[1]].wall[c]>0)}
 // 修复保护：第 2、3 回合点不中，第 4 回合可投
 for(const t of[2,3]){await load(['fire','go'],{turn:t,brk:1});const s0=await S(),P=await aim(0,'F0',2);await hit(P);if(touch)await hit(P);const r=await I();ok(`${TY} 修复保护第 ${t} 回合点不中`,await S()===s0&&!r.busy&&r.sel===0&&!r.hov,JSON.stringify(r));ok(`${TY} 修复保护写原因`,r.why?.[0]==='修复保护 · 第 4 回合可投料'&&/仍会受到/.test(r.why[1]),JSON.stringify(r.why))}
@@ -40,4 +42,5 @@ for(const[w,i,o]of[['敌方装备',1,{}],['保护中的装备',2,{brk:1}]]){awai
  await load(['fire','oil'],{f});const E=want(await S(),'fire','F0',-1);await go();ok(`${TY} 演出中`,(await I()).busy);const t1=await idle(),A=await S();ok(`${TY} 正常播完一致`,A===E.s)
  await load(['fire','oil'],{f});await go();await st(300);const r=await ev(()=>api.skr());ok(`${TY} 有跳过按钮`,!!r);if(r)await hit([r[0]+r[2]/2,r[1]+r[3]/2]);const t2=await idle();ok(`${TY} 跳过后局面一致，更快`,await S()===A&&t2<t1,`播完 ${t1} 跳过 ${t2}`)
  await load(['fire','oil'],{f});await go();await st(200);await hit(await card(await ev(()=>api.hand().findIndex(c=>!c.on))));await idle();const q=await I();ok(`${TY} 播放中点下一张牌，接着能打`,q.sel>=0&&!q.busy,JSON.stringify(q));const E2=want(A,'oil','F1',-1),P=await pos('F1',-1);await hit(P);if(touch)await hit(P);await idle();ok(`${TY} 接着打出一致`,await S()===E2.s)}
+}
 console.log('共',n,'出错',bad)
