@@ -86,7 +86,7 @@ jobs:
       - run: pip install pillow
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node playtest/table-suite.js
-  # 魔物培育的玩法原型：规则的逻辑检查（不变量、僵局），页面冒烟。
+  # 魔物培育的玩法原型：规则的逻辑检查（不变量、僵局），整局流程，机器人短批量。
   monster:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -96,8 +96,8 @@ jobs:
         with:
           node-version: 22
       - run: node monster/check.js 600
-      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
-      - run: node monster/smoke.js
+      - run: node --test monster/run.test.js
+      - run: node monster/cli.js batch 4
   # tower 核心：格式、单元测试，所有测试和例子要编得过。
   core:
     runs-on: ubuntu-latest
